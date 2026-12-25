@@ -5,6 +5,7 @@ Todo `htmlComponent` pasa por DOMPurify antes de renderizarse. Aun así, trata c
 ## Qué se sanitiza
 
 - **HTML.** Se eliminan `<script>`, manejadores inline (`onclick=`, `onerror=`…) y URLs `javascript:`. Por eso el HTML del JSON no puede ejecutar código: la interacción se declara con `data-dynamic-action` y la decide el host. Lo mismo vale para las tablas de `tableBindings`, un campo con `valueProperty: "innerHTML"` y el valor de un editor Quill.
+- **`target`.** Solo se admite `_blank`, y siempre con `rel="noopener"`: la página que se abre no puede manejar la tuya. Con otro nombre, un enlace cambiaría un marco o una ventana de tu página.
 - **`valueProperty`.** En un elemento del navegador solo escribe propiedades de valor (`value`, `checked`, `textContent`…). Otra, como `srcdoc` u `onclick`, se ignora y se informa con `errorOccurred`.
 - **Datos en una pantalla JavaScript.** Se escapan en `{{ }}` y en `` html`...` ``. Un objeto con forma de componente que venga de tu API también se muestra como texto: ver [plantillas `html`](javascript.md#plantillas-html).
 - **Expresiones `showIf` / `hideIf`.** No se ejecutan como JavaScript: las analiza y evalúa un intérprete propio con un lenguaje reducido (sin asignaciones, llamadas arbitrarias ni acceso a `constructor`/`prototype`), así que no requieren `unsafe-eval` en tu Content Security Policy. Ver [conditional-logic.md](conditional-logic.md).

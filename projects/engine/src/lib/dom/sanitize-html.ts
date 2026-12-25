@@ -1,12 +1,34 @@
 import DOMPurify from 'dompurify';
 
+/** Una copia propia de DOMPurify: sus reglas no afectan a otra parte de la página que también lo use. Al primer uso, porque en Node no hay `window`. */
+let purifier: ReturnType<typeof DOMPurify> | undefined;
+
+const isLink = (node: Node): boolean => /^(a|area)$/i.test(node.nodeName);
+
+function createPurifier(): ReturnType<typeof DOMPurify> {
+  const purify = DOMPurify(window);
+  // De `target` solo vale abrir otra pestaña: con un nombre se cambiaría un marco o una ventana de la página.
+  purify.addHook('uponSanitizeAttribute', (element, data) => {
+    if (data.attrName !== 'target') return;
+    data.keepAttr = isLink(element) && /^_blank$/i.test(data.attrValue.trim());
+    data.attrValue = '_blank';
+  });
+  // Y la página que se abre no puede manejar esta.
+  purify.addHook('afterSanitizeAttributes', (element) => {
+    if (!isLink(element) || element.getAttribute('target') !== '_blank') return;
+    const rel = (element.getAttribute('rel') ?? '').split(/\s+/).filter((word) => word && !/^(no)?opener$/i.test(word));
+    element.setAttribute('rel', [...rel, 'noopener'].join(' '));
+  });
+  return purify;
+}
+
 /**
  * El único saneado del motor: todo HTML que viene del JSON o de los datos pasa por aquí.
  * Los `<style>` se quitan: el visor los aísla a su sección (ver `extractStyles`).
  */
 export const sanitizeHtml = (html: unknown): string =>
-  DOMPurify.sanitize(String(html ?? ''), {
-    ADD_ATTR: ['data-dynamic-action', 'data-dynamic-form'],
+  (purifier ??= createPurifier()).sanitize(String(html ?? ''), {
+    ADD_ATTR: ['data-dynamic-action', 'data-dynamic-form', 'target'],
     FORBID_TAGS: ['style'],
   });
 
