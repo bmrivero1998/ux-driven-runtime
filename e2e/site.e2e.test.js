@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { chromium } = require('playwright');
+const { launchBrowser } = require('../scripts/browser');
 
 const SITE = path.join(__dirname, 'site');
 const WIDGET = process.env.WIDGET || path.resolve(__dirname, '../dist/elements/ux-driven-viewer.js');
@@ -25,7 +25,7 @@ before(async () => {
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   url = `http://localhost:${server.address().port}`;
-  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();

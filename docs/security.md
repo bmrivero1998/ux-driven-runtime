@@ -4,7 +4,7 @@ Todo `htmlComponent` pasa por DOMPurify antes de renderizarse. Aun así, trata c
 
 ## Qué se sanitiza
 
-- **HTML.** Se eliminan `<script>`, manejadores inline (`onclick=`, `onerror=`…) y URLs `javascript:`. Por eso el HTML del JSON no puede ejecutar código: la interacción se declara con `data-dynamic-action` y la decide el host. Lo mismo vale para las tablas de `tableBindings`, un campo con `valueProperty: "innerHTML"` y el valor de un editor Quill.
+- **HTML.** Se eliminan `<script>`, manejadores inline (`onclick=`, `onerror=`…) y URLs `javascript:`. Por eso el HTML del JSON no puede ejecutar código: la interacción se declara con `@click="accion"`, que solo admite un nombre y valores, y la decide el host. Lo mismo vale para las tablas de `tableBindings`, un campo con `valueProperty: "innerHTML"` y el valor de un editor Quill.
 - **`target`.** Solo se admite `_blank`, y siempre con `rel="noopener"`: la página que se abre no puede manejar la tuya. Con otro nombre, un enlace cambiaría un marco o una ventana de tu página.
 - **`id` y `name`.** Se quitan los que taparían algo de la página o del formulario: `<input name="submit">` dejaría inservible `form.submit()`. Los normales en un campo (`name`, `title`, `id`, `role`, `action`, `length`…) y los de lo que no es un campo (`<section id="links">`) se conservan.
 - **`valueProperty`.** En un elemento del navegador solo escribe propiedades de valor (`value`, `checked`, `textContent`…). Otra, como `srcdoc` u `onclick`, se ignora y se informa con `errorOccurred`.

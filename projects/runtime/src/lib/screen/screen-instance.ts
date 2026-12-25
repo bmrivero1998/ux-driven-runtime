@@ -1,5 +1,5 @@
 import { isPromise } from '../actions/run-action';
-import { ActionHandler, ApiDrivenContent, Observer, SCREEN_NAMES, ScreenContext, ScreenModule, isReactive, reactive, screen, screenId, screenTitle, t } from '@uxdriven/engine';
+import { ActionHandler, ApiDrivenContent, Observer, SCREEN_NAMES, ScreenContext, ScreenModule, copyData, hasMember, methodNames, reactive, screen, screenId, screenTitle, t } from '@uxdriven/engine';
 
 /** Una pantalla abierta: su copia de `data`, lo último que pintó y de qué datos dependía. */
 export class ScreenInstance {
@@ -31,22 +31,30 @@ export class ScreenInstance {
     this.validation = new Observer(revalidate);
     this.id = screenId(module);
     this.formId = module.formId || this.id;
-    this.data = reactive(copy(module.data ?? {}));
+    // Una copia: el módulo se comparte entre visores y no debe cambiar.
+    this.data = reactive(copyData(module.data ?? {}));
     const unknown = Object.keys(module).filter((name) => !SCREEN_NAMES.includes(name));
     if (unknown.length > 0) {
       console.warn(`[UXWidget] La pantalla "${this.id}" exporta ${unknown.join(', ')}, que no se usa. Los nombres son: ${SCREEN_NAMES.join(', ')}.`);
     }
+    if (typeof module.actions === 'function') console.warn(`[UXWidget] La pantalla "${this.id}" exporta "actions" como clase, y hace falta una instancia: new ${module.actions.name}().`);
   }
 
+  /** También un método heredado, y con su `this`. El nombre puede venir de un JSON: solo vale lo que escribió la app. */
   action(name: string): ActionHandler | undefined {
-    const actions = this.module.actions;
-    return actions && Object.hasOwn(actions, name) ? actions[name] : undefined;
+    const actions = this.module.actions as Record<string, ActionHandler> | undefined;
+    return typeof actions === 'object' && hasMember(actions, name) && typeof actions[name] === 'function' ? (context, ...args) => actions[name](context, ...args) : undefined;
+  }
+
+  /** Los nombres de `actions`, también los heredados, o `undefined` si no exporta ninguna. */
+  get actionNames(): string[] | undefined {
+    return this.module.actions && methodNames(this.module.actions);
   }
 
   /** La sección con los datos actuales, o `null` si se vería igual que ahora. */
   render(onError: (message: string) => void): ApiDrivenContent | null {
     this.onError = onError;
-    const { route, shared, stores, setTitle } = this.context;
+    const { route, stores, setTitle } = this.context;
     const module: ScreenModule = {
       ...this.module,
       fields: (data: object) => {
@@ -58,7 +66,7 @@ export class ScreenInstance {
     };
     const functions: Function[] = [];
     const [painted, title] = this.observer.track(() => {
-      const scope = { ...stores, ...this.data, route, shared };
+      const scope = { ...stores, ...members(this.data), route };
       const replaceFunctions = (_: string, value: unknown) =>
         typeof value === 'function' ? { [this.functionKey]: functions.push(value) - 1 } : value;
       return [JSON.stringify(screen(module, scope, onError), replaceFunctions), screenTitle(this.module, scope)];
@@ -82,9 +90,9 @@ export class ScreenInstance {
   }
 
   private readonly runValidate = (values: Record<string, unknown>): Record<string, unknown> => {
-    const { route, shared, stores } = this.context;
+    const { route, stores } = this.context;
     try {
-      const errors = this.validation.track(() => this.module.validate!({ t, ...stores, data: this.data, values, route, shared })) ?? {};
+      const errors = this.validation.track(() => this.module.validate!({ t, ...stores, data: this.data, values, route })) ?? {};
       if (isPromise(errors)) throw new Error('no puede ser "async". Lo que depende del servidor se comprueba en "submit", con "setErrors"');
       this.lastFailure = '';
       // Un campo que ahora no se ve no se valida, como con sus propios validadores.
@@ -111,7 +119,6 @@ export class ScreenInstance {
 /** Sin app: no hay rutas, y `go` es una navegación normal del navegador. */
 export const standaloneContext = (): ScreenContext => ({
   route: { path: location.pathname, params: {}, query: Object.fromEntries(new URLSearchParams(location.search)) },
-  shared: reactive({}),
   go: visit,
 });
 
@@ -122,18 +129,17 @@ export function visit(to: string): void {
   location.assign(url.href);
 }
 
-/** El módulo se comparte entre visores y no debe cambiar: cada uno trabaja sobre su copia. */
-function copy(data: Record<string, any>): Record<string, any> {
-  return Object.fromEntries(Object.entries(data).map(([name, value]) => [name, copyValue(value)]));
-}
-
-function copyValue(value: unknown): unknown {
-  if (isReactive(value)) return value; // un `store`: se comparte a propósito
-  try {
-    return structuredClone(value);
-  } catch {
-    return value; // tiene funciones u otros valores que no se pueden clonar
+/** Los datos por su nombre. Si son una instancia, también lo que calcula su clase, y sus métodos. */
+function members(data: Record<string, any>): Record<string, any> {
+  const found = { ...data };
+  for (let owner = Object.getPrototypeOf(data); owner; owner = Object.getPrototypeOf(owner)) {
+    for (const name of Object.getOwnPropertyNames(owner)) {
+      if (!hasMember(data, name) || Object.hasOwn(found, name)) continue;
+      const value = data[name];
+      found[name] = typeof value === 'function' ? value.bind(data) : value;
+    }
   }
+  return found;
 }
 
 /** Importa un archivo de pantalla. Es código: solo se acepta del mismo origen que la página. */

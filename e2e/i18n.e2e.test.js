@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { chromium } = require('playwright');
+const { browserName, launchBrowser } = require('../scripts/browser');
 const { buildApp } = require('../scripts/lib/build-app');
 const { startDevServer } = require('../scripts/lib/dev-server');
 const { startPreview } = require('../scripts/lib/preview');
@@ -103,7 +103,7 @@ before(async () => {
     fs.writeFileSync(path.join(folder, name), content);
   }
   server = await startDevServer({ app: folder, widget: WIDGET, port: 0 });
-  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();
@@ -204,6 +204,8 @@ test('si un idioma no se puede descargar, sigue el que había; de varios cambios
   await page.waitForTimeout(200);
   assert.equal((await html()).lang, 'es');
   await heading('Inicio');
+  // Lo que Chromium solo escribe en la consola, Firefox lo da como error de la página.
+  assert.ok(errors.splice(0).every((text) => browserName === 'firefox' && text.includes('/no-existe.js')));
 });
 
 test('elegir otro idioma mientras se descarga el primero: nunca se ven las claves, aunque falle', async () => {
@@ -225,8 +227,7 @@ test('configurar otra vez con un idioma que se descarga: mientras tanto se ven l
     const title = () => document.querySelector('h1').textContent;
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const ready = UXDriven.i18n.configure({ locale: 'en', messages: { en: () => wait(80).then(() => ({ hola: 'Hello {nombre}', productos: { other: '{n} products' } })) } });
-    app.shared.otro = 1; // y algo que obliga a pintar a mitad de la descarga
-    app.viewer.refresh();
+    app.viewer.refresh(); // obliga a pintar a mitad de la descarga
     await wait(30);
     const during = [title(), UXDriven.t('app')];
     await ready;

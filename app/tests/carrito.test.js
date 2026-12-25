@@ -26,12 +26,12 @@ test('quitar pregunta antes', async () => {
   carrito.agregar(cafe);
 
   const { confirms } = mockDialogs({ confirm: false });
-  await carritoController.quitar(createContext({ params: { id: '1' } }));
+  await carritoController.quitar(createContext(), '1');
   assert.equal(confirms[0].text, '¿Quitar Café del carrito?');
   assert.equal(carrito.total, 1);
 
   mockDialogs({ confirm: true });
-  await carritoController.quitar(createContext({ params: { id: '1' } }));
+  await carritoController.quitar(createContext(), '1');
   assert.equal(carrito.total, 0);
 });
 

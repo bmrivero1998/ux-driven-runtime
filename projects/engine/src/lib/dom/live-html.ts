@@ -133,11 +133,15 @@ export class LiveHtml {
     if (isTemplate(old)) return this.children(old.content, (next as HTMLTemplateElement).content);
 
     const isSelect = live instanceof HTMLSelectElement;
+    const before = isBound(next as Element) && writtenValue(old);
     const chosen = isSelect && selected(live) !== selected(old as HTMLSelectElement) && selected(live);
     this.children(old, next);
+    const written = before !== false && writtenValue(old);
+    const isNew = before !== written && !!written;
+    if (isNew && live instanceof HTMLTextAreaElement) setValue(live, live.defaultValue);
     if (isSelect) {
       // Lo que eligió el usuario, si sigue estando; si no eligió nada, lo que diga el HTML.
-      const wanted = chosen === false ? selected(old as HTMLSelectElement) : chosen;
+      const wanted = chosen === false || isNew ? selected(old as HTMLSelectElement) : chosen;
       if (selected(live) !== wanted) for (const option of live.options) option.selected = JSON.parse(wanted).includes(option.value);
     }
     if (isSelect || live instanceof HTMLTextAreaElement) this.changes.updated.add(live as Element);
@@ -162,6 +166,7 @@ export class LiveHtml {
       // Al quitar `class`, quedan las que puso otro script.
       else setAttribute(live, next, name, name === 'class' ? mergeClasses(live, before, value) || value : value);
       setAttribute(old, next, name, value);
+      if (isBound(next)) bind(live as HTMLInputElement, name, value);
     }
   }
 }
@@ -187,6 +192,26 @@ function setAttribute(element: Element, source: Element, name: string, value: st
   if (value === null) element.removeAttribute(name);
   else if (element.getAttribute(name) !== value) element.setAttributeNS(source.getAttributeNode(name)?.namespaceURI ?? null, name, value);
 }
+
+// Un campo con `@input` o `@change` cuenta a su acción lo que se escribe: si la plantilla cambia su valor, manda ella.
+const isBound = (field: Element): boolean => field.matches('[data-dynamic-input], [data-dynamic-change]');
+
+function bind(live: HTMLInputElement, name: string, value: string | null): void {
+  if (name === 'checked') live.checked = value !== null;
+  if (name === 'value' && live instanceof HTMLInputElement) setValue(live, value ?? '');
+}
+
+/** Sin mover el cursor de quien está escribiendo. */
+function setValue(live: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+  if (live.value === value || live.type === 'file') return;
+  const { selectionStart, selectionEnd } = live;
+  live.value = value;
+  if (selectionStart !== null && live === document.activeElement) live.setSelectionRange(selectionStart, selectionEnd);
+}
+
+/** El valor que la plantilla escribe dentro de un `<textarea>` o con `selected` en un `<select>`. Vacío, no escribe ninguno. */
+const writtenValue = (field: Element): string =>
+  field instanceof HTMLTextAreaElement ? field.defaultValue : Array.from(field.querySelectorAll('option[selected]'), (option) => (option as HTMLOptionElement).value).join('\n');
 
 const words = (text: string | null): string[] => (text ?? '').split(/\s+/).filter(Boolean);
 

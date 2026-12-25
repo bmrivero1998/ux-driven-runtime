@@ -1,7 +1,7 @@
 import { ScreenContext } from '@uxdriven/engine';
 
 interface DialogState {
-  /** La app abierta: sus ventanas usan sus mismos `shared`, `stores` y rutas. */
+  /** La app abierta: sus ventanas usan sus mismos `stores` y rutas. */
   context?: ScreenContext;
   /** Cómo cancelar cada ventana abierta, en orden de apertura. `after`: cuándo avisar a quien la abrió. */
   open: Set<(after?: Promise<unknown>) => void>;

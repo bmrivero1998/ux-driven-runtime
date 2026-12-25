@@ -9,7 +9,6 @@ export const styles = `
   .productos a { display: flex; justify-content: space-between; padding: 16px; border: 1px solid #d9e2ec; border-radius: 8px; color: inherit; text-decoration: none; }
 `;
 
-// Con listas o condiciones, la plantilla es una función.
 /** @type {UXDriven.Template<typeof data>} */
 export const template = ({ cargando, error, productos }) => html`
   <h1>Productos</h1>

@@ -1,6 +1,6 @@
 # ux-driven-viewer
 
-**Motor de UI dinámica (Backend-Driven UI), sin framework.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. Un solo script de 91 kB con gzip, sin Angular, React ni zone.js.
+**Motor de UI dinámica (Backend-Driven UI), sin framework.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. Un solo script de 95 kB con gzip, sin Angular, React ni zone.js.
 
 [![CI](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?logo=typescript&logoColor=white)
@@ -34,7 +34,7 @@ Requiere Node 20 o superior; en el navegador, Chrome y Edge 105, Firefox 115 o S
       renderType: 'static',
       htmlComponent:
         '<section class="saludo"><h1>Hola</h1>' +
-        '<button type="button" class="btn btn-primary" data-dynamic-action="saludar">Saludar</button></section>',
+        '<button type="button" class="btn btn-primary" @click="saludar">Saludar</button></section>',
       cssComponent: '.dynamic-hola .saludo { padding: 48px; text-align: center; }',
     },
   ];

@@ -107,16 +107,16 @@ test('el editor completa los campos', () => {
 
 test('el editor completa las acciones y la plantilla', () => {
   const screen = "export const data = { estado: '' };\n/** @satisfies {UXDriven.Fields} */\nexport const fields = { correo: { label: 'Correo' } };\n";
-  offers(`${screen}/** @type {UXDriven.Actions} */\nexport const actions = { submit: ({ | }) => {} };`, 'data', 'values', 'params', 'route', 'shared', 'go', 'close', 'viewer');
+  offers(`${screen}/** @type {UXDriven.Actions} */\nexport const actions = { submit: ({ | }) => {} };`, 'data', 'values', 'params', 'route', 'go', 'close', 'viewer');
   const actions = `${screen}/** @type {UXDriven.Actions<typeof data, typeof fields>} */\nexport const actions = `;
   offers(`${actions}{ submit: ({ data }) => { data.| } };`, 'estado');
   offers(`${actions}{ submit: ({ values }) => { values.| } };`, 'correo');
   const template = `${screen}/** @type {UXDriven.Template<typeof data, typeof import('../stores/carrito.js'), typeof fields>} */\nexport const template = `;
-  offers(`${template}({ | }) => '';`, 'estado', 'fields', 'carrito', 'shared', 'session', 'route');
+  offers(`${template}({ | }) => '';`, 'estado', 'fields', 'carrito', 'session', 'route');
   offers(`${template}({ fields }) => fields.|`, 'correo');
   offers(`${screen}fields.correo.|`, 'label');
   const validate = `${screen}/** @type {UXDriven.Validate<typeof data, typeof import('../stores/carrito.js'), typeof fields>} */\nexport const validate = `;
-  offers(`${validate}({ | }) => ({});`, 'data', 'values', 'carrito', 'route', 'shared', 't');
+  offers(`${validate}({ | }) => ({});`, 'data', 'values', 'carrito', 'route', 't');
   offers(`${validate}({ values, data }) => ({ correo: values.| });`, 'correo');
   offers(`${validate}() => ({ | });`, 'correo');
 });

@@ -9,7 +9,7 @@ Crea un proyecto con una tienda de ejemplo ([detalles](getting-started.md#un-pro
 ```
 app/
 ├── index.html      La página. Lo que va fuera de #app (menú, pie) se ve en todas las pantallas.
-├── index.js        La configuración: rutas, datos compartidos, estilos.
+├── index.js        La configuración: rutas, stores, estilos.
 ├── styles.css      Estilos de toda la app.
 ├── screens/        Lo que se ve: plantilla, estilos, campos y datos iniciales.
 ├── controllers/    La lógica de cada pantalla.
@@ -31,17 +31,16 @@ UXDriven.createApp({
     '/producto/:id': () => import('./screens/producto.js'),
     '*': () => import('./screens/no-encontrada.js'),
   },
-  shared: { nombre: '' },
+  stores: { carrito },
 });
 ```
 
 | Opción | Qué es |
 |---|---|
-| `routes` | **Obligatoria.** Cada URL con su [archivo de pantalla](javascript.md#archivo-de-pantalla). `:id` es una parte variable y `*`, lo que no coincide con ninguna. Con `() => import(...)` cada pantalla se descarga al abrirla. Una ruta puede ser [privada](session.md#rutas-privadas): `{ screen: () => import(...), auth: true }`. |
+| `routes` | Cada URL con su [archivo de pantalla](javascript.md#archivo-de-pantalla). `:id` es una parte variable y `*`, lo que no coincide con ninguna. Con `() => import(...)` cada pantalla se descarga al abrirla. Una ruta puede ser [privada](session.md#rutas-privadas): `{ screen: () => import(...), auth: true }`. |
 | `root` | Dónde se pinta. Por defecto, `#app`. |
 | `title` | Nombre de la app. Se une al `title` de cada pantalla en la pestaña. |
 | `stores` | Los [`store`](state.md) que usan las plantillas, por su nombre: `{ carrito }`. |
-| `shared` | Datos sueltos comunes a todas las pantallas. Se pierden al recargar la página. |
 | `http` | Tu API: `{ baseUrl: '/api' }`. Ver [Llamar a tu API](http.md), también con [varias](http.md#varias-apis). |
 | `session` | Cómo entra el usuario. Ver [Sesión y rutas privadas](session.md). |
 | `i18n` | El idioma y los textos. Ver [Idiomas](i18n.md). |
@@ -49,6 +48,22 @@ UXDriven.createApp({
 | `viewer` | Ajustes del visor donde se pintan las pantallas: `{ showBackToTop: true, scrollOffset: 72, successClass: '' }`. Son sus [propiedades](getting-started.md#atributos-del-elemento): también `backToTopThreshold`, `gridGap`, `errorClass`, `allowedOrigins`, `debug` y `formStateDebounce`. En una app no salen, si no los pides, el botón "volver arriba" ni la marca de campo válido (`successClass: 'is-valid'`, que en Bootstrap es verde). |
 | `stylesheets` | Hojas de estilo que se cargan al arrancar, por ejemplo la de Bootstrap. |
 | `base` | Si la app no está en la raíz del sitio, su carpeta: `/mi-app`. No hace falta si la [compilas con `BASE`](tools.md#en-una-carpeta-del-sitio). |
+
+### Una sola pantalla
+
+Sin `routes`, escribe la pantalla ahí mismo:
+
+```js
+const { html } = UXDriven;
+
+UXDriven.createApp({
+  data: { n: 0 },
+  template: ({ n }) => html`<p>${n}</p><button type="button" @click="sumar">Sumar</button>`,
+  actions: { sumar({ data }) { data.n++; } },
+});
+```
+
+O en su archivo: `createApp({ screen: () => import('./screens/inicio.js') })`. Las demás opciones son las mismas.
 
 ## Dónde va la lógica
 
@@ -72,8 +87,13 @@ La pantalla lo conecta con una línea:
 
 ```js
 // screens/producto.js
+const { html } = UXDriven;
+
 export const data = { producto: {} };
-export const template = `... <button type="button" data-dynamic-action="agregar">Agregar</button>`;
+export const template = ({ producto }) => html`
+  <h1>${producto.nombre}</h1>
+  <button type="button" @click="agregar">Agregar</button>
+`;
 export * as actions from '../controllers/producto.js';
 ```
 
@@ -83,12 +103,11 @@ Tres nombres son especiales:
 - **`change`** se ejecuta [mientras el usuario escribe](javascript.md#mientras-se-escribe): un buscador, un cálculo.
 - **`submit`** se ejecuta al enviar el formulario, solo si es válido.
 
-El resto las llama el botón con ese `data-dynamic-action`. Al cambiar `data`, `shared` o un [`store`](state.md), la pantalla se actualiza sola.
+El resto las llama el botón que las nombra: `@click="agregar"`. Al cambiar `data` o un [`store`](state.md), la pantalla se actualiza sola.
 
 | Recibe | Qué es |
 |---|---|
 | `data` | Los datos de la pantalla. Empiezan de cero cada vez que se abre. |
-| `shared` | Los datos comunes a toda la app. |
 | `values`, `valid` | Lo escrito en el formulario, y si es válido. |
 | `params` | Los `data-*` del botón pulsado, siempre como texto. |
 | `route` | La URL actual: `route.params.id`, `route.query.pagina` (siempre texto), `route.path`. |
@@ -111,18 +130,23 @@ Deja las peticiones en `services/`: así dos controladores usan la misma y, si c
 
 ```js
 // screens/cliente.js
+const { html, button } = UXDriven;
+
 export const data = { cliente: null };
 export const fields = ({ cliente }) => ({
   nombre: { label: 'Nombre', required: true, value: cliente?.nombre },
-  correo: { label: 'Correo', inputType: 'email', value: cliente?.correo },
+  correo: { label: 'Correo', type: 'email', value: cliente?.correo },
 });
 export const template = ({ cliente, fields }) => html`
   <h1>Editar cliente</h1>
   ${!cliente && html`<p role="status">Cargando…</p>`}
   ${cliente && [fields.nombre, fields.correo, button('Guardar')]}
 `;
+export * as actions from '../controllers/cliente.js';
 
 // controllers/cliente.js
+const { http } = UXDriven;
+
 export async function load({ data, route, signal }) {
   data.cliente = await http.get(`/clientes/${route.params.id}`, { signal });
 }
@@ -172,6 +196,8 @@ El botón ocupado se ve más claro. Para cambiarlo: `[aria-busy='true'] { opacit
 `signal` se cancela al salir de la pantalla o cerrar la ventana. Pásalo a lo que ya no haga falta entonces, sobre todo en `load`: peticiones y lo que escuches. Así no hay que limpiar nada a mano.
 
 ```js
+const { http } = UXDriven;
+
 export async function load({ data, signal }) {
   window.addEventListener('online', () => { data.conexion = true; }, { signal });
   data.pedidos = await http.get('/pedidos', { signal });
@@ -193,7 +219,7 @@ Los botones Atrás y Adelante funcionan, y recuperan la posición del scroll. Si
 - Lo demás lo hace el navegador, como en cualquier página: otro sitio, `mailto:`, `tel:`, `download`, `target="_blank"` y abrir en otra pestaña con Ctrl o el botón central.
 - Los clics llegan a los demás scripts de la página, como los de analítica. Si uno llama a `preventDefault()`, la app no hace nada. También ven [los envíos de los formularios](events.md#el-evento-submit-del-navegador).
 
-En la plantilla puedes usar `{{ route.params.id }}` y `{{ shared.nombre }}`.
+La plantilla también recibe `route`: `${route.params.id}`.
 
 ### Anclas
 
@@ -220,7 +246,7 @@ UXDriven.createApp({
 
 Recibe el error y lo mismo que la acción. Sustituye al aviso; con `onError: false` no hay ninguno. Si devuelve una función, como la que devuelve [`toast`](dialogs.md#toast), se llama cuando la misma acción se repite y termina bien. Los fallos se informan igualmente con [`errorOccurred`](errors.md).
 
-Con `npm start`, los errores se ven en la propia página, con el archivo y la línea: un fallo de sintaxis, un `import` que no existe, un `{{ dato }}` mal escrito o una acción que falla. Al corregirlo y guardar, el aviso desaparece. Más detalle en [Herramientas](tools.md#errores-en-pantalla).
+Con `npm start`, los errores se ven en la propia página, con el archivo y la línea: un fallo de sintaxis, un `import` que no existe, una acción que no existe o una acción que falla. Al corregirlo y guardar, el aviso desaparece. Más detalle en [Herramientas](tools.md#errores-en-pantalla).
 
 ## Llamar a tu API
 

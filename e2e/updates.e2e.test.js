@@ -4,7 +4,7 @@
  */
 const { test, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { chromium } = require('playwright');
+const { launchBrowser } = require('../scripts/browser');
 const { createE2eServer } = require('./server');
 
 let server, browser, context, page, crashes;
@@ -12,7 +12,7 @@ let server, browser, context, page, crashes;
 before(async () => {
   server = createE2eServer();
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();
@@ -291,7 +291,7 @@ test('lo nuevo queda conectado y lo que se quita, suelto: un clic es una acción
     await open_({
       data: { mas: false, n: 0, cargando: true },
       fields: { a: { required: true }, b: { required: true, minLength: 3 } },
-      template: ({ mas, n, cargando, fields }) => (cargando ? html`<video></video><p>Cargando ${n}</p>` : html`<p>${n}</p>${fields.a}${mas && html`<div>${fields.b}<button type="button" data-dynamic-action="extra">e</button></div>`}<button type="submit" id="ok">ok</button>`),
+      template: ({ mas, n, cargando, fields }) => (cargando ? html`<video></video><p>Cargando ${n}</p>` : html`<p>${n}</p>${fields.a}${mas && html`<div>${fields.b}<button type="button" @click="extra">e</button></div>`}<button type="submit" id="ok">ok</button>`),
       actions: { submit: ({ values }) => { log.push(values); }, extra: () => { log.push('extra'); } },
     });
     const form = $('form');
@@ -317,7 +317,7 @@ test('errores, tocado, botón ocupado, paso y archivos siguen igual tras un camb
     await open_({
       data: { n: 0 },
       fields: { a: { label: 'A', required: true }, f: { type: 'file', label: 'F' }, c: { label: 'C' } },
-      template: ({ n, fields }) => html`<p>${n}</p>${steps(step(`Uno ${n}`, fields.a, fields.f), step('Dos', fields.c))}<button type="button" data-dynamic-action="lenta">l</button>`,
+      template: ({ n, fields }) => html`<p>${n}</p>${steps(step(`Uno ${n}`, fields.a, fields.f), step('Dos', fields.c))}<button type="button" @click="lenta">l</button>`,
       actions: { lenta: ({ setErrors }) => { setErrors({ c: 'Del servidor' }); return new Promise((resolve) => (finish = resolve)); } },
     });
     await set('[id$=-a]', 'x');

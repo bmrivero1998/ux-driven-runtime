@@ -89,9 +89,12 @@ describe('sanitizeHtml', () => {
     const html = '<mi-mapa></mi-mapa><mark onclick="x()">Uno</mark><form name="algoDeLaPagina"></form><a href="/x" target="ventana">x</a>';
     sanitizeHtml(html);
     sanitizeHtml(html);
-    expect(warn).toHaveBeenCalledTimes(1);
-    const message = warn.calls.mostRecent().args[0];
+    // Tres avisos: los de la etiqueta y el `onclick` dicen además qué escribir. Cada cosa, en uno solo.
+    const messages = warn.calls.allArgs().map(([message]) => String(message));
+    expect(messages.length).toBe(3);
+    for (const part of ['mi-mapa', 'onclick']) expect(messages.filter((text) => text.includes(part)).length).withContext(part).toBe(1);
+    const message = messages.find((text) => text.includes('Por seguridad'));
     delete (document as unknown as Record<string, unknown>)['algoDeLaPagina'];
-    for (const part of ['<mi-mapa>', 'onclick de <mark>', 'name="algoDeLaPagina" de <form>', 'usa otro', 'target="ventana" de <a>', 'docs/security.md']) expect(message).toContain(part);
+    for (const part of ['name="algoDeLaPagina" de <form>', 'usa otro', 'target="ventana" de <a>', 'docs/security.md']) expect(message).toContain(part);
   });
 });

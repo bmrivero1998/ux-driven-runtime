@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { chromium } = require('playwright');
+const { launchBrowser } = require('../scripts/browser');
 const { createServer: createDemoApi } = require('../scripts/mock-api');
 const { serveApp } = require('../scripts/lib/http');
 
@@ -69,7 +69,7 @@ before(async () => {
   });
   servers = [template, app, other];
   [templateUrl, baseUrl, otherUrl] = servers.map(urlOf);
-  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();
@@ -461,7 +461,7 @@ test('roles y guard: sin permiso no se descarga la pantalla; la de "sin permiso"
   const routes = `
     '/admin': { screen: () => import('/screens/admin.js'), roles: ['admin'] },
     '/ventas': { screen: () => import('/screens/ventas.js'), roles: ['admin', 'ventas'] },
-    '/guard/:respuesta': { screen: () => import('/screens/guard.js'), guard: async ({ route, session, shared }) => {
+    '/guard/:respuesta': { screen: () => import('/screens/guard.js'), guard: async ({ route, session }) => {
       await new Promise((resolve) => setTimeout(resolve, 10));
       return { si: true, no: false, otra: '/', nada: undefined, sesion: session.isLoggedIn }[route.params.respuesta];
     } },

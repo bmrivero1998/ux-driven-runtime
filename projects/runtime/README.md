@@ -1,6 +1,6 @@
 # @uxdriven/runtime
 
-**UXDriven**, un framework de interfaz ligero: pantallas en JavaScript o en JSON, con rutas, formularios, estado compartido, peticiones, sesión, idiomas y ventanas. Un solo script de 91 kB con gzip, sin Angular, React ni Vue.
+**UXDriven**, un framework de interfaz ligero: pantallas en JavaScript o en JSON, con rutas, formularios, estado compartido, peticiones, sesión, idiomas y ventanas. Un solo script de 95 kB con gzip, sin Angular, React ni Vue.
 
 Este paquete trae:
 

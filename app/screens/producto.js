@@ -12,7 +12,7 @@ export const template = ({ cargando, error, producto, carrito }) => html`
   ${!cargando && html`
     <p>${producto.detalle}</p>
     <p>$${producto.precio}</p>
-    <button type="button" data-dynamic-action="agregar">Agregar al carrito</button>
+    <button type="button" @click="agregar">Agregar al carrito</button>
     <p>Llevas ${carrito.total} en el carrito.</p>
   `}
 `;

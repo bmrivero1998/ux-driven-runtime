@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { chromium } = require('playwright');
+const { browserName, launchBrowser } = require('../scripts/browser');
 const { buildApp } = require('../scripts/lib/build-app');
 const { startPreview } = require('../scripts/lib/preview');
 
@@ -31,7 +31,7 @@ before(async () => {
   await buildApp({ app, out, widget: path.join(ROOT, 'dist/elements/ux-driven-viewer.js'), base: '/carpeta', log() {} });
   folderServer = await startPreview({ out, port: 0 });
   folderUrl = folderServer.url;
-  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();
@@ -304,6 +304,16 @@ test('enviar con un error lleva al primer campo mal; con una subida en curso, lo
   await page.waitForFunction(() => window.sent);
 });
 
+/** Como al componer una tilde, para los navegadores donde solo se puede imitar. Su `input` final va después de `compositionend`. */
+const compose = (field, data, end = false) =>
+  field.evaluate((element, [text, last]) => {
+    const fire = (type, isComposing) => element.dispatchEvent(new (type === 'input' ? InputEvent : CompositionEvent)(type, { bubbles: true, data: text, isComposing }));
+    if (!last) fire('compositionstart', false);
+    element.value = text;
+    if (last) fire('compositionend', false);
+    fire('input', !last);
+  }, [data, end]);
+
 test('volver a pintar no estropea un número, una fecha ni una tilde a medio escribir', async () => {
   await mount(() => {
     const datos = (window.datos = UXDriven.store({ n: 0 }));
@@ -339,13 +349,15 @@ test('volver a pintar no estropea un número, una fecha ni una tilde a medio esc
   const total = () => page.evaluate(() => window.datos.n);
   const shown = async () => Number((await page.getByRole('heading', { level: 1 }).textContent()).slice(4));
   const field = await page.getByLabel('Nota').elementHandle();
-  const cdp = await context.newCDPSession(page);
+  const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null;
   await field.evaluate((element) => { element.marca = true; });
-  await cdp.send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 });
+  if (cdp) await cdp.send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 });
+  else await compose(field, '´');
   await page.waitForTimeout(50);
   assert.equal(await field.evaluate((element) => element.isConnected), true);
   assert.equal(await shown(), await total(), 'la pantalla se actualiza a la vez');
-  await cdp.send('Input.insertText', { text: 'á' });
+  if (cdp) await cdp.send('Input.insertText', { text: 'á' });
+  else await compose(field, 'á', true);
   await heading(`Van ${await total()}`);
   assert.equal(await page.getByLabel('Nota').inputValue(), 'á');
   assert.equal(await page.getByLabel('Nota').evaluate((element) => element.marca), true, 'es el mismo campo');
@@ -376,8 +388,11 @@ test('el error que aparece al salir de un campo no se lleva el clic del botón q
   await page.getByText('Este campo es obligatorio.').waitFor();
 });
 
-test('un enlace interno lleva también el foco', async () => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+test('un enlace interno lleva también el foco', async (t) => {
+  const calm = await launchBrowser({ reducedMotion: true });
+  t.after(() => calm.close());
+  page = await calm.newPage({ reducedMotion: 'reduce' });
+  page.on('pageerror', (error) => errors.push(error.message));
   await mount(() => {
     const template = '<h1>Ayuda</h1><a href="#envios">Envíos</a><div style="height:2000px"></div><h2 id="envios">Envíos</h2><a href="/x">Tarifas</a>';
     UXDriven.createApp({ root: document.querySelector('#app'), routes: { '/': { template } } });
@@ -405,4 +420,26 @@ test('en modo oscuro, los errores y las ayudas contrastan con el fondo', async (
   assert.equal(await style('.ux-field-error', 'color'), 'rgb(255, 138, 148)');
   assert.equal(await style('.ux-input', 'borderTopColor'), 'rgb(255, 138, 148)');
   assert.equal(await style('.ux-help', 'opacity'), '1'); // con la clase de Bootstrap no se aclara dos veces
+});
+
+test('en una pantalla táctil, el menú y "Quitar" miden al menos 44px; con ratón, el menú no crece', { skip: browserName === 'firefox' && 'Firefox no emula un móvil' }, async () => {
+  const height = async (target, locator) => {
+    await locator.waitFor();
+    return target.evaluate((element) => element.getBoundingClientRect().height, await locator.elementHandle());
+  };
+  const phone = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 740 } });
+  try {
+    const mobile = await phone.newPage();
+    await mobile.goto(`${baseUrl}/producto/1`);
+    await mobile.getByRole('button', { name: 'Agregar al carrito' }).tap();
+    await mobile.getByRole('link', { name: /Carrito/ }).tap();
+    assert.ok((await height(mobile, mobile.getByRole('button', { name: 'Quitar Café' }))) >= 44);
+    for (const name of ['Inicio', 'Contacto', /Carrito/, 'Mi cuenta']) assert.ok((await height(mobile, mobile.locator('.barra').getByRole('link', { name }))) >= 44, String(name));
+    assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'cabe a lo ancho');
+    if (process.env.SHOT) await mobile.screenshot({ path: process.env.SHOT });
+  } finally {
+    await phone.close();
+  }
+  await page.goto(baseUrl);
+  assert.ok((await height(page, page.locator('.barra').getByRole('link', { name: 'Inicio' }))) < 30);
 });

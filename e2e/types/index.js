@@ -34,6 +34,13 @@ UXDriven.createHttp({ baseUrl: '/api/rh' }).session;
 // @ts-expect-error la pantalla de entrar es cosa de la sesión de la app
 UXDriven.createHttp({ session: { login: '/entrar', loginRoute: '/entrar' } });
 
+UXDriven.createApp({ title: 'Una', data: { n: 0 }, template: '{{ n }}', fields: {}, actions: { sumar: ({ data }) => data.n++ } });
+UXDriven.createApp({ screen: () => import('./pantalla.js'), auth: true });
+class Acciones { n = 0; submit() { this.n++; } }
+UXDriven.createApp({ template: '', data: new Acciones(), actions: new Acciones() });
+UXDriven.store(new Acciones()).submit();
+// @ts-expect-error `shared` ya no existe
+UXDriven.createApp({ routes: {}, shared: {} });
 // @ts-expect-error falta `routes`
 UXDriven.createApp({ title: 'Tienda' });
 // @ts-expect-error se llama `baseUrl`

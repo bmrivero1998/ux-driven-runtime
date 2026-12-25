@@ -3,10 +3,9 @@
 | Dónde guardar un dato | Cuándo |
 |---|---|
 | `data` de la [pantalla](javascript.md#archivo-de-pantalla) | Solo lo usa esa pantalla. Empieza de cero al abrirla. |
-| `store` | Lo usan varias pantallas, o tiene sus propias funciones. |
-| `shared` de [`createApp`](apps.md#indexjs) | Un dato suelto que pasa de una pantalla a otra. |
+| `store` | Lo usan varias pantallas, pasa de una a otra, o tiene sus propias funciones. |
 
-Los tres funcionan igual: **cambias el dato y se actualiza todo lo que lo usa**, lo cambies desde una acción, un temporizador o un WebSocket.
+Los dos funcionan igual: **cambias el dato y se actualiza todo lo que lo usa**, lo cambies desde una acción, un temporizador o un WebSocket.
 
 ## `store`
 
@@ -34,10 +33,11 @@ UXDriven.createApp({ routes: { /* ... */ }, stores: { carrito } });
 Y úsalo:
 
 ```js
-// en una plantilla
-`<p>Llevas {{ carrito.total }}</p>`
+// screens/producto.js
+const { html } = UXDriven;
+export const template = ({ carrito }) => html`<p>Llevas ${carrito.total}</p>`;
 
-// en un controlador
+// controllers/producto.js
 import { carrito } from '../stores/carrito.js';
 export function agregar({ data }) { carrito.agregar(data.producto); }
 ```
@@ -76,6 +76,10 @@ El tuyo no se comparte entre pestañas, y responde **al momento**: si `get` devu
 **Los datos de un servidor no van aquí.** Pídelos con [`http`](http.md) desde una acción, que puede esperar, mostrar que está cargando y tratar el error; luego asígnalos al store:
 
 ```js
+// controllers/pedidos.js
+import { pedidos } from '../stores/pedidos.js';
+const { http } = UXDriven;
+
 export async function load({ data }) {
   try {
     pedidos.items = await http.get('/pedidos');
@@ -84,6 +88,26 @@ export async function load({ data }) {
   }
 }
 ```
+
+## Con clases
+
+No hacen falta, pero **donde va un objeto puedes poner una clase**: en `store`, en `data` y en `actions`. Con sus métodos, `get`, herencia y `super`:
+
+```js
+class Lista {
+  items = [];
+  get total() { return this.items.length; }
+  agregar(item) { this.items.push(item); }
+}
+class Carrito extends Lista {
+  agregar(item) { super.agregar({ ...item, cantidad: 1 }); }
+}
+export const carrito = UXDriven.store(new Carrito(), { save: 'carrito' });
+```
+
+- Se pasa la instancia, con `new`. En una pantalla: `export const actions = new MisAcciones();`.
+- En `store` y en `data`, usa `_campo` en vez de `#campo`: los campos `#privados` no se pueden observar.
+- Ahí escribe métodos normales, `agregar() { }`, y no `agregar = () => { }`: una función flecha cambia el objeto original y la pantalla no se entera. La consola lo avisa.
 
 ## `watch`
 
@@ -109,7 +133,7 @@ precios$.subscribe((precio) => { tienda.precio = precio; });
 
 ## Detalles
 
-- Se observan objetos y listas normales, a cualquier profundidad. Con `Date`, `Map`, `Set` o instancias de clases, asigna uno nuevo en vez de modificarlo.
+- Se observan objetos, listas e instancias de tus clases, a cualquier profundidad. Con `Date`, `Map` o `Set`, asigna uno nuevo en vez de modificarlo.
 - Al cambiar un dato se vuelve a ejecutar la plantilla que lo usa, pero en la página solo se toca lo que cambió: lo demás son los mismos elementos. En las listas, pon [`data-key`](updating-content.md#qué-se-conserva-y-qué-se-pierde) a cada fila. Con miles de elementos, pagina.
 - Una plantilla no debe cambiar datos: ordena una copia, `[...items].sort()`.
 - Un [componente propio](javascript.md#componentes) debe recibir los datos por sus props, no leer el `store` por su cuenta.

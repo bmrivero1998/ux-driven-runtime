@@ -19,8 +19,11 @@ export interface StoreOptions {
  *       get total() { return this.items.length; },
  *       agregar(item) { this.items.push(item); },
  *     }, { save: 'carrito' });
+ *
+ * También admite una instancia de una clase: `store(new Carrito())`.
  */
 export function store<T extends object>(initial: T & ThisType<T>, options: StoreOptions = {}): T {
+  if (typeof initial !== 'object' || initial === null) throw new Error('store necesita un objeto con los datos, o una instancia: store(new Carrito()).');
   const data = reactive(initial) as T;
   if (options.save) persist(data, options.save);
   return data;

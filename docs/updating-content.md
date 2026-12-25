@@ -55,7 +55,7 @@ Para **quitar** una sección, reenvía el JSON completo sin ella (una `dynamic` 
 ## Qué se conserva y qué se pierde
 
 - Al actualizar una `dynamic`, **solo se toca lo que cambió en su HTML**. Lo demás sigue siendo el mismo elemento: conserva lo escrito, el foco, los videos en marcha y lo que haya cambiado otro script.
-- En un campo que el usuario ya cambió manda lo escrito; en los demás, el `value` nuevo.
+- En un campo que el usuario ya cambió manda lo escrito; en los demás, el `value` nuevo. Con [`@input` o `@change`](javascript.md#click-input-y-change), que ya le cuentan a tu acción lo que se escribe, manda siempre el `value` nuevo.
 - En una lista, pon `data-key` a cada fila con algo que la identifique. Así cada una sigue siendo la misma al insertar, quitar u ordenar: `<li data-key="42">`. También sirve un `id`. Sin ninguno el resultado es correcto, pero una fila puede reutilizar el elemento de otra.
 - Al recargar por un cambio `static`, se crean de nuevo **todas** las secciones: se pierde lo escrito en todos los formularios. Es el motivo de la regla: una sección `static` es la que no esperas cambiar mientras alguien está usando la pantalla.
 - Reenviar el mismo contenido nunca recrea nada.

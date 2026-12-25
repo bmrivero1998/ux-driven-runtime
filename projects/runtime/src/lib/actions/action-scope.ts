@@ -16,7 +16,11 @@ export class ActionScope {
   private readonly busy = new Set<Element>();
 
   /** `root`: dónde están sus botones. */
-  constructor(private readonly root: () => HTMLElement) {}
+  constructor(
+    private readonly root: () => HTMLElement,
+    /** ¿Es una acción de la pantalla con ese nombre exacto? Entonces `submitOrder` no es un envío. */
+    private readonly isOwn: (action: string) => boolean = () => false,
+  ) {}
 
   get signal(): AbortSignal {
     return this.controller.signal;
@@ -31,12 +35,12 @@ export class ActionScope {
   }
 
   isRunning({ action, clickedElement }: DynamicClickPayload): boolean {
-    return this.running.has(keyOf(action, clickedElement));
+    return this.running.has(this.keyOf(action, clickedElement));
   }
 
   /** La acción está en marcha hasta que termine `pending`, que nunca falla. */
   run({ action, clickedElement }: DynamicClickPayload, pending: Promise<void>): void {
-    const key = keyOf(action, clickedElement);
+    const key = this.keyOf(action, clickedElement);
     this.running.add(key);
     this.paint();
     void pending.then(() => {
@@ -50,7 +54,7 @@ export class ActionScope {
     if (this.signal.aborted || this.running.size + this.busy.size === 0) return;
     const isRunning = (element: HTMLElement) => {
       const action = element.dataset['dynamicAction'] ?? ((element as HTMLButtonElement).type === 'submit' ? SUBMIT : '');
-      return this.running.has(keyOf(action, element));
+      return this.running.has(this.keyOf(action, element));
     };
     const found = this.root().querySelectorAll<HTMLElement>('[data-dynamic-action], button, input[type="submit"]');
     const now = new Set<Element>([...found].filter(isRunning));
@@ -67,11 +71,15 @@ export class ActionScope {
     this.controller.abort();
     this.latest?.abort();
   }
+
+  private keyOf(action: string, element?: HTMLElement): string {
+    return keyOf(action, element, this.isOwn(action));
+  }
 }
 
-/** Qué se ejecuta, no qué botón: da igual si fue con el ratón o con Enter. Los envíos van de uno en uno. */
-export function keyOf(action: string, element?: HTMLElement): string {
-  if (isSubmitAction(action)) return SUBMIT;
+/** Qué se ejecuta y con qué argumentos, no qué botón: da igual si fue con el ratón o con Enter. Los envíos van de uno en uno. */
+export function keyOf(action: string, element?: HTMLElement, isOwn = false): string {
+  if (isSubmitAction(action) && (action === SUBMIT || !isOwn)) return SUBMIT;
   const section = element?.closest('app-dynamic-viewer')?.classList[0];
   return JSON.stringify([action, section, { ...element?.dataset }, element?.getAttribute('href')]);
 }

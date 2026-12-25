@@ -29,6 +29,7 @@ import { CHANGE_ACTION, isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD
 import { ActionScope } from '../actions/action-scope';
 import { showFieldErrors, showLooseErrors } from '../actions/field-errors';
 import { runAction } from '../actions/run-action';
+import { warnUnknownAction } from '../actions/unknown-action';
 import { ScreenInstance, importScreen, standaloneContext } from '../screen/screen-instance';
 import { ErrorCode } from './log-errors';
 import { keepFocus } from '../screen/keep-focus';
@@ -58,6 +59,9 @@ function toOrigins(value: unknown): string[] {
   const list = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
   return list.map((origin) => String(origin).trim()).filter(Boolean);
 }
+
+/** `@input` y `@change`: cada cambio cuenta, aunque lo anterior no haya terminado. */
+const isTyping = ({ originalEvent }: DynamicClickPayload): boolean => originalEvent?.type === 'input' || originalEvent?.type === 'change';
 
 /**
  * El widget: carga el contenido, pinta una sección por cada elemento del JSON y
@@ -754,7 +758,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   }
 
   private newScope(): ActionScope {
-    return new ActionScope(() => this.host);
+    return new ActionScope(() => this.host, (action) => !!this.activeScreen?.action(action));
   }
 
   private viewerOf(formId: string | undefined): DynamicViewerComponent | undefined {
@@ -769,7 +773,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       if (!section) return;
       keepFocus(this.hostRef.nativeElement, () => {
         this.updateSections([section]);
-        this.changeDetector.detectChanges();
+        this.changeDetector.detectChanges(); // ya, sin esperar: el foco se devuelve al terminar
       });
     } catch (error) {
       console.error('[UXWidget] Error:', error);
@@ -802,25 +806,27 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       return;
     }
 
-    // Aún no ha terminado: es como si no se hubiera pulsado.
-    if (this.scope.isRunning(payload)) return;
+    // Aún no ha terminado: es como si no se hubiera pulsado. Lo que se escribe, en cambio, no se pierde.
+    if (!isTyping(payload) && this.scope.isRunning(payload)) return;
+    /** La acción de la pantalla con ese nombre exacto gana. `submit` es la del envío: primero se valida. */
+    const isOwn = action !== 'submit' && !!this.activeScreen?.action(action);
 
     // Las acciones integradas se reconocen por palabras completas (ver
     // action-names.ts): `open_modal` ya no se confunde con cerrar un modal ni
     // `reset_password` con vaciar el formulario.
-    if (isSubmitAction(action)) {
-      this.submitAllForms();
+    if (isSubmitAction(action) && !isOwn) {
+      this.submitAllForms(payload);
       return;
     }
 
-    if (isCloseAction(action)) {
+    if (isCloseAction(action) && !isOwn) {
       const closeWindow = this.screenContext?.close;
       if (!closeWindow) this.modalService.close();
       // En una ventana de `UXDriven.modal`, salvo que ese nombre tenga su propia acción.
-      else if (!this.activeScreen?.action(action) && !customAction(action)) closeWindow();
+      else if (!customAction(action)) closeWindow();
     }
 
-    if (isResetAction(action)) {
+    if (isResetAction(action) && !isOwn) {
       this.formGroup.reset();
     }
 
@@ -861,7 +867,10 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     const scope = modal?.scope ?? this.scope;
     const context = this.screenContext ?? this.ownContext;
     const handler = screen?.action(payload.action) ?? customAction(payload.action);
-    if (!handler) return;
+    if (!handler) {
+      if (!modal) this.warnUnknown(payload);
+      return;
+    }
     // Cada cambio sustituye al anterior: lo que aún se estuviera buscando ya no sirve.
     const isChange = !!screen?.action(payload.action) && payload.action === CHANGE_ACTION;
     const signal = isChange ? scope.renew() : scope.signal;
@@ -874,7 +883,6 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     const pending = runAction(handler, payload, {
       viewer: this.hostRef.nativeElement,
       data: screen?.data ?? {},
-      shared: context.shared,
       route: context.route,
       close: context.close,
       // Una acción que termina cuando ya se cambió de pantalla no debe llevarse al usuario.
@@ -894,11 +902,19 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       tellUser: context.onError,
     });
     const isOpening = payload.action === 'load' && !payload.clickedElement;
-    if (pending && !isOpening && !isChange) scope.run(payload, pending);
+    if (pending && !isOpening && !isChange && !isTyping(payload)) scope.run(payload, pending);
   };
+
+  /** Suelta y sin `actions`, puede que la página escuche los eventos. En una app o con `actions`, es un error. */
+  private warnUnknown(payload: DynamicClickPayload): void {
+    const screen = this.activeScreen;
+    const names = screen?.actionNames ?? (this.screenContext ? [] : undefined);
+    if (screen && names) warnUnknownAction(payload, screen.id, names);
+  }
 
   // --- LOGICA DEL MODAL ---
   private openModal(source: string | any[], branch?: string, data?: any): void {
+    this.modalService.isOwnAction = (action) => !!this.activeScreen?.action(action);
     this.modalService
       .open(source, branch, data, this.runCustomAction)
       .pipe(take(1))
@@ -952,7 +968,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
    * con una acción "submit". Valida TODOS los formularios de la página y emite
    * siempre la misma forma: `{ [formId]: { campo: valor } }`.
    */
-  private submitAllForms(): void {
+  private submitAllForms(pressed?: DynamicClickPayload): void {
       if (this.scope.isRunning({ action: 'submit' })) return;
       if (this.formGroup.pending) {
         // Una subida de archivos (o un validador asíncrono) sigue en curso.
@@ -965,6 +981,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
         this.viewers.forEach((viewer) => viewer.setServerErrors({}));
         this.formSubmit.emit(this.formGroup.value);
         const values = this.activeScreen && this.formGroup.value[this.activeScreen.formId];
+        // En una app nadie más escucha: el formulario se perdería sin decir nada.
+        if (this.screenContext && !this.activeScreen?.action('submit')) this.warnUnknown(pressed ?? { action: 'submit' });
         if (values) this.runCustomAction({ action: 'submit', formData: values, formIsValid: true });
       } else {
         this.formGroup.markAllAsTouched();

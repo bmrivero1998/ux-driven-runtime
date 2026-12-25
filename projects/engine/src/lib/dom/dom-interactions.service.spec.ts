@@ -149,6 +149,18 @@ describe('DomInteractionsService', () => {
     });
   });
 
+  it('la acción puede estar en cualquier elemento, y en `<a href="#">` no vuelve arriba', () => {
+    container.innerHTML = '<div data-dynamic-action="abrir"><b>x</b></div><a href="#" data-dynamic-action="ver">y</a>';
+    const actions: string[] = [];
+    const scroll = spyOn(window, 'scrollTo');
+    service.setupNavigationLinks(ctx(), 0, ({ action }) => actions.push(action), () => undefined);
+    service.setupActionClickListeners(ctx(), ({ action }) => actions.push(action));
+    container.querySelector('b')!.click();
+    container.querySelector('a')!.click();
+    expect(actions).toEqual(['abrir', 'ver']);
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
   describe('setupKeyFiltering', () => {
     it('bloquea teclas no numéricas para keyFilter: int', () => {
       const input = document.createElement('input');

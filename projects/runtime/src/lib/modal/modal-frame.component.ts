@@ -110,6 +110,8 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
     this.dialogElement.focus();
   }
 
+  /** ¿La pantalla tiene una acción con ese nombre? Gana a cerrar. */
+  isOwnAction: (action: string) => boolean = () => false;
   /** Ejecuta la acción registrada por el host, si la hay. */
   onAction?: ModalAction;
   /** Lo que necesita una acción de este modal, que no está dentro del visor. */
@@ -190,12 +192,13 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
 
     // 1. CERRAR / CANCELAR (Se va el modal inmediatamente). Se compara por
     // palabras completas: `disclose` o `closet` no cierran nada.
-    if (isCloseAction(action)) {
+    if (isCloseAction(action) && !this.isOwnAction(action)) {
       this.onClose(null); 
       return;
     }
 
-    if (this.actions.scope.isRunning(payload)) return;
+    const isTyping = ['input', 'change'].includes(payload.originalEvent?.type);
+    if (!isTyping && this.actions.scope.isRunning(payload)) return;
 
     // Preparar el paquete de datos para el padre
     const dataToEmit = {

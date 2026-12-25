@@ -7,7 +7,7 @@ describe('runAction', () => {
   let leave: AbortController;
   const run = async (handler: () => unknown, action = 'guardar') => {
     runAction(handler, { action }, {
-      viewer: document.body, data: {}, shared: {}, route: { path: '/', params: {}, query: {} }, go: () => undefined,
+      viewer: document.body, data: {}, route: { path: '/', params: {}, query: {} }, go: () => undefined,
       setErrors: () => undefined, reset: () => undefined, updateSections: () => undefined, signal: leave.signal,
       onError: (message) => errors.push(message),
       tellUser: (error, context) => {
@@ -56,7 +56,7 @@ describe('runAction', () => {
       const clickedElement = document.createElement('button');
       clickedElement.dataset['id'] = id;
       await runAction(async () => handler(), { action: 'borrar', clickedElement }, {
-        viewer: document.body, data: {}, shared: {}, route: { path: '/', params: {}, query: {} }, go: () => undefined,
+        viewer: document.body, data: {}, route: { path: '/', params: {}, query: {} }, go: () => undefined,
         setErrors: () => undefined, reset: () => undefined, updateSections: () => undefined, signal: leave.signal, onError: () => undefined,
         tellUser: () => {
           const name = `${id}-${++count}`;
@@ -78,7 +78,7 @@ describe('runAction', () => {
   });
 
   it('devuelve una promesa que nunca falla si la acción es asíncrona, y nada si no', async () => {
-    const host = { viewer: document.body, data: {}, shared: {}, route: { path: '/', params: {}, query: {} }, go: () => undefined, setErrors: () => undefined, reset: () => undefined, updateSections: () => undefined, signal: leave.signal, onError: () => undefined };
+    const host = { viewer: document.body, data: {}, route: { path: '/', params: {}, query: {} }, go: () => undefined, setErrors: () => undefined, reset: () => undefined, updateSections: () => undefined, signal: leave.signal, onError: () => undefined };
     expect(runAction(() => 1, { action: 'a' }, host)).toBeUndefined();
     await expectAsync(runAction(() => Promise.reject(new Error('x')), { action: 'a' }, host)!).toBeResolvedTo(undefined);
   });

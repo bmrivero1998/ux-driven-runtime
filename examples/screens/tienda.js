@@ -19,7 +19,7 @@ const tarjeta = component('producto-tarjeta', {
     <article class="producto">
       <h3>${nombre}</h3>
       <p>$${precio} ${oferta && html`<span class="oferta">Oferta</span>`}</p>
-      ${button('Agregar', { action: 'agregar_producto', params: { nombre } })}
+      <button type="button" class="ux-button btn btn-outline-secondary" @click="agregar_producto(${nombre})">Agregar</button>
     </article>
   `,
 });
@@ -40,8 +40,8 @@ const estrellas = component('campo-estrellas', {
 
 validator('codigo-postal', (valor) => /^\d{5}$/.test(valor) || 'El código postal tiene 5 dígitos');
 
-action('agregar_producto', ({ params, viewer }) => {
-  agregados.push(params.nombre);
+action('agregar_producto', ({ viewer }, nombre) => {
+  agregados.push(nombre);
   viewer.updateSections([carrito()]);
 });
 

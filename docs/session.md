@@ -33,7 +33,7 @@ La plantilla de `app/` lo trae hecho, con una API de demostración: `npm start` 
 
 | `session` | |
 |---|---|
-| `user`, `isLoggedIn` | El usuario, o `null`. En plantillas, `{{ session.user.nombre }}`; en el menú, `data-text="session.user.nombre"`. |
+| `user`, `isLoggedIn` | El usuario, o `null`. En plantillas, `${session.user?.nombre}`; en el menú, `data-text="session.user.nombre"`. |
 | `ready` | `false` mientras se averigua, al cargar la página, si había sesión. `await whenReady()` espera a saberlo. |
 | `login(datos)`, `logout()` | `logout` cierra la sesión en la app aunque el servidor no responda. |
 | `hasRole('admin', 'ventas')` | ¿Tiene alguno? |
@@ -180,7 +180,9 @@ routes: {
 |---|---|
 | `auth: true` | Sin sesión, va a `loginRoute`. |
 | `roles` | Sin sesión, va a `loginRoute`. Con ella, debe tener ese rol (`'admin'`) o alguno de esos (`['admin', 'ventas']`): si no, se ve la pantalla `403` (hay una por defecto). |
-| `guard({ route, session, shared })` | `true` para entrar, otra ruta para ir a ella, y cualquier otra cosa para "sin permiso". Puede ser `async`. |
+| `guard({ route, session })` | `true` para entrar, otra ruta para ir a ella, y cualquier otra cosa para "sin permiso". Puede ser `async`. |
+
+Con otro nombre (`requiresAuth`, `canActivate`…) la app no arranca y dice cuál es el correcto: así una pantalla privada nunca queda abierta por error.
 
 Si no puede entrar, la pantalla no se descarga. Al recargar en una privada, la app espera a saber si hay sesión: no se ve la pantalla de entrar por un momento.
 
@@ -203,7 +205,7 @@ import { pagos } from './services/pagos.js';
 UXDriven.createApp({
   http: { baseUrl: '/api' },
   session: { mode: 'cookie', login: '/login', me: '/me' },     // la de la app
-  stores: { pagos: pagos.session },                            // {{ pagos.user.nombre }} en las plantillas y el menú
+  stores: { pagos: pagos.session },                            // ${pagos.user?.nombre} en las plantillas y el menú
   routes: {
     '/entrar-pagos': () => import('./screens/entrar-pagos.js'),
     '/pagos': {

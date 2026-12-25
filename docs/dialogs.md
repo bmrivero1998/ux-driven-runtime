@@ -50,14 +50,14 @@ No quita el foco y los lectores de pantalla lo anuncian; no lo repitas en un `ro
 ## `confirm`
 
 ```js
-export async function borrar({ params, go }) {
+export async function borrar({ go }, id) {
   const seguro = await UXDriven.confirm('Se borrará la factura. No se puede deshacer.', {
     title: '¿Borrar la factura?',
     accept: 'Borrar',
     danger: true,
   });
   if (!seguro) return;
-  await facturas.borrar(params.id);
+  await facturas.borrar(id);
   go('/facturas');
 }
 ```
@@ -95,7 +95,7 @@ export const fields = { nombre: { label: 'Nombre', required: true } };
 export const template = ({ cliente, fields }) => html`
   ${{ ...fields.nombre, value: cliente.nombre }}
   <button type="submit">Guardar</button>
-  <button type="button" data-dynamic-action="close">Cancelar</button>
+  <button type="button" @click="close">Cancelar</button>
 `;
 
 export const actions = {
@@ -114,7 +114,7 @@ export const actions = {
 
 ## Con la navegación
 
-En una [app con rutas](apps.md), la ventana ve lo mismo que la pantalla de debajo: `shared`, `stores`, `route` y [`session`](session.md). Cambiar de pantalla, con un enlace, con el botón Atrás o con el `go` de sus acciones, cierra las que haya abiertas como si se cancelaran. Si después quien la abrió llama a `go`, ya no tiene efecto: el usuario se queda donde quiso ir.
+En una [app con rutas](apps.md), la ventana ve lo mismo que la pantalla de debajo: `stores`, `route` y [`session`](session.md). Cambiar de pantalla, con un enlace, con el botón Atrás o con el `go` de sus acciones, cierra las que haya abiertas como si se cancelaran. Si después quien la abrió llama a `go`, ya no tiene efecto: el usuario se queda donde quiso ir.
 
 También las cierra salir de la sesión, o que caduque. Entrar, no: la pantalla de entrar puede ser una ventana (`await session.login(values); close(true)`), salvo sobre una ruta con `guard`, que se vuelve a abrir.
 

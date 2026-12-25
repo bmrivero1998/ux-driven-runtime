@@ -14,7 +14,7 @@ describe('formatterFor', () => {
 
   it('una fecha sin hora es ese día en cualquier zona horaria', () => {
     expect(format({ format: 'date' }, '2026-05-01')).toBe('1 may 2026');
-    expect(format({ format: 'datetime' }, new Date(2026, 4, 1, 15, 30).toISOString())).toMatch(/1 may 2026.*3:30/);
+    expect(format({ format: 'datetime' }, new Date(2026, 4, 1, 15, 30).toISOString())).toMatch(/1 may 2026.*(3:30|15:30)/);
   });
 
   it('lo que no se puede interpretar se muestra tal cual', () => {

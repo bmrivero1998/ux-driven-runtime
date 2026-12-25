@@ -12,12 +12,16 @@ export const template = ({ carrito }) => html`
           columns: [
             { key: 'nombre', label: 'Producto', cell: ({ nombre, cantidad }) => `${nombre} × ${cantidad}` },
             { label: 'Importe', align: 'right', cell: ({ precio, cantidad }) => `$${precio * cantidad}` },
+            {
+              label: 'Acciones',
+              align: 'right',
+              cell: ({ id, nombre }) => html`<button type="button" class="ux-button btn btn-sm btn-outline-secondary" aria-label="Quitar ${nombre}" @click="quitar(${id})">Quitar</button>`,
+            },
           ],
           rows: carrito.items,
-          actions: [{ text: 'Quitar', action: 'quitar' }],
         })}
         <p><strong>Total: $${carrito.importe}</strong></p>
-        <button type="button" data-dynamic-action="comprar">Comprar</button>
+        <button type="button" @click="comprar">Comprar</button>
       `}
 `;
 

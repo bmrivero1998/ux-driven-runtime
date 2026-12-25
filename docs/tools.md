@@ -74,7 +74,7 @@ Lo que escribas sustituye al valor por defecto; con `proxy: {}` no se reenvía n
 Con `npm start`, un panel en la parte de abajo de la página muestra lo que falla, con el archivo, la línea y el código:
 
 - Errores de sintaxis, y un `import` que no existe o no exporta lo que se pide. Se revisan al guardar, así que también se ven si la página queda en blanco. Salen además en la terminal.
-- Una pantalla mal escrita: un `{{ dato }}` que no existe, una constante con otro nombre, una ruta sin pantalla en una app sin `*`, un [texto](i18n.md) que falta.
+- Una pantalla mal escrita: un `{{ dato }}` que no existe, una constante con otro nombre, una ruta sin pantalla en una app sin `*`, un [texto](i18n.md) que falta, un [`@click`](javascript.md#click-input-y-change) que nombra una acción que no existe, un `onclick` o un `*ngIf`, un componente escrito como etiqueta, un objeto en un atributo o una plantilla a la que le falta `html`.
 - Una acción que falla, y cualquier error o promesa sin capturar.
 - Un script o una hoja de estilos que no carga.
 
@@ -107,7 +107,7 @@ Una ruta escrita en un texto, como `<img src="/img/logo.png">`, funciona si la a
 
 ```js
 export const data = { logo: new URL('../img/logo.png', import.meta.url).href };
-export const template = `<img src="{{ logo }}" alt="Mi tienda">`;
+export const template = ({ logo }) => html`<img src="${logo}" alt="Mi tienda">`;
 ```
 
 ### En una carpeta del sitio

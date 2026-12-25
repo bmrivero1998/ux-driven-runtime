@@ -1,4 +1,4 @@
-import { afterLogin, internalPath, isPrivate, loginUrl, toGuarded } from './access';
+import { afterLogin, internalPath, isPrivate, loginUrl, routeProblem, toGuarded } from './access';
 
 describe('rutas con condiciones', () => {
   it('`next` solo se acepta si es una ruta de esta web', () => {
@@ -15,6 +15,18 @@ describe('rutas con condiciones', () => {
     expect(loginUrl('/a?b=1')).toBe('/login?next=%2Fa%3Fb%3D1');
     expect(afterLogin({ path: '/login', params: {}, query: { next: '//evil.test' } })).toBe('/');
     expect(afterLogin({ path: '/login', params: {}, query: { next: '/a' } })).toBe('/a');
+  });
+
+  it('una condición mal escrita impide abrir la ruta, y dice cómo se escribe', () => {
+    const screen = () => ({ template: 'x' });
+    const wrong: object[] = [
+      { screen, requiresAuth: true }, { screen, canActivate: [] }, { screen, rol: 'admin' }, { screen, meta: { auth: true } }, { screen, auth: true, role: 'admin' },
+      { template: 'x', auth: true }, { template: 'x', canActivate: () => false }, { component: screen, requiresLogin: true }, { template: 'x', privada: true },
+    ];
+    for (const target of wrong) expect(routeProblem(target as never)).withContext(Object.keys(target).join()).toMatch(/no es una opción.*auth: true.*roles.*guard/);
+    for (const name of ['auth', 'roles', 'guard']) expect(routeProblem({ screen, [name]: undefined })).toContain(`"${name}" no tiene valor`);
+    const right: object[] = [screen, { screen }, { screen, auth: false }, { screen, auth: true, roles: ['a'], guard: () => true }, { template: 'x', title: 'y' }, { template: 'x', login() {}, authHeader: '' }];
+    for (const target of right) expect(routeProblem(target as never)).toBeUndefined();
   });
 
   it('distingue una pantalla de una ruta con condiciones', () => {

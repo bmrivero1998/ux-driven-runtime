@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
 import { isSafeName, isTaken } from './safe-names';
+import { translateEvents, warnUnknownTag } from './template-events';
 
 /** Una copia propia de DOMPurify: sus reglas no afectan a otra parte de la página que también lo use. Al primer uso, porque en Node no hay `window`. */
 let purifier: ReturnType<typeof DOMPurify> | undefined;
@@ -8,6 +9,11 @@ const isLink = (node: Node): boolean => /^(a|area)$/i.test(node.nodeName);
 
 function createPurifier(): ReturnType<typeof DOMPurify> {
   const purify = DOMPurify(window);
+  purify.addHook('beforeSanitizeAttributes', translateEvents);
+  // Si ya se dijo qué escribir en su lugar, no hace falta otro aviso.
+  purify.addHook('uponSanitizeElement', (node, { tagName, allowedTags }) => {
+    if (!allowedTags[tagName] && warnUnknownTag(node, tagName)) reported.add(`<${tagName}>`);
+  });
   // `<input name="title">` o `<section id="links">` no tapan nada: ver safe-names.ts.
   purify.addHook('uponSanitizeAttribute', (element, data) => {
     if ((data.attrName !== 'id' && data.attrName !== 'name') || !isTaken(data.attrValue)) return;

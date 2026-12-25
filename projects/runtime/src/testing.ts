@@ -7,6 +7,7 @@
  */
 import * as authoring from '@uxdriven/engine/authoring';
 import type { ActionContext, ClientConfig, FieldErrors, FormValues, Http, HttpConfig, HttpWithSession, I18nConfig, ScreenModule, ScreenRoute, SessionConfig } from '@uxdriven/engine/authoring';
+import { copyData, withData } from '../../engine/src/lib/reactive/reactive';
 import type * as api from './api';
 import { isSubmitAction } from './lib/actions/action-names';
 import { state as dialogState } from './lib/dialogs/state';
@@ -121,6 +122,7 @@ export type ContextInit<D extends object, F extends object> = Partial<Omit<Actio
 export function createContext<D extends object = Record<string, any>, F extends object = Record<string, any>>(
   init: ContextInit<D, F> = {},
 ): TestContext<D, F> {
+  noShared(init);
   const visited: string[] = [];
   const closedWith: unknown[] = [];
   const resets: unknown[] = [];
@@ -129,7 +131,6 @@ export function createContext<D extends object = Record<string, any>, F extends 
     params: {},
     values: {},
     valid: true,
-    shared: {},
     viewer: { updateSections: () => undefined, refresh: () => undefined },
     go: (path: string) => void visited.push(path),
     close: (result?: unknown) => void closedWith.push(result),
@@ -292,14 +293,14 @@ export function reset(): Promise<void> {
   clients.forEach(({ client, config }) => forgetSession(client, config));
   closeDialogs();
   const { session } = authoring;
-  const shared = (globalThis as Record<symbol, unknown>)[Symbol.for('ux-driven-viewer.http')] as { hook: { config: SessionConfig } | null };
-  if (shared.hook) {
+  const http = (globalThis as Record<symbol, unknown>)[Symbol.for('ux-driven-viewer.http')] as { hook: { config: SessionConfig } | null };
+  if (http.hook) {
     // Se borra también lo guardado, sin avisar al servidor: por eso queda solo el almacén.
-    const { storage, key } = shared.hook.config;
+    const { storage, key } = http.hook.config;
     session.configure({ storage, key });
     void session.logout();
     session.configure({});
-    shared.hook = null; // como si nunca se hubiera configurado
+    http.hook = null; // como si nunca se hubiera configurado
   } else void session.logout();
   return resetLanguage();
 }
@@ -328,7 +329,6 @@ export interface RenderOptions {
   /** Cambia algunos de los datos de la pantalla. */
   data?: Record<string, any>;
   route?: Partial<ScreenRoute>;
-  shared?: Record<string, any>;
   /** Los que usa la plantilla, por su nombre: `{ carrito }`. `session` ya está. */
   stores?: Record<string, object>;
 }
@@ -344,8 +344,8 @@ export interface RenderedScreen {
   errors: string[];
   /** Rellena los campos como lo haría el usuario, en orden: `await fill({ nombre: 'Ana', acepto: true })`. */
   fill(values: Record<string, unknown>): Promise<void>;
-  /** Pulsa el botón de esa acción; con `submit`, el que envía. `params` elige entre varios: `click('quitar', { id: '2' })`. */
-  click(action: string, params?: Record<string, string | number>): Promise<void>;
+  /** Pulsa el botón de esa acción; con `submit`, el que envía. Entre varios elige con sus argumentos, `click('quitar', [2])`, o con sus `data-*`, `click('quitar', { id: 2 })`. */
+  click(action: string, params?: Array<string | number | boolean | null> | Record<string, string | number>): Promise<void>;
 }
 
 /** Abre una pantalla en la página, como `createApp` pero sin rutas: `await renderScreen(contacto, { stores: { carrito } })`. */
@@ -353,6 +353,7 @@ export async function renderScreen(module: ScreenModule, options: RenderOptions 
   if (!globalThis.customElements?.get('ux-driven-viewer')) {
     throw new Error('renderScreen necesita un DOM (un navegador o jsdom) con ux-driven-viewer.js cargado.');
   }
+  noShared(options);
   const visited: string[] = [];
   const closedWith: unknown[] = [];
   const errors: string[] = [];
@@ -360,12 +361,11 @@ export async function renderScreen(module: ScreenModule, options: RenderOptions 
   element.addEventListener('errorOccurred', ({ detail }) => errors.push(detail));
   element.screenContext = {
     route: routeOf(options.route),
-    shared: authoring.store({ ...options.shared }),
     stores: { session: authoring.session, ...options.stores },
     go: (path) => void visited.push(path),
     close: (result) => void closedWith.push(result),
   };
-  element.screen = { ...module, data: { ...module.data, ...options.data } };
+  element.screen = { ...module, data: withData(module.data, options.data) };
   cleanups.push(() => element.remove());
   document.body.append(element);
   await pause();
@@ -403,8 +403,14 @@ export async function renderScreen(module: ScreenModule, options: RenderOptions 
     },
     async click(action, params = {}) {
       const button = await find(() => {
-        const buttons = all<HTMLButtonElement>('button, input[type="submit"]').filter((button) => nameOf(button));
-        const button = buttons.find((candidate) => nameOf(candidate) === nameOfAction(action) && Object.entries(params).every(([name, value]) => candidate.dataset[name] === String(value)));
+        const buttons = all<HTMLButtonElement>('button, input[type="submit"], [data-dynamic-action]').filter((button) => nameOf(button));
+        const matches = (candidate: HTMLElement) =>
+          Array.isArray(params)
+            ? JSON.stringify(JSON.parse(candidate.dataset['dynamicArgs'] ?? '{}').click ?? []) === JSON.stringify(params)
+            : Object.entries(params).every(([name, value]) => candidate.dataset[name] === String(value));
+        const button =
+          buttons.find((candidate) => candidate.dataset['dynamicAction'] === action && matches(candidate)) ??
+          buttons.find((candidate) => nameOf(candidate) === nameOfAction(action) && matches(candidate));
         if (!button) throw new Error(`La pantalla no tiene ese botón: "${action}" ${JSON.stringify(params)}. Hay: ${buttons.map(nameOf).join(', ') || 'ninguno'}.`);
         if (button.disabled) throw new Error(`El botón de "${action}" está desactivado.`);
         return button;
@@ -429,14 +435,6 @@ const routeOf = (route?: Partial<ScreenRoute>): ScreenRoute => ({ path: '/', par
 const dataOf = (store: object): object =>
   Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(store)).flatMap(([name, property]) => ('value' in property && typeof property.value !== 'function' ? [[name, property.value]] : [])));
 
-/** Copia cada dato. Lo que no se puede copiar (un `store`, una función) se comparte, igual que al abrir una pantalla. */
-function copyData<T extends object>(data: T): T {
-  const copy = (value: unknown): unknown => {
-    try {
-      return structuredClone(value);
-    } catch {
-      return value;
-    }
-  };
-  return Object.fromEntries(Object.entries(data).map(([name, value]) => [name, copy(value)])) as T;
+function noShared(options: object): void {
+  if ('shared' in options) throw new Error('"shared" ya no existe: para datos de varias pantallas usa un store. Las acciones lo importan, y a la plantilla se le pasa con renderScreen(pantalla, { stores: { visita } }).');
 }

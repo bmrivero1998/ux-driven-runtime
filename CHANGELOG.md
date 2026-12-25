@@ -16,7 +16,10 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - **Más componentes**: `radio`, `file`, `steps` / `step` y `table` (con formatos de número, dinero y fecha, y acciones por fila), en JSON, con funciones y en `fields`. Al cambiar los datos se conservan el paso, los archivos con su subida en curso y el desplazamiento de las tablas.
 - **Subida de archivos a cualquier servidor**: `headers`, `data`, `bodyType`, `resultPath`, `errorPath`, el método `PATCH`, y una función propia con `upload` o `UXDriven.uploader`. `clearSelector` conecta un botón para quitar lo elegido. Ver `docs/file-upload.md`.
 - **Pantallas en JavaScript**: `UXDriven.section`, `input`, `row`, `` html`...` ``, `` css`...` ``… devuelven el mismo JSON. También en Node, con `@uxdriven/engine/authoring`. Ver `docs/javascript.md`.
-- **Apps de varias pantallas**: `UXDriven.createApp({ routes })`, con URL propia, parámetros, botón Atrás, título y datos compartidos. Las acciones reciben `route`, `shared` y `go`, y `load` se ejecuta al abrir la pantalla. Ver `docs/apps.md`.
+- **Apps de varias pantallas**: `UXDriven.createApp({ routes })`, con URL propia, parámetros, título y botón Atrás. Las acciones reciben `route` y `go`, y `load` se ejecuta al abrir la pantalla. Ver `docs/apps.md`.
+- **Apps de una sola pantalla**: `UXDriven.createApp({ data, template, fields, actions })` o `createApp({ screen })`, sin rutas.
+- **Clases, donde va un objeto**: `store(new Carrito())`, `actions = new MisAcciones()` e instancias en `data`, con métodos, `get`, herencia y `super`. Son opcionales. Los campos `#privados` no se pueden observar, y el error lo dice; un método escrito como flecha se avisa en la consola. Ver `docs/state.md`.
+- **Opciones mal escritas**: una ruta con una opción que no existe (`requiresAuth`, `canActivate`…) impide arrancar y dice la correcta (`auth`, `roles`, `guard`); una función de ruta que no devuelve nada explica que sobran las llaves; y `createApp` avisa en la consola de una opción que no conoce.
 - **Llamar a tu API**: `UXDriven.http` y `UXDriven.createHttp`, sin suponer nada del backend: URL, cabeceras, sobres, errores, cuerpos y hasta el transporte se configuran. Con reintentos, tiempo límite, cancelación y mensajes de error que se pueden mostrar. Ver `docs/http.md`.
 - **Sesión**: `UXDriven.session`, con cookies, JWT, API key, OAuth o el SDK de un tercero. Renueva la credencial una sola vez para todas las peticiones, la recupera al recargar, la comparte entre pestañas y solo la envía a tu API; también en las peticiones del propio widget (contenido, sugerencias, validadores y subidas), que llevan además las cabeceras y el CSRF de `http`. Ver `docs/session.md`.
 - **Una sesión por API**: `UXDriven.createHttp({ baseUrl, session })` da a ese cliente su propia `session`, independiente de la de la app: ninguna credencial sale por otro cliente, tampoco entre dos APIs del mismo dominio. Con `session: false` no lleva ninguna. `session.whenReady()` espera a saber si había sesión. Si caduca durante una acción, el usuario ve un aviso y la sesión de la app sigue. Ver `docs/http.md`.
@@ -47,6 +50,11 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - `ux.config.mjs`: carpetas, puerto, `base` y `proxy`, para enviar las peticiones a cualquier API durante el desarrollo.
 - **Extensiones**: `UXDriven.component` (plantilla, props, CSS y campos propios), `UXDriven.validator` y `UXDriven.action`.
 - **Archivos de pantalla**: un `.js` con las constantes `data`, `styles`, `template`, `fields` y `actions`, que se abre con `<ux-driven-viewer screen="contacto.js">`. Al cambiar `data`, la pantalla se actualiza sola.
+- **`@click`, `@input` y `@change`** en las plantillas, el `htmlComponent` y los modales, en cualquier elemento: `@click="borrar(${p.id})"` llama a `borrar(contexto, id)`. Los argumentos conservan su tipo, y un dato no puede cambiar la llamada. Con `@input` y `@change`, el contexto trae `value`. `data-dynamic-action` sigue funcionando, y ahora tampoco se limita a los `<button>`. Ver `docs/javascript.md`.
+- **`type: 'email'`** (y los demás de un `<input>`, o `'textarea'`) y **`pattern: /\d{5}/`** en `fields`. `inputType` y `multiline` siguen valiendo.
+- **La acción de la pantalla gana** a las palabras integradas: con `submitOrder`, `cancel_order` o `resetAll` en `actions`, solo se ejecuta ella.
+- **Booleanos en los atributos** de `` html`...` `` y de `{{ }}`: `disabled="${false}"` lo quita, y `aria-*` y `data-*` escriben `true` o `false`. También vale `?disabled=${x}`.
+- **Avisos que dicen qué escribir**, una sola vez y también en el panel de `npm start`: una acción que no existe (con la más parecida), `onclick`, `(click)`, `v-if` y similares, un componente escrito como etiqueta, un tipo de campo que no existe, un formulario sin acción `submit`, un objeto o una función en un atributo, `{{ dato }}` dentro de `` html`...` `` y una plantilla a la que le falta `html`.
 - Los botones aceptan `params`, y el componente `html` acepta `children`.
 - `expandComponents(section)` en el motor, para quien lo use como librería.
 
@@ -54,6 +62,8 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 - **Al actualizar una pantalla o una sección `dynamic` solo se toca lo que cambió**, no la sección entera: los demás elementos son los mismos, con lo escrito, el foco y lo que haya cambiado otro script. El formulario de una `dynamic` ya no se reinicia. En las listas, `data-key` identifica cada fila. Ver `docs/updating-content.md`.
 - Un botón de `components` solo lleva `id` si se lo pones o si tiene `disableWhen`.
+- `createApp({ shared })`, de las versiones de prueba, ya no existe: da un error que lleva a `UXDriven.store`.
+- Una instancia de una clase dentro de un `store` o de `data` también se observa. `Date`, `Map`, `Set` y lo demás del navegador siguen intactos.
 - `npm start` levanta la app de `app/`; el playground pasa a `npm run playground`. Solo escuchan en este equipo; con `HOST=0.0.0.0`, también en la red.
 - **Los clics en un enlace llegan a los demás scripts de la página**, también dentro de una pantalla o una ventana: antes no los veían ni un listener del propio enlace ni uno de `document`. Si uno llama a `preventDefault()`, se respeta.
 - El navegador abre los enlaces que no son del framework: otro sitio, `mailto:`, `tel:`, `download`, `target="_blank"` y los clics con Ctrl, Cmd o Mayús. Antes el widget suelto los cancelaba y emitía `navigate`; ya no lo emite para ellos, porque el host abriría el enlace dos veces. Una ruta de tu sitio (`/contacto`) sigue igual: la decide el host.
@@ -87,6 +97,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Corregido
 
+- Un valor sin comillas en un atributo de `` html`...` `` (`value=${texto}`) ya no se corta en el primer espacio, ni puede añadir otros atributos.
 - **Editar algo que ya existe**: un campo con `value` toma los datos que llegan en `load`. Antes se quedaba vacío, y al guardar se mandaba en blanco. Ver `docs/apps.md`.
 - Escribir un número con decimales, una fecha o una tilde mientras la pantalla se actualiza ya no pierde lo que está a medias.
 - Una sección cuyo `id_DocumentHTMLCSS` lleva espacios ya no falla al pintarse. En su clase `dynamic-<id>` van como `-`.

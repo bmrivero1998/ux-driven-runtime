@@ -20,8 +20,10 @@ export function rememberControl(
   control: HTMLElement,
   host: HTMLElement = control.closest<HTMLElement>('ux-driven-viewer') ?? document.body,
 ): () => HTMLElement {
-  const action = control.dataset['dynamicAction'];
-  const sameAction = action ? `[data-dynamic-action="${CSS.escape(action)}"]` : '';
+  const sameAction = ['data-dynamic-action', 'data-dynamic-input', 'data-dynamic-change']
+    .filter((name) => control.getAttribute(name))
+    .map((name) => `[${name}="${CSS.escape(control.getAttribute(name)!)}"]`)
+    .join('');
   // El motor numera los `id` que genera: al quitar la última fila, el de su botón deja de existir.
   const places = [control.id && `[id="${CSS.escape(control.id)}"]${sameAction}`, sameAction].filter(Boolean).map((selector) => {
     const findAll = () => [...host.querySelectorAll<HTMLElement>(selector)];

@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { chromium } = require('playwright');
+const { launchBrowser } = require('../scripts/browser');
 const { startDevServer } = require('../scripts/lib/dev-server');
 const { startPreview } = require('../scripts/lib/preview');
 const { createServer: createDemoApi } = require('../scripts/mock-api');
@@ -37,8 +37,7 @@ document.addEventListener('errorOccurred', (event) => window.problems.push(event
 window.app = createApp({
   http: { baseUrl: '/api', retries: 0, csrf: { cookie: 'mio', header: 'X-Mio' } },
   session: { login: '/login', logout: '/logout' },
-  shared: { tienda: 'Centro' },
-  stores: { carrito: store({ total: 3 }) },
+  stores: { carrito: store({ total: 3 }), local: { tienda: 'Centro' } },
   routes: {
     '/': { template: '<h1>Inicio</h1>' + Object.keys(actions).map(boton).join(''), actions },
     '/privada': { screen: { template: '<h1>Privada</h1>' + Object.keys(actions).map(boton).join(''), actions }, auth: true },
@@ -47,7 +46,7 @@ window.app = createApp({
 });`,
   'ventana.js': `
 export const title = 'Ventana';
-export const template = '<p>{{ session.user.nombre }} | {{ shared.tienda }} | {{ carrito.total }} | {{ route.path }}</p><button type="button" data-dynamic-action="pedir">pedir dentro</button>';
+export const template = '<p>{{ session.user.nombre }} | {{ local.tienda }} | {{ carrito.total }} | {{ route.path }}</p><button type="button" data-dynamic-action="pedir">pedir dentro</button>';
 export const actions = { pedir: () => UXDriven.http.get('/datos') };`,
   'formulario.js': `
 const { steps, step } = UXDriven;
@@ -100,7 +99,7 @@ before(async () => {
   });
   const demo = createDemoApi().listeners('request')[0];
   preview = await startPreview({ out: path.join(ROOT, 'dist/app'), port: 0, proxy: { '/api': (req, res) => void demo(req, res) } });
-  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();

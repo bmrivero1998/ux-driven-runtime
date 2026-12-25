@@ -12,7 +12,7 @@ export const data = { abierto: false };
 export const template = ({ abierto }) => html`
   <nav class="menu" aria-label="Principal">
     <a href="/" id="btn_tracking_nav_logo">Taller</a>
-    <button type="button" id="btn_tracking_nav_toggle" aria-expanded="${abierto}" aria-controls="menu-enlaces" data-dynamic-action="alternar">Menú</button>
+    <button type="button" id="btn_tracking_nav_toggle" aria-expanded="${abierto}" aria-controls="menu-enlaces" @click="alternar">Menú</button>
     <ul id="menu-enlaces" class="${abierto ? 'abierto' : ''}">
       ${enlaces.map(({ id, href, texto }) => html`<li><a id="${id}" href="${href}">${texto}</a></li>`)}
     </ul>

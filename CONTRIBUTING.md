@@ -100,7 +100,7 @@ El servidor de desarrollo, la compilación y la vista previa están en `scripts/
 
 ### Cómo se ejecutan las pruebas
 
-`scripts/test.js` empaqueta los `*.spec.ts` y los corre con Jasmine en Chromium, los tres proyectos a la vez. Para algunas: `node scripts/test.js engine --filter "texto del nombre"`.
+`scripts/test.js` empaqueta los `*.spec.ts` y los corre con Jasmine en Chromium (o en el de [`PW_BROWSER`](#pruebas-end-to-end)), los tres proyectos a la vez. Para algunas: `node scripts/test.js engine --filter "texto del nombre"`.
 
 - `@uxdriven/core/testing` da `TestBed`, `HttpTestingController`, `fakeAsync` y `tick`.
 - `zone.js` es dependencia **solo de las pruebas**: hace posible `fakeAsync`. El widget no la incluye.
@@ -108,7 +108,7 @@ El servidor de desarrollo, la compilación y la vista previa están en `scripts/
 
 ## Pruebas end-to-end
 
-`e2e/` prueba el **bundle compilado** (`dist/elements/ux-driven-viewer.js`) en un Chromium real: carga y `ready`, stepper, `static` vs `dynamic`, subida de archivos, autocompletado, páginas de error 404/503 y aislamiento de CSS.
+`e2e/` prueba el **bundle compilado** (`dist/elements/ux-driven-viewer.js`) en un navegador real (Chromium, si no dices otro): carga y `ready`, stepper, `static` vs `dynamic`, subida de archivos, autocompletado, páginas de error 404/503 y aislamiento de CSS.
 
 ```bash
 npm run build                                  # `test:e2e` NO construye: exige dist/ ya compilado
@@ -125,11 +125,13 @@ npm run test:e2e
 - `e2e/i18n.e2e.test.js` prueba los idiomas: cambiar sin perder lo escrito, textos que se descargan y derecha a izquierda.
 - `e2e/testing.e2e.test.js` prueba `renderScreen` con las pantallas de `app/`.
 - `e2e/integration.e2e.test.js` prueba las piezas juntas: sesión, ventanas, avisos, pasos, archivos y panel de errores.
+- `e2e/classes.e2e.test.js` prueba las clases en `store`, `data` y `actions`, las apps de una sola pantalla y las opciones mal escritas.
 - `e2e/actions.e2e.test.js` prueba las acciones y los formularios: errores del servidor, vaciar, acciones en marcha, `signal`, `validate` y `onError`.
 - `e2e/security.e2e.test.js` prueba que un JSON o unos datos hostiles no ejecutan código, no envían nada a otro origen ni leen la página.
 - `e2e/packages.e2e.test.js` empaqueta `dist/core`, `engine`, `runtime` y `create`, y con esos archivos crea un proyecto fuera del repositorio y lo usa. No necesita red.
 - `e2e/server.js` sirve la página host (`e2e/host/index.html`), el bundle, `examples/schemas` y reutiliza `scripts/mock-api.js`; escucha en un puerto libre, no hay que arrancar nada aparte.
 - Si tu Chromium está en otra ruta, define `PW_CHROMIUM_PATH=/ruta/al/chromium`.
+- Para probar en otro navegador, `PW_BROWSER=firefox npm run test:e2e` (también vale con `npm test`). Se instala con `npx playwright install firefox`, o se usa uno que ya tengas con `PW_FIREFOX_PATH=/ruta/al/firefox`. Los tests lanzan el navegador con `launchBrowser()`, de `scripts/browser.js`.
 - Si cambias el código del widget, reconstruye (`npm run build`) antes de volver a ejecutarlas: si no, prueban el bundle viejo.
 - En CI es el job `e2e` de `.github/workflows/ci.yml`, que depende de `build-and-test`.
 

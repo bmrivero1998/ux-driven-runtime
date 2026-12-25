@@ -35,8 +35,8 @@ const notices = new Map<string, () => void>();
  * Si termina bien, cierra el aviso de error que dejó la vez anterior.
  */
 export function runAction(handler: ActionHandler, payload: DynamicClickPayload, host: ActionHost): Promise<void> | undefined {
-  const { dynamicAction, disableWhen, ...params } = payload.clickedElement?.dataset ?? {};
-  const key = `${host.screenId}|${keyOf(payload.action, payload.clickedElement)}`;
+  const { dynamicAction, dynamicInput, dynamicChange, dynamicArgs, disableWhen, ...params } = payload.clickedElement?.dataset ?? {};
+  const key = `${host.screenId}|${keyOf(payload.action, payload.clickedElement, true)}`;
   const previous = notices.get(key);
   const remember = (close: unknown) => {
     if (typeof close !== 'function') return;
@@ -62,9 +62,9 @@ export function runAction(handler: ActionHandler, payload: DynamicClickPayload, 
   };
   const context: ActionContext = {
     action: payload.action,
+    ...('value' in payload ? { value: payload.value } : {}),
     params: params as Record<string, string>,
     data: host.data,
-    shared: host.shared,
     route: host.route,
     go: host.go,
     close: host.close,
@@ -78,7 +78,7 @@ export function runAction(handler: ActionHandler, payload: DynamicClickPayload, 
     viewer: host.viewer as ActionContext['viewer'],
   };
   try {
-    const result = handler(context);
+    const result = handler(context, ...(payload.args ?? []));
     if (isPromise(result)) return Promise.resolve(result).then(succeed, report);
     succeed();
   } catch (error) {

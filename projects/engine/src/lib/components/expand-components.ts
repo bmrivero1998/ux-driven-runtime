@@ -27,6 +27,7 @@ import { ButtonConfig, FileUploadConfig, FormFieldMapping } from '../models/form
 import { text } from '../i18n/i18n';
 import { isSafeName } from '../dom/safe-names';
 import { valueAt } from '../util/value-at';
+import { warnMissingHtml } from '../authoring/template-holes';
 import { formatterFor } from './format-value';
 
 /** Lo que se necesita de una sección para convertir sus componentes. */
@@ -180,7 +181,9 @@ function renderCustom(component: CustomComponent, context: Context): string {
 
   context.depth++;
   try {
-    const content = renderAll(toComponents(definition.template(propsOf(component, definition))), context);
+    const template = definition.template(propsOf(component, definition));
+    warnMissingHtml(template);
+    const content = renderAll(toComponents(template), context);
     if (definition.css) context.css.set(component.type, definition.css);
     if (!definition.field) return content;
     const field = component as unknown as CustomField;

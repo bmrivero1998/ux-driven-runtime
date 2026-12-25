@@ -1,15 +1,24 @@
 import { InputComponent, SelectComponent, CheckboxComponent, FileComponent, RadioComponent, UIComponent } from '../models/component.model';
 import { ApiDrivenContent } from '../models/dynamic-content.model';
 import { ActionContext, ActionHandler, Content, FormValues, ScreenRoute, made, toComponents } from '../extensions/registry';
+import { hasMember } from '../reactive/reactive';
 import { Session } from '../session/session';
 import { Translate, t } from '../i18n/i18n';
 import { html } from './authoring';
+import { INPUT_TYPES } from '../components/expand-components';
+import { warnOnce } from '../util/warn-once';
+import { warnMissingHtml } from './template-holes';
 
 type FieldOptions<T> = Omit<T, 'name' | 'type'>;
 
 /** Un campo de `fields`. Sin `type` es un `input`; su nombre es la clave. */
 export type ScreenField =
-  | (FieldOptions<InputComponent> & { type?: 'input' })
+  | (Omit<FieldOptions<InputComponent>, 'pattern'> & {
+      /** `input`, el `type` de un `<input>` de HTML o `textarea`. */
+      type?: 'input' | 'textarea' | NonNullable<InputComponent['inputType']>;
+      /** Lo que debe cumplir el texto entero: `/\d{5}/`. */
+      pattern?: RegExp | string;
+    })
   | (FieldOptions<SelectComponent> & { type: 'select' })
   | (FieldOptions<CheckboxComponent> & { type: 'checkbox' })
   | (FieldOptions<RadioComponent> & { type: 'radio' })
@@ -66,8 +75,6 @@ export type TemplateScope<D extends object = Record<string, any>, S extends obje
     /** Un texto en el idioma de la app: `t('saludo', { nombre })`. */
     t: Translate;
     route: ScreenRoute;
-    /** Datos comunes a todas las pantallas. */
-    shared: Record<string, any>;
     /** Solo si la app configura `session`. */
     session: Session;
   };
@@ -93,8 +100,8 @@ export interface ScreenModule {
   fields?: Fields | ((scope: any) => Fields);
   /** Revisa el formulario entero con cada cambio: `({ values, data }) => (values.monto > data.saldo ? { monto: 'Supera tu saldo.' } : {})`. */
   validate?: (scope: any) => Record<string, unknown>;
-  /** Por el nombre del botón. `load` se ejecuta al abrir la pantalla; `change`, cada vez que el usuario cambia un campo, y `submit`, al enviar un formulario válido. */
-  actions?: Actions<any, any>;
+  /** Por el nombre del botón. `load` se ejecuta al abrir la pantalla y `submit`, al enviar un formulario válido. */
+  actions?: Actions<any, any> | object;
 }
 
 export const SCREEN_NAMES = ['id', 'formId', 'title', 'data', 'styles', 'template', 'fields', 'validate', 'actions'];
@@ -117,9 +124,10 @@ export function screen(
   const fields: Record<string, UIComponent> = {};
   const scope: Record<string, unknown> = { t, ...data, fields };
   for (const [name, options] of Object.entries((typeof module.fields === 'function' ? module.fields(scope) : module.fields) ?? {})) {
-    fields[name] = made({ type: 'input', ...options, name } as UIComponent);
+    fields[name] = made(fieldOf(name, options));
   }
   const content = typeof template === 'function' ? template(scope) : interpolate(template, scope, onError);
+  warnMissingHtml(content);
 
   return {
     id_DocumentHTMLCSS: screenId(module),
@@ -128,6 +136,22 @@ export function screen(
     ...(styles ? { cssComponent: styles } : {}),
     components: toComponents(content),
   };
+}
+
+/** Un campo de `fields` como componente: `type: 'email'` es un `input` con `inputType: 'email'`. */
+function fieldOf(name: string, { type = 'input', ...options }: ScreenField): UIComponent {
+  const { pattern } = options as { pattern?: unknown };
+  if (pattern instanceof RegExp) {
+    // Viaja como texto, igual que en el JSON.
+    if (/[^gy]/.test(pattern.flags)) warnOnce(`[html] El campo "${name}" usa ${pattern}: las letras del final (${pattern.flags}) no se tienen en cuenta. Usa un validador propio.`);
+    options = { ...options, pattern: pattern.source } as typeof options;
+  }
+  if (type === 'textarea') return { ...options, type: 'input', multiline: true, name } as UIComponent;
+  if (INPUT_TYPES.includes(type)) return { ...options, type: 'input', inputType: type, name } as UIComponent;
+  if (!type.includes('-') && !['input', 'select', 'checkbox', 'radio', 'file'].includes(type)) {
+    warnOnce(`[html] El campo "${name}" no se ve: no existe el tipo "${type}". Los hay de ${[...INPUT_TYPES, 'textarea', 'select', 'checkbox', 'radio', 'file'].join(', ')}.`);
+  }
+  return { ...options, type, name } as UIComponent;
 }
 
 /** Sustituye cada `{{ ruta.al.dato }}`. Solo rutas: para lógica está la plantilla como función. */
@@ -143,7 +167,7 @@ function interpolate(template: string, scope: Record<string, unknown>, onError: 
 export const screenTitle = (module: ScreenModule, data: Record<string, unknown>): string =>
   (module.title ?? '').replace(/\{\{(.*?)\}\}/gs, (_, path) => String(readPath(path.trim(), data, () => undefined) ?? ''));
 
-/** El dato en `ruta.al.dato`, solo entre propiedades propias. `t.clave` es un texto de la app, salvo que haya un dato llamado `t`. */
+/** El dato en `ruta.al.dato`: entre propiedades propias, y las que calcula su clase (`get total()`). `t.clave` es un texto de la app, salvo que haya un dato llamado `t`. */
 export function readPath(path: string, scope: Record<string, unknown>, onError: (message: string) => void): Content {
   if (!/^[\p{L}\p{N}_$]+(\.[\p{L}\p{N}_$]+)*$/u.test(path)) {
     onError(`"{{ ${path} }}" no es válido: solo admite el nombre de un dato. Para lógica, escribe "template" como función.`);
@@ -154,11 +178,15 @@ export function readPath(path: string, scope: Record<string, unknown>, onError: 
   let value: unknown = scope;
   for (const key of path.split('.')) {
     if (value === null) return ''; // aún no hay dato, como `session.user` antes de entrar
-    if (typeof value !== 'object' || value === null || !Object.hasOwn(value, key)) {
+    if (typeof value !== 'object' || value === null || !hasMember(value, key)) {
       onError(`"{{ ${path} }}" no existe: no está en "data", "fields" ni en los "stores" de la app.`);
       return '';
     }
     value = (value as Record<string, unknown>)[key];
+  }
+  if (typeof value === 'function') {
+    onError(`"{{ ${path} }}" es una función. Para llamarla, escribe "template" como función; o conviértela en un dato calculado: get ${path.split('.').at(-1)}() { ... }.`);
+    return '';
   }
   return value as Content;
 }
