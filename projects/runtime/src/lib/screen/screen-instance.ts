@@ -4,6 +4,8 @@ import { ActionHandler, ApiDrivenContent, Observer, SCREEN_NAMES, ScreenContext,
 /** Una pantalla abierta: su copia de `data`, lo último que pintó y de qué datos dependía. */
 export class ScreenInstance {
   readonly id: string;
+  /** Con qué nombre se envía su formulario. */
+  readonly formId: string;
   readonly data: Record<string, any>;
   private painted = '';
   private readonly observer: Observer;
@@ -26,6 +28,7 @@ export class ScreenInstance {
     this.observer = new Observer(() => onChange(this));
     this.validation = new Observer(revalidate);
     this.id = screenId(module);
+    this.formId = module.formId || this.id;
     this.data = reactive(copy(module.data ?? {}));
     const unknown = Object.keys(module).filter((name) => !SCREEN_NAMES.includes(name));
     if (unknown.length > 0) {

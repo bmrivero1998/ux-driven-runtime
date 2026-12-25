@@ -1,4 +1,5 @@
 import { ActionContext, ActionHandler, DynamicClickPayload, HttpError, ScreenContext, sessionControl } from '@uxdriven/engine';
+import { CHANGE_ACTION } from './action-names';
 
 export interface ActionHost
   extends Omit<ScreenContext, 'setTitle' | 'stores' | 'onError'>,
@@ -25,13 +26,13 @@ const isExpected = (error: unknown): boolean =>
  * termina con ella y nunca falla.
  */
 export function runAction(handler: ActionHandler, payload: DynamicClickPayload, host: ActionHost): Promise<void> | undefined {
-  const { dynamicAction, ...params } = payload.clickedElement?.dataset ?? {};
+  const { dynamicAction, disableWhen, ...params } = payload.clickedElement?.dataset ?? {};
   const report = (error: unknown) => {
     if (isExpected(error)) return;
     console.error(error);
     host.onError(`La acción "${payload.action}" falló: ${error instanceof Error ? error.message : String(error)}`);
-    // La carga de una pantalla de la que ya se fue no le importa a nadie. Lo que pidió el usuario, sí.
-    if (payload.action === 'load' && host.signal.aborted) return;
+    // La carga de una pantalla de la que ya se fue, o la búsqueda de lo que ya cambió, no le importa a nadie. Lo que pidió el usuario, sí.
+    if (['load', CHANGE_ACTION].includes(payload.action) && host.signal.aborted) return;
     try {
       host.tellUser?.(error, context);
     } catch (failure) {
