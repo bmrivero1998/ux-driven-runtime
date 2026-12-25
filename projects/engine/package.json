@@ -1,8 +1,7 @@
 {
   "name": "@uxdriven/engine",
-  "version": "1.0.0",
-  "description": "Motor de UI dinámica (Backend-Driven UI): renderiza HTML/CSS descrito en JSON y lo sincroniza con formularios reactivos. Sin framework.",
-  "license": "MIT",
+  "description": "El motor de UXDriven: renderiza HTML y CSS descritos en JSON o JavaScript y los sincroniza con formularios reactivos. Sin framework.",
+  "keywords": ["uxdriven", "backend-driven-ui", "server-driven-ui", "json-forms", "dynamic-forms"],
   "type": "module",
   "module": "index.js",
   "types": "types/public-api.d.ts",
@@ -10,8 +9,9 @@
     ".": { "types": "./types/public-api.d.ts", "default": "./index.js" },
     "./authoring": { "types": "./types/authoring.d.ts", "default": "./authoring.js" }
   },
+  "files": ["index.js", "authoring.js", "types"],
   "peerDependencies": {
-    "@uxdriven/core": "^1.0.0",
+    "@uxdriven/core": "workspace:^",
     "rxjs": "^7.8.0"
   },
   "dependencies": {

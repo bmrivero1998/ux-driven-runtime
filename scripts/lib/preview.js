@@ -9,7 +9,7 @@ const YEAR = 'public, max-age=31536000, immutable';
 /** Devuelve `{ url, close }`. La carpeta donde se publica (`base`) se lee del propio index.html. */
 async function startPreview({ out, port = 4300, host = '127.0.0.1', proxy }) {
   const index = path.join(out, 'index.html');
-  if (!isFile(index)) throw new Error(`Falta ${index}. Compila antes la app: npm run build:app.`);
+  if (!isFile(index)) throw new Error(`Falta ${index}. Compila antes la app: npm run build.`);
   const base = /<meta name="ux-base" content="([^"]*)">/.exec(fs.readFileSync(index, 'utf8'))?.[1] ?? '';
   const cache = (file) => (file.startsWith(path.join(out, HASHED) + path.sep) ? YEAR : 'no-cache');
 

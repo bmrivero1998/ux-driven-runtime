@@ -1,0 +1,19 @@
+{
+  "name": "@uxdriven/runtime",
+  "description": "UXDriven: un framework de interfaz ligero. Pantallas en JavaScript o JSON, rutas, estado, http, sesión y ventanas en un solo script, con servidor de desarrollo y compilación.",
+  "keywords": ["uxdriven", "framework", "ui", "spa", "custom-elements", "web-components", "backend-driven-ui", "forms"],
+  "bin": { "uxdriven": "bin/uxdriven.js" },
+  "main": "ux-driven-viewer.js",
+  "unpkg": "ux-driven-viewer.js",
+  "jsdelivr": "ux-driven-viewer.js",
+  "exports": {
+    ".": "./ux-driven-viewer.js",
+    "./ux-driven-viewer.js": "./ux-driven-viewer.js",
+    "./package.json": "./package.json"
+  },
+  "files": ["ux-driven-viewer.js", "LICENCIAS-DE-TERCEROS.txt", "bin", "lib"],
+  "dependencies": {
+    "esbuild": "^0.25.4"
+  },
+  "preferUnplugged": true
+}

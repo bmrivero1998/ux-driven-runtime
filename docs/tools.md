@@ -5,8 +5,10 @@ Lo que hay alrededor de una [app](apps.md): desarrollar, compilar y probar lo co
 | Comando | Qué hace |
 |---|---|
 | `npm start` | Sirve la app sin compilar en http://localhost:4200 y recarga la página al guardar. |
-| `npm run build:app` | Genera `dist/app`, lista para publicar. |
+| `npm run build` | Genera `dist/app`, lista para publicar. |
 | `npm run preview` | Sirve `dist/app` como en producción, en http://localhost:4300. |
+
+En un proyecto creado con `npm create @uxdriven` son `uxdriven dev`, `uxdriven build` y `uxdriven preview`, del paquete `@uxdriven/runtime`. En el repositorio del framework hacen lo mismo con su carpeta `app/`, pero `npm run build` lo compila todo; solo la app, `npm run build:app`.
 
 ## Configuración
 
@@ -28,9 +30,19 @@ export default {
 | `host` | `127.0.0.1` | Quién puede entrar: solo este equipo. `0.0.0.0`, toda la red. |
 | `base` | — | [Carpeta del sitio](#en-una-carpeta-del-sitio) donde se publica. |
 | `sourcemap` | `false` | Genera los [mapas de código](#mapas-de-código). |
-| `proxy` | `/api` a `http://localhost:3001` o, si ahí no hay nada, a la API de demostración | A dónde van las peticiones a [tu API](#proxy). |
+| `proxy` | `/api` a `http://localhost:3001` | A dónde van las peticiones a [tu API](#proxy). |
 
-Para un solo uso, `PORT`, `HOST` y `BASE` también son variables de entorno y tienen preferencia: `PORT=5000 npm run preview`.
+La plantilla trae este archivo con `/api` puesto en una API de demostración, `api-demo.mjs`. En el repositorio del framework, esa API responde si no hay nada en el puerto 3001.
+
+Para un solo uso, están las opciones del comando, que tienen preferencia sobre todo lo demás. Los dos guiones de en medio son de npm:
+
+```bash
+npm start -- --port 5000 --host 0.0.0.0
+npm run build -- --base /mi-app
+npm run preview -- --port 5000
+```
+
+También valen las variables de entorno `PORT`, `HOST` y `BASE`. `npx uxdriven --help` lo resume.
 
 ### `proxy`
 
@@ -71,7 +83,7 @@ Solo existe en desarrollo: lo compilado no lo lleva.
 
 ## Compilar
 
-`npm run build:app` lee los `.html` de la app y, a partir de ellos:
+`npm run build` lee los `.html` de la app y, a partir de ellos:
 
 - Une y minifica el JavaScript. **Cada pantalla con `() => import(...)` sigue en su archivo** y se descarga al abrirla; lo que comparten va aparte. `index.html` adelanta la descarga (`modulepreload`) de lo que `index.js` necesita siempre.
 - Une y minifica las hojas de estilo, con sus `@import` y las imágenes y fuentes de sus `url()`.
@@ -97,7 +109,7 @@ export const template = `<img src="{{ logo }}" alt="Mi tienda">`;
 ### En una carpeta del sitio
 
 ```bash
-BASE=/mi-app npm run build:app
+npm run build -- --base /mi-app
 ```
 
 Todas las rutas apuntan a `/mi-app/` y `createApp` lo sabe sin que lo repitas en su opción `base`. Sube el contenido de `dist/app` a esa carpeta. Los enlaces de tus pantallas se siguen escribiendo igual: `<a href="/contacto">`.

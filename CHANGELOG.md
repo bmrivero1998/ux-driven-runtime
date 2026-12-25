@@ -9,6 +9,9 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Añadido
 
+- **`npm create @uxdriven mi-app`** crea un proyecto con la plantilla, listo para `npm start`; con `--template minima`, de una sola pantalla. Ver `docs/getting-started.md`.
+- **Paquetes de npm**: `@uxdriven/core`, `@uxdriven/engine`, `@uxdriven/runtime` (el script, también para un CDN, y el comando `uxdriven dev | build | preview`) y `@uxdriven/create`. Se montan con `npm run build:packages` y tienen una sola versión, la del `package.json` de la raíz. Cómo se publican: `docs/publishing.md`.
+- `npm start`, `build:app` y `preview` aceptan `--port`, `--host` y `--base`.
 - **Componentes en el JSON**: una sección puede declarar `components` (`text`, `input`, `select`, `checkbox`, `button`, `container` y `html`) en lugar de `htmlComponent`. El motor genera el HTML, la validación, los mensajes y los estilos básicos. `validateSchema` y el JSON Schema los comprueban. Ver `docs/components.md`.
 - **Más componentes**: `radio`, `file`, `steps` / `step` y `table` (con formatos de número, dinero y fecha, y acciones por fila), en JSON, con funciones y en `fields`. Al volver a pintar una pantalla se conservan el paso, los archivos con su subida en curso y el desplazamiento de las tablas.
 - **Subida de archivos a cualquier servidor**: `headers`, `data`, `bodyType`, `resultPath`, `errorPath`, el método `PATCH`, y una función propia con `upload` o `UXDriven.uploader`. `clearSelector` conecta un botón para quitar lo elegido. Ver `docs/file-upload.md`.
@@ -49,6 +52,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Incompatible (solo si usas el motor como librería)
 
+- `@ux-driven-viewer/core` y `@ux-driven-viewer/engine` pasan a ser `@uxdriven/core` y `@uxdriven/engine`. El elemento sigue siendo `<ux-driven-viewer>`.
 - `htmlComponent` pasa a ser opcional en el tipo `ApiDrivenContent`.
 - `@uxdriven/engine` **ya no es una librería Angular**: `<app-dynamic-viewer>` no se puede poner en una plantilla. En una aplicación Angular usa el custom element `<ux-driven-viewer>`, que sigue admitiendo un `FormGroup` de Angular en `externalForm`; o crea el componente a mano, ver `projects/engine/README.md`.
 - Los interceptores de Angular no se aplican a las peticiones del motor. El equivalente es `HTTP_INTERCEPTORS` de `@uxdriven/core`.

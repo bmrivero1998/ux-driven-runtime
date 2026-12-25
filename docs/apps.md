@@ -1,6 +1,10 @@
 # Crear una app
 
-`npm start` levanta la app de la carpeta `app/` en http://localhost:4200 y recarga la página al guardar. Edítala directamente: es la plantilla de tu proyecto.
+```bash
+npm create @uxdriven mi-app
+```
+
+Crea un proyecto con una tienda de ejemplo ([detalles](getting-started.md#un-proyecto-nuevo)). `npm start` levanta la app de la carpeta `app/` en http://localhost:4200 y recarga la página al guardar. Edítala directamente.
 
 ```
 app/
@@ -108,18 +112,18 @@ Con `npm start`, los errores se ven en la propia página, con el archivo y la l�
 
 Con [`UXDriven.http`](http.md), desde `services/`. Se adapta a cualquier backend, con las rutas y el formato que tenga, y la app funciona también sin ninguno: `services/productos.js` lee un archivo de `datos/` hasta que tengas el tuyo.
 
-Durante el desarrollo, las peticiones a `/api/...` se envían a `http://localhost:3001`. Si ahí no hay nada, responde una **API de demostración** (`scripts/mock-api.js`), que permite probar la pantalla de entrar con `demo@ejemplo.com` / `demo`. En cuanto enciendas la tuya en ese puerto, se usa la tuya. Otra ruta, otro servidor o respuestas inventadas: ver [`proxy`](tools.md#proxy). En producción, sirve tu API desde el mismo dominio o usa su URL completa.
+Durante el desarrollo, a las peticiones a `/api/...` responde una **API de demostración** (`api-demo.mjs`), que permite probar la pantalla de entrar con `demo@ejemplo.com` / `demo`. Para usar la tuya, pon su dirección en [`proxy`](tools.md#proxy), en `ux.config.mjs`, y borra ese archivo. En producción, sirve tu API desde el mismo dominio o usa su URL completa.
 
 ## Publicar
 
 ```bash
-npm run build:app    # genera dist/app
-npm run preview      # lo abre como en producción: http://localhost:4300
+npm run build      # genera dist/app
+npm run preview    # lo abre como en producción: http://localhost:4300
 ```
 
 `dist/app` son archivos estáticos que puedes subir a cualquier servidor. Como cada pantalla tiene su URL, el servidor debe responder `index.html` cuando la ruta no es un archivo; casi todos lo tienen como opción ("SPA" o "single-page app"). Sin eso, recargar en `/contacto` da 404.
 
-Para publicarla en una carpeta del sitio: `BASE=/mi-app npm run build:app`. Qué hace la compilación y cómo configurar la caché: [Herramientas](tools.md#compilar).
+Para publicarla en una carpeta del sitio: `npm run build -- --base /mi-app`. Qué hace la compilación y cómo configurar la caché: [Herramientas](tools.md#compilar).
 
 ---
 

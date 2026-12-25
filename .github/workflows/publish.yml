@@ -1,0 +1,63 @@
+# Publica en npm los cuatro paquetes con Trusted Publishing: sin tokens. Guía: docs/publishing.md
+name: Publicar en npm
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: publicar-en-npm
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  pack:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run build:packages
+      - id: pack
+        run: |
+          mkdir paquetes
+          npm pack ./dist/core ./dist/engine ./dist/runtime ./dist/create --pack-destination paquetes
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paquetes
+          path: paquetes
+
+  # Aparte, para que el permiso de publicar no esté al alcance de las dependencias.
+  publish:
+    needs: pack
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: paquetes
+          path: paquetes
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # trae npm 11.5.1 o superior, que hace falta para Trusted Publishing
+      - env:
+          VERSION: ${{ needs.pack.outputs.version }}
+          TAG: ${{ contains(needs.pack.outputs.version, '-') && 'beta' || 'latest' }}
+        run: |
+          for name in core engine runtime create; do
+            if npm view "@uxdriven/$name@$VERSION" version > /dev/null 2>&1; then
+              echo "@uxdriven/$name@$VERSION ya está publicado"
+              continue
+            fi
+            npm publish "./paquetes/uxdriven-$name-$VERSION.tgz" --tag "$TAG"
+          done

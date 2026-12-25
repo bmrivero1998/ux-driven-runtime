@@ -15,6 +15,7 @@ const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
 async function buildApp(options) {
   const { out, widget, base = '', log = console.log } = options;
   if (!isFile(widget)) throw new Error(`Falta el widget: ${widget}.`);
+  if (!isFile(path.join(options.app, 'index.html'))) throw new Error(`No hay index.html en ${options.app}.`);
   const source = fs.realpathSync(options.app);
   if (`${source}${path.sep}`.startsWith(`${fs.existsSync(out) ? fs.realpathSync(out) : path.resolve(out)}${path.sep}`)) throw new Error(`La carpeta de salida (${out}) contiene la app: se borraría.`);
   if (fs.existsSync(out) && fs.readdirSync(out).length > 0 && !isFile(path.join(out, 'index.html'))) {
