@@ -93,6 +93,8 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 | [Herramientas](docs/tools.md) | `npm start`, errores en pantalla, compilación, vista previa y `ux.config.mjs` (puerto, carpeta, API). |
 | [Llamar a tu API](docs/http.md) | `http`: errores, reintentos y cómo adaptarlo a cualquier backend. |
 | [Sesión y rutas privadas](docs/session.md) | `session`: entrar, salir y renovar con cookies, JWT, OAuth, API key o un SDK. |
+| [Autocompletado y tipos](docs/types.md) | Que el editor complete `UXDriven`, los campos y las acciones, también en JavaScript. |
+| [Probar tu app](docs/testing.md) | Pruebas de acciones, stores y pantallas con `node:test`, Vitest o Jest. |
 | [Estado compartido](docs/state.md) | `store` y `watch`: datos que actualizan solos lo que los usa. |
 | [Avisos y ventanas](docs/dialogs.md) | `toast`, `confirm` y `modal`, desde la lógica. |
 | [Componentes](docs/components.md) | Pantallas sin escribir HTML: textos, campos, botones, radios, archivos, pasos, tablas y contenedores. |

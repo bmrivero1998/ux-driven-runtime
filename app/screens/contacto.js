@@ -2,6 +2,7 @@ export const title = 'Contacto';
 
 export const data = { estado: '' };
 
+/** @satisfies {UXDriven.Fields} */
 export const fields = {
   nombre: { label: 'Nombre', required: true, autocomplete: 'name' },
   correo: { label: 'Correo', inputType: 'email', required: true, autocomplete: 'email' },

@@ -10,6 +10,7 @@ export const styles = `
 `;
 
 // Con listas o condiciones, la plantilla es una función.
+/** @type {UXDriven.Template<typeof data>} */
 export const template = ({ cargando, productos }) => html`
   <h1>Productos</h1>
   ${cargando && html`<p role="status">Cargando…</p>`}

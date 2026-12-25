@@ -1,0 +1,44 @@
+/** Una pantalla en JavaScript, anotada como dice docs/types.md. */
+const { css, html, input, table } = UXDriven;
+
+export const title = 'Contacto';
+
+export const data = { estado: '', intentos: 0 };
+
+/** @satisfies {UXDriven.Fields} */
+export const fields = {
+  correo: { label: 'Correo', inputType: 'email', required: true },
+  pais: { type: 'select', label: 'País', options: ['México', { value: 'es', label: 'España' }] },
+  nivel: { type: 'campo-nivel', maximo: 5 },
+};
+
+/** También con el nombre del paquete. @type {import('@uxdriven/runtime').Fields} */
+export const otros = { acepto: { type: 'checkbox', label: 'Acepto' } };
+
+export const styles = css`.caja { padding: ${16}px; }`;
+
+/** @type {UXDriven.Template<typeof data, typeof import('./tienda.js'), typeof fields>} */
+export const template = ({ estado, intentos, fields, tienda, route, session }) => html`
+  <h1>${estado.toUpperCase()} ${intentos.toFixed()} ${tienda.total.toFixed()} ${route.params.id} ${session.user?.nombre}</h1>
+  ${fields.correo} ${input('otro')} ${[1, null, false]}
+  ${table({ columns: [{ label: 'Total', align: 'right', cell: ({ precio }) => precio.toFixed() }], rows: tienda.items })}
+`;
+
+/** @type {UXDriven.Actions<typeof data, typeof fields>} */
+export const actions = {
+  load: async ({ data }) => { data.intentos++; },
+  submit: ({ values, close }) => close?.(values.correo),
+};
+
+// @ts-expect-error `labl` no existe
+export const mal = /** @satisfies {UXDriven.Fields} */ ({ correo: { labl: 'Correo' } });
+// @ts-expect-error no es un tipo de campo
+export const mal2 = /** @satisfies {UXDriven.Fields} */ ({ correo: { inputType: 'correo' } });
+// @ts-expect-error a un `select` le faltan sus opciones
+export const mal3 = /** @satisfies {UXDriven.Fields} */ ({ pais: { type: 'select' } });
+// @ts-expect-error el dato no existe
+export const mal4 = /** @type {UXDriven.Template<typeof data, {}>} */ (({ stado }) => stado);
+// @ts-expect-error el campo no existe
+export const mal6 = /** @type {UXDriven.Template<{}, {}, typeof fields>} */ (({ fields }) => fields.corro);
+// @ts-expect-error el campo no existe
+export const mal5 = /** @satisfies {UXDriven.Actions<typeof data, typeof fields>} */ ({ submit: ({ values }) => values.corro });

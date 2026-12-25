@@ -52,7 +52,7 @@ if (require.main === module) {
     if (all || target === 'app') await run(['build', ...process.argv.slice(3)], { widget: from('dist/elements/ux-driven-viewer.js') });
     if (packages || target === 'libs') await buildLibs();
     if (packages) {
-      buildRuntimePackage(bundled);
+      await buildRuntimePackage(bundled);
       buildCreatePackage();
     }
   })().catch((error) => {

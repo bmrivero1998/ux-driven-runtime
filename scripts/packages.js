@@ -1,7 +1,7 @@
 /**
  * Monta en `dist/` los paquetes de npm, listos para publicar (guía: docs/publishing.md):
  *   dist/core, dist/engine   librerías: módulos ES con sus tipos
- *   dist/runtime             el widget y el comando `uxdriven`
+ *   dist/runtime             el widget, sus tipos, las herramientas de prueba y el comando `uxdriven`
  *   dist/create              `npm create @uxdriven`
  * La versión de todos es la del package.json de la raíz.
  */
@@ -9,6 +9,7 @@ const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
+const { buildTypes } = require('./build-types');
 const { version } = require('../package.json');
 
 const REPOSITORY = 'https://github.com/bmrivero1998/ux-driven-runtime';
@@ -24,9 +25,8 @@ const withVersions = (text) => text.replaceAll('"workspace:^"', `"^${version}"`)
 /** Fuera del repositorio, sus rutas no existen: pasan a ser enlaces a GitHub. */
 const withLinks = (text) => text.replace(/\]\((?:\.\.\/)+/g, `](${REPOSITORY}/blob/main/`).replace(/(?<![\w./-])docs\/([\w-]+\.md)/g, `${REPOSITORY}/blob/main/docs/$1`);
 
-/** Vacía `dist/<name>` y pone lo que llevan todos: package.json, README y LICENSE. */
-function startPackage(name) {
-  const out = from('dist', name);
+/** Vacía la carpeta y pone lo que llevan todos: package.json, README y LICENSE. */
+function startPackage(name, out = from('dist', name)) {
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
   const { name: fullName, description, keywords, ...rest } = JSON.parse(withVersions(fs.readFileSync(from('projects', name, 'package.json'), 'utf8')));
@@ -89,9 +89,18 @@ function licensesOf(names) {
   return `ux-driven-viewer.js incluye código de estos proyectos.\n\n${texts.map((text) => `${'='.repeat(80)}\n${text}`).join('\n')}`;
 }
 
+/** `runtime` sin el widget: lo que usan el editor y las pruebas de una app. */
+async function buildRuntimeTools(out) {
+  startPackage('runtime', out);
+  buildTypes(path.join(out, 'types'));
+  // Trae lo que necesita: funciona en Node, sin el widget.
+  await esbuild.build({ entryPoints: [from('projects/runtime/src/testing.ts')], absWorkingDir: root, tsconfig: from('tsconfig.json'), outfile: path.join(out, 'testing.mjs'), bundle: true, format: 'esm', target: 'es2022', charset: 'utf8' });
+}
+
 /** `bundled`: los paquetes de node_modules que van dentro del widget. */
-function buildRuntimePackage(bundled) {
-  const out = startPackage('runtime');
+async function buildRuntimePackage(bundled) {
+  const out = from('dist/runtime');
+  await buildRuntimeTools(out);
   fs.copyFileSync(from('dist/elements/ux-driven-viewer.js'), path.join(out, 'ux-driven-viewer.js'));
   fs.cpSync(from('projects/runtime/bin'), path.join(out, 'bin'), { recursive: true });
   fs.cpSync(from('scripts/lib'), path.join(out, 'lib'), { recursive: true });
@@ -104,8 +113,9 @@ function buildCreatePackage() {
   fs.copyFileSync(from('projects/create/create.js'), path.join(out, 'create.js'));
   fs.cpSync(from('projects/create/templates'), path.join(out, 'templates'), { recursive: true });
   fs.cpSync(from('app'), path.join(out, 'templates/tienda/app'), { recursive: true });
+  fs.copyFileSync(from('app/jsconfig.json'), path.join(out, 'templates/minima/app/jsconfig.json'));
   for (const file of filesIn(path.join(out, 'templates'))) if (/\.(m?js|json|md)$/.test(file)) editFile(file, (text) => withLinks(withVersions(text)));
   console.log('dist/create');
 }
 
-module.exports = { buildCreatePackage, buildLibs, buildRuntimePackage };
+module.exports = { buildCreatePackage, buildLibs, buildRuntimePackage, buildRuntimeTools };

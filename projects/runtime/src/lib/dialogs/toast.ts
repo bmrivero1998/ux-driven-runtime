@@ -3,6 +3,7 @@ import { state } from './state';
 import { addStyles, button, closeButton, element } from './styles';
 
 export interface ToastOptions {
+  /** El color, y cómo lo anuncia un lector de pantalla. Por defecto `info`. */
   type?: 'info' | 'success' | 'error';
   /** Milisegundos en pantalla; `0`, hasta que lo cierren. Por defecto 5000, y 0 en los errores y los que llevan botón. */
   duration?: number;

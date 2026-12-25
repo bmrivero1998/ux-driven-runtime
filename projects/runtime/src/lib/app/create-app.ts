@@ -2,6 +2,7 @@ import { HttpConfig, Observer, ScreenContext, ScreenModule, ScreenRoute, Session
 import { closeDialogs } from '../dialogs/dialogs';
 import { state as dialogState } from '../dialogs/state';
 import { FORBIDDEN, GuardedRoute, RouteTarget, afterLogin, checkAccess, isLogin, isPrivate, loginUrl, toGuarded } from './access';
+import { UXDrivenViewerElement } from '../widget/viewer-element';
 import { RouteTable } from './routes';
 
 export interface AppConfig {
@@ -26,12 +27,13 @@ export interface AppConfig {
 }
 
 export interface App {
-  viewer: HTMLElement;
+  /** El `<ux-driven-viewer>` donde se pintan las pantallas. */
+  viewer: UXDrivenViewerElement;
+  /** Los datos comunes. Al cambiarlos, la pantalla se actualiza sola. */
   shared: Record<string, any>;
+  /** Cambia de pantalla: `app.go('/contacto')`. */
   go: ScreenContext['go'];
 }
-
-type ViewerElement = HTMLElement & { screen?: ScreenModule; screenContext?: ScreenContext; stylesheets?: string[] };
 
 const NOT_FOUND: ScreenModule = {
   title: 'Página no encontrada',
@@ -47,7 +49,7 @@ const LOAD_FAILED: ScreenModule = {
 
 const MAX_REDIRECTS = 10;
 
-/** Arranca una app de varias pantallas, cada una con su URL. */
+/** Arranca una app de varias pantallas, cada una con su URL: `createApp({ routes: { '/': () => import('./screens/inicio.js') } })`. */
 export function createApp(config: AppConfig): App {
   const root = typeof config.root === 'object' ? config.root : document.querySelector<HTMLElement>(config.root ?? '#app');
   if (!root) throw new Error(`createApp: no existe el elemento "${config.root ?? '#app'}" en la página.`);
@@ -66,7 +68,7 @@ export function createApp(config: AppConfig): App {
     throw new Error('createApp: hay rutas con "auth" o "roles", pero falta configurar "session".');
   }
   const stores = { ...(sessionControl() ? { session } : {}), ...config.stores };
-  const viewer = document.createElement('ux-driven-viewer') as ViewerElement;
+  const viewer = document.createElement('ux-driven-viewer') as UXDrivenViewerElement;
   if (config.stylesheets) viewer.stylesheets = config.stylesheets;
   viewer.addEventListener('errorOccurred', (event) => console.warn(`[app] ${(event as CustomEvent).detail}`));
   // Recibe el foco al cambiar de pantalla, para que un lector de pantalla siga desde ahí.

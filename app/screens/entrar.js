@@ -2,6 +2,7 @@ export const title = 'Entrar';
 
 export const data = { error: '' };
 
+/** @satisfies {UXDriven.Fields} */
 export const fields = {
   correo: { label: 'Correo', inputType: 'email', required: true, autocomplete: 'username', value: 'demo@ejemplo.com' },
   clave: { label: 'Contraseña', inputType: 'password', required: true, autocomplete: 'current-password', help: 'Con la API de demostración: demo' },

@@ -1,15 +1,12 @@
 import { DYNAMIC_CONFIG, http, sessionInterceptor } from '@uxdriven/engine';
-import * as authoring from '@uxdriven/engine/authoring';
 import { DEFAULT_XSRF, HTTP_INTERCEPTORS, Injector, ROOT_PROVIDERS, createCustomElement } from '@uxdriven/core';
-import { createApp } from './lib/app/create-app';
-import { confirm, modal } from './lib/dialogs/dialogs';
-import { toast } from './lib/dialogs/toast';
+import * as api from './api';
 import { UXDrivenViewerWidgetComponent } from './lib/widget/ux-driven-viewer.component';
 
 /** Punto de entrada del runtime: registra `<ux-driven-viewer>` y publica `UXDriven` (pantallas en JS, extensiones, apps, avisos y ventanas). */
 const TAG = 'ux-driven-viewer';
 
-Object.assign(globalThis, { UXDriven: { ...authoring, createApp, toast, confirm, modal } });
+Object.assign(globalThis, { UXDriven: { ...api } });
 
 // La página puede cargar el script dos veces; registrar dos veces lanza un error.
 if (!customElements.get(TAG)) {

@@ -55,22 +55,29 @@ export function section(id: string, ...content: Array<SectionOptions | Content>)
   };
 }
 
+/** Un texto. `as` es la etiqueta con la que se pinta: `text('Contacto', { as: 'h1' })`. */
 export const text = (value: string, options: Options<TextComponent> = {}): TextComponent => ({ ...options, type: 'text', text: value });
 
+/** Un campo de texto, número, fecha... o de varias líneas: `input('correo', { label: 'Correo', inputType: 'email' })`. */
 export const input = (name: string, options: Options<InputComponent> = {}): InputComponent => ({ ...options, type: 'input', name });
 
+/** Una lista desplegable: `select('pais', { options: ['México', 'España'] })`. */
 export const select = (name: string, options: Options<SelectComponent>): SelectComponent => ({ ...options, type: 'select', name });
 
+/** Una casilla: su valor es `true` o `false`. */
 export const checkbox = (name: string, options: Options<CheckboxComponent> = {}): CheckboxComponent => ({
   ...options,
   type: 'checkbox',
   name,
 });
 
+/** Una opción entre varias, todas a la vista: `radio('pago', { options: ['Tarjeta', 'Efectivo'] })`. */
 export const radio = (name: string, options: Options<RadioComponent>): RadioComponent => ({ ...options, type: 'radio', name });
 
+/** Uno o varios archivos: `file('foto', { accept: 'image/*', maxSize: '5MB' })`. */
 export const file = (name: string, options: Options<FileComponent> = {}): FileComponent => ({ ...options, type: 'file', name });
 
+/** Un botón. Sin `action` valida y envía el formulario: `button('Borrar', { action: 'borrar', params: { id: 7 } })`. */
 export const button = (label: string, options: Options<ButtonComponent> = {}): ButtonComponent => ({
   ...options,
   type: 'button',
@@ -104,14 +111,14 @@ export function step(title: string, ...content: Array<StepOptions | Content>): S
   return { ...options, type: 'step', title, children };
 }
 
-export interface TableOptions<T extends object> extends Omit<TableComponent, 'type' | 'columns' | 'rows'> {
+export interface TableOptions<T extends object = any> extends Omit<TableComponent, 'type' | 'columns' | 'rows'> {
   /** Con `cell`, el contenido de la celda lo decide una función: ``cell: (fila) => html`<b>${fila.nombre}</b>` ``. */
   columns: Array<Omit<TableColumn, 'cells'> & { cell?: (row: T) => Content }>;
   rows: T[];
 }
 
-/** Una tabla. `cell` se ejecuta aquí mismo: el resultado sigue siendo JSON. */
-export function table<T extends object>(options: TableOptions<T>): TableComponent {
+/** Una tabla: `table({ columns: [{ key: 'nombre', label: 'Producto' }], rows })`. `cell` se ejecuta aquí mismo: el resultado sigue siendo JSON. */
+export function table<T extends object = any>(options: TableOptions<T>): TableComponent {
   const columns = options.columns.map(({ cell, ...column }) =>
     cell ? { ...column, cells: (options.rows ?? []).map((row) => toComponents(cell(row))) } : column,
   );

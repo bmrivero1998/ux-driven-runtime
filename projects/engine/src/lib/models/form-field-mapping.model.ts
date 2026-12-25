@@ -54,11 +54,16 @@ export interface ButtonConfig {
 
 
 export interface AsyncValidatorConfig {
-  endpoint: string;      // Ruta relativa a la apiUrl (ej: '/validate-user')
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE'; // Método HTTP a usar
-  debounceTime?: number; // Tiempo de espera en ms (default: 500)
-  errorKey: string;      // Clave del error (ej: 'userTaken')
-  message: string;       // Mensaje a mostrar si falla
+  /** Ruta relativa a la apiUrl (ej: '/validate-user') */
+  endpoint: string;
+  /** Método HTTP a usar */
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  /** Tiempo de espera en ms (default: 500) */
+  debounceTime?: number;
+  /** Clave del error (ej: 'userTaken') */
+  errorKey: string;
+  /** Mensaje a mostrar si falla */
+  message: string;
 }
 
 /** Estado de la subida de un campo con `fileUploadConfig.uploadUrl`. */

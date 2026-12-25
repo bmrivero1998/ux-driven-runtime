@@ -31,17 +31,7 @@ import { ScreenInstance, importScreen, standaloneContext } from '../screen/scree
 import { keepFocus } from '../screen/keep-focus';
 import { ModalService } from '../modal/modal.service';
 import { FilePayload, FileUploadChange, StepChange } from '@uxdriven/engine';
-
-/** Snapshot del FormGroup completo, emitido en cada tick relevante. */
-export interface FormStateSnapshot {
-  value: any;
-  valid: boolean;
-  invalid: boolean;
-  dirty: boolean;
-  pristine: boolean;
-  touched: boolean;
-  pending: boolean;
-}
+import { FormStateSnapshot, ViewerEvents, ViewerOutputs, ViewerProperties } from './viewer-element';
 
 /**
  * Los atributos HTML llegan como texto: sin conversión, `show-back-to-top="false"`
@@ -72,7 +62,7 @@ function toOrigins(value: unknown): string[] {
  * estructura (un grid de 12 columnas), con estilos en línea para no imponer
  * clases a la página host.
  */
-export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, OnChanges {
+export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, OnChanges, ViewerProperties, ViewerOutputs {
   static readonly component: ComponentDef<UXDrivenViewerWidgetComponent> = {
     selector: 'ux-driven-viewer-widget',
     inputs: {
@@ -96,7 +86,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       showErrorPage: { transform: booleanAttribute },
       debug: { transform: booleanAttribute },
       formStateDebounce: { transform: toDebounce },
-    },
+    } satisfies Record<keyof ViewerProperties, true | object>,
     outputs: [
       'formSubmit',
       'actionTriggered',
@@ -109,7 +99,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       'contentUpdated',
       'controlChanged',
       'formStateChanged',
-    ],
+    ] satisfies (keyof ViewerEvents)[],
     // Un servicio de contenido por widget: dos <ux-driven-viewer> en la misma
     // página no comparten secciones en memoria.
     providers: [DynamicViewerService],
