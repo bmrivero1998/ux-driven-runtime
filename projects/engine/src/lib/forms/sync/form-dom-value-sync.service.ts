@@ -20,7 +20,7 @@ const CHANGES_AT_ONCE = ['checkbox', 'radio', 'file', 'date', 'datetime-local', 
 /** El evento con el que un elemento avisa de que el usuario cambió su valor. */
 export const changeEventOf = (element: Element): 'input' | 'change' =>
   element instanceof HTMLInputElement && CHANGES_AT_ONCE.includes(element.type) ? 'change' : 'input';
-const isCheckable = (el: Element): boolean => el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio');
+export const isCheckable = (el: Element): boolean => el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio');
 
 /**
  * Sincronización bidireccional de valores entre el DOM y un FormControl:

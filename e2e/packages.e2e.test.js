@@ -146,7 +146,7 @@ test('cada paquete lleva lo que debe, con sus datos, y nada del repositorio', as
   assert.deepEqual(withoutTypes('engine'), [...basic, 'authoring.js', 'en.js', 'index.js'].sort());
   for (const name of ['core', 'engine']) assert.ok(contents[name].filter((file) => file.startsWith('types/')).every((file) => file.endsWith('.d.ts')));
   const lib = fs.readdirSync(path.join(ROOT, 'scripts/lib')).map((file) => `lib/${file}`);
-  assert.deepEqual(withoutTypes('runtime'), [...basic, ...lib, 'LICENCIAS-DE-TERCEROS.txt', 'bin/uxdriven.js', 'testing.mjs', 'ux-driven-viewer.dev.js', 'ux-driven-viewer.en.js', 'ux-driven-viewer.js'].sort());
+  assert.deepEqual(withoutTypes('runtime'), [...basic, ...lib, 'LICENCIAS-DE-TERCEROS.txt', 'bin/uxdriven.js', 'prerender.mjs', 'testing.mjs', 'ux-driven-viewer.dev.js', 'ux-driven-viewer.en.js', 'ux-driven-viewer.js'].sort());
   assert.ok(contents.runtime.filter((file) => file.startsWith('types/')).every((file) => file.endsWith('.d.ts') || file === 'types/package.json'));
   // La plantilla es la carpeta `app/` de este repositorio; `minima` usa su mismo jsconfig.json.
   const templates = filesOf(path.join(ROOT, 'projects/create/templates')).map((file) => `templates/${file}`);

@@ -99,10 +99,11 @@ export const template = ({ producto }) => html`
 export * as actions from '../controllers/producto.js';
 ```
 
-Dos nombres son especiales:
+Tres nombres son especiales:
 
 - **`load`** se ejecuta al abrir la pantalla. Es el sitio para pedir datos. Mientras tanto se ve la pantalla con su `data` inicial.
 - **`submit`** se ejecuta al enviar el formulario, solo si es válido.
+- **`scroll`** se ejecuta al desplazar la página, y una vez al abrir la pantalla: `scroll({ data }, y) { data.lejos = y > 400; }`. Ver [Al desplazar la página](javascript.md#al-desplazar-la-página).
 
 El resto las llama el elemento que las nombra: `@click="agregar"` o, [mientras se escribe](javascript.md#mientras-se-escribe), `@input="buscar"`. Al cambiar `data` o un [`store`](state.md), la pantalla se actualiza sola.
 
@@ -264,7 +265,9 @@ npm run build      # genera dist/app
 npm run preview    # lo abre como en producción: http://localhost:4300
 ```
 
-`dist/app` son archivos estáticos que puedes subir a cualquier servidor. Como cada pantalla tiene su URL, el servidor debe responder `index.html` cuando la ruta no es un archivo; casi todos lo tienen como opción ("SPA" o "single-page app"). Sin eso, recargar en `/contacto` da 404.
+`dist/app` son archivos estáticos que puedes subir a cualquier servidor. Como cada pantalla tiene su URL, el servidor debe responder `index.html` cuando la ruta no es un archivo; casi todos lo tienen como opción ("SPA" o "single-page app"). Sin eso, recargar en `/producto/1` da 404.
+
+Las pantallas públicas van [ya pintadas](tools.md#pantallas-ya-pintadas) en su propio archivo, `contacto.html`, y se ven antes de que cargue el JavaScript. Casi todos los servidores lo usan para `/contacto`; con uno que responda siempre `index.html`, esa pantalla se ve al cargar el JavaScript.
 
 Para publicarla en una carpeta del sitio: `npm run build -- --base /mi-app`. Qué hace la compilación y cómo configurar la caché: [Herramientas](tools.md#compilar).
 

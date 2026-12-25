@@ -17,7 +17,7 @@ Los cuatro comparten la del `package.json` de la raíz. Se cambia en ese único 
 npm version 2.0.0-beta.1 --no-git-tag-version
 ```
 
-La primera en npm es la **2.0.0-beta.0**, que ya está puesta. Las betas se publican con la etiqueta `beta`; la 2.0.0, sin ella.
+La primera en npm fue la **2.0.0-beta.0**. Las betas se publican con la etiqueta `beta`; la 2.0.0, sin ella.
 
 Antes de publicar, pon la versión y la fecha en `CHANGELOG.md`. Con la 2.0.0, cambia además `@beta` por `@latest` en `README.md`, `docs/`, `projects/create` y `projects/runtime/README.md`, y quita el aviso de que es una beta.
 
@@ -43,6 +43,7 @@ npm publish ./dist/create --access public --tag beta
 - En cada uno, npm abre el navegador para confirmar con la llave de seguridad.
 - `--tag beta` es para las betas; en la 2.0.0 se quita. Aun así, npm puede poner también `latest` a la primera versión de un paquete, porque no hay otra.
 - Para verlo antes sin publicar nada: `npm publish ./dist/core --access public --dry-run`.
+- Si npm la deja en espera (*Staged Packages*, en la página de tu cuenta o de la organización), apruébala ahí. Mientras tanto aparece como `0.0.0-stage`, y puede tardar unos minutos en verse.
 - Una versión publicada no se puede reemplazar. Si algo salió mal, sube la versión y publica de nuevo.
 
 Compruébalo en una carpeta vacía: `npm create @uxdriven@beta prueba`.

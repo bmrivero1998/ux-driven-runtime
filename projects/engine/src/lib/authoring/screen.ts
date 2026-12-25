@@ -36,7 +36,10 @@ export type FieldsFunction<D extends object = Record<string, any>, S extends obj
 type FieldsOf<F> = F extends (...args: any[]) => infer R ? R : F;
 
 /** `actions`: qué hace cada botón, por su nombre. `Actions<typeof data, typeof fields>` completa además los datos y los campos. */
-export type Actions<D extends object = Record<string, any>, F extends object = Record<string, any>> = Record<string, ActionHandler<D, FieldsOf<F> & object>>;
+export type Actions<D extends object = Record<string, any>, F extends object = Record<string, any>> = Record<string, ActionHandler<D, FieldsOf<F> & object>> & {
+  /** Se ejecuta al abrir la pantalla y al desplazar la página, una vez por fotograma como mucho. `y` son los píxeles desde arriba: `scroll({ data }, y) { data.lejos = y > 400; }`. */
+  scroll?: (context: ActionContext<D, FieldsOf<F> & object>, y: number) => unknown;
+};
 
 /**
  * Lo que reciben las acciones de una pantalla, para escribirlas en su propio
@@ -102,7 +105,7 @@ export interface ScreenModule {
   fields?: Fields | ((scope: any) => Fields);
   /** Revisa el formulario entero con cada cambio: `({ values, data }) => (values.monto > data.saldo ? { monto: 'Supera tu saldo.' } : {})`. */
   validate?: (scope: any) => Record<string, unknown>;
-  /** Por el nombre del botón. `load` se ejecuta al abrir la pantalla y `submit`, al enviar un formulario válido. */
+  /** Por el nombre del botón. `load` se ejecuta al abrir la pantalla; `submit`, al enviar un formulario válido, y `scroll`, al desplazar la página. */
   actions?: Actions<any, any> | object;
 }
 

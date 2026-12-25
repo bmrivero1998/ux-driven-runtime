@@ -52,7 +52,7 @@ import { HtmlChanges, LiveHtml } from '../dom/live-html';
 import { deepEqual } from '../util/deep-equal';
 import { FormStepperService } from '../forms/stepper/form-stepper.service';
 import { FormDomSynchronizerService } from '../forms/sync/form-dom-synchronizer.service';
-import { FormDomValueSyncService } from '../forms/sync/form-dom-value-sync.service';
+import { FormDomValueSyncService, isCheckable } from '../forms/sync/form-dom-value-sync.service';
 import { NativeFields, ScreenForm } from '../forms/sync/native-fields';
 import { DYNAMIC_CONFIG } from '../config/dynamic-config.token';
 import { DynamicValidationService } from '../forms/validation/dynamic-validation.service';
@@ -144,6 +144,8 @@ export class DynamicViewerComponent<T = any>
   validate?: (values: Record<string, unknown>) => Record<string, unknown>;
   /** La sección es de un archivo de pantalla: cuentan también los campos escritos a mano en su HTML. */
   screen?: ScreenForm;
+  /** El contenido de esta sección, ya pintado en la página: el primer pintado sigue con él. */
+  prerendered?: Element | null;
 
   formSubmitted = new EventEmitter<{ formId: string; data: T }>();
   actionClicked = new EventEmitter<DynamicClickPayload>();
@@ -236,10 +238,55 @@ export class DynamicViewerComponent<T = any>
       if (this.scopeClass) this.host.classList.add(this.scopeClass);
       this.renderedScopeClass = this.scopeClass;
     }
+    if (this.prerendered) {
+      this.content.adopt(this.prerendered);
+      this.prerendered = null;
+      this.takeTyped();
+    }
     // Solo se escribe lo que cambió: el resto de la sección sigue como lo dejó el usuario.
     const changes = this.content.update(this.htmlContentString ?? '');
     if (this.viewInitialized && (changes || this.outdated)) this.attempt(() => this.applyUpdate(changes));
     this.outdated = false;
+  }
+
+  /** Lo que el usuario escribió o eligió antes de que la sección estuviera lista. */
+  private typed: Array<() => void> = [];
+
+  /** Conectar el formulario pone en cada campo de `formMappings` su valor inicial: lo escrito se guarda aparte. */
+  private takeTyped(): void {
+    type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+    const stateOf = (field: Field) => JSON.stringify(field instanceof HTMLSelectElement ? Array.from(field.selectedOptions, (option) => option.value) : isCheckable(field) ? (field as HTMLInputElement).checked : field.value);
+    const write = (field: Field, state: string) => {
+      const value = JSON.parse(state);
+      if (field instanceof HTMLSelectElement) Array.from(field.options).forEach((option) => (option.selected = value.includes(option.value)));
+      else if (isCheckable(field)) (field as HTMLInputElement).checked = value;
+      else if (field.type !== 'file') field.value = value;
+    };
+    for (const field of this.htmlContainerRef.nativeElement.querySelectorAll<Field>('input, select, textarea')) {
+      const initial = field.cloneNode(true) as Field;
+      this.valueSync.useHtmlValue([initial]);
+      const written = stateOf(field);
+      if (written === stateOf(initial)) continue;
+      const isMapped = this.formMappings?.some(({ domSelector }) => field.matches(domSelector));
+      const { selectionStart, selectionEnd } = field as HTMLInputElement;
+      if (isMapped) write(field, stateOf(initial));
+      this.typed.push(() => {
+        if (!field.isConnected) return;
+        const hasFocus = field === document.activeElement;
+        if (isMapped) {
+          write(field, written);
+          if (hasFocus && typeof selectionStart === 'number') (field as HTMLInputElement).setSelectionRange(selectionStart, selectionEnd);
+        }
+        if (field.type === 'radio' && !(field as HTMLInputElement).checked) return; // avisa el que quedó marcado
+        const isTyping = hasFocus && !isCheckable(field) && !(field instanceof HTMLSelectElement);
+        for (const type of isTyping ? ['input'] : ['input', 'change']) field.dispatchEvent(new Event(type, { bubbles: true }));
+      });
+    }
+  }
+
+  /** Con todo listo, lo que ya se había escrito cuenta como si se escribiera ahora. */
+  public replayTyped(): void {
+    this.typed.splice(0).forEach((replay) => replay());
   }
 
   // --- LIFECYCLE ---
@@ -1114,7 +1161,8 @@ export class DynamicViewerComponent<T = any>
     const css = [this.cssContentString, extractStyles(this.htmlContentString)].filter(Boolean).join('\n');
     const id = this.cssInjector.generateStyleId(`viewer-${this.contentId}`);
     if (css === this.renderedCss && id === this.styleId) return;
-    if (this.styleId) this.cssInjector.removeCss(this.styleId, this.htmlContainerRef.nativeElement);
+    // También el que traía la página ya pintada.
+    this.cssInjector.removeCss(this.styleId ?? id, this.htmlContainerRef.nativeElement);
     this.styleId = id;
     this.renderedCss = css;
     if (css) this.cssInjector.injectCss(css, id, this.htmlContainerRef.nativeElement, { scopeClass: this.scopeClass });

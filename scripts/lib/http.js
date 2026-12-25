@@ -49,12 +49,13 @@ function sendFile(res, file, { cache = 'no-store', html = (text) => text } = {})
 /**
  * Responde un archivo de `folder`. Si no existe y es una página lo que se pide
  * (`/contacto`), responde `index.html` y el router abre la pantalla.
- * `options`: `html` cambia el HTML antes de enviarlo; `cache(archivo)` da su Cache-Control.
+ * `options`: `html` cambia el HTML antes de enviarlo; `cache(archivo)` da su Cache-Control; con `pages`, `/contacto`
+ * es también `contacto.html`.
  */
-function serveApp(folder, req, res, { html, cache = () => 'no-store' } = {}) {
+function serveApp(folder, req, res, { html, cache = () => 'no-store', pages = false } = {}) {
   if ((req.method !== 'GET' && req.method !== 'HEAD') || HIDDEN.test(decodePath(req.url))) return sendText(res, 404, 'No encontrado');
   const isPage = !path.extname(req.url.split('?')[0]) || (req.headers.accept ?? '').includes('text/html');
-  const file = findFile(folder, req.url) ?? (isPage ? findFile(folder, '/index.html') : null);
+  const file = findFile(folder, req.url) ?? (pages ? findFile(folder, req.url.replace(/\/*(?=[?#]|$)/, '.html')) : null) ?? (isPage ? findFile(folder, '/index.html') : null);
   sendFile(res, file, { html, cache: file ? cache(file) : undefined });
 }
 

@@ -144,6 +144,7 @@ Para buscar por etiqueta, rol o texto usa Testing Library con `within(element)`,
 | `renderScreen(pantalla, { data, route, stores })` | Abre la pantalla. Devuelve `element`, `fill`, `click`, `errors`, `visited` y `closedWith`. |
 | `reset()` | Devuelve los stores a sus datos iniciales y el idioma al configurado, borra las sesiones y quita pantallas, ventanas, avisos, respuestas y configuración de `http`. |
 
+- La acción [`scroll`](javascript.md#al-desplazar-la-página) recibe la posición después del contexto: `scroll(createContext({ data }), 500)`. Lo que cambió está en el `data` de ese contexto.
 - `mockHttp` sustituye la configuración de `http`. Si tus servicios dependen de ella, pásala: `mockHttp({ ... }, { parse: 'data' })`. No interviene en un `fetch` directo.
 - Las rutas de `mockHttp` van sin `baseUrl`, y `*` vale por cualquier texto: `'GET *productos.json'`. Para otro servidor, la dirección completa: `'GET https://otra.com/v1/precios'`.
 - Las de un cliente de [`createHttp`](http.md#varias-apis) llevan su `baseUrl`: `'GET https://pagos.ejemplo.com/saldo'` o `'GET /api/rh/saldo'`. Usan su propia configuración, y a uno con su propio `fetch` le responde ese.

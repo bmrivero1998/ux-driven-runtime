@@ -20,7 +20,7 @@ async function startPreview({ out, port = 4300, host = '127.0.0.1', proxy }) {
       return res.writeHead(302, { Location: `${base}/` }).end();
     }
     req.url = req.url.slice(base.length);
-    serveApp(out, req, res, { cache });
+    serveApp(out, req, res, { cache, pages: true });
   }, host);
   const url = `${await listen(server, port, host)}${base}`;
   return { url, close: () => (server.closeAllConnections(), new Promise((resolve) => server.close(resolve))) };

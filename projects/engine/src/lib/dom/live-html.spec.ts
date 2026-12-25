@@ -109,4 +109,98 @@ describe('LiveHtml', () => {
     content.update('<p title="b">2</p>');
     expect([host.innerHTML, ...seen]).toEqual(['<p>2</p>', false, false]);
   });
+
+  describe('adopt: lo que la compilación dejó pintado', () => {
+    let from: HTMLElement;
+    /** Como lo haría el visor: sigue con `written` y pinta `html`. */
+    const adopt = (written: string, html = written, before: () => void = () => undefined) => {
+      from.innerHTML = written;
+      const nodes = [...from.querySelectorAll('*')];
+      before();
+      content.adopt(from);
+      const changes = content.update(html)!;
+      return { nodes, changes };
+    };
+    beforeEach(() => (from = document.body.appendChild(document.createElement('div'))));
+    afterEach(() => from.remove());
+
+    it('si es lo mismo, solo cambian de sitio', () => {
+      const { nodes, changes } = adopt('<h1 id="a">Uno</h1> <p>dos <b>tres</b></p><svg viewBox="0 0 1 1"><path d="M0 0"></path></svg>');
+      expect([...host.querySelectorAll('*')]).toEqual(nodes);
+      expect([changes.added, changes.removed, changes.updated.size, from.childNodes.length]).toEqual([[], [], 0, 0]);
+    });
+
+    it('la copia no está en la página: sus imágenes no se piden otra vez', () => {
+      const importNode = spyOn(document, 'importNode').and.callThrough();
+      adopt('<p><img alt="a"></p>');
+      expect(importNode).not.toHaveBeenCalled();
+    });
+
+    it('lo que sea distinto se cambia, saneado, y después se actualiza como siempre', () => {
+      const { nodes } = adopt('<h1>Uno</h1><p title="x">0</p><button>Ir</button>', '<h1>Uno</h1><p>3</p><button @click="ir" onclick="alert(1)">Ir</button>');
+      expect(host.innerHTML).toBe('<h1>Uno</h1><p>3</p><button data-dynamic-action="ir">Ir</button>');
+      content.update('<h1>Dos</h1>');
+      expect(host.innerHTML).toBe('<h1>Dos</h1>');
+      expect(host.firstChild).toBe(nodes[0]);
+    });
+
+    it('quita todo si la pantalla ya no pinta nada, y no hace caso de los comentarios', () => {
+      adopt('a<!-- x -->b<p>1</p>', 'ab<p>1</p>');
+      expect(host.innerHTML).toBe('ab<p>1</p>');
+      const other = new LiveHtml((host = document.body.appendChild(document.createElement('div'))));
+      from.innerHTML = '<p>1</p>';
+      other.adopt(from);
+      other.update('');
+      expect(host.innerHTML).toBe('');
+    });
+
+    it('el <style> de la sección pasa con ella, y es de quien lo puso', () => {
+      const { nodes } = adopt('<style id="s">p { color: red }</style><p>1</p>', '<p>2</p>');
+      expect([...host.children]).toEqual(nodes);
+      expect(host.textContent).toContain('2');
+    });
+
+    it('conserva lo escrito, lo elegido, lo que se abrió o se cerró y el foco', () => {
+      const html = '<input value="a"><input type="checkbox" checked><select><option>1<option>2</select><textarea>t</textarea><details><summary>x</summary></details>';
+      const [input, check, select, textarea, , closed] = ['input', '[type=checkbox]', 'select', 'textarea', 'details', 'details[data-ux-open]'];
+      const find = <T extends Element>(selector: string) => from.querySelector<T>(selector)!;
+      let field!: HTMLInputElement;
+      adopt(`${html}<details open data-ux-open><summary>y</summary></details>`, `${html}<details open><summary>y</summary></details>`, () => {
+        field = find(input);
+        field.value = 'mío';
+        find<HTMLInputElement>(check).checked = false;
+        find<HTMLSelectElement>(select).value = '2';
+        find<HTMLTextAreaElement>(textarea).value = 'mía';
+        find<HTMLDetailsElement>('details:not([data-ux-open])').open = true;
+        find<HTMLDetailsElement>(closed).open = false;
+        field.focus();
+      });
+      const values = all('input, select, textarea').map((element) => (element as HTMLInputElement).value);
+      expect(values).toEqual(['mío', 'on', '2', 'mía']);
+      expect((all(check)[0] as HTMLInputElement).checked).toBeFalse();
+      expect(all('details').map((details) => (details as HTMLDetailsElement).open)).toEqual([true, false]);
+      expect(all('[data-ux-open]')).toEqual([]);
+      expect(document.activeElement).toBe(field);
+    });
+
+    it('sin `moveBefore`, las animaciones siguen por donde iban y las terminadas no se repiten', () => {
+      const style = document.head.appendChild(document.createElement('style'));
+      style.textContent = '@keyframes uno { from { opacity: 0 } } .va { animation: uno 10s linear } .fin { animation: uno 1s linear } .sin { animation: uno 1s linear infinite }';
+      const { moveBefore } = Element.prototype as any;
+      delete (Element.prototype as any).moveBefore;
+      try {
+        adopt('<p class="va">1</p><p class="fin">2</p><p class="sin">3</p>', undefined, () => {
+          const [going, ended, loop] = from.getAnimations({ subtree: true });
+          going.currentTime = 4000;
+          ended.finish();
+          loop.currentTime = 400;
+        });
+        const left = host.getAnimations({ subtree: true });
+        expect(left.map(({ currentTime }) => Math.round(Number(currentTime) / 200) * 200)).toEqual([4000, 400]);
+      } finally {
+        if (moveBefore) (Element.prototype as any).moveBefore = moveBefore;
+        style.remove();
+      }
+    });
+  });
 });

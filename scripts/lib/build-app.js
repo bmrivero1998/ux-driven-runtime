@@ -5,6 +5,7 @@ const zlib = require('zlib');
 const { CODE, HASHED, bundleApp, slash } = require('./bundle');
 const { injectHead, rewriteTags } = require('./html');
 const { isFile } = require('./http');
+const { prerender } = require('./prerender');
 
 const FONT = /\.(woff2?|ttf|otf|eot)$/i;
 /** Lo que puede nombrar un archivo. */
@@ -147,6 +148,18 @@ async function buildApp(options) {
     }
   }
   if ([...copied.keys()].some((name) => name.startsWith(`${HASHED}/`))) throw new Error(`La carpeta "${HASHED}" de la app tiene que llamarse de otra forma: la compilación usa ese nombre.`);
+
+  if (options.prerender ?? true) {
+    const index = pages.find(({ name }) => name === 'index.html');
+    const entries = [];
+    rewriteTags(index.html, (tag) => {
+      const entry = tag.name === 'script' && bundle.entryOf(tag, index);
+      if (entry && (entry.kind === 'entry' || entry.kind === 'inline')) entries.push(published.get(entry.key));
+    });
+    const result = await prerender({ html: String(copied.get('index.html')), entries, outputs: new Map([...outputs].filter(([name]) => name.endsWith('.js') && `${base}/${name}` !== widgetUrl)), base, renderer: options.renderer ?? path.join(path.dirname(widget), 'prerender.mjs'), taken: [...copied.keys()] });
+    result.pages.forEach((html, name) => copied.set(name, Buffer.from(html)));
+    result.warnings.forEach((warning) => warnings.add(warning));
+  }
 
   // `rmSync` falla en Windows si la ruta tiene acentos (Node 24).
   await fs.promises.rm(out, { recursive: true, force: true });

@@ -13,6 +13,8 @@ Todo `htmlComponent` pasa por DOMPurify antes de renderizarse. Aun así, trata c
 - **Expresiones `showIf` / `hideIf`.** No se ejecutan como JavaScript: las analiza y evalúa un intérprete propio con un lenguaje reducido (sin asignaciones, llamadas arbitrarias ni acceso a `constructor`/`prototype`), así que no requieren `unsafe-eval` en tu Content Security Policy. Ver [conditional-logic.md](conditional-logic.md).
 - **CSS.** El `cssComponent`, y los `<style>` del `htmlComponent`, quedan aislados a su sección y se les elimina `@import` (ver [Estilos](styling.md)), de modo que no puede estilizar la página host, comprobar lo que hay en ella ni cargar hojas externas. Su contenido, en cambio, no se filtra: una regla puede seguir usando `url(...)` para pedir imágenes o fuentes de otro origen.
 
+**Las [pantallas ya pintadas](tools.md#pantallas-ya-pintadas)** de la compilación salen de tu código, no de datos de nadie, y las que llevan algo que el saneado quitaría no se escriben. Al arrancar, todo pasa por él como siempre. Con una `Content-Security-Policy` del servidor sin scripts en línea se ven igual, pero si alguien envía un formulario antes de que arranque la app, sus datos van en la URL: quita esa posibilidad con `prerender: false`.
+
 **Si una sección está mal escrita** y no se puede preparar (un selector o un validador que no son válidos), se ve, pero no envía nada ni responde, y se informa con `errorOccurred`. Las demás siguen igual.
 
 Durante el desarrollo, de lo que se quita se avisa **una vez en la consola** (`[UXDriven] Por seguridad se quitó del HTML: <iframe>…`), porque no da ningún otro error.

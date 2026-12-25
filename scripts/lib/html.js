@@ -55,4 +55,4 @@ function injectHead(html, text) {
   return doctype + text + html.slice(doctype.length);
 }
 
-module.exports = { injectHead, rewriteTags };
+module.exports = { ATTRIBUTES, TOKEN, escape, injectHead, parseAttributes, rewriteTags };

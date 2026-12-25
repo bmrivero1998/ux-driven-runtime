@@ -30,7 +30,7 @@ import { ActionScope } from '../actions/action-scope';
 import { trackLoad } from '../app/loads';
 import { state as dialogState } from '../dialogs/state';
 import { fillFields, showFieldErrors, showLooseErrors } from '../actions/field-errors';
-import { runAction } from '../actions/run-action';
+import { isScrolling, runAction } from '../actions/run-action';
 import { warnUnknownAction } from '../actions/unknown-action';
 import { ScreenInstance, importScreen, standaloneContext } from '../screen/screen-instance';
 import { ErrorCode } from './log-errors';
@@ -426,6 +426,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   private createSection(): ComponentRef<DynamicViewerComponent> {
     const ref = this.components.create(DynamicViewerComponent, { injector: this.injector });
     const viewer = ref.instance;
+    const painted = this.screenContext?.prerendered;
+    if (painted?.isConnected) viewer.prerendered = painted.querySelector('app-dynamic-viewer > div');
     viewer.actionClicked.subscribe((event) => this.handleViewerActionClick(event));
     viewer.componentError.subscribe((event) => {
       const { code } = viewer.componentError;
@@ -721,9 +723,9 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
 
   /** Carga un archivo de pantalla. También admite uno que exporte por defecto un arreglo de secciones. */
   private async openScreen(source: string | ScreenModule): Promise<void> {
+    const context = this.screenContext ?? this.ownContext;
     try {
       const request = ++this.screenRequest;
-      const context = this.screenContext ?? this.ownContext;
       const module = await (typeof source === 'string' ? importScreen(source) : { ...source });
       if (request !== this.screenRequest || this.destroyed) return;
       if ('default' in module) {
@@ -742,11 +744,44 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       if (section) this.applyChange(this.dws.setLocalContent([section]));
       this.changeDetector.detectChanges(); // `load` ya encuentra el formulario de esta pantalla
       if (screen.action('load')) this.runCustomAction({ action: 'load' });
+      if (screen.action('scroll') && !this.host.closest('dialog, [role="dialog"]')) this.watchScroll(this.scope.signal);
+      this.viewers.forEach((viewer) => viewer.replayTyped());
     } catch (error) {
       console.error('[UXWidget] Error:', error);
       const name = typeof source === 'string' ? ` "${source}"` : '';
       this.reportError(`No se pudo abrir la pantalla${name}: ${error instanceof Error ? error.message : String(error)}`, 'screen-failed');
+    } finally {
+      context.prerendered?.remove(); // sus nodos ya están en la sección, o no sirven
     }
+  }
+
+  /**
+   * La acción `scroll` recibe la posición al abrir y al moverse la página, una
+   * vez por fotograma como mucho. También la primera: en ese fotograma la app
+   * coloca la página, y así lo primero que se ve ya corresponde a su sitio.
+   */
+  private watchScroll(signal: AbortSignal): void {
+    let isWaiting = false;
+    let last: number | undefined;
+    let failure = '';
+    const isRepeated = (message: string) => {
+      const isSame = message === failure;
+      failure = message;
+      return isSame;
+    };
+    const next = () => {
+      if (isWaiting) return;
+      isWaiting = true;
+      requestAnimationFrame(() => {
+        isWaiting = false;
+        const y = window.scrollY;
+        if (signal.aborted || y === last) return;
+        last = y;
+        this.runCustomAction({ action: 'scroll', args: [y] }, undefined, isRepeated);
+      });
+    };
+    window.addEventListener('scroll', next, { passive: true, signal });
+    if (!signal.aborted) next();
   }
 
   private reportError(message: string, code: ErrorCode): void {
@@ -850,7 +885,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   }
 
   /** Ejecuta la acción de la pantalla o, si no la tiene, la registrada con `UXDriven.action`. */
-  private readonly runCustomAction = (payload: DynamicClickPayload, modal?: Parameters<ModalAction>[1]): void => {
+  private readonly runCustomAction = (payload: DynamicClickPayload, modal?: Parameters<ModalAction>[1], isRepeated?: (message: string) => boolean): void => {
     const screen = this.activeScreen;
     const scope = modal?.scope ?? this.scope;
     const context = this.screenContext ?? this.ownContext;
@@ -897,11 +932,12 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       setValues: (values) => onForm((form) => fillFields(form, values)),
       reset: (values) => onForm((form) => form?.restart(values)),
       onError: (message) => this.errorOccurred.emit(message),
+      isRepeated,
       tellUser: context.onError,
     });
     const isOpening = payload.action === 'load' && !payload.clickedElement;
     if (pending && isOpening) trackLoad(pending, scope.signal);
-    if (pending && !isOpening && !isTyping(payload)) scope.run(payload, pending, task);
+    if (pending && !isOpening && !isScrolling(payload) && !isTyping(payload)) scope.run(payload, pending, task);
   };
 
   /** Suelta y sin `actions`, puede que la página escuche los eventos. En una app o con `actions`, es un error. */
