@@ -6,7 +6,7 @@ import { FORBIDDEN, GuardedRoute, RouteTarget, afterLogin, checkAccess, isLogin,
 import { logErrors } from '../widget/log-errors';
 import { visit } from '../screen/screen-instance';
 import { UXDrivenViewerElement, ViewerProperties } from '../widget/viewer-element';
-import { atAnchor, atPosition, keepPlaced } from './page-position';
+import { atAnchor, atPosition, focusAnchor, keepPlaced } from './page-position';
 import { RouteTable } from './routes';
 
 /** Lo que se puede ajustar del visor de una app. Son sus propiedades: ver docs/getting-started.md. */
@@ -42,7 +42,7 @@ export interface AppConfig {
    * Qué hacer cuando una acción falla y no captura su error. Por defecto, un aviso con el mensaje del servidor o uno
    * general; el detalle queda en la consola. `false` no muestra nada.
    */
-  onError?: ((error: unknown, context: ActionContext) => void) | false;
+  onError?: ((error: unknown, context: ActionContext) => unknown) | false;
 }
 
 export interface App {
@@ -67,7 +67,7 @@ const LOAD_FAILED: ScreenModule = {
 };
 
 /** Los mensajes de `HttpError` son para el usuario; los de otros errores, para quien programa. */
-const showError = (error: unknown): void => toast(error instanceof HttpError ? error.message : frameworkText('app.actionFailed'), { type: 'error' });
+const showError = (error: unknown) => toast(error instanceof HttpError ? error.message : frameworkText('app.actionFailed'), { type: 'error' });
 
 const MAX_REDIRECTS = 10;
 
@@ -273,12 +273,14 @@ export function createApp(config: AppConfig): App {
     clearTimeout(scrollTimer);
     if (location.pathname + location.search !== current) return navigate();
     // Solo cambió el `#ancla`: no es otra pantalla.
-    if (typeof history.state?.scroll === 'number' || !findAnchor(location.hash)) {
+    const target = findAnchor(location.hash);
+    if (typeof history.state?.scroll === 'number' || !target) {
       closeDialogs();
       placePage();
     } else {
       // Acaba de llegar, y el navegador ya va hacia ella.
       if (placing.signal.aborted) saveScroll();
+      focusAnchor(target);
     }
   });
 

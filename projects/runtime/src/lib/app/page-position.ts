@@ -51,3 +51,13 @@ export function atAnchor(): () => boolean {
     return false;
   };
 }
+
+/** Con el ancla, el navegador solo mueve el siguiente Tab. El foco hace que un lector de pantalla también vaya allí. */
+export function focusAnchor(target: Element): void {
+  if (!(target instanceof HTMLElement) || target === document.documentElement) return;
+  target.focus({ preventScroll: true });
+  if (document.activeElement === target || target.hasAttribute('tabindex')) return;
+  target.setAttribute('tabindex', '-1');
+  target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+  target.focus({ preventScroll: true });
+}

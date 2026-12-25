@@ -317,7 +317,7 @@ test('volver a pintar no estropea un número, una fecha ni una tilde a medio esc
         },
       },
     });
-    document.addEventListener('input', () => window.datos.n++); // cualquier tecla vuelve a pintar
+    document.addEventListener('input', () => window.datos.n++); // cualquier tecla actualiza la pantalla
   });
   await heading('Van 0');
   await page.getByLabel('Precio').click();
@@ -340,13 +340,15 @@ test('volver a pintar no estropea un número, una fecha ni una tilde a medio esc
   const shown = async () => Number((await page.getByRole('heading', { level: 1 }).textContent()).slice(4));
   const field = await page.getByLabel('Nota').elementHandle();
   const cdp = await context.newCDPSession(page);
+  await field.evaluate((element) => { element.marca = true; });
   await cdp.send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 });
   await page.waitForTimeout(50);
   assert.equal(await field.evaluate((element) => element.isConnected), true);
-  assert.ok((await shown()) < (await total()));
+  assert.equal(await shown(), await total(), 'la pantalla se actualiza a la vez');
   await cdp.send('Input.insertText', { text: 'á' });
   await heading(`Van ${await total()}`);
   assert.equal(await page.getByLabel('Nota').inputValue(), 'á');
+  assert.equal(await page.getByLabel('Nota').evaluate((element) => element.marca), true, 'es el mismo campo');
 });
 
 test('el error que aparece al salir de un campo no se lleva el clic del botón que se pulsa', async () => {
