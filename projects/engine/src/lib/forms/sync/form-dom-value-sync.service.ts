@@ -18,7 +18,7 @@ const defaultMessage = (key: string, details?: unknown): string | undefined =>
 const CHANGES_AT_ONCE = ['checkbox', 'radio', 'file', 'date', 'datetime-local', 'month', 'week', 'time', 'color'];
 
 /** El evento con el que un elemento avisa de que el usuario cambió su valor. */
-const changeEventOf = (element: Element): 'input' | 'change' =>
+export const changeEventOf = (element: Element): 'input' | 'change' =>
   element instanceof HTMLInputElement && CHANGES_AT_ONCE.includes(element.type) ? 'change' : 'input';
 const isCheckable = (el: Element): boolean => el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio');
 
@@ -253,7 +253,7 @@ export class FormDomValueSyncService {
   }
 
   /** El valor que trae el HTML (`value`, `checked`, `selected`), sin contar lo que haya escrito el usuario. */
-  public htmlValue(elements: NodeListOf<HTMLElement>): string {
+  public htmlValue(elements: ArrayLike<HTMLElement>): string {
     return JSON.stringify(
       (Array.from(elements) as HTMLInputElement[]).map((el) =>
         el instanceof HTMLSelectElement ? Array.from(el.options).flatMap((o) => (o.defaultSelected ? [o.value] : [])) : isCheckable(el) ? el.defaultChecked : el.defaultValue,
@@ -263,12 +263,27 @@ export class FormDomValueSyncService {
 
   /** El HTML trae ahora otro valor: el campo pasa a tenerlo. */
   public adoptHtmlValue(control: AbstractControl, elements: NodeListOf<HTMLElement>, mapping: FormFieldMapping): void {
+    this.useHtmlValue(elements);
+    control.setValue(this.readDomValue(elements, mapping) ?? '');
+  }
+
+  /** Deja en los elementos el valor que trae el HTML. */
+  public useHtmlValue(elements: ArrayLike<HTMLElement>): void {
     (Array.from(elements) as HTMLInputElement[]).forEach((el) => {
       if (el instanceof HTMLSelectElement) Array.from(el.options).forEach((option) => (option.selected = option.defaultSelected));
       else if (isCheckable(el)) el.checked = el.defaultChecked;
       else el.value = el.defaultValue;
     });
-    control.setValue(this.readDomValue(elements, mapping) ?? '');
+  }
+
+  /** El valor de un control del navegador, como lo guarda el formulario. */
+  public valueOf(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement, mapping: Partial<FormFieldMapping> = {}): any {
+    if (el instanceof HTMLInputElement) return this.getInputValue(el, mapping);
+    return el instanceof HTMLSelectElement ? this.getSelectValue(el) : el.value;
+  }
+
+  public writeValue(el: HTMLElement, value: any): void {
+    this.applyValueToElement(el, value, {}, new Map());
   }
 
   /** Vuelve a elegir lo que tiene el control: cambiaron las opciones, no el valor. */
@@ -279,7 +294,7 @@ export class FormDomValueSyncService {
   }
 
   /** La máscara solo aplica a inputs de texto (no a checkbox, number, date...). */
-  private isMaskable(input: HTMLInputElement, mapping: FormFieldMapping): boolean {
+  private isMaskable(input: HTMLInputElement, mapping: Partial<FormFieldMapping>): boolean {
     return !!mapping.inputMask && ['text', 'tel', 'search', 'password', ''].includes(input.type);
   }
 
@@ -308,7 +323,7 @@ export class FormDomValueSyncService {
     return clean;
   }
 
-  private getInputValue(input: HTMLInputElement, mapping: FormFieldMapping): any {
+  private getInputValue(input: HTMLInputElement, mapping: Partial<FormFieldMapping>): any {
     switch (input.type) {
       case 'checkbox':
         return input.checked;
@@ -350,7 +365,7 @@ export class FormDomValueSyncService {
     return isChecked ? config.trueValue ?? true : config.falseValue ?? false;
   }
 
-  private getFileValue(input: HTMLInputElement, mapping: FormFieldMapping): any {
+  private getFileValue(input: HTMLInputElement, mapping: Partial<FormFieldMapping>): any {
     if (!input.files || input.files.length === 0) {
       return null;
     }
@@ -373,7 +388,7 @@ export class FormDomValueSyncService {
   private applyValueToElement(
     el: HTMLElement,
     value: any,
-    mapping: FormFieldMapping,
+    mapping: Partial<FormFieldMapping>,
     externalInstances: Map<string, any>,
   ): void {
     if (mapping.valueProperty) {
@@ -400,7 +415,7 @@ export class FormDomValueSyncService {
     }
 
     if (mapping.richTextConfig || (mapping.dateTimeConfig?.pickerType && mapping.dateTimeConfig.pickerType !== 'native')) {
-      this.specialControls.updateExternalWidgets(mapping, value, externalInstances);
+      this.specialControls.updateExternalWidgets(mapping as FormFieldMapping, value, externalInstances);
     }
   }
 
@@ -446,7 +461,7 @@ export class FormDomValueSyncService {
     }
   }
 
-  private applyToggleValue(el: HTMLElement, value: any, mapping: FormFieldMapping): void {
+  private applyToggleValue(el: HTMLElement, value: any, mapping: Partial<FormFieldMapping>): void {
     const config = mapping.toggleConfig!;
     const targetValue = config.trueValue ?? true;
     const shouldBeChecked = value === targetValue;

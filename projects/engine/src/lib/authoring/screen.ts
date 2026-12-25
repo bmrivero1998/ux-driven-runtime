@@ -60,7 +60,7 @@ export type Template<D extends object = Record<string, any>, S extends object = 
  * campo. Devuelve el mensaje de cada campo que esté mal.
  */
 export type Validate<D extends object = Record<string, any>, S extends object = Record<string, any>, F extends object = Record<string, any>> = (
-  scope: Omit<TemplateScope<{}, S>, 'fields'> & {
+  scope: Omit<TemplateScope<{}, S>, 'fields' | 'values'> & {
     data: D;
     /** Lo que recibiría `submit`: sin los campos ocultos. */
     values: FormValues<FieldsOf<F>>;
@@ -72,6 +72,8 @@ export type TemplateScope<D extends object = Record<string, any>, S extends obje
   S & {
     /** Los campos, listos para colocarlos: `${fields.correo}`. */
     fields: { [Name in keyof FieldsOf<F>]: UIComponent };
+    /** Lo escrito en el formulario, solo para leerlo: `${values.buscar}`. La plantilla se repite al cambiar lo que lea. */
+    values: Readonly<FormValues<FieldsOf<F>> & Record<string, any>>;
     /** Un texto en el idioma de la app: `t('saludo', { nombre })`. */
     t: Translate;
     route: ScreenRoute;

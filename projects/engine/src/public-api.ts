@@ -13,7 +13,7 @@ export * from './lib/config/dynamic-viewer.constants';
 // Modelos del esquema JSON
 export * from './lib/models/form-field-mapping.model';
 export * from './lib/models/dynamic-content.model';
-export { expandComponents } from './lib/components/expand-components';
+export { OWN_FORM, expandComponents } from './lib/components/expand-components';
 export { COMPONENT_STYLES } from './lib/components/component-styles';
 
 // Pantallas en JavaScript y extensiones
@@ -30,6 +30,7 @@ export { sessionInterceptor } from './lib/session/session-interceptor';
 // Formularios
 export * from './lib/forms/sync/form-dom-synchronizer.service';
 export * from './lib/forms/sync/form-dom-value-sync.service';
+export { type ScreenForm, sameValue } from './lib/forms/sync/native-fields';
 export * from './lib/forms/validation/validators.helper';
 export * from './lib/forms/validation/dynamic-validation.service';
 export * from './lib/forms/conditional/form-conditional-logic.service';

@@ -386,7 +386,9 @@ export async function renderScreen(module: ScreenModule, options: RenderOptions 
           if (input.disabled) throw new Error(`El campo "${name}" está oculto o desactivado.`);
           return input;
         });
-        if (input.type === 'radio' || input.type === 'checkbox') {
+        if (Array.isArray(value) && input.type === 'checkbox') {
+          for (const box of all<HTMLInputElement>('input[type="checkbox"]')) if (box.name === input.name && box.checked !== value.includes(box.value)) box.click();
+        } else if (input.type === 'radio' || input.type === 'checkbox') {
           if (input.checked !== (input.type === 'radio' || value)) input.click();
         } else {
           if (input.type === 'file') Object.defineProperty(input, 'files', { configurable: true, value: [value].flat() });

@@ -53,3 +53,9 @@ export const mal8 = /** @type {UXDriven.Validate<{}, typeof import('./tienda.js'
 export const mal6 = /** @type {UXDriven.Template<{}, {}, typeof fields>} */ (({ fields }) => fields.corro);
 // @ts-expect-error el campo no existe
 export const mal5 = /** @satisfies {UXDriven.Actions<typeof data, typeof fields>} */ ({ submit: ({ values }) => values.corro });
+
+/** `values` en la plantilla: los de `fields`, y también los escritos a mano.
+ * @type {UXDriven.Template<typeof data, {}, typeof fields>} */
+export const conValores = ({ values }) => UXDriven.html`${values.correo.trim()}<input name="buscar">${values.buscar}`;
+// @ts-expect-error es solo para leer
+export const mal9 = /** @type {UXDriven.Template<{}>} */ (({ values }) => (values.correo = 'x'));

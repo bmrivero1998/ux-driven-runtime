@@ -125,7 +125,7 @@ Deja las peticiones en `services/`: así dos controladores usan la misma y, si c
 
 ## Editar algo que ya existe
 
-`fields` como función toma los valores de `data`, y `load` los pide:
+Pon los datos en los campos, con `value`, y pídelos en `load`. Aquí con `fields`, como función para que reciba `data`:
 
 ```js
 // screens/cliente.js
@@ -158,7 +158,7 @@ Un campo que el usuario ya cambió conserva lo escrito aunque lleguen datos nuev
 
 ## Errores de un formulario
 
-Lo que se puede comprobar en la pantalla va en [`fields`](javascript.md#archivo-de-pantalla) y en [`validate`](javascript.md#validar-el-formulario-entero). Lo que solo sabe el servidor, en `setErrors`:
+Lo que se puede comprobar en la pantalla va en [el campo](javascript.md#campos) y en [`validate`](javascript.md#validar-el-formulario-entero). Lo que solo sabe el servidor, en `setErrors`:
 
 ```js
 export async function submit({ values, setErrors, reset }) {
@@ -172,7 +172,7 @@ export async function submit({ values, setErrors, reset }) {
 }
 ```
 
-- Cada mensaje sale en su campo, y el foco va al primero, aunque esté en otro [paso](steppers.md). Puede ser un texto o una lista de textos. Si tu servidor no mandó ninguno, se lee "Valor no válido.".
+- Cada mensaje sale en su campo (en uno escrito a mano, lo muestra el navegador), y el foco va al primero, aunque esté en otro [paso](steppers.md). Puede ser un texto o una lista de textos. Si tu servidor no mandó ninguno, se lee "Valor no válido.".
 - Al editar un campo se quita su error. No impide volver a enviar: decide el servidor.
 - Cada llamada sustituye a la anterior, y `setErrors({})` los quita todos. No toca los errores de tus validadores.
 - El error de un campo que no está en la pantalla se muestra en un aviso, para que no se pierda, y se señala en la consola.

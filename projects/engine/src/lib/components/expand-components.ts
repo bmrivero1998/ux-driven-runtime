@@ -30,6 +30,9 @@ import { valueAt } from '../util/value-at';
 import { warnMissingHtml } from '../authoring/template-holes';
 import { formatterFor } from './format-value';
 
+/** Si el HTML ya trae su `<form>`, se usa ese. Lo pone un archivo de pantalla: un símbolo no puede venir en un JSON. */
+export const OWN_FORM = Symbol('own-form');
+
 /** Lo que se necesita de una sección para convertir sus componentes. */
 interface ComponentSection {
   id_DocumentHTMLCSS: string;
@@ -38,6 +41,7 @@ interface ComponentSection {
   htmlComponent?: string;
   cssComponent?: string;
   formMappings?: FormFieldMapping[];
+  [OWN_FORM]?: boolean;
   buttonConfigs?: ButtonConfig[];
 }
 
@@ -114,7 +118,7 @@ export function expandComponents<T extends ComponentSection>(
   const ownId = section.formId && !content.includes(` id="${escape(section.formId)}"`) ? usableId(section.formId, 'form') : undefined;
   // Un <form> hace que Enter envíe y que el navegador ofrezca autorrellenar.
   const htmlComponent =
-    Array.isArray(section.formMappings) || formMappings.length > 0
+    (Array.isArray(section.formMappings) || formMappings.length > 0) && !(section[OWN_FORM] && hasForm(content))
       ? `<form${attributes({ id: ownId, ...root, 'data-dynamic-form': section.formId || section.id_DocumentHTMLCSS })}>${content}</form>`
       : `<div${attributes(root)}>${content}</div>`;
 
@@ -126,6 +130,13 @@ export function expandComponents<T extends ComponentSection>(
     ...(formMappings.length > 0 ? { formMappings } : {}),
     ...(buttonConfigs.length > 0 ? { buttonConfigs } : {}),
   };
+}
+
+function hasForm(html: string): boolean {
+  if (!/<form[\s>]/i.test(html) || typeof document === 'undefined') return false;
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  return !!template.content.querySelector('form');
 }
 
 /** HTML escrito por la pantalla, directamente o en un componente suyo que no es un campo. */

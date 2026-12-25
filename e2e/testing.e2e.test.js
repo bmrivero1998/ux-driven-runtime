@@ -127,6 +127,18 @@ test('click elige entre varios botones por sus argumentos, por sus data-* o por 
   assert.match(result.wrong, /"ver" \[9\]/);
 });
 
+test('campos escritos a mano, también un grupo de casillas', async () => {
+  const closedWith = await page.evaluate(async () => {
+    const box = (value) => `<input type="checkbox" name="extras" value="${value}">`;
+    const pantalla = await renderScreen({ template: `<input name="nombre" required>${box('a')}${box('b')}${box('c')}<button>Enviar</button>`, actions: { submit: ({ values, close }) => close(values) } });
+    await pantalla.fill({ nombre: 'Ana', extras: ['a', 'b'] });
+    await pantalla.fill({ extras: ['b', 'c'] });
+    await pantalla.click('submit');
+    return pantalla.closedWith;
+  });
+  assert.deepEqual(closedWith, [{ nombre: 'Ana', extras: ['b', 'c'] }]);
+});
+
 test('reset cierra las ventanas y los avisos de verdad', async () => {
   const result = await page.evaluate(async () => {
     const count = () => document.querySelectorAll('dialog, .ux-toast').length;

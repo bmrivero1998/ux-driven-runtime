@@ -1,8 +1,8 @@
 import { isPromise } from '../actions/run-action';
-import { ActionHandler, ApiDrivenContent, Observer, SCREEN_NAMES, ScreenContext, ScreenModule, copyData, hasMember, methodNames, reactive, screen, screenId, screenTitle, t } from '@uxdriven/engine';
+import { ActionHandler, ApiDrivenContent, OWN_FORM, Observer, SCREEN_NAMES, ScreenContext, ScreenForm, ScreenModule, copyData, hasMember, methodNames, reactive, sameValue, screen, screenId, screenTitle, t } from '@uxdriven/engine';
 
 /** Una pantalla abierta: su copia de `data`, lo último que pintó y de qué datos dependía. */
-export class ScreenInstance {
+export class ScreenInstance implements ScreenForm {
   readonly id: string;
   /** Con qué nombre se envía su formulario. */
   readonly formId: string;
@@ -16,7 +16,10 @@ export class ScreenInstance {
   private readonly functionKey = `function-${Math.random()}`;
   private readonly validation: Observer;
   /** Los campos que declara la pantalla, estén o no a la vista. */
-  private declared: string[] = [];
+  declared: string[] = [];
+  /** Lo escrito en el formulario. */
+  private readonly current: Record<string, unknown> = reactive({});
+  private readonly values = readOnly(this.current);
   private onError: (message: string) => void = () => undefined;
   private lastFailure = '';
 
@@ -51,6 +54,19 @@ export class ScreenInstance {
     return this.module.actions && methodNames(this.module.actions);
   }
 
+  /** Con una acción `submit`, la pantalla es un formulario aunque no tenga `fields`. */
+  get submits(): boolean {
+    return !!this.action('submit');
+  }
+
+  /** El formulario cambió. Solo se vuelve a pintar si la plantilla leyó uno de los que cambian. */
+  setValues(values: Record<string, unknown>): void {
+    for (const name of Object.keys(this.current)) if (!Object.hasOwn(values, name)) delete this.current[name];
+    for (const [name, value] of Object.entries(values)) {
+      if (!Object.hasOwn(this.current, name) || !sameValue(this.current[name], value)) this.current[name] = Array.isArray(value) ? Object.freeze([...value]) : value;
+    }
+  }
+
   /** La sección con los datos actuales, o `null` si se vería igual que ahora. */
   render(onError: (message: string) => void): ApiDrivenContent | null {
     this.onError = onError;
@@ -66,7 +82,7 @@ export class ScreenInstance {
     };
     const functions: Function[] = [];
     const [painted, title] = this.observer.track(() => {
-      const scope = { ...stores, ...members(this.data), route };
+      const scope = { values: this.values, ...stores, ...members(this.data), route };
       const replaceFunctions = (_: string, value: unknown) =>
         typeof value === 'function' ? { [this.functionKey]: functions.push(value) - 1 } : value;
       return [JSON.stringify(screen(module, scope, onError), replaceFunctions), screenTitle(this.module, scope)];
@@ -80,8 +96,8 @@ export class ScreenInstance {
       const index = value?.[this.functionKey];
       return index === undefined ? value : (this.callers[index] ??= (...args: unknown[]) => this.functions[index](...args));
     });
-    // Un <form> aunque ahora no se vea ningún campo: al salir el primero, la pantalla no cambia de contenedor.
-    return this.module.fields ? { ...section, formMappings: [] } : section;
+    // Un <form>, si la plantilla no trae el suyo, aunque ahora no se vea ningún campo: al salir el primero, la pantalla no cambia de contenedor.
+    return this.module.fields || this.submits ? { ...section, formMappings: [], [OWN_FORM]: true } as ApiDrivenContent : section;
   }
 
   /** El `validate` de la pantalla con sus datos de ahora, si lo tiene. Un fallo suyo se informa y no impide enviar. */
@@ -114,6 +130,23 @@ export class ScreenInstance {
     this.observer.stop();
     this.validation.stop();
   }
+}
+
+/** Los valores que ve la plantilla. Un campo que aún no se ha pintado vale `''`. */
+function readOnly(values: Record<string, unknown>): Record<string, unknown> {
+  const read = (key: string | symbol) =>
+    typeof key === 'symbol' || (!Object.hasOwn(values, key) && key in Object.prototype) ? Reflect.get(values, key) : Object.hasOwn(values, key) ? values[key] : '';
+  const refuse = () => {
+    throw new Error('en la plantilla, "values" es solo para leer. Un campo se cambia con su value="${...}" o con "reset({ campo: valor })" en una acción');
+  };
+  return new Proxy(values, {
+    get: (_, key) => read(key),
+    // `{{ values.buscar }}` pregunta antes si existe.
+    getOwnPropertyDescriptor: (_, key) => (typeof key === 'symbol' ? undefined : { value: read(key), writable: true, enumerable: true, configurable: true }),
+    set: refuse,
+    deleteProperty: refuse,
+    defineProperty: refuse,
+  });
 }
 
 /** Sin app: no hay rutas, y `go` es una navegación normal del navegador. */

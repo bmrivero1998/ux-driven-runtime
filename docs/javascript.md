@@ -23,15 +23,11 @@ export const styles = `
   .caja { padding: 16px; }
 `;
 
-export const fields = {
-  correo: { label: 'Correo', type: 'email', required: true },
-};
-
-export const template = ({ titulo, likes, fields }) => html`
+export const template = ({ titulo, likes }) => html`
   <div class="caja">
     <h1>${titulo}</h1>
     <button type="button" @click="like">Me gusta (${likes})</button>
-    ${fields.correo}
+    <label>Correo <input name="correo" type="email" required></label>
     <button type="submit">Enviar</button>
   </div>
 `;
@@ -47,7 +43,7 @@ export const actions = {
 | `template` | **Obligatoria.** Una función que recibe los datos y devuelve el HTML, escrito con [`html`](#plantillas-html). Sin datos, basta un texto. |
 | `data` | Los datos de la pantalla. En el HTML se escriben `${titulo}` o `${cliente.nombre}`, y se escapan. |
 | `styles` | CSS que solo afecta a esta pantalla. |
-| `fields` | Los campos del formulario, por su nombre. Se colocan con `${fields.correo}`. `type` es `text` si no se indica, otro de los de un `<input>` (`email`, `number`, `password`, `tel`, `url`, `date`, `time`, `search`, `datetime-local`), `textarea`, `select`, `checkbox`, `radio` o `file`. Aceptan las opciones de los [componentes](components.md) `input`, `select`, `checkbox`, `radio` y `file`, y `pattern` puede ser una expresión regular: `/\d{5}/`. También puede ser una función que recibe los datos y `t`, para [traducir](i18n.md) las etiquetas. |
+| `fields` | [Campos](#campos) con etiqueta, ayuda y mensaje de error ya hechos, por su nombre. Se colocan con `${fields.correo}`. `type` es `text` si no se indica, otro de los de un `<input>` (`email`, `number`, `password`, `tel`, `url`, `date`, `time`, `search`, `datetime-local`), `textarea`, `select`, `checkbox`, `radio` o `file`. Aceptan las opciones de los [componentes](components.md) `input`, `select`, `checkbox`, `radio` y `file`, y `pattern` puede ser una expresión regular: `/\d{5}/`. También puede ser una función que recibe los datos y `t`, para [traducir](i18n.md) las etiquetas. |
 | `actions` | Qué hace cada botón, por el nombre que pone en [`@click`](#click-input-y-change). Reciben lo mismo que las [acciones registradas](#acciones). `load` se ejecuta al abrir la pantalla y `submit`, al enviar el formulario si es válido. Pueden ir en [su propio archivo](apps.md#dónde-va-la-lógica). |
 | `validate` | Una regla que mira varios campos o los datos. Ver [Validar el formulario entero](#validar-el-formulario-entero). |
 | `title` | Título de la pestaña, en una [app con rutas](apps.md). |
@@ -56,7 +52,39 @@ export const actions = {
 
 **Cambia `data` y la pantalla se actualiza sola**, también desde un temporizador o a mitad de una acción `async`: puedes mostrar "Cargando…" mientras esperas. Se conserva lo escrito en el formulario, el foco, el [paso](steppers.md) en el que iba el usuario y los archivos que esté subiendo. Para datos de varias pantallas, ver [Estado compartido](state.md).
 
-No pongas un `<form>` en la plantilla: si hay `fields`, el motor lo agrega. Una constante con otro nombre se avisa en la consola.
+Una constante con otro nombre se avisa en la consola.
+
+### Campos
+
+Escríbelos como en cualquier página. Cada `<input>`, `<select>` o `<textarea>` con `name` está en `values`, y `<button type="submit">` o Enter ejecutan la acción `submit`:
+
+```js
+const { html } = UXDriven;
+
+export const template = () => html`
+  <label>Nombre <input name="nombre" required></label>
+  <label>Correo <input name="correo" type="email" required></label>
+  <button type="submit">Enviar</button>`;
+
+export const actions = {
+  submit: ({ values }) => { console.log(values.nombre, values.correo); },
+};
+```
+
+- **El navegador valida** (`required`, `type="email"`, `pattern`, `min`…) y muestra su mensaje. `submit` solo se ejecuta si todo está bien. También se ven ahí los errores de `validate` y de `setErrors`.
+- Una casilla vale `true` o `false`; varias con el mismo `name`, la lista de las marcadas. Un número es un número, y `null` si está vacío. Los desactivados no cuentan.
+- El `<form>` se agrega solo si hay acción `submit`. Si la plantilla trae el suyo, se usa ese.
+- La plantilla recibe `values`, solo para leer: `` ${values.buscar} `` se actualiza al escribir. Un campo que aún no está vale `''`.
+- Lo que el usuario escribió no se pierde al actualizar la pantalla. Si no lo ha tocado, sigue a los datos: `value="${nombre}"`.
+
+Usa `fields` si quieres la etiqueta, la ayuda y el mensaje de error ya hechos. Puedes mezclar los dos, con nombres distintos:
+
+```js
+const { html } = UXDriven;
+
+export const fields = { correo: { label: 'Correo', type: 'email', required: true, help: 'No lo compartimos.' } };
+export const template = ({ fields }) => html`${fields.correo} <input name="nota"> <button type="submit">Enviar</button>`;
+```
 
 ### `@click`, `@input` y `@change`
 
@@ -102,12 +130,24 @@ export const actions = {
 ```
 
 - Escribe siempre el `value` o el `checked` con su dato: si cambia, manda la plantilla.
-- Son para campos sueltos, como un buscador. Los de un formulario van en `fields`.
+- Con `name`, el campo está además en [`values`](#campos).
 - También valen en un elemento que contiene campos: `<div @input="calcular">${fields.precio}</div>`. `values` ya trae lo escrito. Una casilla, con `@change`.
 
 #### Mientras se escribe
 
-Con `@input`, **cada tecla cancela el `signal` de la anterior**. Pásalo a la petición y una respuesta lenta no pisa a la última. Para no pedir en cada letra, espera un poco antes:
+Un buscador en vivo solo tiene que leer `values`:
+
+```js
+const { html } = UXDriven;
+
+export const data = { productos: [{ nombre: 'Café' }, { nombre: 'Taza' }] };
+
+export const template = ({ productos, values }) => html`
+  <input name="buscar" type="search" aria-label="Buscar">
+  <ul>${productos.filter((p) => p.nombre.includes(values.buscar)).map((p) => html`<li>${p.nombre}</li>`)}</ul>`;
+```
+
+Para hacer algo más, como pedirlo a un servidor, usa `@input`. **Cada tecla cancela el `signal` de la anterior**. Pásalo a la petición y una respuesta lenta no pisa a la última. Para no pedir en cada letra, espera un poco antes:
 
 ```js
 async buscar({ data, value, signal }) {
@@ -150,7 +190,7 @@ Es también la forma de `title`. Solo admite el nombre de un dato: sin listas ni
 
 ### Validar el formulario entero
 
-Las reglas de un campo van en `fields`. Las que dependen de otro campo o de los datos, en `validate`, que devuelve los errores por el nombre del campo:
+Las reglas de un campo van en el propio campo. Las que dependen de otro campo o de los datos, en `validate`, que devuelve los errores por el nombre del campo:
 
 ```js
 export const data = { presupuesto: 100 };

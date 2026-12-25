@@ -24,6 +24,8 @@ export interface DomInteractionsContext {
   dynamicForm: FormGroup;
   formMappings?: FormFieldMapping[];
   isForm: boolean;
+  /** Sus `<form>` con `action` los envía el navegador, aunque `isForm`. */
+  keepsAction?: boolean;
   formId: string;
   contentId: string;
   /** Orígenes, además del de la página, a los que el contenido puede enviar datos (ver `resolveTrustedUrl`). */
@@ -107,7 +109,7 @@ export class DomInteractionsService {
   public prepareForms(ctx: DomInteractionsContext, onError: (message: string) => void): void {
     ctx.container.querySelectorAll('form').forEach((form) => {
       const action = form.getAttribute('action');
-      if (action && !ctx.isForm) {
+      if (action && (!ctx.isForm || ctx.keepsAction)) {
         try {
           resolveTrustedUrl(action, null, ctx.allowedOrigins ?? [], 'envío');
           return;
