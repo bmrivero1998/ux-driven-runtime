@@ -419,3 +419,25 @@ test('en modo oscuro, los errores y las ayudas contrastan con el fondo', async (
   assert.equal(await style('.ux-input', 'borderTopColor'), 'rgb(255, 138, 148)');
   assert.equal(await style('.ux-help', 'opacity'), '1'); // con la clase de Bootstrap no se aclara dos veces
 });
+
+test('en una pantalla táctil, el menú y "Quitar" miden al menos 44px; con ratón, el menú no crece', { skip: browserName === 'firefox' && 'Firefox no emula un móvil' }, async () => {
+  const height = async (target, locator) => {
+    await locator.waitFor();
+    return target.evaluate((element) => element.getBoundingClientRect().height, await locator.elementHandle());
+  };
+  const phone = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 740 } });
+  try {
+    const mobile = await phone.newPage();
+    await mobile.goto(`${baseUrl}/producto/1`);
+    await mobile.getByRole('button', { name: 'Agregar al carrito' }).tap();
+    await mobile.getByRole('link', { name: /Carrito/ }).tap();
+    assert.ok((await height(mobile, mobile.getByRole('button', { name: 'Quitar Café' }))) >= 44);
+    for (const name of ['Inicio', 'Contacto', /Carrito/, 'Mi cuenta']) assert.ok((await height(mobile, mobile.locator('.barra').getByRole('link', { name }))) >= 44, String(name));
+    assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'cabe a lo ancho');
+    if (process.env.SHOT) await mobile.screenshot({ path: process.env.SHOT });
+  } finally {
+    await phone.close();
+  }
+  await page.goto(baseUrl);
+  assert.ok((await height(page, page.locator('.barra').getByRole('link', { name: 'Inicio' }))) < 30);
+});

@@ -10,3 +10,11 @@ main :is(h1, h2, p, ul) { margin: 0; }
 main [role='alert'] { color: #b02a37; }
 /* Los botones escritos en una plantilla. Los de los componentes ya tienen su aspecto. */
 button:not([class]) { padding: 8px 16px; font: inherit; color: #fff; background: #0b5ed7; border: 0; border-radius: 6px; cursor: pointer; }
+
+/* En pantallas táctiles, lo que se pulsa mide al menos 44px de alto. */
+@media (pointer: coarse) {
+  .barra { padding-block: 8px; row-gap: 0; }
+  .barra nav { row-gap: 0; }
+  .barra a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+  main button { min-height: 44px; }
+}
