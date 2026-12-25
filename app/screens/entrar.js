@@ -1,7 +1,5 @@
 export const title = 'Entrar';
 
-export const data = { error: '' };
-
 /** @satisfies {UXDriven.Fields} */
 export const fields = {
   correo: { label: 'Correo', inputType: 'email', required: true, autocomplete: 'username', value: 'demo@ejemplo.com' },
@@ -17,7 +15,6 @@ export const template = `
     <h1>Entrar</h1>
     {{ fields.correo }}
     {{ fields.clave }}
-    <p role="alert">{{ error }}</p>
     <div><button type="submit">Entrar</button></div>
   </div>
 `;

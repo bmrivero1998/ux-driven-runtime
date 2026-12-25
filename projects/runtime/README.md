@@ -1,6 +1,6 @@
 # @uxdriven/runtime
 
-**UXDriven**, un framework de interfaz ligero: pantallas en JavaScript o en JSON, con rutas, formularios, estado compartido, peticiones, sesión, idiomas y ventanas. Un solo script de 86 kB con gzip, sin Angular, React ni Vue.
+**UXDriven**, un framework de interfaz ligero: pantallas en JavaScript o en JSON, con rutas, formularios, estado compartido, peticiones, sesión, idiomas y ventanas. Un solo script de 88 kB con gzip, sin Angular, React ni Vue.
 
 Este paquete trae:
 
@@ -15,7 +15,7 @@ Este paquete trae:
 ## Una app nueva
 
 ```bash
-npm create @uxdriven mi-app
+npm create @uxdriven@latest mi-app
 ```
 
 ## En una página que ya tienes

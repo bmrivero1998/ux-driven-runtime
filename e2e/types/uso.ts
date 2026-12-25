@@ -19,6 +19,11 @@ export const cobrar = async ({ data, viewer }: ActionContext<typeof inicial>): P
   data.total = 'x';
 };
 
+export const conErrores: AppConfig = { routes: {}, onError: (error, { action, go }) => (action === 'pagar' ? go('/ayuda') : console.error(error)) };
+export const sinErrores: AppConfig = { routes: {}, onError: false };
+// @ts-expect-error solo `false` lo desactiva
+export const mal: AppConfig = { routes: {}, onError: true };
+
 const viewer: UXDrivenViewerElement = document.createElement('ux-driven-viewer');
 viewer.apiUrl = '/api/pantalla';
 viewer.localSchema = [UXDriven.section('a')];
@@ -43,6 +48,8 @@ export async function probar(): Promise<void> {
   const context = createContext({ data: pantalla.data, values: { correo: 'a@b.c' }, route: { params: { id: '1' } } });
   context.data.intentos.toFixed();
   context.visited.join();
+  context.fieldErrors.correo?.at(0);
+  context.resets.length.toFixed();
   await cobrar(createContext({ data: inicial }));
   const { requests } = mockHttp({ 'GET /productos': [], 'POST /productos': ({ body, params }) => [body, params['id']] });
   (await waitFor(() => requests[0])).url.pathname.trim();

@@ -27,6 +27,7 @@ declare global {
     type Messages = api.Messages;
     type SessionConfig = api.SessionConfig;
     type Template<D extends object = Record<string, any>, S extends object = Record<string, any>, F extends object = Record<string, any>> = api.Template<D, S, F>;
+    type Validate<D extends object = Record<string, any>, S extends object = Record<string, any>, F extends object = Record<string, any>> = api.Validate<D, S, F>;
   }
 
   interface HTMLElementTagNameMap {

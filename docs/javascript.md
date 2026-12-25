@@ -47,6 +47,7 @@ export const actions = {
 | `styles` | CSS que solo afecta a esta pantalla. |
 | `fields` | Los campos del formulario, por su nombre. Se colocan con `{{ fields.correo }}`. Aceptan las opciones de los [componentes](components.md) `input`, `select`, `checkbox`, `radio` y `file`; `type` es `input` si no se indica. También puede ser una función que recibe los datos y `t`, para [traducir](i18n.md) las etiquetas. |
 | `actions` | Qué hace cada botón, por el nombre de su `data-dynamic-action`. Reciben lo mismo que las [acciones registradas](#acciones). `load` se ejecuta al abrir la pantalla y `submit`, al enviar el formulario si es válido. Pueden ir en [su propio archivo](apps.md#dónde-va-la-lógica). |
+| `validate` | Una regla que mira varios campos o los datos. Ver [Validar el formulario entero](#validar-el-formulario-entero). |
 | `title` | Título de la pestaña, en una [app con rutas](apps.md). |
 | `id` | Identifica el formulario en `formSubmit`. Por defecto, `screen`. Dale uno distinto a cada pantalla. |
 
@@ -68,6 +69,25 @@ export const template = ({ productos, fields }) => html`
   ${productos.length > 0 && fields.correo}
 `;
 ```
+
+### Validar el formulario entero
+
+Las reglas de un campo van en `fields`. Las que dependen de otro campo o de los datos, en `validate`, que devuelve los errores por el nombre del campo:
+
+```js
+export const data = { presupuesto: 100 };
+
+export const validate = ({ values, data }) => ({
+  monto: values.monto > data.presupuesto && 'Supera tu presupuesto',
+  fin: values.fin && values.fin < values.inicio && 'Va antes del inicio',
+});
+```
+
+- Un valor vacío (`false`, `''`, `null`…) es que no hay error. Si no hay ninguno, el formulario se puede enviar.
+- Se comprueba cada vez que cambia un campo, o un dato o [`store`](state.md) que lea. No cambies nada dentro, ni la hagas `async`: lo que decide el servidor va en [`setErrors`](apps.md#errores-de-un-formulario).
+- Los errores se ven [como los de los demás validadores](validators.md#cuándo-se-muestran-los-errores): al tocar el campo o al intentar enviar. Los de un campo que tiene además un error propio esperan a que ese se corrija.
+- Recibe `values`, `data`, `route`, `shared`, `t` y los `stores` de la app, por su nombre.
+- Un error con un nombre que no es de un campo (`total: 'Elige algo'`) también impide enviar, y sale en un aviso al intentarlo.
 
 ### Pasar datos desde la página
 
@@ -242,9 +262,11 @@ UXDriven.action('agregar', async ({ params, values, viewer }) => {
 | `route`, `shared`, `go` | La URL, los datos comunes y el cambio de pantalla, en una [app con rutas](apps.md). |
 | `close` | Cierra la ventana y devuelve un resultado, si la pantalla se abrió con [`UXDriven.modal`](dialogs.md#modal). |
 | `values`, `valid` | Valores del formulario de la sección, y si es válido. |
+| `setErrors`, `reset` | Mostrar errores en los campos y vaciar el formulario. Ver [Errores de un formulario](apps.md#errores-de-un-formulario). |
+| `signal` | Se cancela al salir de la pantalla. Ver [Acciones que tardan](apps.md#acciones-que-tardan). |
 | `element`, `viewer` | El botón y el `<ux-driven-viewer>` ([`updateSections`, `refresh`](updating-content.md)). |
 
-Funciona también en los modales. `actionTriggered` se sigue emitiendo. Si la función falla, se emite `errorOccurred`. El envío del formulario no es una acción: usa el evento [`formSubmit`](events.md#formsubmit).
+Funciona también en los modales. `actionTriggered` se sigue emitiendo. Si la función falla, se emite `errorOccurred`; en una app, además, [se avisa al usuario](apps.md#cuando-algo-falla). Una acción `async` [no se repite mientras está en marcha](apps.md#acciones-que-tardan). El envío del formulario no es una acción: usa el evento [`formSubmit`](events.md#formsubmit).
 
 ---
 

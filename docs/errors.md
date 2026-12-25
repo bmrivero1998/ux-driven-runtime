@@ -62,6 +62,10 @@ viewer.addEventListener('errorOccurred', (e) => {
 });
 ```
 
+## Cuando falla una acción
+
+Una acción de una [pantalla en JavaScript](javascript.md) que falla emite `errorOccurred` y escribe el error en la consola. En una app con `createApp`, el usuario ve además un aviso, que [se puede cambiar](apps.md#cuando-algo-falla). El widget suelto no muestra nada por su cuenta: decide tu página.
+
 ## Mostrar tu propia página de error
 
 Con `show-error-page="false"` el widget no pinta nada al fallar la primera carga y solo emite `errorOccurred`, para que el host muestre la suya:

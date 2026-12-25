@@ -32,7 +32,7 @@
 | `matchValue` | sí (any) | Válido solo si el valor del control === `value` (un literal) |
 | `matchControl` | sí (`controlName`) | Válido solo si vale lo mismo que otro control del mismo formulario. Para "confirmar contraseña" |
 
-También puedes usar [validadores propios](javascript.md#validadores) por su nombre.
+También puedes usar [validadores propios](javascript.md#validadores) por su nombre. Para una regla entre varios campos, en un archivo de pantalla, ver [`validate`](javascript.md#validar-el-formulario-entero).
 
 El `type` no distingue mayúsculas: `minLength` y `minlength` son equivalentes.
 
@@ -64,8 +64,10 @@ Se muestra el del primer error del campo, con esta prioridad:
 
 1. El `message` del validador correspondiente en `validatorConfig`.
 2. El `message` del `asyncValidator`, si el error es el suyo.
-3. El motivo que trae el propio error (archivos rechazados por tamaño, tipo o cantidad).
+3. El motivo que trae el propio error (archivos rechazados por tamaño, tipo o cantidad, o el de [`validate`](javascript.md#validar-el-formulario-entero)).
 4. Un mensaje por defecto según el tipo de error, que se puede [cambiar o traducir](i18n.md#los-textos-del-framework).
+
+Si el campo no tiene ninguno, se ve el del servidor, puesto con [`setErrors`](apps.md#errores-de-un-formulario). Ese no hace inválido el formulario.
 
 ### Valor inicial de cada campo
 

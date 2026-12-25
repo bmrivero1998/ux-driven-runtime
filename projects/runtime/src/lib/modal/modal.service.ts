@@ -1,8 +1,8 @@
 import { ComponentFactory, ComponentRef } from '@uxdriven/core';
 import { Observable, Subject, Subscription } from 'rxjs';
 import { DynamicContentService } from '../content/dynamic-content.service';
-import { ApiDrivenContent, DynamicClickPayload, Observer, expandComponents, languageVersion } from '@uxdriven/engine';
-import { ModalFrameComponent } from './modal-frame.component';
+import { ApiDrivenContent, Observer, expandComponents, languageVersion } from '@uxdriven/engine';
+import { ModalAction, ModalFrameComponent } from './modal-frame.component';
 
 export class ModalService {
   private modalResult$ = new Subject<any>();
@@ -28,7 +28,7 @@ export class ModalService {
    * 1. Un string (ID/UUID) -> Va a la API.
    * 2. Un Array/Objeto (JSON en duro) -> Lo renderiza directo.
    */
-  public open(contentSource: string | any[] | any, branch?: string, initialData?: any, onAction?: (payload: DynamicClickPayload) => void): Observable<any> {
+  public open(contentSource: string | any[] | any, branch?: string, initialData?: any, onAction?: ModalAction): Observable<any> {
     
     // 1. Limpieza preventiva
     if (this.activeComponentRef) {
@@ -81,7 +81,7 @@ export class ModalService {
     return this.modalResult$.asObservable();
   }
 
-  private attachModalComponent(contentConfig: ApiDrivenContent, onAction?: (payload: DynamicClickPayload) => void) {
+  private attachModalComponent(contentConfig: ApiDrivenContent, onAction?: ModalAction) {
     const componentRef = this.components.create(ModalFrameComponent);
 
     // Guardamos la referencia globalmente

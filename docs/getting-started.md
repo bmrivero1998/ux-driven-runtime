@@ -3,15 +3,13 @@
 ## Un proyecto nuevo
 
 ```bash
-npm create @uxdriven mi-app
+npm create @uxdriven@latest mi-app
 cd mi-app
 npm install
 npm start
 ```
 
 Se abre en http://localhost:4200 y se recarga al guardar. Requiere Node 20 o superior; también sirven `pnpm create`, `yarn create` y `bun create`.
-
-En PowerShell, el nombre va entre comillas, porque `@` tiene ahí otro significado: `npm create "@uxdriven" mi-app`.
 
 > Los paquetes `@uxdriven/*` todavía no están publicados en npm. Hasta entonces, clona el [repositorio](https://github.com/bmrivero1998/ux-driven-runtime), ejecuta `npm install` y `npm start`, y edita su carpeta `app/`: es la misma plantilla. Cuando estén, clonarlo solo hace falta para [contribuir](../CONTRIBUTING.md).
 
@@ -28,7 +26,7 @@ Abre la carpeta `mi-app` en tu editor. En VS Code, `UXDriven.` se completa solo 
 Trae una tienda con varias pantallas, para ver cómo se hace cada cosa. Para empezar con una sola pantalla:
 
 ```bash
-npm create @uxdriven mi-app -- --template minima
+npm create @uxdriven@latest mi-app -- --template minima
 ```
 
 Sigue en [Crear una app](apps.md) y [Herramientas](tools.md). Si lo que quieres es poner contenido dinámico en una página que ya existe, sigue aquí.

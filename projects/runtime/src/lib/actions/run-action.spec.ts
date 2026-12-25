@@ -3,16 +3,25 @@ import { runAction } from './run-action';
 
 describe('runAction', () => {
   let errors: string[];
-  const run = async (handler: () => unknown) => {
-    runAction(handler, { action: 'guardar' }, {
+  let told: unknown[];
+  let leave: AbortController;
+  const run = async (handler: () => unknown, action = 'guardar') => {
+    runAction(handler, { action }, {
       viewer: document.body, data: {}, shared: {}, route: { path: '/', params: {}, query: {} }, go: () => undefined,
+      setErrors: () => undefined, reset: () => undefined, signal: leave.signal,
       onError: (message) => errors.push(message),
+      tellUser: (error, context) => {
+        told.push([(error as Error).message, context.action]);
+        throw new Error('onError también falla');
+      },
     });
     await new Promise((resolve) => setTimeout(resolve));
   };
 
   beforeEach(() => {
     errors = [];
+    told = [];
+    leave = new AbortController();
     spyOn(console, 'error');
   });
 
@@ -20,12 +29,35 @@ describe('runAction', () => {
     await run(() => {
       throw new Error('roto');
     });
-    await run(() => Promise.reject(new HttpError({ kind: 'http', status: 500 })));
+    await run(async () => {
+      throw new HttpError({ kind: 'http', status: 500 });
+    });
     expect(errors).toEqual(['La acción "guardar" falló: roto', 'La acción "guardar" falló: El servidor no está disponible. Inténtalo más tarde.']);
+  });
+
+  it('avisa al usuario, y un fallo de ese aviso no se escapa', async () => {
+    await run(() => Promise.reject(new Error('roto')));
+    expect(told).toEqual([['roto', 'guardar']]);
+    expect(errors.length).toBe(1);
+  });
+
+  it('si el usuario ya se fue, le importa lo que pidió, pero no la carga de aquella pantalla', async () => {
+    leave.abort();
+    await run(() => Promise.reject(new Error('uno')), 'load');
+    await run(() => Promise.reject(new Error('dos')));
+    expect(told).toEqual([['dos', 'guardar']]);
+    expect(errors.length).toBe(2);
+  });
+
+  it('devuelve una promesa que nunca falla si la acción es asíncrona, y nada si no', async () => {
+    const host = { viewer: document.body, data: {}, shared: {}, route: { path: '/', params: {}, query: {} }, go: () => undefined, setErrors: () => undefined, reset: () => undefined, signal: leave.signal, onError: () => undefined };
+    expect(runAction(() => 1, { action: 'a' }, host)).toBeUndefined();
+    await expectAsync(runAction(() => Promise.reject(new Error('x')), { action: 'a' }, host)!).toBeResolvedTo(undefined);
   });
 
   it('una petición cancelada, o el 401 que terminó la sesión, no son un fallo de la acción', async () => {
     await run(() => Promise.reject(new HttpError({ kind: 'aborted' })));
+    await run(() => Promise.reject(new DOMException('cancelado', 'AbortError')));
     session.configure({});
     const control = sessionControl()!;
     await control.restored();

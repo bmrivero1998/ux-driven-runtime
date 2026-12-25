@@ -1,6 +1,6 @@
 # ux-driven-viewer
 
-**Motor de UI dinámica (Backend-Driven UI), sin framework.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. Un solo script de 86 kB con gzip, sin Angular, React ni zone.js.
+**Motor de UI dinámica (Backend-Driven UI), sin framework.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. Un solo script de 88 kB con gzip, sin Angular, React ni zone.js.
 
 [![CI](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?logo=typescript&logoColor=white)
@@ -9,13 +9,13 @@
 ## Crear una app
 
 ```bash
-npm create @uxdriven mi-app
+npm create @uxdriven@latest mi-app
 cd mi-app
 npm install
 npm start
 ```
 
-En PowerShell, entre comillas: `npm create "@uxdriven" mi-app`. Requiere Node 20 o superior. Los paquetes `@uxdriven/*` **todavía no están publicados en npm**: hasta entonces, clona este repositorio y usa su carpeta [`app/`](#desarrollo), que es la misma plantilla. Sigue con [Primeros pasos](docs/getting-started.md).
+Requiere Node 20 o superior. Los paquetes `@uxdriven/*` **todavía no están publicados en npm**: hasta entonces, clona este repositorio y usa su carpeta [`app/`](#desarrollo), que es la misma plantilla. Sigue con [Primeros pasos](docs/getting-started.md).
 
 ## Uso rápido en una página
 

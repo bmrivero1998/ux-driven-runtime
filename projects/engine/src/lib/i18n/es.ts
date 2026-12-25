@@ -41,6 +41,8 @@ export const es = {
 
   form: {
     invalid: 'El formulario contiene errores.',
+    /** Un error de un campo que llegó sin explicación. */
+    invalidValue: 'Valor no válido.',
     pending: 'Hay operaciones en curso (por ejemplo, un archivo subiéndose). Espera a que terminen para enviar.',
   },
 
@@ -89,6 +91,8 @@ export const es = {
     forbidden: 'No tienes permiso para ver esta página',
     loadFailed: 'No se pudo abrir la página',
     checkConnection: 'Revisa tu conexión.',
+    /** Una acción falló por algo que el usuario no puede entender ni arreglar. */
+    actionFailed: 'Algo salió mal. Inténtalo de nuevo.',
   },
 
   /** Las páginas de error del visor, cuando falla la carga del JSON. */

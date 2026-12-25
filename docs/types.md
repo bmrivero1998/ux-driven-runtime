@@ -53,6 +53,7 @@ export async function submit({ data, values, go }) {
 | `Template<typeof data, Stores, typeof fields>` | La función `template`. Todos son opcionales: escribe `{}` en el que no uses. `Stores` es lo que exporta el archivo de tus stores. |
 | `ContextOf<typeof import('...')>` | Lo que recibe una acción, con los `data` y `fields` de esa pantalla. |
 | `Actions<typeof data, typeof fields>` | `actions`, si las escribes en la propia pantalla. |
+| `Validate<typeof data, Stores, typeof fields>` | La función [`validate`](javascript.md#validar-el-formulario-entero). Los mismos tipos que en `Template`. |
 | `ActionContext<Data>` | Lo que recibe una acción que sirve a varias pantallas. |
 | `AppConfig`, `HttpConfig`, `SessionConfig`, `I18nConfig` | La configuración, si la tienes en otro archivo. |
 | `Messages` | Los textos de un idioma. |

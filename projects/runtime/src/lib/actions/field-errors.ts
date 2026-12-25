@@ -1,0 +1,19 @@
+import { DynamicViewerComponent, frameworkText, messageOf } from '@uxdriven/engine';
+import { toast } from '../dialogs/toast';
+
+/** `setErrors`: cada error en su campo. */
+export function showFieldErrors(form: DynamicViewerComponent | undefined, errors: unknown): void {
+  // `setErrors(error.data?.errores)` y no venía nada: el usuario debe saber que algo está mal.
+  const byField = typeof errors === 'object' && errors !== null ? { ...errors } : { '': errors };
+  const missing = form?.setServerErrors(byField) ?? Object.keys(byField);
+  showLooseErrors(Object.fromEntries(missing.map((name) => [name, (byField as Record<string, unknown>)[name]])));
+}
+
+/** Los errores que no son de ningún campo a la vista salen en un aviso, para que no se pierdan. */
+export function showLooseErrors(errors: Record<string, unknown>): void {
+  const names = Object.keys(errors);
+  if (names.length === 0) return;
+  console.warn(`[UXWidget] No hay un campo a la vista para el error de "${names.join('", "')}": se muestra en un aviso.`);
+  const messages = names.map((name) => messageOf(errors[name]) || frameworkText('form.invalidValue'));
+  toast([...new Set(messages)].join(' '), { type: 'error' });
+}

@@ -20,5 +20,24 @@ export function submit({ values, data }) {
   data.stado;
 }
 
+/** @param {Context} context */
+export async function guardar({ values, setErrors, reset, signal }) {
+  try {
+    await UXDriven.http.post('/contacto', values, { signal });
+    reset({ pais: 'es' });
+    reset();
+  } catch (error) {
+    // Lo que responde el servidor no tiene tipo.
+    if (error instanceof UXDriven.HttpError && error.status === 422) return setErrors(error.data.errores);
+    setErrors({ correo: 'Ya está.', pais: ['Uno.', 'Dos.'] });
+    // @ts-expect-error el campo no existe
+    setErrors({ corro: 'Ya está.' });
+    // @ts-expect-error no es un texto
+    setErrors({ correo: 3 });
+    // @ts-expect-error el campo no existe
+    reset({ corro: '' });
+  }
+}
+
 /** @param {import('@uxdriven/runtime').ActionContext} context */
 export const sinTipos = ({ data, values }) => { data['loQueSea'] = values['loQueSea']; };

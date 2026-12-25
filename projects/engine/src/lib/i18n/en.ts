@@ -39,6 +39,7 @@ const en: FrameworkTexts = {
 
   form: {
     invalid: 'The form has errors.',
+    invalidValue: 'Invalid value.',
     pending: 'Something is still in progress (a file upload, for example). Wait until it finishes to submit.',
   },
 
@@ -86,6 +87,7 @@ const en: FrameworkTexts = {
     forbidden: 'You do not have permission to see this page',
     loadFailed: 'The page could not be opened',
     checkConnection: 'Check your connection.',
+    actionFailed: 'Something went wrong. Please try again.',
   },
 
   load: {

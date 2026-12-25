@@ -1,7 +1,7 @@
 # Crear una app
 
 ```bash
-npm create @uxdriven mi-app
+npm create @uxdriven@latest mi-app
 ```
 
 Crea un proyecto con una tienda de ejemplo ([detalles](getting-started.md#un-proyecto-nuevo)). `npm start` levanta la app de la carpeta `app/` en http://localhost:4200 y recarga la página al guardar. Edítala directamente.
@@ -47,6 +47,7 @@ UXDriven.createApp({
 | `http` | Tu API: `{ baseUrl: '/api' }`. Ver [Llamar a tu API](http.md). |
 | `session` | Cómo entra el usuario. Ver [Sesión y rutas privadas](session.md). |
 | `i18n` | El idioma y los textos. Ver [Idiomas](i18n.md). |
+| `onError` | Qué hacer si una acción falla. Por defecto, un aviso. Ver [Cuando algo falla](#cuando-algo-falla). |
 | `stylesheets` | Hojas de estilo que se cargan al arrancar, por ejemplo la de Bootstrap. |
 | `base` | Si la app no está en la raíz del sitio, su carpeta: `/mi-app`. No hace falta si la [compilas con `BASE`](tools.md#en-una-carpeta-del-sitio). |
 
@@ -92,6 +93,9 @@ El resto las llama el botón con ese `data-dynamic-action`. Al cambiar `data`, `
 | `params` | Los `data-*` del botón pulsado. |
 | `route` | La URL actual: `route.params.id`, `route.query.pagina`, `route.path`. |
 | `go(ruta)` | Cambia de pantalla. Con `{ replace: true }` no deja la actual en el historial. |
+| `setErrors({ campo: mensaje })` | Muestra en sus campos los [errores del servidor](#errores-de-un-formulario). |
+| `reset(valores?)` | Devuelve el formulario a sus valores iniciales, sin errores ni archivos, y al primer paso. Con `valores`, cambia los que indiques. |
+| `signal` | Un `AbortSignal` que [se cancela al salir](#acciones-que-tardan) de la pantalla. |
 | `close(resultado)` | Cierra la ventana, si la pantalla se abrió con [`UXDriven.modal`](dialogs.md#modal). |
 
 Para avisar, preguntar o abrir otra pantalla encima, usa `UXDriven.toast`, `confirm` y `modal`: ver [Avisos y ventanas](dialogs.md).
@@ -99,6 +103,50 @@ Para avisar, preguntar o abrir otra pantalla encima, usa `UXDriven.toast`, `conf
 La sesión y los `stores` no llegan aquí: usa [`UXDriven.session`](session.md) y el `import` de cada store.
 
 Deja las peticiones en `services/`: así dos controladores usan la misma y, si cambia tu API, se toca un solo archivo. Si una pantalla tiene poca lógica, puedes escribir `actions` en ella y ahorrarte el controlador.
+
+## Errores de un formulario
+
+Lo que se puede comprobar en la pantalla va en [`fields`](javascript.md#archivo-de-pantalla) y en [`validate`](javascript.md#validar-el-formulario-entero). Lo que solo sabe el servidor, en `setErrors`:
+
+```js
+export async function submit({ values, setErrors, reset }) {
+  try {
+    await crearGasto(values);
+    reset(); // listo para otro
+  } catch (error) {
+    if (error.status === 422) return setErrors({ monto: error.data?.detalle });
+    throw error;
+  }
+}
+```
+
+- Cada mensaje sale en su campo, y el foco va al primero, aunque esté en otro [paso](steppers.md). Puede ser un texto o una lista de textos. Si tu servidor no mandó ninguno, se lee "Valor no válido.".
+- Al editar un campo se quita su error. No impide volver a enviar: decide el servidor.
+- Cada llamada sustituye a la anterior, y `setErrors({})` los quita todos. No toca los errores de tus validadores.
+- El error de un campo que no está en la pantalla se muestra en un aviso, para que no se pierda, y se señala en la consola.
+
+La forma de la respuesta es cosa de tu servidor: conviértela a `{ campo: mensaje }` y ya está.
+
+## Acciones que tardan
+
+Si una acción devuelve una promesa (`async`), **no se repite mientras está en marcha**: ni con doble clic ni con Enter. Su botón lo muestra (`aria-busy` y `aria-disabled`) y queda libre al terminar, también si falla.
+
+- Con otros `params` es otra acción: se pueden borrar dos filas a la vez.
+- Un formulario se envía de uno en uno.
+- Una acción que no es `async` cuenta siempre: pulsar dos veces "Agregar" agrega dos.
+- Para lanzar algo sin esperar a que termine, no devuelvas su promesa.
+
+El botón ocupado se ve más claro. Para cambiarlo: `[aria-busy='true'] { opacity: 1; }`.
+
+`signal` se cancela al salir de la pantalla o cerrar la ventana. Pásalo a las peticiones que ya no hagan falta entonces, sobre todo en `load`:
+
+```js
+export async function load({ data, signal }) {
+  data.pedidos = await http.get('/pedidos', { signal });
+}
+```
+
+No lo pases a las que cambian algo en el servidor: cancelar la espera no deshace lo que ya recibió.
 
 ## Navegar
 
@@ -110,6 +158,16 @@ Los botones Atrás y Adelante funcionan, y recuperan la posición del scroll. Si
 En la plantilla puedes usar `{{ route.params.id }}` y `{{ shared.nombre }}`.
 
 ## Cuando algo falla
+
+Si una acción o un `load` lanza un error, el usuario ve un aviso: el mensaje de un [`HttpError`](http.md#errores), que se puede mostrar, o "Algo salió mal. Inténtalo de nuevo." para cualquier otro, cuyo detalle va a la consola. No se avisa de una petición cancelada ni de una sesión que caducó. Para hacer otra cosa:
+
+```js
+UXDriven.createApp({
+  onError: (error, { action, go }) => { /* tu aviso, o enviarlo a tu servicio de errores */ },
+});
+```
+
+Recibe el error y lo mismo que la acción. Sustituye al aviso; con `onError: false` no hay ninguno. Los fallos se informan igualmente con [`errorOccurred`](errors.md).
 
 Con `npm start`, los errores se ven en la propia página, con el archivo y la línea: un fallo de sintaxis, un `import` que no existe, un `{{ dato }}` mal escrito o una acción que falla. Al corregirlo y guardar, el aviso desaparece. Más detalle en [Herramientas](tools.md#errores-en-pantalla).
 

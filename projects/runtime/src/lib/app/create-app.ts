@@ -1,6 +1,7 @@
-import { HttpConfig, I18nConfig, Observer, ScreenContext, ScreenModule, ScreenRoute, SessionConfig, http, i18n, reactive, readPath, screenTitle, session, sessionControl } from '@uxdriven/engine';
+import { ActionContext, HttpConfig, HttpError, I18nConfig, Observer, ScreenContext, ScreenModule, ScreenRoute, SessionConfig, frameworkText, http, i18n, reactive, readPath, screenTitle, session, sessionControl } from '@uxdriven/engine';
 import { closeDialogs } from '../dialogs/dialogs';
 import { state as dialogState } from '../dialogs/state';
+import { toast } from '../dialogs/toast';
 import { FORBIDDEN, GuardedRoute, RouteTarget, afterLogin, checkAccess, isLogin, isPrivate, loginUrl, toGuarded } from './access';
 import { logErrors } from '../widget/log-errors';
 import { UXDrivenViewerElement } from '../widget/viewer-element';
@@ -27,6 +28,11 @@ export interface AppConfig {
   session?: SessionConfig;
   /** El idioma y los textos: configura `UXDriven.i18n`. */
   i18n?: I18nConfig;
+  /**
+   * Qué hacer cuando una acción falla y no captura su error. Por defecto, un aviso con el mensaje del servidor o uno
+   * general; el detalle queda en la consola. `false` no muestra nada.
+   */
+  onError?: ((error: unknown, context: ActionContext) => void) | false;
 }
 
 export interface App {
@@ -49,6 +55,9 @@ const LOAD_FAILED: ScreenModule = {
   // Se recarga todo: el navegador puede recordar un import() fallido.
   actions: { retry: () => location.reload() },
 };
+
+/** Los mensajes de `HttpError` son para el usuario; los de otros errores, para quien programa. */
+const showError = (error: unknown): void => toast(error instanceof HttpError ? error.message : frameworkText('app.actionFailed'), { type: 'error' });
 
 const MAX_REDIRECTS = 10;
 
@@ -126,6 +135,7 @@ export function createApp(config: AppConfig): App {
       shared,
       stores,
       go,
+      onError: config.onError === false ? undefined : (config.onError ?? showError),
       setTitle: (title) => {
         const appTitle = config.title && screenTitle({ title: config.title, template: '' }, { ...stores, shared });
         if (id === navigation) document.title = [title, appTitle].filter(Boolean).join(' · ') || document.title;

@@ -159,6 +159,20 @@ export class FormStepper {
     return index;
   }
 
+  /** Va al paso donde está el campo, aunque sea uno al que aún no se llegó. */
+  public reveal(field: HTMLElement): void {
+    const index = this.steps.findIndex((step) => step.element.contains(field));
+    if (index >= 0 && index !== this.currentIndex) this.moveTo(index, 'goto');
+  }
+
+  /** Vuelve al principio, como si no se hubiera completado ningún paso. */
+  public restart(): void {
+    this.completed.clear();
+    this.furthestIndex = 0;
+    if (this.currentIndex > 0) this.moveTo(0, 'goto');
+    else this.render();
+  }
+
   public destroy(): void {
     this.unlisteners.forEach((unlisten) => unlisten());
     this.unlisteners.length = 0;

@@ -9,7 +9,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Añadido
 
-- **`npm create @uxdriven mi-app`** crea un proyecto con la plantilla, listo para `npm start`; con `--template minima`, de una sola pantalla. Ver `docs/getting-started.md`.
+- **`npm create @uxdriven@latest mi-app`** crea un proyecto con la plantilla, listo para `npm start`; con `--template minima`, de una sola pantalla. Ver `docs/getting-started.md`.
 - **Paquetes de npm**: `@uxdriven/core`, `@uxdriven/engine`, `@uxdriven/runtime` (el script, también para un CDN, y el comando `uxdriven dev | build | preview`) y `@uxdriven/create`. Se montan con `npm run build:packages` y tienen una sola versión, la del `package.json` de la raíz. Cómo se publican: `docs/publishing.md`.
 - `npm start`, `build:app` y `preview` aceptan `--port`, `--host` y `--base`.
 - **Componentes en el JSON**: una sección puede declarar `components` (`text`, `input`, `select`, `checkbox`, `button`, `container` y `html`) en lugar de `htmlComponent`. El motor genera el HTML, la validación, los mensajes y los estilos básicos. `validateSchema` y el JSON Schema los comprueban. Ver `docs/components.md`.
@@ -24,6 +24,11 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - **Estado compartido**: `UXDriven.store` (datos observables con funciones y valores calculados, que se pueden guardar en el navegador) y `UXDriven.watch`. Ver `docs/state.md`.
 - **Idiomas**: `createApp({ i18n })`, `UXDriven.t` y `UXDriven.i18n.locale`, que cambia el idioma sin recargar y conserva lo escrito. Con plurales, idiomas que se descargan al usarlos y escritura de derecha a izquierda. Los textos del framework se pueden cambiar uno a uno, y en inglés están en `ux-driven-viewer.en.js` (`@uxdriven/runtime/en`). Ver `docs/i18n.md`.
 - `event.code` en `errorOccurred`: el tipo de error, sin depender del texto. Ver `docs/errors.md`.
+- **Errores del servidor en su campo**: `setErrors({ campo: mensaje })` en las acciones, con el foco en el primero, también si está en otro paso. Y `reset()`, para vaciar el formulario sin salir de la pantalla. Ver `docs/apps.md`.
+- **`validate`** en los archivos de pantalla: reglas entre varios campos, o con los datos y los stores. Ver `docs/javascript.md`.
+- **Una acción `async` no se repite mientras está en marcha**, y su botón lo muestra. Con otros `params` se ejecuta en paralelo.
+- `signal` en las acciones y en `load`: cancela las peticiones al salir de la pantalla o cerrar la ventana.
+- **Una acción que falla avisa al usuario** en las apps de `createApp`, con un mensaje que se puede mostrar. Se cambia o se quita con `onError`. El widget suelto sigue sin mostrar nada.
 - **Avisos y ventanas**: `UXDriven.toast`, `UXDriven.confirm` y `UXDriven.modal`, que abre un archivo de pantalla en una ventana y devuelve su resultado. Con `<dialog>` nativo, manejo del foco y cierre al navegar. Ver `docs/dialogs.md`.
 - **Autocompletado y tipos**: tipos de `UXDriven` y `<ux-driven-viewer>` para JavaScript y TypeScript, sacados del código, y `jsconfig.json` en la plantilla. Ver `docs/types.md`.
 - **Herramientas de prueba**: `createContext`, `mockHttp`, `mockDialogs`, `waitFor`, `renderScreen` y `reset`, para `node:test`, Vitest o Jest, en `@uxdriven/runtime/testing`. La plantilla trae un ejemplo, que se ejecuta con `npm test`, y los `*.test.js` y `*.spec.js` no se publican. Ver `docs/testing.md`.
@@ -41,12 +46,13 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 - `npm start` levanta la app de `app/`; el playground pasa a `npm run playground`. Solo escuchan en este equipo; con `HOST=0.0.0.0`, también en la red.
 - **`@uxdriven/core`**: inyección de dependencias, componentes, formularios reactivos, HTTP y custom element propios, con la misma API y el mismo comportamiento que las piezas de Angular que se usaban.
-- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 259 kB (86 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
+- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 266 kB (88 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
 - El script del widget ya admite `type="module"`, y no modifica las funciones globales del navegador (era cosa de `zone.js`).
 - Desarrollo: esbuild y Playwright sustituyen a Angular CLI, ng-packagr, webpack y Karma. `npm run build:engine` pasa a ser `npm run build:libs`.
 
 ### Corregido
 
+- Cambiar de pantalla, cerrar una ventana o volver a pintar al pulsar un botón de envío con acción ya no deja en la consola "Form submission canceled because the form is not connected".
 - El indicador de pasos se puede usar con el teclado, y el botón de ver la contraseña tiene nombre para un lector de pantalla.
 - `UXDriven.modal` rechaza la promesa si la plantilla lanza un error, en vez de abrir una ventana vacía.
 - Un `mode` o un `storage` mal escrito en `session` se avisa en la consola.

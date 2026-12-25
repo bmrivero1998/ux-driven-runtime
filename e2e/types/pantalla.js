@@ -24,6 +24,12 @@ export const template = ({ estado, intentos, fields, tienda, route, session }) =
   ${table({ columns: [{ label: 'Total', align: 'right', cell: ({ precio }) => precio.toFixed() }], rows: tienda.items })}
 `;
 
+/** @type {UXDriven.Validate<typeof data, typeof import('./tienda.js'), typeof fields>} */
+export const validate = ({ values, data, tienda, t }) => ({
+  correo: data.intentos > 3 && t('muchos', { n: tienda.total }),
+  pais: values.pais === 'es' ? ['Uno.', 'Dos.'] : null,
+});
+
 /** @type {UXDriven.Actions<typeof data, typeof fields>} */
 export const actions = {
   load: async ({ data }) => { data.intentos++; },
@@ -38,6 +44,8 @@ export const mal2 = /** @satisfies {UXDriven.Fields} */ ({ correo: { inputType: 
 export const mal3 = /** @satisfies {UXDriven.Fields} */ ({ pais: { type: 'select' } });
 // @ts-expect-error el dato no existe
 export const mal4 = /** @type {UXDriven.Template<typeof data, {}>} */ (({ stado }) => stado);
+// @ts-expect-error el campo no existe
+export const mal7 = /** @type {UXDriven.Validate<{}, {}, typeof fields>} */ (({ values }) => ({ correo: values.corro }));
 // @ts-expect-error el campo no existe
 export const mal6 = /** @type {UXDriven.Template<{}, {}, typeof fields>} */ (({ fields }) => fields.corro);
 // @ts-expect-error el campo no existe
