@@ -7,6 +7,7 @@ import { FileUploadService } from '../forms/controls/file-upload.service';
 import { FileUploadTransferService, UploadState } from '../forms/controls/file-upload-transfer.service';
 import { resolveTrustedUrl } from '../forms/controls/trusted-url';
 import { FileFieldState, bindFileField } from '../forms/controls/file-field';
+import { findAnchor, hasLinkRouter, localLink, scrollToAnchor } from './links';
 
 /**
  * Snapshot de lo que un DynamicViewerComponent necesita para cablear los
@@ -141,21 +142,15 @@ export class DomInteractionsService {
   }
 
   /**
-   * Intercepta todos los <a href="..."> del contenido inyectado.
+   * Los enlaces del contenido, salvo que la página tenga un router (`createApp`),
+   * que se encarga de todos:
+   * - `#seccion` va a ese elemento, esté en la sección que esté; `#`, arriba del todo.
+   * - Otra dirección de este sitio se deja al host: no navega y se informa con
+   *   `onActionClicked`, con `action: 'navigate'`.
+   * - Los demás son del navegador (ver `localLink`).
    *
-   * Convención: si el href empieza con "#" (ej. "#musica"), se interpreta
-   * como link de anclaje IN-PAGE y se hace scroll suave automáticamente al
-   * elemento con ese id — sin necesidad de configurar nada extra, porque el
-   * propio href="#seccion_id" ya es la fuente de verdad del mapeo
-   * link -> sección (misma convención que usa el navegador nativamente).
-   *
-   * Se busca con `document.getElementById` (no solo dentro de este
-   * contenedor) porque el menú y la sección destino suelen vivir en
-   * <app-dynamic-viewer> distintos — son componentes hermanos, no el mismo.
-   *
-   * Cualquier otro href (ruta real, URL externa) se sigue delegando al host
-   * vía `onActionClicked` con action: 'navigate', para que decida (router,
-   * window.location, etc.).
+   * Se escucha en el contenedor, así que el clic llega antes al enlace. Nunca se
+   * detiene: otros scripts de la página también lo reciben.
    */
   public setupNavigationLinks(
     ctx: DomInteractionsContext,
@@ -163,64 +158,30 @@ export class DomInteractionsService {
     onActionClicked: (payload: DynamicClickPayload) => void,
     onError: (message: string) => void,
   ): Array<() => void> {
-    const listeners: Array<() => void> = [];
+    const unlisten = this.renderer.listen(ctx.container, 'click', (event: MouseEvent) => {
+      const found = hasLinkRouter() ? null : localLink(event);
+      if (!found) return;
+      const { link, href } = found;
+      const isAnchor = href.startsWith('#');
+      event.preventDefault();
+      if (!href) return;
 
-    ctx.container.querySelectorAll('a').forEach((link) => {
-      if (!link.hasAttribute('href')) return;
+      const target = isAnchor ? findAnchor(href) : null;
+      // "Arriba" es arriba del todo: no cuenta `scrollOffset`.
+      if (target) scrollToAnchor(target, scrollOffset);
+      else if (isAnchor) onError(`No se encontró la sección con id "${href.slice(1)}" para hacer scroll.`);
 
-      listeners.push(
-        this.renderer.listen(link, 'click', (event: Event) => {
-          event.preventDefault();
-          const href = link.getAttribute('href');
-          if (!href) return;
-
-          let scrolled = false;
-          if (href === '#') {
-            // Convención estándar de HTML: href="#" (sin id) = volver al top
-            // absoluto de la página. Ignora `scrollOffset` a propósito, porque
-            // "top" significa top de verdad, no "top menos el navbar".
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            scrolled = true;
-          } else if (href.startsWith('#') && href.length > 1) {
-            scrolled = this.scrollToSection(href.slice(1), scrollOffset, onError);
-          }
-
-          onActionClicked({
-            action: 'navigate',
-            payload: { route: href, scrolled },
-            sourceId: ctx.contentId,
-            clickedElement: link,
-            originalEvent: event,
-            formData: ctx.isForm ? ctx.dynamicForm.getRawValue() : null,
-            formIsValid: ctx.isForm ? ctx.dynamicForm.valid : false,
-          });
-        }),
-      );
+      onActionClicked({
+        action: 'navigate',
+        payload: { route: href, scrolled: !!target },
+        sourceId: ctx.contentId,
+        clickedElement: link,
+        originalEvent: event,
+        formData: ctx.isForm ? ctx.dynamicForm.getRawValue() : null,
+        formIsValid: ctx.isForm ? ctx.dynamicForm.valid : false,
+      });
     });
-
-    return listeners;
-  }
-
-  /**
-   * Hace scroll suave al elemento con el id dado, respetando `scrollOffset`
-   * (para headers sticky). Regresa `false` si no encontró el elemento, para
-   * que el caller pueda decidir (ej. loguear un warning si el id no existe).
-   */
-  private scrollToSection(sectionId: string, scrollOffset: number, onError: (message: string) => void): boolean {
-    const target = document.getElementById(sectionId);
-    if (!target) {
-      onError(`No se encontró la sección con id "${sectionId}" para hacer scroll.`);
-      return false;
-    }
-
-    if (scrollOffset === 0) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return true;
-    }
-
-    const top = target.getBoundingClientRect().top + window.scrollY - scrollOffset;
-    window.scrollTo({ top, behavior: 'smooth' });
-    return true;
+    return [unlisten];
   }
 
   /**

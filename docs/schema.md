@@ -77,9 +77,14 @@ Busca el elemento por selector y le setea `textContent` — útil para valores q
 
 | `href` | Comportamiento |
 |---|---|
-| `#idDeUnaSeccion` | Scroll suave automático a ese elemento (busca en **toda la página**, no solo dentro de la misma sección — funciona entre distintos bloques del JSON). Respeta `scroll-offset`. |
+| `#idDeUnaSeccion` | Scroll suave automático a ese elemento (busca en **toda la página**, no solo dentro de la misma sección — funciona entre distintos bloques del JSON). Respeta `scroll-offset`, y va directo si el usuario pidió menos movimiento. El foco del teclado sigue desde ahí. |
 | `#` (solo el gato, sin id) | Scroll suave al **top absoluto de la página** (`y=0`), ignorando `scroll-offset` a propósito. Úsalo para el logo/marca del navbar. |
-| Cualquier otro href (ruta real, URL externa) | **No navega solo.** Se emite `actionTriggered` con `action: 'navigate'` y `payload.route` — el host decide qué hacer (router, `window.location`, abrir pestaña, etc.). |
+| Una ruta de tu sitio (`/contacto`) | **No navega solo.** Se emite `actionTriggered` con `action: 'navigate'` y `payload.route` — el host decide qué hacer (router, `window.location`, etc.). |
+| Otro sitio, `mailto:`, `tel:`, o cualquiera con `download` o `target="_blank"` | Lo abre el navegador, sin emitir nada. También un clic con Ctrl, Cmd, Mayús o el botón central. |
+
+El clic llega siempre a los demás scripts de la página. Si uno lo anula con `preventDefault()`, el widget no hace nada.
+
+En una app con `createApp`, de todos los enlaces se encarga su router: ver [Navegar](apps.md#navegar).
 
 ## Contrato y validación
 

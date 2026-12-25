@@ -1,4 +1,4 @@
-import { ScreenContext, ScreenModule, localize } from '@uxdriven/engine';
+import { DynamicClickPayload, ScreenContext, ScreenModule, localize } from '@uxdriven/engine';
 import { ErrorCode, logErrors } from '../widget/log-errors';
 import { rememberControl } from '../screen/keep-focus';
 import { standaloneContext } from '../screen/screen-instance';
@@ -96,11 +96,11 @@ export async function modal<T = any>(source: ModalSource, options: { data?: Reco
       const { detail, code } = event as CustomEvent<string> & { code?: ErrorCode };
       if (code === 'screen-failed') failure = new Error(detail);
     });
-    // Los enlaces los sigue la app o el navegador, no el visor (que los cancela para que decida el host).
-    dialog.addEventListener('click', (event) => {
-      const href = (event.target as Element).closest?.('a')?.getAttribute('href');
-      if (href && !href.startsWith('#')) event.stopPropagation();
-    }, true);
+    // Fuera de una app, el visor deja los enlaces al host, que aquí es la ventana: se abren como cualquier otro.
+    viewer.addEventListener('actionTriggered', (event) => {
+      const { action, payload } = (event as CustomEvent<DynamicClickPayload>).detail;
+      if (action === 'navigate' && payload && !payload.route.startsWith('#')) base.go(payload.route);
+    });
     body.append(viewer);
     dialog.append(header, body);
 

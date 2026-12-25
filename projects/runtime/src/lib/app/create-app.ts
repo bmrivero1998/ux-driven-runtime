@@ -1,12 +1,19 @@
-import { ActionContext, HttpConfig, HttpError, I18nConfig, Observer, ScreenContext, ScreenModule, ScreenRoute, SessionConfig, frameworkText, http, i18n, reactive, readPath, screenTitle, session, sessionControl } from '@uxdriven/engine';
+import { ActionContext, HttpConfig, HttpError, I18nConfig, LocalLink, Observer, ScreenContext, ScreenModule, ScreenRoute, SessionConfig, findAnchor, frameworkText, http, i18n, reactive, readPath, routeLinks, screenTitle, scrollToAnchor, session, sessionControl } from '@uxdriven/engine';
 import { closeDialogs } from '../dialogs/dialogs';
 import { state as dialogState } from '../dialogs/state';
 import { toast } from '../dialogs/toast';
 import { FORBIDDEN, GuardedRoute, RouteTarget, afterLogin, checkAccess, isLogin, isPrivate, loginUrl, toGuarded } from './access';
 import { logErrors } from '../widget/log-errors';
 import { visit } from '../screen/screen-instance';
-import { UXDrivenViewerElement } from '../widget/viewer-element';
+import { UXDrivenViewerElement, ViewerProperties } from '../widget/viewer-element';
+import { atAnchor, atPosition, keepPlaced } from './page-position';
 import { RouteTable } from './routes';
+
+/** Lo que se puede ajustar del visor de una app. Son sus propiedades: ver docs/getting-started.md. */
+export type ViewerOptions = Pick<
+  ViewerProperties,
+  'showBackToTop' | 'backToTopThreshold' | 'scrollOffset' | 'gridGap' | 'errorClass' | 'successClass' | 'allowedOrigins' | 'debug' | 'formStateDebounce'
+>;
 
 export interface AppConfig {
   /** Las pantallas por su ruta: `/`, `/producto/:id`, `*` para "no encontrada" y `403` para "sin permiso". */
@@ -21,6 +28,8 @@ export interface AppConfig {
   stylesheets?: string[];
   /** Nombre de la app, para el título de la pestaña. Admite `{{ t.clave }}`. */
   title?: string;
+  /** Opciones del visor donde se pintan las pantallas: `{ showBackToTop: true, scrollOffset: 72, successClass: '' }`. */
+  viewer?: ViewerOptions;
   /** Carpeta donde se publica, si no es la raíz del sitio: `/mi-app`. Por defecto, la que se indicó al compilar. */
   base?: string;
   /** Cómo hablar con tu API: configura `UXDriven.http`. */
@@ -83,6 +92,8 @@ export function createApp(config: AppConfig): App {
   }
   const stores = { ...(sessionControl() ? { session } : {}), ...config.stores };
   const viewer = document.createElement('ux-driven-viewer') as UXDrivenViewerElement;
+  // El botón "volver arriba" no se pone solo: una app tiene su propio diseño.
+  Object.assign(viewer, { showBackToTop: false }, config.viewer);
   if (config.stylesheets) viewer.stylesheets = config.stylesheets;
   logErrors(viewer, 'app');
   // Recibe el foco al cambiar de pantalla, para que un lector de pantalla siga desde ahí.
@@ -96,11 +107,18 @@ export function createApp(config: AppConfig): App {
     return (inside ? url.pathname.slice(base.length) : url.pathname) || '/';
   };
 
+  /** En las pantallas se escribe `/contacto` aunque la app esté en `/mi-app`. */
+  const addBase = (url: URL): void => {
+    if (base && url.pathname !== base && !url.pathname.startsWith(`${base}/`)) url.pathname = base + url.pathname;
+  };
+
   let navigation = 0;
   let current = '';
   let opening: Promise<void>;
   let currentEntry: GuardedRoute = { screen: NOT_FOUND };
   let redirects = 0;
+  /** Se ve la pantalla de `current`, y no un fallo ni "sin permiso": un enlace a ella no tiene que volver a abrirla. */
+  let isShown = false;
 
   async function open(isFirst: boolean): Promise<void> {
     const id = ++navigation;
@@ -113,6 +131,8 @@ export function createApp(config: AppConfig): App {
     if (entry.screen === NOT_FOUND) console.warn(`[app] Ninguna ruta coincide con "${path}", y la app no tiene "*".`);
 
     let module: ScreenModule;
+    let isRight = true;
+    isShown = false;
     try {
       const access = await checkAccess(entry, { route, session, shared }, url.pathname + url.search + url.hash);
       if (id !== navigation) return opening;
@@ -121,11 +141,13 @@ export function createApp(config: AppConfig): App {
         leave(access);
         return id === navigation ? undefined : opening; // la otra pantalla
       }
+      isRight = access;
       const { screen } = access ? entry : toGuarded(routes.forbidden ?? FORBIDDEN);
       module = typeof screen === 'function' ? await screen() : screen;
     } catch (error) {
       console.error(error);
       module = LOAD_FAILED;
+      isRight = false;
     }
     if (languageReady) await languageReady; // para no enseñar las claves de los textos
     if (id !== navigation) return opening; // mientras cargaba se fue a otra
@@ -145,38 +167,77 @@ export function createApp(config: AppConfig): App {
     if (!isFirst) closeDialogs(); // las que se abrieron mientras se descargaba
     dialogState.context = viewer.screenContext;
     viewer.screen = { ...module };
+    isShown = isRight;
     markCurrentLinks(url);
 
-    const scroll = Number(history.state?.scroll) || 0;
     requestAnimationFrame(() => {
       if (id !== navigation) return;
-      window.scrollTo(0, scroll);
       if (!isFirst) viewer.focus({ preventScroll: true });
+      placePage();
     });
+  }
+
+  /** Mientras la página se está colocando, lo que se ve no es donde la dejó el usuario. */
+  let placing = new AbortController();
+  /** Donde estaba, si se vuelve a ella; si no, el ancla de la URL o arriba. */
+  function placePage(): void {
+    placing.abort();
+    applyOffset();
+    const scroll = history.state?.scroll;
+    const goesToAnchor = typeof scroll !== 'number' && location.hash.length > 1;
+    if (!goesToAnchor) saveScroll(scroll ?? 0); // también las que nunca se movieron
+    placing = keepPlaced(viewer, goesToAnchor ? atAnchor() : atPosition(scroll ?? 0));
+  }
+
+  /** Las anclas las sigue el navegador, que del visor no sabe nada, pero sí respeta `scroll-padding-top`. */
+  function applyOffset(): void {
+    if (viewer.scrollOffset) document.documentElement.style.scrollPaddingTop = `${viewer.scrollOffset}px`;
+  }
+
+  /** ¿Es la pantalla que se ve? */
+  const isHere = (url: URL) => isShown && url.origin === location.origin && url.pathname + url.search === current;
+
+  /** Otro sitio de la misma pantalla: no se vuelve a abrir, y lo escrito sigue ahí. Lo hace el navegador, como en cualquier página. */
+  function goToAnchor(url: URL, replace?: boolean): void {
+    leavePosition();
+    closeDialogs();
+    if (replace) location.replace(url.href);
+    else location.assign(url.href);
+  }
+
+  /** La página se va a mover: recuerda dónde estaba, para Atrás. */
+  function leavePosition(): void {
+    clearTimeout(scrollTimer);
+    if (placing.signal.aborted) saveScroll();
+    placing.abort();
+    applyOffset();
   }
 
   function go(to: string, options: { replace?: boolean } = {}): void {
     const url = new URL(to, location.href);
     if (url.origin !== location.origin) return visit(url.href);
-    if (base && !url.pathname.startsWith(`${base}/`)) url.pathname = base + url.pathname;
-    clearTimeout(scrollTimer);
-    if (options.replace || url.href === location.href) {
-      history.replaceState({}, '', url);
-    } else {
-      saveScroll();
-      history.pushState({}, '', url);
-    }
+    addBase(url);
+    if (url.hash && isHere(url)) goToAnchor(url, options.replace);
+    else change(url, options.replace);
+  }
+
+  function change(url: URL, replace?: boolean): void {
+    leavePosition();
+    if (replace || url.href === location.href) history.replaceState({}, '', url);
+    else history.pushState({}, '', url);
     navigate();
   }
 
   /** Abre la pantalla de la URL actual y cierra las ventanas de la anterior. */
   function navigate(): void {
+    placing.abort();
     opening = open(false);
     closeDialogs(opening);
   }
 
   /** Sale de la pantalla sin dejarla en el historial. La de entrar puede ser del servidor, no de la app. */
   function leave(to: string): void {
+    isShown = false;
     const url = new URL(to, location.href);
     if (isLogin(url.pathname) && !routes.match(url.pathname)) visit(url.href);
     else go(to, { replace: true });
@@ -201,35 +262,51 @@ export function createApp(config: AppConfig): App {
   // El navegador no puede devolver el scroll solo: el contenido se pinta después.
   history.scrollRestoration = 'manual';
   let scrollTimer: ReturnType<typeof setTimeout> | undefined;
-  const saveScroll = () => history.replaceState({ ...history.state, scroll: window.scrollY }, '');
+  const saveScroll = (scroll = window.scrollY) => history.replaceState({ ...history.state, scroll }, '');
   window.addEventListener('scroll', () => {
     clearTimeout(scrollTimer);
-    scrollTimer = setTimeout(saveScroll, 100);
+    if (placing.signal.aborted) scrollTimer = setTimeout(() => saveScroll(), 100);
   });
 
   window.addEventListener('popstate', () => {
     clearTimeout(scrollTimer);
-    // Un cambio solo de `#ancla` no es otra pantalla.
-    if (location.pathname + location.search !== current) navigate();
+    if (location.pathname + location.search !== current) return navigate();
+    // Solo cambió el `#ancla`: no es otra pantalla.
+    if (typeof history.state?.scroll === 'number' || !findAnchor(location.hash)) {
+      closeDialogs();
+      placePage();
+    } else {
+      // Acaba de llegar, y el navegador ya va hacia ella.
+      if (placing.signal.aborted) saveScroll();
+    }
   });
 
-  // En captura, antes que el visor: él cancela los enlaces para que decida el host.
-  document.addEventListener(
-    'click',
-    (event) => {
-      const link = (event.target as Element | null)?.closest?.('a');
-      if (!(link instanceof HTMLAnchorElement) || !link.href || link.getAttribute('href')!.startsWith('#')) return;
-      if (viewer.contains(link)) event.stopPropagation();
+  routeLinks((found, event) => {
+    const isRoute = !!routes.match(pathOf(found.url));
+    if (isRoute) addBase(found.url);
+    if (isHere(found.url)) return followInPage(found, event);
+    if (!isRoute) return;
+    event.preventDefault();
+    change(found.url);
+  });
 
-      const plainClick = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
-      const url = new URL(link.href);
-      if (event.defaultPrevented || !plainClick || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
-      if (url.origin !== location.origin || !routes.match(pathOf(url))) return;
-      event.preventDefault();
-      go(url.href);
-    },
-    true,
-  );
+  /** Un enlace a la pantalla abierta: a una de sus anclas, o a ella misma. */
+  function followInPage({ link, url }: LocalLink, event: MouseEvent): void {
+    const dialog = link.closest('dialog');
+    const isAnchor = url.href.includes('#');
+    const target = isAnchor ? findAnchor(url.hash) : null;
+    // El resto lo hace el navegador, salvo que por su cuenta fuera a otra página: con un <base>, o sin la carpeta de la app.
+    if (isAnchor && !dialog && (link as HTMLAnchorElement).href === url.href) return leavePosition();
+    event.preventDefault();
+    // Dentro de una ventana, un ancla suya no cambia la URL de lo que hay debajo.
+    if (dialog && target && dialog.contains(target)) return scrollToAnchor(target);
+    if (dialog && isAnchor && !url.hash) return;
+    if (isAnchor) return goToAnchor(url);
+    leavePosition();
+    closeDialogs();
+    if (url.href !== location.href) history.pushState({ scroll: 0 }, '', url);
+    window.scrollTo({ top: 0 });
+  }
 
   /** Los enlaces de la página (el menú) a la pantalla abierta llevan `aria-current="page"`. */
   function markCurrentLinks(url: URL): void {

@@ -206,6 +206,52 @@ describe('DomInteractionsService', () => {
       expect(window.scrollTo as jasmine.Spy).not.toHaveBeenCalled();
       expect(onAction).toHaveBeenCalledWith(jasmine.objectContaining({ payload: { route: '/some/route', scrolled: false } }));
     });
+
+    it('lo que abre el navegador no se cancela ni se informa, y el clic sigue su camino', () => {
+      container.innerHTML = `
+        <a href="https://otra.example.com/">Fuera</a><a href="mailto:a@b.co">Correo</a><a href="tel:1">Tel</a>
+        <a href="/x" target="_blank">Pestaña</a><a href="/x" download>Bajar</a><a href="blob:${location.origin}/1">Blob</a><a href="/x">Ctrl</a>`;
+      const onAction = jasmine.createSpy('onAction');
+      service.setupNavigationLinks(ctx(), 0, onAction, jasmine.createSpy());
+      const prevented: boolean[] = [];
+      document.body.append(container);
+      const outside = (event: Event) => {
+        prevented.push(event.defaultPrevented);
+        event.preventDefault();
+      };
+      document.addEventListener('click', outside);
+
+      container.querySelectorAll('a').forEach((link) => link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: link.textContent === 'Ctrl' })));
+      document.removeEventListener('click', outside);
+      container.remove();
+
+      expect(prevented).toEqual([false, false, false, false, false, false, false]);
+      expect(onAction).not.toHaveBeenCalled();
+    });
+
+    it('no hace nada si otro script ya anuló el clic', () => {
+      container.innerHTML = '<a href="/x">x</a>';
+      const onAction = jasmine.createSpy('onAction');
+      service.setupNavigationLinks(ctx(), 0, onAction, jasmine.createSpy());
+      const link = container.querySelector('a')!;
+      link.addEventListener('click', (event) => event.preventDefault());
+      link.click();
+      expect(onAction).not.toHaveBeenCalled();
+    });
+
+    it('un ancla lleva también el foco del teclado, sin dejar rastro', () => {
+      container.innerHTML = '<a href="#d%C3%B3nde">Ir</a><section id="dónde"><p>x</p></section>';
+      document.body.append(container);
+      const target = container.querySelector<HTMLElement>('section')!;
+      let focused = 0;
+      target.addEventListener('focus', () => focused++);
+      const onError = jasmine.createSpy('onError');
+      service.setupNavigationLinks(ctx(), 0, jasmine.createSpy(), onError);
+      container.querySelector('a')!.click();
+      expect([focused, target.hasAttribute('tabindex')]).toEqual([1, false]);
+      expect(onError).not.toHaveBeenCalled();
+      container.remove();
+    });
   });
 
   describe('setupFileInputs', () => {
