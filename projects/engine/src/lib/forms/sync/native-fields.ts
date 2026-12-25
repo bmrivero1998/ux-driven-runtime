@@ -41,6 +41,7 @@ const CONTROLS = 'input, select, textarea';
 const BUTTONS = ['submit', 'button', 'reset', 'image'];
 const isCheckbox = (element: Element): element is HTMLInputElement => (element as HTMLInputElement).type === 'checkbox';
 const isEnabled = (element: Element): boolean => !element.matches(':disabled');
+const hasFocus = (element: Element): boolean => (element.getRootNode() as Document | ShadowRoot).activeElement === element;
 const hasBadInput = (element: NativeControl): boolean => element.validity.badInput;
 
 /** Dos valores de un campo. Los archivos se comparan por referencia. */
@@ -57,8 +58,12 @@ export class NativeFields {
   private readonly listeners = new AbortController();
   /** Los que muestran un mensaje puesto aquí. No impide enviar: es de lo que se envió antes. */
   private readonly told = new Set<NativeControl>();
-  /** Si traía `checked` una casilla sin nombre. */
-  private readonly checked = new WeakMap<Element, boolean>();
+  /** El valor que traía cada uno en el HTML del pintado anterior. */
+  private readonly written = new WeakMap<Element, string>();
+  /** Los que ya son de `fields`. */
+  private placed = new Set<Element>();
+  /** Se está pulsando Enter en un campo que no es del formulario. */
+  private isOutside = false;
   private readonly warned = new Set<string>();
 
   constructor(private readonly host: NativeFieldsHost) {
@@ -67,6 +72,21 @@ export class NativeFields {
     // Al bajar por el árbol: el formulario ya tiene el valor cuando se entera el resto de la página.
     for (const type of ['input', 'change']) container.addEventListener(type, (event) => this.onInput(event), options);
     container.addEventListener('focusout', ({ target }) => this.fieldOf(target)?.control.markAsTouched(), options);
+    // Enter en un buscador sin `name` no envía el formulario de al lado. El navegador lo envía al terminar `keypress`, pulsando su botón si lo tiene.
+    container.addEventListener('keypress', (event) => {
+      this.isOutside = event.key === 'Enter' && this.isLoose(event.target as HTMLInputElement);
+      if (this.isOutside) setTimeout(() => (this.isOutside = false));
+    }, options);
+    // Lo siguiente que se pulse puede llegar antes que el `setTimeout`.
+    container.addEventListener('keyup', () => (this.isOutside = false), options);
+    const root = container.getRootNode();
+    for (const type of ['click', 'submit']) {
+      (root === document ? window : root).addEventListener(type, (event) => {
+        if (!this.isOutside || !container.contains(event.target as Node)) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }, options);
+    }
     // `<button type="reset">`: el navegador vacía los campos después de avisar.
     container.addEventListener('reset', () => setTimeout(() => this.fields.forEach((field) => field.control.reset(this.read(field.elements)))), options);
   }
@@ -91,18 +111,18 @@ export class NativeFields {
   scan(mappings: FormFieldMapping[], declared: string[], emitEvent: boolean): void {
     const { container, form } = this.host;
     const placed = new Set(mappings.map(({ controlName }) => controlName));
-    const taken = new Set(mappings.flatMap(({ domSelector }) => {
+    const taken = (this.placed = new Set<Element>(mappings.flatMap(({ domSelector }) => {
       try {
         return [...container.querySelectorAll(domSelector)];
       } catch {
         return []; // el selector está mal escrito: ya se informó
       }
-    }));
+    })));
     const found = new Map<string, NativeControl[]>();
     for (const element of container.querySelectorAll<NativeControl>(CONTROLS)) {
       const { name } = element;
       if (taken.has(element) || BUTTONS.includes(element.type)) continue;
-      if (!name) this.followChecked(element as HTMLInputElement);
+      if (!name) this.follow([element], isCheckbox(element) || !hasFocus(element));
       else if (!placed.has(name)) found.get(name)?.push(element) ?? found.set(name, [element]);
       if (globalThis.UX_DEV !== false && declared.includes(name)) this.warnRepeated(name, placed.has(name));
     }
@@ -148,14 +168,17 @@ export class NativeFields {
     const html = valueSync.htmlValue(elements);
     const isNew = !elements.some((element) => before.includes(element));
     field.elements = elements;
-    if (isNew || html !== field.html) {
+    const isSame = html === field.html;
+    if (isNew || !isSame) {
       field.html = html;
       const copies = elements.map((element) => element.cloneNode(true) as NativeControl);
       valueSync.useHtmlValue(copies);
       this.host.setInitial(name, this.read(copies));
-      if (control.dirty && isNew) this.write(elements, control.value);
+      // Es otro elemento para el mismo campo.
+      if (before.length > 0 && isNew && isSame) this.write(elements, control.value);
       else if (before.length > 0 && control.pristine && !elements.some(hasBadInput)) valueSync.useHtmlValue(elements);
     }
+    this.follow(elements, !elements.some(hasFocus));
     const value = this.read(elements);
     if (!sameValue(value, control.value)) control.setValue(value, { emitEvent });
     // El HTML pudo cambiar lo que se exige: `required`, `min`...
@@ -208,11 +231,25 @@ export class NativeFields {
     }
   }
 
-  /** `<input type="checkbox" checked="${hecha}">`: el navegador deja de hacer caso al atributo cuando el usuario la pulsa. */
-  private followChecked(element: HTMLInputElement): void {
-    const before = this.checked.get(element);
-    if (before !== undefined && before !== element.defaultChecked) element.checked = element.defaultChecked;
-    this.checked.set(element, element.defaultChecked);
+  /** `value="${nombre}"`: si la plantilla cambia ese valor, el campo lo toma. El navegador deja de hacer caso al atributo cuando el usuario escribe. */
+  private follow(elements: NativeControl[], isFree: boolean): void {
+    const { valueSync } = this.host;
+    const changed = elements.filter((element) => {
+      const before = this.written.get(element);
+      const html = valueSync.htmlValue([element]);
+      this.written.set(element, html);
+      return before !== undefined && before !== html;
+    });
+    if (!isFree || changed.length === 0) return;
+    this.clearErrors(changed);
+    // De unas opciones se elige una: cuenta el grupo entero.
+    valueSync.useHtmlValue(elements[0].type === 'radio' ? elements : changed);
+  }
+
+  /** ¿Está suelto, en un formulario que sí tiene campos? */
+  private isLoose(element: HTMLInputElement): boolean {
+    if (element.localName !== 'input' || element.name || !element.form || this.placed.has(element) || BUTTONS.includes(element.type)) return false;
+    return [...element.form.elements].some((other) => this.placed.has(other) || this.fieldOf(other));
   }
 
   private warnRepeated(name: string, isPlaced: boolean): void {

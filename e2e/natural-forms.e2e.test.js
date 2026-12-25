@@ -240,7 +240,7 @@ test('`values` es solo para leer, se escapa, vale \'\' si el campo no está, y t
   assert.match(errors[0], /"values" es solo para leer/);
 });
 
-test('lo escrito nunca se pisa; lo que no se ha tocado sigue a los datos', async () => {
+test('lo escrito solo se pisa si la plantilla cambia ese valor; lo que no se ha tocado sigue a los datos', async () => {
   await page.evaluate(() =>
     open_({
       data: { nombre: 'Ana', ciudad: 'Lima', hecha: false, clara: false, n: 0 },
@@ -254,7 +254,7 @@ test('lo escrito nunca se pisa; lo que no se ha tocado sigue a los datos', async
   await page.fill('[name=clave]', 'secreta');
   await page.check('#tarea');
   await page.evaluate(async () => {
-    Object.assign(c.data, { nombre: 'Carla', ciudad: 'Quito', clara: true, n: 1 });
+    Object.assign(c.data, { ciudad: 'Quito', clara: true, n: 1 });
     await wait();
   });
   const state = () => page.evaluate(() => [...document.querySelectorAll('#viewer input')].map((input) => (input.type === 'checkbox' ? input.checked : input.value)));
@@ -266,6 +266,12 @@ test('lo escrito nunca se pisa; lo que no se ha tocado sigue a los datos', async
     await wait();
   });
   assert.deepEqual(await state(), ['Berta', 'Quito', false, 'secreta']);
+  await page.evaluate(async () => {
+    c.data.nombre = 'Carla';
+    await wait();
+  });
+  assert.deepEqual(await state(), ['Carla', 'Quito', false, 'secreta']);
+  await page.fill('[name=nombre]', 'Berta');
   // Como recién abierto, y a partir de ahí vuelve a seguir a los datos.
   await page.evaluate(() => c.reset());
   assert.deepEqual(await state(), ['Carla', 'Quito', false, '']);
@@ -408,6 +414,77 @@ for (const kind of ['con `fields`', 'a mano']) {
     await page.getByText('Este campo es obligatorio.').waitFor();
   });
 }
+
+test('si la plantilla cambia su valor, el campo lo toma aunque se hubiera escrito en él; con el foco, no', async () => {
+  await page.evaluate(() =>
+    open_({
+      data: { v: 'uno', si: false, n: 0 },
+      template: ({ v, si, n }) => html`<i>${n}</i><input name="a" value="${v}"><textarea name="b">${v}</textarea><input id="libre" value="${v}">
+        <select name="s"><option selected="${v === 'uno'}">uno</option><option selected="${v === 'dos'}">dos</option><option>tres</option></select>
+        <input type="checkbox" name="k" checked="${si}"><input type="radio" name="r" value="1" checked="${!si}"><input type="radio" name="r" value="2" checked="${si}"><input type="radio" name="r" value="3"><button type="submit">Enviar</button>`,
+      actions: { submit },
+    }),
+  );
+  const state = () => page.evaluate(() => [$('[name=a]').value, $('[name=b]').value, $('#libre').value, $('[name=s]').value, $('[name=k]').checked, $('[name=r]:checked').value]);
+  const change = (data) => page.evaluate(async (data) => { Object.assign(c.data, data); await wait(); }, data);
+  const write = async () => {
+    await page.check('[name=k]');
+    await page.check('[name=r][value="3"]');
+    await page.selectOption('[name=s]', 'tres');
+    await page.fill('[name=b]', 'mío');
+    await page.fill('#libre', 'mío');
+    await page.fill('[name=a]', 'mío');
+  };
+  await write();
+  await page.focus('button');
+  await change({ n: 1 });
+  assert.deepEqual(await state(), ['mío', 'mío', 'mío', 'tres', true, '3']); // la plantilla dice lo mismo que antes
+  await change({ v: 'dos', si: true });
+  assert.deepEqual(await state(), ['dos', 'dos', 'dos', 'dos', true, '2']);
+  await page.click('button');
+  assert.deepEqual(await sent(), [{ a: 'dos', b: 'dos', s: 'dos', k: true, r: '2' }]);
+  await write();
+  await change({ v: 'uno' });
+  assert.deepEqual(await state(), ['mío', 'uno', 'uno', 'uno', true, '3']); // el foco está en `a`
+  await page.focus('[name=b]');
+  await page.keyboard.type('!');
+  await change({ v: 'dos', si: false });
+  assert.deepEqual((await state()).slice(0, 3), ['dos', 'uno!', 'dos']);
+  assert.deepEqual((await state()).slice(4), [false, '1']);
+});
+
+for (const kind of ['con `fields`', 'a mano']) {
+  test(`un buscador sin \`name\` junto a un formulario ${kind} no es parte de él`, async () => {
+    await page.evaluate((isNative) =>
+      open_({
+        data: { texto: '', fin: '' },
+        ...(isNative ? {} : { fields: { correo: { label: 'Correo', required: true } } }),
+        template: ({ fields, texto, fin }) => html`<input type="search" @input="buscar" @change="terminar"><p>${texto}|${fin}</p>${isNative ? html`<input name="correo" required>` : fields.correo}<button type="submit">Enviar</button>`,
+        actions: { submit, buscar: ({ data, value }) => { data.texto = value; }, terminar: ({ data, value }) => { data.fin = value; } },
+      }), kind === 'a mano');
+    await page.click('[type=search]');
+    await page.keyboard.type('caf');
+    assert.deepEqual(await texts('#viewer p'), ['caf|']);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(100);
+    assert.deepEqual(await page.evaluate(() => [document.activeElement.type, document.querySelectorAll('[aria-invalid]').length, $('[name=correo]').validity.customError]), ['search', 0, false]);
+    assert.deepEqual(await texts('#viewer p'), ['caf|caf']); // Enter sigue terminando la búsqueda
+    await page.fill('[name=correo]', 'a@b.co');
+    await page.press('[type=search]', 'Enter');
+    assert.deepEqual(await sent(), []);
+    await page.press('[name=correo]', 'Enter');
+    await page.click('button');
+    assert.deepEqual(await sent(), [{ correo: 'a@b.co' }, { correo: 'a@b.co' }]);
+    await page.evaluate(() => c.reset());
+    assert.deepEqual(await page.evaluate(() => [$('[type=search]').value, $('[name=correo]').value]), ['caf', '']);
+  });
+}
+
+test('si ningún campo del formulario tiene `name`, Enter lo envía', async () => {
+  await page.evaluate(() => open_({ template: '<input id="libre"><button type="submit">Enviar</button>', actions: { submit } }));
+  await page.press('#libre', 'Enter');
+  assert.deepEqual(await sent(), [{}]);
+});
 
 test('dos pantallas seguidas: ni valores, ni errores, ni envíos de la anterior', async () => {
   await contact();
