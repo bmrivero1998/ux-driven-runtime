@@ -75,7 +75,7 @@ export type TemplateScope<D extends object = Record<string, any>, S extends obje
   S & {
     /** Los campos, listos para colocarlos: `${fields.correo}`. */
     fields: { [Name in keyof FieldsOf<F>]: UIComponent };
-    /** Lo escrito en el formulario, solo para leerlo: `${values.buscar}`. La plantilla se repite al cambiar lo que lea. */
+    /** Lo escrito en el formulario de la pantalla (no en un `<form @submit>`), solo para leerlo: `${values.buscar}`. La plantilla se repite al cambiar lo que lea. */
     values: Readonly<FormValues<FieldsOf<F>> & Record<string, any>>;
     /** Un texto en el idioma de la app: `t('saludo', { nombre })`. */
     t: Translate;
@@ -105,7 +105,7 @@ export interface ScreenModule {
   fields?: Fields | ((scope: any) => Fields);
   /** Revisa el formulario entero con cada cambio: `({ values, data }) => (values.monto > data.saldo ? { monto: 'Supera tu saldo.' } : {})`. */
   validate?: (scope: any) => Record<string, unknown>;
-  /** Por el nombre del botón. `load` se ejecuta al abrir la pantalla; `submit`, al enviar un formulario válido, y `scroll`, al desplazar la página. */
+  /** Por el nombre del botón. `load` se ejecuta al abrir la pantalla; `submit`, al enviar un formulario válido (los de un `<form @submit="guardar">` ejecutan `guardar`), y `scroll`, al desplazar la página. */
   actions?: Actions<any, any> | object;
 }
 

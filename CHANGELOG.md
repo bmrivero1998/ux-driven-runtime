@@ -3,6 +3,12 @@
 Los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.0.0-beta.2]
+
+### Añadido
+
+- **Varios formularios en una pantalla**: `<form @submit="guardar(${id})">`, también en listas, condiciones y ventanas. Cada uno valida y envía solo sus campos; `values`, `setErrors`, `setValues` y `reset` son del suyo. La acción `submit` sigue igual. En las pruebas, `click('guardar', [2])` y `fill(valores, 'guardar', [2])`. Ver `docs/javascript.md`.
+
 ## [2.0.0-beta.1] - 2026-12-25
 
 ### Añadido

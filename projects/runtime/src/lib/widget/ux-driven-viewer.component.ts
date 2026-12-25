@@ -26,7 +26,7 @@ import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
 import { ActionHandler, ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@uxdriven/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
 import { isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD_ACTION } from '../actions/action-names';
-import { ActionScope } from '../actions/action-scope';
+import { ActionScope, isFormSubmit } from '../actions/action-scope';
 import { trackLoad } from '../app/loads';
 import { state as dialogState } from '../dialogs/state';
 import { fillFields, showFieldErrors, showLooseErrors } from '../actions/field-errors';
@@ -801,7 +801,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   }
 
   private viewerOf(formId: string | undefined): DynamicViewerComponent | undefined {
-    return this.viewers.find((viewer) => (viewer.formId || viewer.contentId) === formId);
+    return this.viewers.map((viewer) => viewer.formOf(formId)).find(Boolean);
   }
 
   /** Lleva a la pantalla los datos que cambiaron. */
@@ -845,8 +845,20 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       return;
     }
 
+    const isSubmit = isFormSubmit(payload);
+    /** El `<form @submit>` donde está lo que se pulsó. */
+    const form = this.viewers.map((viewer) => viewer.ownFormOf(payload.clickedElement)).find(Boolean);
+    if (form && !isSubmit && isSubmitAction(action) && (action === 'submit' || !this.activeScreen?.action(action))) {
+      form.triggerSubmit();
+      return;
+    }
+
     // Aún no ha terminado: es como si no se hubiera pulsado. Lo que se escribe, en cambio, no se pierde.
     if (!isTyping(payload) && this.scope.isRunning(payload)) return;
+    if (form && isSubmit) {
+      this.submitAllForms(payload, form);
+      return;
+    }
     /** La acción de la pantalla con ese nombre exacto gana. `submit` es la del envío: primero se valida. */
     const isOwn = action !== 'submit' && !!this.activeScreen?.action(action);
 
@@ -866,7 +878,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     }
 
     if (isResetAction(action) && !isOwn) {
-      this.formGroup.reset();
+      (form?.dynamicForm ?? this.formGroup).reset();
     }
 
     // Las integradas (cerrar, vaciar) también se reportan al host: antes
@@ -900,7 +912,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       if (scope.signal.aborted) return undefined; // ya se cambió de pantalla
       // Con los datos de ahora ya pintados: la acción pudo cambiar qué campos hay.
       if (screen) this.updateScreen(screen);
-      return run(modal ? modal.form() : this.viewerOf(payload.formId ?? payload.sourceId ?? screen?.formId));
+      return run(modal ? modal.form(payload.formId) : this.viewerOf(payload.formId ?? payload.sourceId ?? screen?.formId));
     };
     const task = scope.newTask();
     const tracked: ActionHandler = (...args) => {
@@ -1004,31 +1016,39 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
    * Único camino de submit del widget, venga de un submit nativo o de un botón
    * con una acción "submit". Valida TODOS los formularios de la página y emite
    * siempre la misma forma: `{ [formId]: { campo: valor } }`.
+   * Con `form`, solo ese `<form @submit>`, que ejecuta su acción.
    */
-  private submitAllForms(pressed?: DynamicClickPayload): void {
-      if (this.scope.isRunning({ action: 'submit' })) return;
-      if (this.formGroup.pending) {
+  private submitAllForms(pressed?: DynamicClickPayload, form?: DynamicViewerComponent): void {
+      if (!form && this.scope.isRunning({ action: 'submit' })) return;
+      const group = form?.dynamicForm ?? this.formGroup;
+      const viewers = form ? [form] : this.viewers;
+      if (group.pending) {
         // Una subida de archivos (o un validador asíncrono) sigue en curso.
         this.reportError(frameworkText('form.pending'), 'form-pending');
         this.tellPending();
         return;
       }
-      if (this.formGroup.valid) {
+      if (group.valid) {
         // Lo que dijo el servidor era de lo que se envió antes.
-        this.viewers.forEach((viewer) => viewer.setServerErrors({}));
+        viewers.forEach((viewer) => viewer.setServerErrors({}));
+        if (form) {
+          this.actionTriggered.emit(pressed!);
+          this.runCustomAction(pressed!);
+          return;
+        }
         this.formSubmit.emit(this.formGroup.value);
         const values = this.activeScreen && this.formGroup.contains(this.activeScreen.formId) && this.formGroup.value[this.activeScreen.formId];
         // En una app nadie más escucha: el formulario se perdería sin decir nada.
         if (this.screenContext && !this.activeScreen?.action('submit')) this.warnUnknown(pressed ?? { action: 'submit' });
         if (values) this.runCustomAction({ action: 'submit', formData: values, formIsValid: true });
       } else {
-        this.formGroup.markAllAsTouched();
+        group.markAllAsTouched();
         // Con formularios de varios pasos el error puede estar en un paso que ya no se ve.
-        this.viewers.forEach((viewer) => {
+        viewers.forEach((viewer) => {
           viewer.revealFirstInvalidStep();
           showLooseErrors(viewer.generalErrors);
         });
-        this.viewers.some((viewer) => viewer.focusFirstInvalid());
+        viewers.some((viewer) => viewer.focusFirstInvalid());
         this.reportError(frameworkText('form.invalid'), 'form-invalid');
       }
   }

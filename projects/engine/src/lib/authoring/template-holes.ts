@@ -184,7 +184,7 @@ function textOf(name: string, value: Content): string {
     warnOnce(
       `[html] ${name}=\${…} es ${isFunction ? 'una función' : 'un objeto'}. ` +
         (event
-          ? `Escribe el nombre de una acción, @${/^(input|change)$/.test(event) ? event : 'click'}="guardar", y pon la función "guardar" en "actions". Los datos van entre paréntesis: "guardar(\${id})".`
+          ? `Escribe el nombre de una acción, @${/^(input|change|submit)$/.test(event) ? event : 'click'}="guardar", y pon la función "guardar" en "actions". Los datos van entre paréntesis: "guardar(\${id})".`
           : `Un atributo solo admite un texto, por ejemplo ${name}="${example}".`),
     );
   }

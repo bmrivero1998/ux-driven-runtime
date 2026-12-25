@@ -212,5 +212,28 @@ describe('ModalFrameComponent', () => {
         action: undefined 
       }));
     });
+
+    it('cada `<form @submit>` valida y envía lo suyo, aunque la acción se llame como una integrada', () => {
+      const emitted: unknown[] = [];
+      component.triggerAction.subscribe(({ action, formValue }: any) => emitted.push([action, formValue]));
+      spyOn(component, 'onClose');
+      const inputs = '<input name="a" required>';
+      component.contentConfig = { id_DocumentHTMLCSS: 'm', htmlComponent: `<form @submit="close">${inputs}<button type="button" @click="submit"></button></form><form @submit="add">${inputs}</form>` } as ApiDrivenContent;
+      document.body.append(fixture.nativeElement);
+      component.updateView();
+      const [first, second] = fixture.nativeElement.querySelectorAll('form') as NodeListOf<HTMLFormElement>;
+      first.requestSubmit();
+      expect(emitted).toEqual([]);
+      for (const form of [first, second]) {
+        const input = form.querySelector('input')!;
+        input.value = form === first ? '1' : '2';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      first.querySelector('button')!.click();
+      second.requestSubmit();
+      expect(emitted).toEqual([['close', { a: '1' }], ['add', { a: '2' }]]);
+      expect(component.onClose).not.toHaveBeenCalled();
+      fixture.nativeElement.remove();
+    });
   });
 });

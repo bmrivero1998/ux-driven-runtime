@@ -43,6 +43,16 @@ describe('@click, @input y @change', () => {
     expect(warnings.length).toBe(1);
   });
 
+  it('`@submit`, solo en un <form>: aunque esté mal escrito, ese formulario no lo envía el navegador', () => {
+    expect(sanitizeHtml('<form @submit="guardar(2)"></form>')).toBe('<form data-dynamic-submit="guardar" data-dynamic-args="{&quot;submit&quot;:[2]}"></form>');
+    expect(sanitizeHtml('<form @submit=""></form>')).toBe('<form data-dynamic-submit=""></form>');
+    expect(warnings).toEqual([]);
+    expect(sanitizeHtml('<form @submit="s_guardar(d.id)"></form>')).toBe('<form data-dynamic-submit=""></form>');
+    expect(sanitizeHtml('<div @submit="s_div"></div><form onsubmit="s_on()"></form><form (ngSubmit)="s_ng()"></form>')).toBe('<div></div><form></form><form></form>');
+    const expected = ['@submit="s_guardar(${d.id})"', 'solo vale en un <form>', '@submit="s_on"', 'Escribe @submit="guardar"'];
+    expect(warnings).toEqual(expected.map((text) => jasmine.stringContaining(text)));
+  });
+
   it('un atributo propio que empieza por "on" no es un evento', () => {
     sanitizeHtml('<p once="x" online="y">x</p>');
     // Solo el aviso general de lo que quita el saneado.

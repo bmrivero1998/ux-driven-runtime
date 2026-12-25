@@ -13,6 +13,8 @@ export class ScreenInstance implements ScreenForm {
   private functions: Function[] = [];
   /** Lo que recibe el motor en su lugar: la misma en cada pintado, y ejecuta siempre la última versión. */
   private readonly callers: Function[] = [];
+  /** ¿Va dentro de un <form>? Lo recuerda de un pintado a otro. */
+  private readonly ownForm = {};
   private readonly functionKey = `function-${Math.random()}`;
   private readonly validation: Observer;
   /** Los campos que declara la pantalla, estén o no a la vista. */
@@ -105,7 +107,7 @@ export class ScreenInstance implements ScreenForm {
       return index === undefined ? value : (this.callers[index] ??= (...args: unknown[]) => this.functions[index](...args));
     });
     // Un <form>, si la plantilla no trae el suyo, aunque ahora no se vea ningún campo: al salir el primero, la pantalla no cambia de contenedor.
-    return this.module.fields || this.submits ? { ...section, formMappings: [], [OWN_FORM]: true } as ApiDrivenContent : section;
+    return this.module.fields || this.submits ? { ...section, formMappings: [], [OWN_FORM]: this.ownForm } as ApiDrivenContent : section;
   }
 
   /** El `validate` de la pantalla con sus datos de ahora, si lo tiene. Un fallo suyo se informa y no impide enviar. */

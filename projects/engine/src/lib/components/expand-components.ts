@@ -31,7 +31,10 @@ import { valueAt } from '../util/value-at';
 import { warnMissingHtml } from '../authoring/template-holes';
 import { formatterFor } from './format-value';
 
-/** Si el HTML ya trae su `<form>`, se usa ese. Lo pone un archivo de pantalla: un símbolo no puede venir en un JSON. */
+/**
+ * Si el HTML ya trae su `<form>`, se usa ese. Lo pone un archivo de pantalla: un símbolo no puede venir en un JSON.
+ * `split`: alguna vez tuvo un `<form @submit>`. Como puede volver, ya no se la rodea con otro.
+ */
 export const OWN_FORM = Symbol('own-form');
 
 /** Lo que se necesita de una sección para convertir sus componentes. */
@@ -42,7 +45,7 @@ interface ComponentSection {
   htmlComponent?: string;
   cssComponent?: string;
   formMappings?: FormFieldMapping[];
-  [OWN_FORM]?: boolean;
+  [OWN_FORM]?: { split?: boolean };
   buttonConfigs?: ButtonConfig[];
 }
 
@@ -117,9 +120,13 @@ export function expandComponents<T extends ComponentSection>(
   const root = { class: section.components.length === 1 && isTemplate(section.components[0] ?? {}) ? 'ux-content' : 'ux-container' };
   // El que se declara es también el `id` del <form>, salvo que la plantilla ya lo use para otra cosa.
   const ownId = section.formId && !content.includes(` id="${escape(section.formId)}"`) ? usableId(section.formId, 'form') : undefined;
+  const own = section[OWN_FORM];
+  // El navegador no admite un <form> dentro de otro.
+  const split = own?.split || hasForm(content, 'form[\\@submit], form[data-dynamic-submit]', /(@|dynamic-)submit/i);
+  if (own) own.split = split;
   // Un <form> hace que Enter envíe y que el navegador ofrezca autorrellenar.
   const htmlComponent =
-    (Array.isArray(section.formMappings) || formMappings.length > 0) && !(section[OWN_FORM] && hasForm(content))
+    (Array.isArray(section.formMappings) || formMappings.length > 0) && !split && !(own && hasForm(content))
       ? `<form${attributes({ id: ownId, ...root, 'data-dynamic-form': section.formId || section.id_DocumentHTMLCSS })}>${content}</form>`
       : `<div${attributes(root)}>${content}</div>`;
 
@@ -133,12 +140,12 @@ export function expandComponents<T extends ComponentSection>(
   };
 }
 
-function hasForm(html: string): boolean {
-  if (!/<form[\s>]/i.test(html)) return false;
+function hasForm(html: string, selector = 'form', hint = /<form[\s>]/i): boolean {
+  if (!hint.test(html)) return false;
   if (typeof document === 'undefined') return true;
   const template = document.createElement('template');
   template.innerHTML = html;
-  return !!template.content.querySelector('form');
+  return !!template.content.querySelector(selector);
 }
 
 /** HTML escrito por la pantalla, directamente o en un componente suyo que no es un campo. */

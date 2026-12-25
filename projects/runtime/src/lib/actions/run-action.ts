@@ -39,7 +39,7 @@ const notices = new Map<string, () => void>();
  * Si termina bien, cierra el aviso de error que dejó la vez anterior.
  */
 export function runAction(handler: ActionHandler, payload: DynamicClickPayload, host: ActionHost): Promise<void> | undefined {
-  const { dynamicAction, dynamicInput, dynamicChange, dynamicArgs, disableWhen, ...params } = payload.clickedElement?.dataset ?? {};
+  const { dynamicAction, dynamicInput, dynamicChange, dynamicSubmit, dynamicArgs, disableWhen, ...params } = payload.clickedElement?.dataset ?? {};
   const key = `${host.screenId}|${keyOf(payload.action, payload.clickedElement, true)}`;
   const previous = notices.get(key);
   const remember = (close: unknown) => {

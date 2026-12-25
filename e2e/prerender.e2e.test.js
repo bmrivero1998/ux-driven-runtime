@@ -416,6 +416,33 @@ test('una pantalla con su propio <form>, un campo propio y CSS anidado', async (
   assert.equal(await page.getByLabel('Nota').inputValue(), '4');
 });
 
+test('varios formularios con @submit: conservan sus nodos y lo escrito, y no se envían antes de tiempo', async () => {
+  const app = await build(simple({
+    'index.js': `
+      const { html } = UXDriven;
+      UXDriven.createApp({
+        data: { saved: '' }, fields: { email: { label: 'Correo' } },
+        template: ({ saved, fields }) => html\`<h1>Panel</h1><form @submit="save(1)">\${fields.email}<button>Uno</button></form><form @submit="save(2)"><input name="title" aria-label="Título" value="x"><button>Dos</button></form><output>\${saved}</output>\`,
+        actions: { save({ data, values }, n) { data.saved = JSON.stringify([n, values]); } },
+      });`,
+  }));
+  assert.deepEqual(app.warnings, []);
+  const release = await holdWidget();
+  await visit(await serve(app));
+  await page.getByLabel('Correo').fill('a@b.co');
+  await page.getByLabel('Título').fill('y');
+  await page.getByLabel('Título').press('Enter');
+  await page.evaluate(() => (window.nodes = [...document.querySelectorAll('form, form *')]));
+  release();
+  await started();
+  assert.equal(new URL(page.url()).search, '');
+  assert.equal(await page.evaluate(() => window.nodes.every((node) => node.isConnected)), true);
+  await page.getByRole('button', { name: 'Uno' }).click();
+  await page.getByText('[1,{"email":"a@b.co"}]').waitFor();
+  await page.getByRole('button', { name: 'Dos' }).click();
+  await page.getByText('[2,{"title":"y"}]').waitFor();
+});
+
 describe('lo que no se puede escribir se avisa, y la app funciona igual', () => {
   const plain = async (app, reason) => {
     assert.equal(app.warnings.length, 1, app.warnings.join('\n'));

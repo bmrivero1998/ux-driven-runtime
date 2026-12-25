@@ -16,6 +16,8 @@ export interface ScreenForm {
 interface NativeFieldsHost {
   container: HTMLElement;
   form: FormGroup;
+  /** ¿Es de este formulario, y no de un `<form @submit>` que hay dentro? */
+  owns(element: Element): boolean;
   valueSync: FormDomValueSyncService;
   /** El valor al que vuelve `reset`. */
   setInitial(name: string, value: unknown): void;
@@ -88,7 +90,9 @@ export class NativeFields {
       }, options);
     }
     // `<button type="reset">`: el navegador vacía los campos después de avisar.
-    container.addEventListener('reset', () => setTimeout(() => this.fields.forEach((field) => field.control.reset(this.read(field.elements)))), options);
+    container.addEventListener('reset', ({ target }) => {
+      if (host.owns(target as Element)) setTimeout(() => this.fields.forEach((field) => field.control.reset(this.read(field.elements))));
+    }, options);
   }
 
   get size(): number {
@@ -121,7 +125,7 @@ export class NativeFields {
     const found = new Map<string, NativeControl[]>();
     for (const element of container.querySelectorAll<NativeControl>(CONTROLS)) {
       const { name } = element;
-      if (taken.has(element) || BUTTONS.includes(element.type) || name === '__proto__') continue;
+      if (!this.host.owns(element) || taken.has(element) || BUTTONS.includes(element.type) || name === '__proto__') continue;
       if (!name) this.follow([element], isCheckbox(element) || !hasFocus(element));
       else if (!placed.has(name)) found.get(name)?.push(element) ?? found.set(name, [element]);
       if (globalThis.UX_DEV !== false && declared.includes(name)) this.warnRepeated(name, placed.has(name));

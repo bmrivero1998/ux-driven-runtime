@@ -35,6 +35,7 @@ export class LiveHtml {
     this.changes = { added: [], removed: [], updated: new Set() };
     const next = sanitizeToFragment(html);
     this.prepare(next);
+    this.retag(next);
     this.children(this.tree, next);
     return this.changes;
   }
@@ -60,6 +61,22 @@ export class LiveHtml {
     });
     this.tree.querySelectorAll('option').forEach((option) => (option.selected = option.defaultSelected));
     this.html = '<template'; // distinto de cualquiera, y puede tener alguno dentro
+  }
+
+  /** La sección deja de ir dentro de un `<form>`, porque ahora trae los suyos: cambia solo esa etiqueta. */
+  private retag(next: DocumentFragment): void {
+    const [old, root] = [this.tree, next].map(({ children }) => children[0]);
+    if (old?.localName !== 'form' || root?.localName !== 'div' || !/^ux-cont(ent|ainer)$/.test(old.className) || old.className !== root.className) return;
+    const before = this.liveOf(old);
+    const copy = root.cloneNode() as Element;
+    const live = document.importNode(copy);
+    this.live.set(copy, live);
+    before.before(live);
+    moveAll(before, live);
+    before.remove();
+    copy.append(...old.childNodes);
+    old.replaceWith(copy);
+    this.changes.updated.add(live);
   }
 
   private liveOf<T extends Node>(node: T): T {

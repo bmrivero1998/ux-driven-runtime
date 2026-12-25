@@ -15,7 +15,7 @@ const ROOT = path.resolve(__dirname, '..');
 const MINIMAL = path.join(ROOT, 'projects/create/templates/minima/app');
 const WIDGET = path.join(ROOT, 'dist/elements/ux-driven-viewer.dev.js');
 const examples = [...fs.readFileSync(path.join(ROOT, 'docs/lo-basico.md'), 'utf8').matchAll(/```js\n([\s\S]*?)```/g)].map((match) => match[1]);
-const [counter, list, contact, fields, edit, index, client, cart, shop, card] = examples;
+const [counter, list, contact, fields, edit, forms, index, client, cart, shop, card] = examples;
 
 let browser, work, count = 0;
 const servers = [];
@@ -66,7 +66,7 @@ async function open(t, files, { at = '/', api = {}, status = 200 } = {}) {
 }
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
-test('la página tiene los ejemplos que se prueban aquí', () => assert.equal(examples.length, 10));
+test('la página tiene los ejemplos que se prueban aquí', () => assert.equal(examples.length, 11));
 
 test('1. una pantalla: el contador', async (t) => {
   const page = await open(t, { 'screens/inicio.js': counter });
@@ -130,6 +130,17 @@ test('3. formularios: editar con setValues, y un buscador al lado', async (t) =>
   await second.waitForFunction(() => document.querySelector('[name=correo]').value === '');
   assert.equal(await second.getByRole('searchbox').inputValue(), 'pan');
   assert.deepEqual(second.sent, [['/api/mensajes', { correo: 'ana@ejemplo.com' }]]);
+});
+
+test('3. formularios: varios en la misma pantalla', async (t) => {
+  const page = await open(t, { 'screens/inicio.js': forms });
+  await page.getByLabel('Tu nombre').fill('');
+  await replaceText(page.getByLabel('Disco 2'), 'Dos bis');
+  await page.keyboard.press('Enter');
+  await button(page, 'Guardar Dos bis').waitFor();
+  assert.equal(await button(page, 'Guardar Uno').count(), 1);
+  await button(page, 'Guardar nombre').click();
+  assert.equal(await page.evaluate(() => document.activeElement.name), 'nombre');
 });
 
 test('4. varias pantallas: load con el parámetro de la ruta', async (t) => {

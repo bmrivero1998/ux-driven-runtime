@@ -109,6 +109,30 @@ export const actions = {
 };
 ```
 
+¿Varios formularios en la misma pantalla? Escribe cada `<form>` con su `@submit`:
+
+```js
+const { html } = UXDriven;
+
+export const data = { nombre: 'Ana', discos: [{ id: 1, titulo: 'Uno' }, { id: 2, titulo: 'Dos' }] };
+
+export const template = ({ nombre, discos }) => html`
+  <form @submit="guardarNombre">
+    <input name="nombre" aria-label="Tu nombre" value="${nombre}" required> <button>Guardar nombre</button>
+  </form>
+  ${discos.map((d) => html`
+    <form data-key="${d.id}" @submit="guardarDisco(${d.id})">
+      <input name="titulo" aria-label="Disco ${d.id}" value="${d.titulo}" required> <button>Guardar ${d.titulo}</button>
+    </form>`)}`;
+
+export const actions = {
+  guardarNombre({ data, values }) { data.nombre = values.nombre; },
+  guardarDisco({ data, values }, id) { data.discos.find((d) => d.id === id).titulo = values.titulo; },
+};
+```
+
+Cada uno valida y envía solo sus campos.
+
 - `reset()` vacía el formulario. Si el error lo encuentra tu servidor: `setErrors({ correo: 'Ya existe' })`.
 - Un buscador junto a un formulario va sin `name`, para no enviarse con él: `<input type="search" @input="buscar">` y `buscar({ data, value }) { data.texto = value; }`.
 
