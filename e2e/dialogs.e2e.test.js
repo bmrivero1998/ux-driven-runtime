@@ -275,7 +275,7 @@ test('en una app: el modal ve los stores, y su go cierra la ventana y cambia de 
   await page.getByRole('dialog', { name: 'Editar Ana' }).waitFor();
   assert.equal(await page.title(), 'Inicio · App', 'la ventana no cambia el título de la pestaña');
 
-  // Se repinta la pantalla de debajo: el foco vuelve al botón nuevo.
+  // Se actualiza la pantalla de debajo: el botón es el mismo, y el foco vuelve a él.
   await button('Avisar').focus();
   await page.evaluate(() => { document.querySelector('[data-dynamic-action="editar"]').viejo = true; window.clientes.total = 2; });
   await page.getByRole('heading', { name: 'Clientes 2', includeHidden: true }).waitFor();
@@ -284,7 +284,7 @@ test('en una app: el modal ve los stores, y su go cierra la ventana y cambia de 
   await button('Guardar').click();
   await page.waitForFunction(() => window.results.length === 1);
   assert.deepEqual(await page.evaluate(() => window.results), ['Quito']);
-  assert.deepEqual(await page.evaluate(() => [document.activeElement.textContent, !!document.activeElement.viejo]), ['editar', false]);
+  assert.deepEqual(await page.evaluate(() => [document.activeElement.textContent, !!document.activeElement.viejo]), ['editar', true]);
 
   await button('editar').click();
   await button('Irse').click();

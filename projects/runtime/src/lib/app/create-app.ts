@@ -139,7 +139,8 @@ export function createApp(config: AppConfig): App {
       onError: config.onError === false ? undefined : (config.onError ?? showError),
       setTitle: (title) => {
         const appTitle = config.title && screenTitle({ title: config.title, template: '' }, { ...stores, shared });
-        if (id === navigation) document.title = [title, appTitle].filter(Boolean).join(' · ') || document.title;
+        const fullTitle = [title, appTitle].filter(Boolean).join(' · ');
+        if (id === navigation && fullTitle && fullTitle !== document.title) document.title = fullTitle;
       },
     };
     if (!isFirst) closeDialogs(); // las que se abrieron mientras se descargaba

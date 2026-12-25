@@ -105,7 +105,13 @@ export class FormDomSynchronizerService {
       if (mapping.valueProperty && !isValueProperty(elements[0], mapping.valueProperty)) {
         onError(`${mapping.controlName}: "valueProperty" no puede ser "${mapping.valueProperty}" en <${elements[0].localName}>.`);
       }
-      return [this.connectField(control, elements, mapping, formContainer, allowedOrigins, !isSame)];
+      const field = this.connectField(control, elements, mapping, formContainer, allowedOrigins, !isSame);
+      if (old && update) {
+        // Otro elemento, u otras reglas, para el mismo campo: si el HTML trae ahora otro valor, cuenta igual.
+        Object.assign(field, { usesHtmlValue: old.usesHtmlValue, htmlValue: old.htmlValue });
+        this.refreshField(field, formContainer, update, true);
+      }
+      return [field];
     });
     previous.forEach((field) => this.releaseField(field));
 
@@ -158,9 +164,9 @@ export class FormDomSynchronizerService {
   }
 
   /** El campo es el mismo, pero algo a su alrededor pudo cambiar. No toca lo que se esté escribiendo. */
-  private refreshField(field: ConnectedField, formContainer: HTMLElement, { updated, onHtmlValue }: FormUpdate): void {
+  private refreshField(field: ConnectedField, formContainer: HTMLElement, { updated, onHtmlValue }: FormUpdate, isNew = false): void {
     const { control, elements, mapping, externalInstances } = field;
-    if (Array.from(elements).some((element) => updated.has(element))) {
+    if (isNew || Array.from(elements).some((element) => updated.has(element))) {
       this.valueSync.setupNativeValidationAttributes(elements, mapping);
       const htmlValue = this.valueSync.htmlValue(elements);
       const hasPartialInput = Array.from(elements).some((element) => (element as HTMLInputElement).validity?.badInput);

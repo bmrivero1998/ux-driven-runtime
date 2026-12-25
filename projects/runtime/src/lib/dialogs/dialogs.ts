@@ -68,7 +68,10 @@ export async function modal<T = any>(source: ModalSource, options: { data?: Reco
     const body = element('div', 'ux-dialog-body');
     const viewer = document.createElement('ux-driven-viewer');
     const base = state.context ?? standaloneContext();
-    const nameDialog = () => dialog.setAttribute('aria-label', title.textContent || viewer.querySelector('h1, h2, h3')?.textContent || '');
+    const nameDialog = () => {
+      const name = title.textContent || viewer.querySelector('h1, h2, h3')?.textContent || '';
+      if (name !== dialog.getAttribute('aria-label')) dialog.setAttribute('aria-label', name);
+    };
     const context: ScreenContext = {
       ...base,
       go: (path, goOptions) => {
@@ -77,8 +80,9 @@ export async function modal<T = any>(source: ModalSource, options: { data?: Reco
       },
       close: (value) => finish(value as T),
       setTitle: (text) => {
-        title.textContent = text;
-        title.setAttribute('role', text ? 'heading' : 'none');
+        const role = text ? 'heading' : 'none';
+        if (text !== title.textContent) title.textContent = text;
+        if (role !== title.getAttribute('role')) title.setAttribute('role', role);
         setTimeout(nameDialog); // la plantilla se pinta después del título
       },
     };

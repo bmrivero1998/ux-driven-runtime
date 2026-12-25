@@ -6,7 +6,6 @@ export class ScreenInstance {
   readonly id: string;
   readonly data: Record<string, any>;
   private painted = '';
-  private title?: string;
   private readonly observer: Observer;
   /** Las funciones de lo último que se pintó (`upload`, por ejemplo), que no caben en un JSON. */
   private functions: Function[] = [];
@@ -62,7 +61,7 @@ export class ScreenInstance {
       return [JSON.stringify(screen(module, scope, onError), replaceFunctions), screenTitle(this.module, scope)];
     });
     this.functions = functions;
-    if (title !== this.title) setTitle?.((this.title = title));
+    setTitle?.(title);
     if (painted === this.painted) return null;
     this.painted = painted;
     // Una copia: lo pintado no debe cambiar cuando cambien los datos.
