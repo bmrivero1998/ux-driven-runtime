@@ -226,13 +226,11 @@ export class DomInteractionsService {
     onControlError: (controlName: string, error: any) => void,
     onUploadChange?: (change: FileUploadChange) => void,
   ): Array<() => void> {
-    if (!ctx.formMappings) return [];
-
     const listeners: Array<() => void> = [];
     const formId = ctx.formId || ctx.contentId;
     const removed = new Map(ctx.fileFields);
 
-    ctx.formMappings.forEach((mapping) => {
+    ctx.formMappings?.forEach((mapping) => {
       const { controlName, fileUploadConfig: config } = mapping;
       const element = ctx.container.querySelector<HTMLInputElement>(mapping.domSelector);
       const control = ctx.dynamicForm.get(controlName) as FormControl | null;

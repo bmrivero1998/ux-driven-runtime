@@ -199,7 +199,8 @@ export interface FileUploadConfig {
   clearSelector?: string;
 }
 
-type Values = Record<string, string | number | boolean>;
+/** Lo que valga `null` o `undefined` no se envía. */
+type Values = Record<string, string | number | boolean | null | undefined>;
 export type UploadValues = Values | ((file: File) => Values | Promise<Values>);
 
 /**

@@ -14,7 +14,10 @@ export interface FileFieldState {
   files: File[];
   /** Por qué se rechazó lo último que eligió. */
   error?: ValidationErrors;
-  upload?: { state$: Observable<UploadState>; cancel: () => void };
+  /** `progress` es el último avance del que se informó: el campo nuevo no lo repite. */
+  upload?: { state$: Observable<UploadState>; cancel: () => void; progress?: number };
+  /** Recibe lo que se elige, también en un input anterior: el selector del sistema pudo abrirse antes de volver a pintar. */
+  choose?: (files: File[], source: HTMLInputElement) => void;
   /** Otro campo va a seguir con este estado: al soltarlo no se cancela la subida. */
   handedOver?: boolean;
 }
@@ -77,9 +80,15 @@ export function bindFileField(options: FileFieldOptions): () => void {
     options.onError(error);
   };
 
+  /** También con un archivo rechazado: es como se descarta su error si el campo es opcional. */
+  const paintClear = () => {
+    const empty = state.files.length === 0 && !state.error && listOf(control.value).length === 0;
+    if (clearButton) renderer.setProperty(clearButton, 'hidden', empty || control.disabled);
+  };
+
   const paintFiles = () => {
-    const labels = state.files.length > 0 ? state.files.map(describe) : listOf(control.value).map(describe).filter(Boolean);
-    if (clearButton) renderer.setProperty(clearButton, 'hidden', labels.length === 0 || control.disabled);
+    const labels = (state.files.length > 0 ? state.files : listOf(control.value)).map(describe);
+    paintClear();
     if (!listElement) return;
     if (!(listElement instanceof HTMLUListElement || listElement instanceof HTMLOListElement)) {
       renderer.setProperty(listElement, 'textContent', labels.join(', '));
@@ -108,25 +117,30 @@ export function bindFileField(options: FileFieldOptions): () => void {
     }
   };
 
-  /** Un `File` con su tamaño. De un valor que vino del servidor, su nombre o el final de su URL. */
+  /** Un `File` con su tamaño. De un valor que vino del servidor, su nombre o el final de su URL, si los tiene. */
   const describe = (value: unknown): string => {
     if (value instanceof File) return `${value.name} (${service.formatBytes(value.size)})`;
-    if (typeof value === 'string') return value.split(/[?#]/)[0].split('/').pop() ?? '';
-    const { name } = (value ?? {}) as { name?: unknown };
-    return typeof name === 'string' ? name : '';
+    const name = typeof value === 'string' ? !/^(data|blob):/.test(value) && value.split(/[?#]/)[0].split('/').pop() : (value as { name?: unknown }).name;
+    return typeof name === 'string' && name ? name : 'Archivo guardado';
   };
 
   /** Mientras sube, el control está `pending`: el formulario no se puede enviar. */
+  const keepPending = () => {
+    if (state.upload && control.enabled && !control.pending) control.markAsPending();
+  };
+
   const followUpload = () => {
-    control.markAsPending();
+    const upload = state.upload!;
+    keepPending();
     paintProgress(0);
     view = new Subscription();
     view.add(
-      state.upload!.state$.subscribe({
+      upload.state$.subscribe({
         next: ({ status, progress, result }) => {
           paintProgress(progress);
           if (status === 'uploading') {
-            options.onUploadChange({ status, progress });
+            if (progress !== upload.progress) options.onUploadChange({ status, progress });
+            upload.progress = progress;
             return;
           }
           state.upload = undefined;
@@ -149,8 +163,7 @@ export function bindFileField(options: FileFieldOptions): () => void {
     options.onUploadChange({ status: 'error', progress: 0, error: message });
   };
 
-  const onChange = () => {
-    const files = Array.from(element.files ?? []);
+  const choose: FileFieldState['choose'] = (files, source) => {
     if (files.length === 0) {
       setValue(null);
       forget();
@@ -165,6 +178,7 @@ export function bindFileField(options: FileFieldOptions): () => void {
       return;
     }
 
+    if (source !== element) showInInput(element, files);
     state.files = files;
     const value = config?.multiple ? files : files[0];
     setValue(value);
@@ -185,7 +199,8 @@ export function bindFileField(options: FileFieldOptions): () => void {
 
   if (config?.accept) renderer.setAttribute(element, 'accept', config.accept);
   if (config?.multiple) renderer.setAttribute(element, 'multiple', 'true');
-  listeners.push(renderer.listen(element, 'change', onChange));
+  state.choose = choose;
+  const stopListening = renderer.listen(element, 'change', () => state.choose?.(Array.from(element.files ?? []), element));
 
   if (clearButton) {
     listeners.push(
@@ -199,28 +214,37 @@ export function bindFileField(options: FileFieldOptions): () => void {
   }
 
   // Lo cambió otro: el botón de quitar, `reset`, o el host. Lo elegido ya no vale.
-  const values = control.valueChanges.subscribe((value) => {
-    if (value === current) return;
+  const changes = control.valueChanges.subscribe((value) => {
+    if (value === current && !state.error) return;
     current = value;
     if (listOf(value).length === 0) element.value = '';
     forget();
   });
+  // Una condición que lo oculta y lo vuelve a mostrar revalida el control, aunque siga subiendo.
+  changes.add(
+    control.statusChanges.subscribe(() => {
+      keepPending();
+      paintClear();
+    }),
+  );
 
   // El campo puede venir de antes: con lo que ya tenía elegido o subiendo, o con el valor que trajo el servidor.
   const chosen = state.files.length > 0 ? state.files : listOf(control.value).filter((value) => value instanceof File);
   if (chosen.length > 0) showInInput(element, chosen as File[]);
   if (chosen.length > 0 || listOf(control.value).length > 0) paintFiles();
+  else paintClear();
   if (state.upload) followUpload();
   else if (state.error) options.onError(state.error);
 
   return () => {
-    values.unsubscribe();
+    changes.unsubscribe();
     listeners.forEach((unlisten) => unlisten());
-    listeners.length = 0;
+    if (state.choose === choose) state.choose = undefined;
     if (state.handedOver) {
       view.unsubscribe();
       state.handedOver = false;
     } else {
+      stopListening();
       cancelUpload();
     }
   };

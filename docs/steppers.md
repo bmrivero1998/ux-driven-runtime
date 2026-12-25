@@ -90,7 +90,7 @@ viewer.addEventListener('stepChanged', (e) => {
 
 ## Limitaciones
 
-- Al cambiar el HTML de la sección (por ejemplo con `updateSections`) el stepper vuelve al primer paso, igual que el resto del formulario. En un [archivo de pantalla](javascript.md#archivo-de-pantalla), en cambio, un cambio de datos no mueve al usuario de su paso.
+- Al cambiar el HTML de la sección (por ejemplo con `updateSections`) el stepper vuelve al primer paso, igual que el resto del formulario. En un [archivo de pantalla](javascript.md#archivo-de-pantalla), en cambio, un cambio de datos no mueve al usuario de su paso. Si los propios pasos dependen de los datos, dale un `id` a cada uno: así se reconoce en cuál estaba.
 - Un solo stepper por sección.
 - Un paso cuyos campos estén todos ocultos por `showIf` no se salta solo: se ve vacío y se avanza con "Siguiente".
 - Si el HTML no declara ningún `data-dynamic-step`, no hay stepper.

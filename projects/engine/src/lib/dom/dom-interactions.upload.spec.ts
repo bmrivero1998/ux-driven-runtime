@@ -342,6 +342,45 @@ describe('DomInteractionsService: subida de archivos', () => {
       control().setValue({ id: 1, name: 'perro.png' });
       expect(listItems()).toEqual(['perro.png']);
     });
+
+    it('un valor sin nombre también se muestra: si no, no se podría quitar', () => {
+      setup(CLEARABLE);
+      for (const value of [{ id: 1 }, 42, 'data:image/png;base64,AA/BB']) {
+        control().setValue(value);
+        expect([listItems(), clearButton().hidden]).toEqual([['Archivo guardado'], false]);
+      }
+    });
+
+    it('con un archivo rechazado sirve para descartar el error, igual que un reset', () => {
+      form = new FormGroup({ adjunto: new FormControl(null) });
+      setup({ ...CLEARABLE, fileUploadConfig: { ...CLEARABLE.fileUploadConfig, accept: '.png' } });
+      for (const discard of [() => clearButton().click(), () => form.reset()]) {
+        choose(file('a.pdf'));
+        expect([form.valid, clearButton().hidden]).toEqual([false, false]);
+        discard();
+        expect([form.valid, clearButton().hidden]).toEqual([true, true]);
+      }
+    });
+
+    it('no se ve mientras el campo está deshabilitado', () => {
+      control().setValue('/gato.png');
+      control().disable();
+      setup(CLEARABLE);
+      expect(clearButton().hidden).toBeTrue();
+      control().enable();
+      expect(clearButton().hidden).toBeFalse();
+    });
+  });
+
+  it('ocultar y volver a mostrar el campo no da por terminada la subida', () => {
+    setup();
+    choose(file());
+    control().disable();
+    expect(control().pending).toBeFalse(); // oculto no bloquea el envío
+    control().enable();
+    expect(form.pending).toBeTrue();
+    http.expectOne('/api/archivos').flush('{"id":1}');
+    expect([form.valid, control().value]).toEqual([true, { id: 1 }]);
   });
 
   describe('si la pantalla se vuelve a pintar', () => {
@@ -368,7 +407,27 @@ describe('DomInteractionsService: subida de archivos', () => {
       expect([control().pending, progress().value, listItems(), input.files![0].name]).toEqual([true, 50, ['foto.png (2 KB)'], 'foto.png']);
       request.flush('{"url":"/foto.png"}');
       expect([control().value, control().valid]).toEqual([{ url: '/foto.png' }, true]);
-      expect(changes.filter(({ status }) => status === 'done').length).toBe(1);
+      // Volver a pintar no repite avisos.
+      expect(changes.map(({ progress }) => progress)).toEqual([0, 50, 100]);
+    });
+
+    it('sirve lo elegido en el input anterior: el selector ya estaba abierto', () => {
+      const fields: DomInteractionsContext['fileFields'] = new Map();
+      setup(MAPPING, [], fields);
+      const old = input;
+      repaint(fields);
+      repaint(fields);
+
+      const current = input;
+      input = old;
+      choose(file('tarde.png'));
+
+      http.expectOne('/api/archivos');
+      expect([listItems(), current.files!.length]).toEqual([['tarde.png (2 KB)'], 1]);
+
+      unlisten.forEach((fn) => fn());
+      choose(file('cerrada.png'));
+      expect(selected.length).toBe(1);
     });
 
     it('lo ya subido y el último error siguen a la vista', () => {

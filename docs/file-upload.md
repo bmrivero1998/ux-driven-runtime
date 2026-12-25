@@ -32,7 +32,7 @@ Un campo `<input type="file">` se declara con `fileUploadConfig` en su `formMapp
 | `method`, `fieldName`, `bodyType`, `headers`, `data`, `resultPath`, `errorPath`, `upload` | Ver [Adaptarla a tu servidor](#adaptarla-a-tu-servidor). |
 | `progressSelector` | Elemento donde mostrar el avance: un `<progress>` (se le asigna `value`, con `max` 100) o cualquier otro (se escribe `45%`). |
 | `fileListSelector` | Elemento donde listar los archivos elegidos con su tamaño: un `<ul>` / `<ol>` (un `<li>` por archivo) o cualquier otro (texto separado por comas). |
-| `clearSelector` | Botón que quita lo elegido y cancela la subida. Solo se ve si hay algo que quitar. |
+| `clearSelector` | Botón que quita lo elegido y cancela la subida. Solo se ve si hay algo que quitar, o un archivo rechazado cuyo error descartar. |
 
 ## Qué pasa al elegir un archivo
 
@@ -44,7 +44,7 @@ Un campo `<input type="file">` se declara con `fileUploadConfig` en su `formMapp
 4. **Al terminar bien**, el valor del campo pasa a ser **la respuesta del servidor** (el JSON ya interpretado; texto si no es JSON), o la parte que indique `resultPath`. Si la respuesta viene vacía, el valor es el nombre del archivo. Con `multiple`, es un arreglo en el mismo orden de los archivos. Se emite `fileUploadChanged` con `status: "done"` y `result`.
 5. **Si falla**, el campo queda sin valor y con el error, el motivo se muestra en `errorDisplaySelector` (con el nombre del archivo) y el input se vacía para poder volver a elegir el mismo archivo. Se emite `fileUploadChanged` con `status: "error"`.
 
-Elegir otros archivos mientras se sube **cancela** la subida anterior (se aborta la petición); vaciar el campo o destruir el formulario, también. En un [archivo de pantalla](javascript.md#archivo-de-pantalla), si cambian los datos y la pantalla se vuelve a pintar, la subida **continúa** y el archivo sigue elegido.
+Elegir otros archivos mientras se sube **cancela** la subida anterior (se aborta la petición); vaciar el campo o destruir el formulario, también. En un [archivo de pantalla](javascript.md#archivo-de-pantalla), si cambian los datos y la pantalla se vuelve a pintar, la subida **continúa** y el archivo sigue elegido, también si el usuario estaba eligiéndolo en ese momento.
 
 El valor final es lo que recibe `formSubmit`:
 
@@ -69,7 +69,7 @@ Por defecto se hace una petición `POST` `multipart/form-data` **por archivo**, 
 | `errorPath` | Dónde viene el motivo en una respuesta de error: `error.message`. Si no viene, se usan los [mensajes de abajo](#mensajes-de-error). |
 | `upload` | Tu propia función, en lugar de la petición. |
 
-En JavaScript, `headers` y `data` también pueden ser funciones, que reciben el archivo y pueden ser asíncronas:
+En JavaScript, `headers` y `data` también pueden ser funciones, que reciben el archivo y pueden ser asíncronas. Lo que valga `null` o `undefined` no se envía:
 
 ```js
 export const fields = {

@@ -111,7 +111,7 @@ export class FileUploadTransferService {
       new Observable((observer) => {
         const controller = new AbortController();
         const onProgress = (percent: number) =>
-          observer.next({ loaded: (Math.min(Math.max(percent, 0), 100) / 100) * file.size, total: file.size, done: false });
+          observer.next({ loaded: (Math.min(Math.max(Number(percent) || 0, 0), 100) / 100) * file.size, total: file.size, done: false });
         Promise.resolve()
           .then(() => run(file, { onProgress, signal: controller.signal }))
           .then(
@@ -175,9 +175,9 @@ interface FileProgress {
   result?: unknown;
 }
 
-/** Cabeceras o datos extra, que pueden ser fijos o calcularse para cada archivo. */
+/** Cabeceras o datos extra, que pueden ser fijos o calcularse para cada archivo. Los que no tienen valor no se envían. */
 function valuesFor(values: UploadValues | undefined, file: File): Observable<Record<string, string>> {
   const toText = (record: Record<string, unknown> | undefined) =>
-    Object.fromEntries(Object.entries(record ?? {}).map(([name, value]) => [name, String(value)]));
+    Object.fromEntries(Object.entries(record ?? {}).flatMap(([name, value]) => (value === undefined || value === null ? [] : [[name, String(value)]])));
   return typeof values === 'function' ? defer(async () => toText(await values(file))) : of(toText(values));
 }

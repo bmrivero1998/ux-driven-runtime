@@ -275,11 +275,12 @@ describe('FileUploadTransferService', () => {
     const settle = () => new Promise((resolve) => setTimeout(resolve));
 
     it('cabeceras, datos extra y nombre del campo; los datos van antes que el archivo', () => {
-      run([file()], { uploadUrl: '/up', method: 'PATCH', fieldName: 'documento', headers: { 'X-Clave': 'k' }, data: { carpeta: 3 } });
+      run([file()], { uploadUrl: '/up', method: 'PATCH', fieldName: 'documento', headers: { 'X-Clave': 'k', 'X-Nada': undefined }, data: { carpeta: 3, nota: null } });
 
       const { request } = http.expectOne('/up');
       expect(request.method).toBe('PATCH');
       expect(request.headers.get('X-Clave')).toBe('k');
+      expect(request.headers.has('X-Nada')).toBeFalse();
       expect([...(request.body as FormData).keys()]).toEqual(['carpeta', 'documento']);
       expect((request.body as FormData).get('carpeta')).toBe('3');
     });
@@ -366,6 +367,12 @@ describe('FileUploadTransferService', () => {
       expect(await messageOf(new Error('Sin espacio.'))).toBe('Sin espacio.');
       expect(await messageOf(new TypeError('Failed to fetch'))).toBe('No se pudo subir "a.pdf".');
       expect(await messageOf('x')).toBe('No se pudo subir "a.pdf".');
+    });
+
+    it('un avance que no es un número cuenta como 0', async () => {
+      const { states } = run([file()], { upload: (_, { onProgress }) => onProgress(0 / 0) });
+      await settle();
+      expect(states.map(({ progress }) => progress)).toEqual([0, 100]);
     });
 
     it('desde un JSON se usa por su nombre', async () => {

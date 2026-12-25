@@ -165,6 +165,10 @@ describe('expandComponents', () => {
     ]);
   });
 
+  it('steps sin ningún paso todavía no pinta botones', () => {
+    expect(expand([{ type: 'steps', children: [] }]).find('button, ol')).toBeNull();
+  });
+
   describe('table', () => {
     const rows = [
       { id: 7, nombre: 'Café', precio: 1234.5, dueno: { nombre: 'Ana' } },

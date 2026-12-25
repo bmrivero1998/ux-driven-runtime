@@ -340,10 +340,13 @@ function optionsOf(field: { options?: unknown[] }): Array<{ value: unknown; labe
 function renderSteps(steps: StepsComponent, context: Context): string {
   const button = (text: string, on: string, action?: string, variant?: ButtonComponent['variant']) =>
     renderButton({ type: 'button', text, action, variant }, context, { 'data-show-on-step': on });
+  const content = renderAll(steps.children, context);
+  // Los pasos pueden salir de unos datos que aún no llegan: sin ninguno, los botones no harían nada.
+  if (!content.includes('data-dynamic-step=')) return content;
   return (
     `<div${attributes({ class: classes('ux-container ux-steps', steps.class), 'data-dynamic-stepper': '' })}>` +
     `<ol${attributes({ class: 'ux-steps-nav list-unstyled mb-0', 'data-dynamic-stepper-nav': '', 'aria-label': steps.label ?? 'Pasos' })}></ol>` +
-    renderAll(steps.children, context) +
+    content +
     '<div class="ux-container ux-row">' +
     button(steps.previousText ?? 'Atrás', 'not-first', STEPPER_PREVIOUS_ACTION, 'secondary') +
     button(steps.nextText ?? 'Siguiente', 'not-last', STEPPER_NEXT_ACTION, 'primary') +

@@ -24,9 +24,10 @@ export const COMPONENT_STYLES = `
 :where(.ux-options) { display: flex; flex-direction: column; gap: 8px; }
 :where(.ux-options.ux-row) { flex-direction: row; gap: 8px 20px; }
 :where(.ux-progress:not([hidden])) { display: block; box-sizing: border-box; width: 100%; margin-top: 8px; accent-color: #0b5ed7; }
-:where(.ux-files) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+:where(.ux-files) { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; }
 :where(.ux-files > ul) { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
-:where(.ux-files:has(li)) { margin-top: 8px; }
+:where(.ux-files > ul:not(:empty)) { margin-right: 12px; }
+:where(.ux-files:has(li, button:not([hidden]))) { margin-top: 8px; }
 :where(.ux-steps-nav) { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; list-style: none; }
 :where(.ux-steps-nav > li) { display: flex; align-items: center; gap: 8px; }
 :where(.ux-steps-nav > li[data-step-state="active"]) { font-weight: 600; }

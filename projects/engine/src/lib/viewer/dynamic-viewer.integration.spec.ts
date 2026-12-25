@@ -1029,6 +1029,22 @@ describe('DynamicViewerComponent (integración de formularios)', () => {
 
   });
 
+  it('al reconstruir la sección, un campo de archivo empieza vacío, como el resto', fakeAsync(() => {
+    const html = '<input id="f" type="file"><ul id="lista"></ul>';
+    render(html, [{ controlName: 'f', domSelector: '#f', fileUploadConfig: { fileListSelector: '#lista' } }]);
+    const files = new DataTransfer();
+    files.items.add(new File(['x'], 'a.png'));
+    el('#f').files = files.files;
+    el('#f').dispatchEvent(new Event('change', { bubbles: true }));
+    expect(el('#lista').textContent).toContain('a.png');
+
+    fixture.componentRef.setInput('htmlContentString', `<p>Nuevo</p>${html}`);
+    fixture.detectChanges();
+    tick(1);
+
+    expect([component.values.f, el('#f').files!.length, el('#lista').textContent]).toEqual(['', 0, '']);
+  }));
+
   describe('autocompletado desde el JSON (sourceUrl)', () => {
     const mapping = (extra: object = {}): FormFieldMapping => ({
       controlName: 'ciudad',

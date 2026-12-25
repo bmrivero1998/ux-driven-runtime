@@ -84,7 +84,7 @@ Muestra los archivos elegidos, el avance, los errores y un botón para quitarlos
 | `maxSize` | Tamaño máximo por archivo: `"500KB"`, `"5MB"` o un número de bytes. |
 | `uploadUrl` | A dónde se sube. Sin ella no se sube nada, y el valor del campo es el archivo (`File`), o una lista con `multiple`. |
 | `method`, `fieldName`, `bodyType`, `headers`, `data`, `resultPath`, `errorPath`, `upload` | Para adaptarlo a tu servidor. Ver [Subida de archivos](file-upload.md#adaptarla-a-tu-servidor). |
-| `value` | El archivo que ya estaba guardado: su URL, o un objeto con `name`. Se muestra su nombre y se puede quitar. |
+| `value` | El archivo que ya estaba guardado: su URL, o un objeto con `name`. Se muestra su nombre ("Archivo guardado" si no lo tiene) y se puede quitar. |
 | `clearText` | Texto del botón. Por defecto, "Quitar". |
 
 ### `button`

@@ -599,3 +599,53 @@ test('volver a pintar por un cambio de datos conserva el paso, los radios y la s
   assert.deepEqual(await page.evaluate(() => window.sent), { talla: 'M', nota: 'ok', foto: { clave: 'gato.png' } });
   assert.deepEqual((await events('errorOccurred')).map((e) => e.detail), []);
 });
+
+test('volver a pintar mientras el usuario escribe, elige un archivo o usa una tabla desplazada', async () => {
+  await page.setViewportSize({ width: 380, height: 700 });
+  await open();
+  await page.evaluate(() => {
+    const { html, table, store } = UXDriven;
+    const datos = (window.datos = store({ n: 0, filas: ['Café', 'Taza', 'Plato'].map((nombre, id) => ({ id, nombre, detalle: 'x'.repeat(60) })) }));
+    document.getElementById('viewer').screen = {
+      data: { datos },
+      template: ({ datos, fields }) => html`
+        <p>Van ${datos.n}</p>
+        ${datos.n < 100 && [fields.nota, fields.foto]}
+        ${table({
+          columns: [{ key: 'nombre', label: 'Nombre' }, { key: 'detalle', label: 'Detalle' }],
+          rows: datos.filas,
+          actions: [{ text: 'Quitar', action: 'quitar' }],
+        })}
+      `,
+      fields: {
+        nota: { label: 'Nota' },
+        foto: { type: 'file', label: 'Foto', upload: (file, { signal }) => new Promise(() => { window.signal = signal; }) },
+      },
+      actions: { quitar: ({ data, params }) => { data.datos.filas = data.datos.filas.filter(({ id }) => String(id) !== params.id); } },
+    };
+  });
+
+  await viewer().getByLabel('Nota').click();
+  const timer = await page.evaluate(() => setInterval(() => { window.datos.n++; }, 20));
+  await page.keyboard.type('hola mundo', { delay: 25 });
+  await page.evaluate((id) => clearInterval(id), timer);
+  assert.equal(await viewer().getByLabel('Nota').inputValue(), 'hola mundo');
+
+  const picking = page.waitForEvent('filechooser');
+  await viewer().locator('input[type="file"]').click();
+  const chooser = await picking;
+  await page.evaluate(() => { window.datos.n = 90; });
+  await viewer().getByText('Van 90').waitFor();
+  await chooser.setFiles({ name: 'tarde.png', mimeType: 'image/png', buffer: Buffer.alloc(2048) });
+  await viewer().getByText('tarde.png (2 KB)').waitFor();
+
+  await viewer().getByRole('button', { name: 'Quitar Café' }).click();
+  await viewer().getByRole('button', { name: 'Quitar Café' }).waitFor({ state: 'detached' });
+  assert.equal(await viewer().getByRole('button', { name: 'Quitar Taza' }).evaluate((el) => el === document.activeElement), true);
+  assert.ok((await viewer().locator('.ux-table-scroll').evaluate((el) => el.scrollLeft)) > 0);
+
+  // Sin ningún campo ya en la pantalla, la subida se cancela.
+  assert.equal(await page.evaluate(() => window.signal.aborted), false);
+  await page.evaluate(() => { window.datos.n = 100; });
+  await page.waitForFunction(() => window.signal.aborted);
+});

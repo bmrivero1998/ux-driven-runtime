@@ -445,6 +445,7 @@ export class DynamicViewerComponent<T = any>
     this.cleanupDomInteractions();
     this.subscriptions.unsubscribe();
     this.subscriptions = new Subscription();
+    this.fileFields = new Map(); // el formulario empieza de cero
 
     this.buildAndInitializeForm();
 
@@ -613,15 +614,16 @@ export class DynamicViewerComponent<T = any>
 
         this.domListeners.push(...this.domInteractions.setupKeyFiltering(ctx));
         this.domInteractions.syncDomAttributes(ctx);
-        this.domListeners.push(
-          ...this.domInteractions.setupFileInputs(
-            ctx,
-            (payload) => this.fileSelected.emit(payload),
-            (controlName, error) => this.setControlError(controlName, error),
-            (change) => this.fileUploadChanged.emit(change),
-          ),
-        );
       }
+      // Aunque ya no quede ningún campo: cancela las subidas de los que había antes.
+      this.domListeners.push(
+        ...this.domInteractions.setupFileInputs(
+          ctx,
+          (payload) => this.fileSelected.emit(payload),
+          (controlName, error) => this.setControlError(controlName, error),
+          (change) => this.fileUploadChanged.emit(change),
+        ),
+      );
 
       // Después de conectar el formulario: la lógica condicional ya dejó
       // deshabilitados los campos ocultos, que el stepper no debe contar.
