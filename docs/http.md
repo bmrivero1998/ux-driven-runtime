@@ -131,6 +131,8 @@ errorMessage: 'fallo.texto'
 errorMessage: (error) => ({ SIN_SALDO: 'No te alcanza el saldo.' })[error.data?.codigo]   // sin valor: el de siempre
 ```
 
+El motivo de un `Error` que lance `parse` tiene preferencia: es más concreto.
+
 **Espera formularios en vez de JSON**, o escribe los arreglos de otra forma:
 
 ```js

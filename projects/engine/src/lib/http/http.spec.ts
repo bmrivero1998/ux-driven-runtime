@@ -159,6 +159,17 @@ describe('http', () => {
       expect(await messageOf(json({ codigo: 7 }, 400), { errorMessage: (e: HttpError) => (e.data?.codigo === 7 ? 'Código siete' : null) })).toBe('Código siete');
       expect(await messageOf(json({}, 404), { errorMessage: (e: HttpError) => (e.data?.codigo === 7 ? 'Código siete' : null) })).toContain('No encontramos');
     });
+
+    it('el error que lanza `parse` gana a `errorMessage`; si no trae texto, no', async () => {
+      const failWith = (message: string) => ({
+        errorMessage: ({ status }: HttpError) => `Error al consultar: ${status}`,
+        parse: () => {
+          throw new Error(message);
+        },
+      });
+      expect(await messageOf(json({ success: false }), failWith('No hay cupo.'))).toBe('No hay cupo.');
+      expect(await messageOf(json({ success: false }), failWith(''))).toBe('Error al consultar: 200');
+    });
   });
 
   it('una función `errorMessage` que falla deja el mensaje por defecto, también sin respuesta', async () => {
