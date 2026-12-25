@@ -27,6 +27,8 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - `event.code` en `errorOccurred`: el tipo de error, sin depender del texto. Ver `docs/errors.md`.
 - **Errores del servidor en su campo**: `setErrors({ campo: mensaje })` en las acciones, con el foco en el primero, también si está en otro paso. Y `reset()`, para vaciar el formulario sin salir de la pantalla. Ver `docs/apps.md`.
 - **`change`** en las acciones de una pantalla: se ejecuta mientras el usuario escribe, y cada cambio cancela el `signal` del anterior. Para un buscador en vivo. Ver `docs/javascript.md`.
+- **Campos escritos a mano** en los archivos de pantalla: todo `<input name="correo">` está en `values` sin declararlo en `fields`, y `<button type="submit">` y Enter ejecutan `submit`. Valida el navegador, con sus mensajes. Se puede usar un `<form>` propio. Ver `docs/javascript.md`.
+- **`values` en la plantilla**: `${values.buscar}` se actualiza al escribir, y solo se vuelve a pintar si cambia un valor que se lee.
 - **`id`** en los campos y en los botones, y **`formId`** en los archivos de pantalla, que es también el `id` del `<form>`: para scripts de terceros que buscan los suyos. Una sección JSON con `components` y `formId` también lo recibe: comprueba que otra parte de la página no use el mismo.
 - `data-disable-when="formIsInvalid"` en un botón escrito en HTML, con las condiciones de `disableWhen`.
 - **`validate`** en los archivos de pantalla: reglas entre varios campos, o con los datos y los stores. Ver `docs/javascript.md`.

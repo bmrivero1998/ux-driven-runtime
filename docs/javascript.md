@@ -21,15 +21,11 @@ export const styles = `
   .caja { padding: 16px; }
 `;
 
-export const fields = {
-  correo: { label: 'Correo', inputType: 'email', required: true },
-};
-
 export const template = `
   <div class="caja">
     <h1>{{ titulo }}</h1>
     <button type="button" data-dynamic-action="like">Me gusta ({{ likes }})</button>
-    {{ fields.correo }}
+    <label>Correo <input name="correo" type="email" required></label>
     <button type="submit">Enviar</button>
   </div>
 `;
@@ -45,7 +41,7 @@ export const actions = {
 | `template` | **Obligatoria.** El HTML, como texto o como [función](#listas-y-condiciones). |
 | `data` | Los datos de la pantalla. En el HTML se escriben `{{ titulo }}` o `{{ cliente.nombre }}`, y se escapan. |
 | `styles` | CSS que solo afecta a esta pantalla. |
-| `fields` | Los campos del formulario, por su nombre. Se colocan con `{{ fields.correo }}`. Aceptan las opciones de los [componentes](components.md) `input`, `select`, `checkbox`, `radio` y `file`; `type` es `input` si no se indica. También puede ser una función que recibe los datos y `t`, para [traducir](i18n.md) las etiquetas. |
+| `fields` | [Campos](#campos) con etiqueta, ayuda y mensaje de error ya hechos, por su nombre. Se colocan con `{{ fields.correo }}`. Aceptan las opciones de los [componentes](components.md) `input`, `select`, `checkbox`, `radio` y `file`; `type` es `input` si no se indica. También puede ser una función que recibe los datos y `t`, para [traducir](i18n.md) las etiquetas. |
 | `actions` | Qué hace cada botón, por el nombre de su `data-dynamic-action`. Reciben lo mismo que las [acciones registradas](#acciones). Tres se ejecutan solas: `load`, al abrir la pantalla; [`change`](#mientras-se-escribe), cuando el usuario cambia un campo, y `submit`, al enviar el formulario si es válido. Pueden ir en [su propio archivo](apps.md#dónde-va-la-lógica). |
 | `validate` | Una regla que mira varios campos o los datos. Ver [Validar el formulario entero](#validar-el-formulario-entero). |
 | `title` | Título de la pestaña, en una [app con rutas](apps.md). |
@@ -54,7 +50,35 @@ export const actions = {
 
 **Cambia `data` y la pantalla se actualiza sola**, también desde un temporizador o a mitad de una acción `async`: puedes mostrar "Cargando…" mientras esperas. Se conserva lo escrito en el formulario, el foco, el [paso](steppers.md) en el que iba el usuario y los archivos que esté subiendo. Para datos de varias pantallas, ver [Estado compartido](state.md).
 
-No pongas un `<form>` en la plantilla: si hay `fields`, el motor lo agrega. Un nombre mal escrito en `{{ }}` se informa con `errorOccurred`, y una constante con otro nombre, en la consola.
+Un nombre mal escrito en `{{ }}` se informa con `errorOccurred`, y una constante con otro nombre, en la consola.
+
+### Campos
+
+Escríbelos como en cualquier página. Cada `<input>`, `<select>` o `<textarea>` con `name` está en `values`, y `<button type="submit">` o Enter ejecutan la acción `submit`:
+
+```js
+export const template = `
+  <label>Nombre <input name="nombre" required></label>
+  <label>Correo <input name="correo" type="email" required></label>
+  <button type="submit">Enviar</button>`;
+
+export const actions = {
+  submit: ({ values }) => { console.log(values.nombre, values.correo); },
+};
+```
+
+- **El navegador valida** (`required`, `type="email"`, `pattern`, `min`…) y muestra su mensaje. `submit` solo se ejecuta si todo está bien. También se ven ahí los errores de `validate` y de `setErrors`.
+- Una casilla vale `true` o `false`; varias con el mismo `name`, la lista de las marcadas. Un número es un número, y `null` si está vacío. Los desactivados no cuentan.
+- El `<form>` se agrega solo si hay acción `submit`. Si la plantilla trae el suyo, se usa ese.
+- La plantilla recibe `values`, solo para leer: `` ${values.buscar} `` se actualiza al escribir. Un campo que aún no está vale `''`.
+- Lo que el usuario escribió no se pierde al actualizar la pantalla. Si no lo ha tocado, sigue a los datos: `value="${nombre}"`.
+
+Usa `fields` si quieres la etiqueta, la ayuda y el mensaje de error ya hechos. Puedes mezclar los dos, con nombres distintos:
+
+```js
+export const fields = { correo: { label: 'Correo', inputType: 'email', required: true, help: 'No lo compartimos.' } };
+export const template = `{{ fields.correo }} <input name="nota"> <button type="submit">Enviar</button>`;
+```
 
 ### Listas y condiciones
 
@@ -75,23 +99,15 @@ En una lista que cambia, pon `data-key="${id}"` a cada elemento: así cada uno s
 
 ### Mientras se escribe
 
-La acción `change` se ejecuta cada vez que el usuario cambia un campo, esté o no en `fields`. Un buscador en vivo:
+Un buscador en vivo solo tiene que leer `values`:
 
 ```js
-export const data = { busqueda: '' };
-export const fields = { buscar: { label: 'Buscar', inputType: 'search' } };
-
-export const template = ({ busqueda, catalogo, fields }) => html`
-  ${fields.buscar}
-  <ul>${catalogo.buscar(busqueda).map(({ nombre }) => html`<li>${nombre}</li>`)}</ul>`;
-
-export const actions = {
-  change: ({ data, values }) => { data.busqueda = values.buscar; },
-};
+export const template = ({ productos, values }) => html`
+  <input name="buscar" type="search" aria-label="Buscar">
+  <ul>${productos.filter((p) => p.nombre.includes(values.buscar)).map((p) => html`<li>${p.nombre}</li>`)}</ul>`;
 ```
 
-- Recibe lo mismo que las demás acciones. `values` ya tiene el valor nuevo, y `element` es el campo.
-- **Cada cambio cancela el `signal` del anterior.** Pásalo a la petición y una respuesta lenta no pisa a la última. Para no pedir en cada letra, espera un poco antes:
+Para hacer algo más, como pedirlo a un servidor, la acción `change` se ejecuta cada vez que el usuario cambia un campo:
 
 ```js
 async change({ data, values, signal }) {
@@ -101,13 +117,15 @@ async change({ data, values, signal }) {
 }
 ```
 
+- Recibe lo mismo que las demás acciones. `values` ya tiene el valor nuevo, y `element` es el campo.
+- **Cada cambio cancela el `signal` del anterior.** Pásalo a la petición y una respuesta lenta no pisa a la última. La espera del ejemplo evita pedir en cada letra.
 - No se ejecuta al abrir la pantalla, ni con `reset` o con un valor que pongas tú.
 
 Para activar un botón según el formulario no hace falta una acción: `data-disable-when="formIsInvalid"` en el botón, o `disableWhen` en `button()`. Admite [estas condiciones](schema.md#buttonconfigs--habilitardeshabilitar-botones). Úsalo con cuidado: un botón apagado no dice qué falta, y uno normal muestra los errores al pulsarlo.
 
 ### Validar el formulario entero
 
-Las reglas de un campo van en `fields`. Las que dependen de otro campo o de los datos, en `validate`, que devuelve los errores por el nombre del campo:
+Las reglas de un campo van en el propio campo. Las que dependen de otro campo o de los datos, en `validate`, que devuelve los errores por el nombre del campo:
 
 ```js
 export const data = { presupuesto: 100 };

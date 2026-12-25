@@ -148,7 +148,7 @@ Para buscar por etiqueta, rol o texto usa Testing Library con `within(element)`,
 - Las de un cliente de [`createHttp`](http.md#varias-apis) llevan su `baseUrl`: `'GET https://pagos.ejemplo.com/saldo'` o `'GET /api/rh/saldo'`. Usan su propia configuración, y a uno con su propio `fetch` le responde ese.
 - En una prueba, la sesión de un cliente empieza cerrada y sin pedir nada, aunque tenga `refresh`, y `reset` la vuelve a dejar así. Entra con `await pagos.session.login(...)` o `await pagos.session.set({ access: 'x', user })`. Para probar que caduca, responde con `Response.json(null, { status: 401 })`.
 - `click(acción, params)` pulsa el botón de esa acción; `params` elige entre varios iguales. `click('submit')` envía el formulario, y `click('next_step')` pasa al paso siguiente.
-- `fill` rellena en orden y espera a que aparezcan los campos con `showIf`. Un archivo se pasa como `new File(...)`.
+- `fill` rellena en orden y espera a que aparezcan los campos con `showIf`. Un archivo se pasa como `new File(...)`, y un grupo de casillas, como la lista de las marcadas.
 - `reset` no olvida los componentes, validadores y acciones registrados: cada archivo los registra una sola vez, al importarse.
 
 ## Qué funciona en cada entorno
