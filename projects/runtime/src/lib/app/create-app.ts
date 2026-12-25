@@ -17,7 +17,7 @@ export interface AppConfig {
   stylesheets?: string[];
   /** Nombre de la app, para el título de la pestaña. */
   title?: string;
-  /** Carpeta donde se publica, si no es la raíz del sitio: `/mi-app`. */
+  /** Carpeta donde se publica, si no es la raíz del sitio: `/mi-app`. Por defecto, la que se indicó al compilar. */
   base?: string;
 }
 
@@ -47,7 +47,9 @@ export function createApp(config: AppConfig): App {
   if (!root) throw new Error(`createApp: no existe el elemento "${config.root ?? '#app'}" en la página.`);
 
   const routes = new RouteTable(config.routes ?? {});
-  const base = `/${(config.base ?? '').replace(/^\/+|\/+$/g, '')}`.replace(/^\/$/, '');
+  // La escribe `npm run build:app` cuando se compila para una carpeta.
+  const builtFor = document.querySelector<HTMLMetaElement>('meta[name="ux-base"]')?.content;
+  const base = `/${(config.base ?? builtFor ?? '').replace(/^\/+|\/+$/g, '')}`.replace(/^\/$/, '');
   const shared = reactive(config.shared ?? {});
   const stores = config.stores ?? {};
   const viewer = document.createElement('ux-driven-viewer') as ViewerElement;
@@ -74,6 +76,7 @@ export function createApp(config: AppConfig): App {
     const path = pathOf(url);
     const match = routes.match(path);
     const target = match?.target ?? routes.fallback ?? NOT_FOUND;
+    if (target === NOT_FOUND) console.warn(`[app] Ninguna ruta coincide con "${path}", y la app no tiene "*".`);
 
     let module: ScreenModule;
     try {

@@ -14,6 +14,10 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - **Apps de varias pantallas**: `UXDriven.createApp({ routes })`, con URL propia, parámetros, botón Atrás, título y datos compartidos. Las acciones reciben `route`, `shared` y `go`, y `load` se ejecuta al abrir la pantalla. Ver `docs/apps.md`.
 - **Estado compartido**: `UXDriven.store` (datos observables con funciones y valores calculados, que se pueden guardar en el navegador) y `UXDriven.watch`. Ver `docs/state.md`.
 - Carpeta `app/`, una plantilla con pantallas, controladores y servicios. `npm run build:app` la deja lista para publicar.
+- **Errores en pantalla** con `npm start`: sintaxis, imports, `{{ }}` mal escritos, acciones que fallan y errores sin capturar, con archivo y línea. No añade nada al widget. Ver `docs/tools.md`.
+- **Compilación para producción**: `npm run build:app` empaqueta y minifica la app, mantiene cada pantalla en su archivo y pone un hash en los nombres para guardarlos en caché. Con `BASE=/carpeta`, para una carpeta del sitio.
+- `npm run preview`, que sirve la app compilada como en producción.
+- `ux.config.mjs`: carpetas, puerto, `base` y `proxy`, para enviar las peticiones a cualquier API durante el desarrollo.
 - **Extensiones**: `UXDriven.component` (plantilla, props, CSS y campos propios), `UXDriven.validator` y `UXDriven.action`.
 - **Archivos de pantalla**: un `.js` con las constantes `data`, `styles`, `template`, `fields` y `actions`, que se abre con `<ux-driven-viewer screen="contacto.js">`. Al cambiar `data`, la pantalla se actualiza sola.
 - Los botones aceptan `params`, y el componente `html` acepta `children`.
@@ -21,7 +25,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Cambiado
 
-- `npm start` levanta la app de `app/`; el playground pasa a `npm run playground`.
+- `npm start` levanta la app de `app/`; el playground pasa a `npm run playground`. Solo escuchan en este equipo; con `HOST=0.0.0.0`, también en la red.
 - **`@ux-driven-viewer/core`**: inyección de dependencias, componentes, formularios reactivos, HTTP y custom element propios, con la misma API y el mismo comportamiento que las piezas de Angular que se usaban.
 - `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 206 kB (66 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
 - El script del widget ya admite `type="module"`, y no modifica las funciones globales del navegador (era cosa de `zone.js`).

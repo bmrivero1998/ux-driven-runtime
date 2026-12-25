@@ -77,6 +77,7 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 | [Primeros pasos](docs/getting-started.md) | Instalación en un host, atributos del elemento, requisitos. |
 | [Formato del JSON](docs/schema.md) | Secciones, convención de HTML, `buttonConfigs`, `dataBindings`, navegación, JSON Schema y `validateSchema`. |
 | [Crear una app](docs/apps.md) | `index.js`, rutas, controladores y publicación. |
+| [Herramientas](docs/tools.md) | `npm start`, errores en pantalla, compilación, vista previa y `ux.config.mjs` (puerto, carpeta, API). |
 | [Estado compartido](docs/state.md) | `store` y `watch`: datos que actualizan solos lo que los usa. |
 | [Componentes](docs/components.md) | Pantallas sin escribir HTML: textos, campos, botones y contenedores. |
 | [Pantallas en JavaScript y extensiones](docs/javascript.md) | Plantillas con `html` y `css`; componentes, validadores y acciones propios. |
@@ -104,7 +105,7 @@ projects/
 app/              Plantilla de una app de varias pantallas: lo que levanta `npm start`.
 examples/         Esquemas JSON y hosts de ejemplo.
 docs/             Documentación de uso.
-scripts/          Scripts de build.
+scripts/          Scripts de build y servidor de desarrollo.
 ```
 
 Las dependencias van en un solo sentido: `core ← engine ← runtime ← playground`.
@@ -121,6 +122,7 @@ npm install
 npm start              # tu app (carpeta app/) en http://localhost:4200
 npm run playground     # ejemplos y visor de eventos, en el mismo puerto
 npm run build:app      # dist/app, tu app lista para publicar
+npm run preview        # sirve dist/app como en producción, en http://localhost:4300
 npm run build          # librerías (dist/core, dist/engine) + widget (dist/elements/ux-driven-viewer.js)
 npm run test:ci        # todas las pruebas, una sola pasada
 npm run mock-api       # API de prueba para la subida de archivos (puerto 3001)

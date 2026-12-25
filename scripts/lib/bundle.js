@@ -1,0 +1,284 @@
+/**
+ * Empaqueta lo que usan los HTML de una app: sus módulos, hojas de estilo y pantallas.
+ * No escribe nada. `build-app.js` guarda el resultado; `dev-server.js` solo mira los errores.
+ *
+ * Los imports se resuelven como en el navegador (ruta exacta, con extensión, o
+ * el `importmap` del HTML): así lo que funciona en `npm start` funciona publicado.
+ */
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const esbuild = require('esbuild');
+const { isFile } = require('./http');
+const { rewriteTags } = require('./html');
+
+/** Carpeta de los archivos con hash: su contenido no cambia nunca y se pueden guardar en caché para siempre. */
+const HASHED = 'immutable';
+const WIDGET_URL = '/ux-driven-viewer.js';
+const CODE = /\.([cm]?[jt]s|css)$/;
+const EXTERNAL = /^([a-z][a-z\d+.-]*:|\/\/)/i;
+/** Lo que no es de la app cuando su carpeta es también la raíz del proyecto. */
+const PROJECT_FILES = /^(node_modules|package(-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|[jt]sconfig\.json|ux\.config\.m?js|[^/]*\.md)$/;
+const ASSET_LOADERS = Object.fromEntries(
+  ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'avif', 'ico', 'cur', 'woff', 'woff2', 'ttf', 'otf', 'eot'].map((type) => [`.${type}`, 'file']),
+);
+
+const slash = (file) => file.replaceAll('\\', '/');
+const hashOf = (content) => crypto.createHash('sha256').update(content).digest('hex').slice(0, 8).toUpperCase();
+const lineOf = (text, index) => text.slice(0, index).split('\n').length;
+
+/** Los archivos de la app, relativos a su carpeta. Sin ocultos ni los del proyecto. */
+function listFiles(app, out, folder = '') {
+  return fs.readdirSync(path.join(app, folder), { withFileTypes: true }).flatMap((entry) => {
+    const name = folder + entry.name;
+    const full = path.join(app, name);
+    if ((entry.name.startsWith('.') && name !== '.well-known') || full === out || (!folder && PROJECT_FILES.test(name))) return [];
+    return fs.statSync(full).isDirectory() ? listFiles(app, out, `${name}/`) : [name];
+  });
+}
+
+/** Un error de esbuild (o nuestro) como `{ text, file, line, column, code }`. */
+function toProblem({ text, location }) {
+  const missing = /^No matching export in "(.+)" for import "(.+)"$/.exec(text);
+  if (/^This "import" expression will not be bundled/.test(text)) {
+    text = 'Este import() usa una variable: lo que importe no se publica. Deja escritos el comienzo y el final, como en import(`./screens/${nombre}.js`).';
+  }
+  const syntax = /^(Expected|Unexpected|Unterminated|Syntax error)/.test(text);
+  return {
+    text: missing ? `"${missing[1]}" no exporta "${missing[2]}".` : syntax ? `Error de sintaxis: ${text}` : text,
+    ...(location ? { file: slash(location.file), line: location.line, column: location.column + 1, code: location.lineText } : {}),
+  };
+}
+
+function formatProblem({ text, file, line, column, code }) {
+  if (!file) return text;
+  return `${file}:${line}:${column}  ${text}${code ? `\n    ${code}\n    ${' '.repeat(column - 1)}^` : ''}`;
+}
+
+class BuildError extends Error {
+  constructor(problems) {
+    super(problems.map(formatProblem).join('\n\n'));
+    this.problems = problems;
+  }
+}
+
+/**
+ * @param {object} options
+ * @param {string} options.app       carpeta de la app, con su index.html
+ * @param {string} [options.out]     carpeta de salida, para no leerla si está dentro de la app
+ * @param {string} options.widget    archivo ux-driven-viewer.js
+ * @param {string} [options.widgetUrl]
+ * @param {string} [options.base]    '' o '/carpeta'
+ * @param {boolean} [options.sourcemap]
+ */
+async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', sourcemap = false }) {
+  app = fs.realpathSync(app);
+  if (out && fs.existsSync(out)) out = fs.realpathSync(out);
+  const all = listFiles(app, out);
+  const pages = all.filter((name) => name.endsWith('.html')).map((name) => ({ name, html: fs.readFileSync(path.join(app, name), 'utf8') }));
+  if (!all.includes('index.html')) throw new BuildError([{ text: `No hay index.html en ${app}.` }]);
+
+  const problems = [];
+  const warnings = new Set();
+  const outputs = new Map(); // archivo publicado -> contenido
+  const published = new Map(); // archivo de la app -> su URL con hash
+  const referenced = new Set(); // archivos que el código pide tal cual, con new URL(...)
+  const inline = new Map();
+  const entries = new Map();
+  const classics = new Map();
+  const imports = {}; // de los <script type="importmap">
+
+  const add = (name, content) => {
+    const extension = path.extname(name);
+    const file = `${HASHED}/${path.basename(name, extension)}-${hashOf(content)}${extension}`;
+    outputs.set(file, content);
+    return `${base}/${file}`;
+  };
+
+  /** El archivo local al que apunta una URL de un HTML: su nombre, o `null` si es externa o no es un archivo. */
+  const localName = (url, page) => {
+    if (!url || url.startsWith('#') || EXTERNAL.test(url)) return null;
+    let name;
+    try {
+      name = decodeURIComponent(new URL(url, `http://x/${page.name}`).pathname);
+    } catch {
+      return null;
+    }
+    if (name === widgetUrl) return widgetUrl;
+    return isFile(path.join(app, name)) ? name.slice(1) : null;
+  };
+
+  /** Lo que hay que empaquetar de una etiqueta, si algo. */
+  function entryOf({ name, attributes, content }, page) {
+    const isModule = attributes.type?.toLowerCase() === 'module';
+    if (name === 'script' && attributes.src === undefined) {
+      if (!isModule || !/\bimport\b/.test(content)) return null;
+      return { kind: 'inline', key: `inline:${hashOf(page.name + content)}` };
+    }
+    const isStyle = name === 'link' && /(^|\s)stylesheet(\s|$)/i.test(attributes.rel ?? '');
+    const attribute = name === 'script' ? 'src' : isStyle ? 'href' : name === 'ux-driven-viewer' ? 'screen' : null;
+    if (!attribute || !attributes[attribute]) return null;
+    const key = localName(attributes[attribute], page);
+    if (!key) {
+      if (!EXTERNAL.test(attributes[attribute])) warnings.add(`${page.name} usa "${attributes[attribute]}", que no está en la carpeta de la app: se deja igual.`);
+      return null;
+    }
+    if (key === widgetUrl) return { kind: 'widget', key, attribute };
+    return { kind: name === 'script' && !isModule ? 'classic' : 'entry', key, attribute };
+  }
+
+  for (const page of pages) {
+    rewriteTags(page.html, (tag) => {
+      if (tag.name === 'script' && tag.attributes.type === 'importmap') {
+        try {
+          Object.assign(imports, JSON.parse(tag.content).imports);
+        } catch (error) {
+          problems.push({ text: `El importmap de ${page.name} no es un JSON válido: ${error.message}` });
+        }
+      }
+      if (tag.name === 'script' && tag.attributes.src === undefined && !/^(module|importmap)$/.test(tag.attributes.type)) checkClassic(tag.content, page.name);
+      const entry = entryOf(tag, page);
+      if (entry?.kind === 'inline') inline.set(entry.key, { page, content: tag.content, line: lineOf(page.html, page.html.indexOf(tag.content)) });
+      if (entry?.kind === 'classic') classics.set(entry.key, page.name);
+      if (entry?.kind === 'entry' || entry?.kind === 'inline') entries.set(entry.key, { in: entry.key, out: entry.kind === 'inline' ? 'inline' : entry.key.replace(/\.\w+$/, '') });
+    });
+  }
+
+  function checkClassic(code, where) {
+    if (/\bimport\(\s*["'`](?!https?:|\/\/)/.test(code)) {
+      problems.push({ text: `Un script de ${where} usa import() sin ser un módulo. Ponle type="module" para poder empaquetar lo que importa.` });
+    }
+  }
+
+  const problemAt = (file, source, index, text) => {
+    const start = source.lastIndexOf('\n', index - 1) + 1;
+    return { text, location: { file: slash(path.relative(app, file)), line: lineOf(source, index), column: index - start, lineText: source.slice(start).split('\n', 1)[0] } };
+  };
+
+  const browserLike = {
+    name: 'como-el-navegador',
+    setup(build) {
+      build.onResolve({ filter: /.*/ }, ({ path: asked, kind, resolveDir }) => {
+        if (kind === 'entry-point') return asked.startsWith('inline:') ? { path: asked.slice('inline:'.length), namespace: 'inline' } : { path: path.join(app, asked) };
+        const isCss = kind === 'url-token' || kind === 'import-rule';
+        const prefix = Object.keys(imports).filter((name) => name === asked || (name.endsWith('/') && asked.startsWith(name))).sort((a, b) => b.length - a.length)[0];
+        const target = isCss || prefix === undefined ? asked : imports[prefix] + asked.slice(prefix.length);
+        if (/^(data:|#)/.test(target)) return undefined;
+        if (EXTERNAL.test(target)) return { path: target, external: true };
+        const [, name, suffix] = /^([^?#]*)(.*)$/s.exec(target);
+        if (!isCss && !/^\.{0,2}\//.test(name)) {
+          return { errors: [{ text: `El navegador no sabe qué es "${asked}": no es una ruta ("./...") ni está en un <script type="importmap"> de index.html.` }] };
+        }
+        if (!isCss && !/\.(m?js|json)$/.test(name)) {
+          return { errors: [{ text: `"${asked}" no se puede importar desde JavaScript: solo archivos .js y .json, con su extensión.` }] };
+        }
+        const file = name === widgetUrl ? widget : path.join(name.startsWith('/') || prefix !== undefined ? app : resolveDir, decodeURI(name));
+        if (isFile(file)) return { path: file, suffix };
+        if (kind === 'url-token' && name.startsWith('/')) {
+          warnings.add(`Un CSS usa url(${asked}), que no está en la carpeta de la app: se deja igual.`);
+          return { path: asked, external: true };
+        }
+        return { errors: [{ text: `No existe el archivo "${asked}".` }] };
+      });
+
+      build.onLoad({ filter: /.*/, namespace: 'inline' }, ({ path: key }) => {
+        const { page, content } = inline.get(`inline:${key}`);
+        return { contents: content, resolveDir: path.join(app, path.dirname(page.name)), loader: 'js' };
+      });
+
+      // `new URL('../img/foto.png', import.meta.url)`: al empaquetar, el módulo cambia de carpeta.
+      build.onLoad({ filter: /\.m?js$/ }, ({ path: file }) => {
+        const source = file === widget ? '' : fs.readFileSync(file, 'utf8');
+        if (!source.includes('import.meta.url')) return undefined;
+        const errors = [];
+        const contents = source.replace(/new URL\(\s*(["'`])([^"'`$]+)\1\s*,\s*import\.meta\.url\s*,?\s*\)/g, (code, _, url, index) => {
+          if (EXTERNAL.test(url)) return code;
+          const [, name, suffix] = /^([^?#]*)(.*)$/s.exec(url);
+          const asset = path.join(name.startsWith('/') ? app : path.dirname(file), decodeURI(name));
+          const relative = slash(path.relative(app, asset));
+          if (!isFile(asset) || relative.startsWith('../')) errors.push(problemAt(file, source, index, `No existe el archivo "${url}".`));
+          referenced.add(relative);
+          return `new URL(${JSON.stringify(`${base}/${encodeURI(relative)}${suffix}`)}, location.origin)`;
+        });
+        if (contents.includes('import.meta.url')) {
+          warnings.add(`${slash(path.relative(app, file))} usa import.meta.url, que al publicar es otra ruta. Con un archivo fijo sí funciona: new URL('./foto.png', import.meta.url).`);
+        }
+        return { contents, loader: 'js', errors };
+      });
+    },
+  };
+
+  const names = `${HASHED}/[name]-[hash]`;
+  const inputs = new Set();
+  const preloads = new Map(); // entrada -> los trozos que importa
+  if (entries.size > 0) {
+    const result = await esbuild
+      .build({
+        absWorkingDir: app,
+        entryPoints: [...entries.values()],
+        outdir: app,
+        write: false,
+        metafile: true,
+        bundle: true,
+        splitting: true,
+        format: 'esm',
+        minify: true,
+        charset: 'utf8',
+        sourcemap: sourcemap ? 'linked' : false,
+        entryNames: names,
+        chunkNames: names,
+        assetNames: names,
+        publicPath: base || '/',
+        loader: ASSET_LOADERS,
+        // El tsconfig y el "browserslist" de quien use esto no deben cambiar el resultado.
+        tsconfigRaw: {},
+        logLevel: 'silent',
+        logOverride: { 'unsupported-dynamic-import': 'warning' },
+        plugins: [browserLike],
+      })
+      .catch((error) => {
+        if (!error.errors) throw error;
+        return { errors: error.errors, warnings: error.warnings };
+      });
+
+    const fromInline = (message) => {
+      const source = inline.get(message.location?.file);
+      return source ? { ...message, location: { ...message.location, file: source.page.name, line: message.location.line + source.line - 1 } } : message;
+    };
+    problems.push(...result.errors.map(fromInline).map(toProblem));
+    result.warnings.map(fromInline).map(toProblem).forEach((warning) => warnings.add(formatProblem(warning)));
+
+    for (const file of result.outputFiles ?? []) outputs.set(slash(path.relative(app, file.path)), Buffer.from(file.contents));
+    const built = result.metafile?.outputs ?? {};
+    Object.keys(result.metafile?.inputs ?? {}).forEach((name) => inputs.add(name));
+    const chunksOf = (name, seen = new Set()) => {
+      for (const { path: chunk, kind, external } of built[name].imports) {
+        if (kind === 'import-statement' && !external && !seen.has(chunk)) chunksOf(chunk, seen.add(chunk));
+      }
+      return seen;
+    };
+    for (const [name, { entryPoint, inputs: from }] of Object.entries(built)) {
+      const source = entryPoint ?? (CODE.test(name) || name.endsWith('.map') ? null : Object.keys(from)[0]);
+      if (!source) continue;
+      published.set(source, `${base}/${name}`);
+      if (entryPoint && name.endsWith('.js')) preloads.set(source, [...chunksOf(name)].map((chunk) => `${base}/${chunk}`));
+    }
+  }
+
+  for (const [name, page] of classics) {
+    const source = fs.readFileSync(path.join(app, name), 'utf8');
+    try {
+      const { code } = await esbuild.transform(source, { minify: true, sourcefile: name, logLevel: 'silent', tsconfigRaw: {} });
+      checkClassic(code, `${page} (${name})`);
+      published.set(name, add(name, code));
+      inputs.add(name);
+    } catch (error) {
+      problems.push(...error.errors.map(toProblem));
+    }
+  }
+
+  if (problems.length > 0) throw new BuildError(problems);
+  return { app, all, pages, inputs, outputs, published, preloads, referenced, warnings, entryOf, localName, add };
+}
+
+module.exports = { BuildError, CODE, HASHED, WIDGET_URL, bundleApp, formatProblem, slash, toProblem };

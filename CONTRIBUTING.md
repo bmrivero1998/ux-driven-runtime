@@ -21,7 +21,7 @@ npm run playground    # ejemplos y visor de eventos en http://localhost:4200
 | `app` | Plantilla de una app con rutas. Es lo que levanta `npm start`. | Nada: usa el global `UXDriven`. |
 | `examples` | Esquemas JSON y hosts de ejemplo. | — |
 | `docs` | Documentación de uso. | — |
-| `scripts` | Scripts de build. | — |
+| `scripts` | Scripts de build. En `scripts/lib`, las herramientas para apps. | — |
 
 La regla que mantiene esto ordenado: **las dependencias van en un solo sentido** (`core ← engine ← runtime ← playground`). Un proyecto nunca importa de otro por ruta relativa.
 
@@ -59,6 +59,8 @@ Todo lo que deba ser público se exporta en `projects/engine/src/public-api.ts`.
 ```bash
 npm run build:libs         # compila las librerías en dist/core y dist/engine
 npm run build:runtime      # compila el widget y genera dist/elements/ux-driven-viewer.js
+npm run build:app          # compila la app de app/ en dist/app
+npm run preview            # sirve dist/app como en producción (puerto 4300)
 npm run build              # comprueba tipos y compila todo
 
 npm run test:core          # pruebas del núcleo
@@ -72,6 +74,12 @@ npm run mock-api           # API de prueba para la subida de archivos del playgr
 ### Cómo se empaqueta el widget
 
 `scripts/build.js` lo empaqueta con esbuild en un solo script que se registra al cargarse. Las librerías (`dist/core`, `dist/engine`) salen como módulos ES con sus tipos.
+
+### Las herramientas de una app
+
+El servidor de desarrollo, la compilación y la vista previa están en `scripts/lib/` como funciones (`startDevServer`, `buildApp`, `startPreview`) que reciben la carpeta de la app, la de salida, el puerto y el archivo del widget. No saben nada de este repositorio: `scripts/serve.js`, `build.js` y `preview.js` solo les pasan sus rutas y, en desarrollo, compilan el widget desde TypeScript. Su uso está en [docs/tools.md](docs/tools.md).
+
+`scripts/lib/dev-client.js` es lo que muestra los errores en la página. Lo añade el servidor de desarrollo; no va en el widget ni en lo publicado. Si cambias el texto de un aviso del motor, revisa las expresiones con las que decide qué mostrar.
 
 ### Cómo se ejecutan las pruebas
 
@@ -93,6 +101,7 @@ npm run test:e2e
 
 - Usa la librería `playwright` con el runner de Node (`node --test`), sin `@playwright/test` ni trazas. Los tests corren en serie.
 - `e2e/app.e2e.test.js` prueba `createApp` con la app de `app/`, compilada en `dist/app`.
+- `e2e/tools.e2e.test.js` prueba `npm start`, la compilación y `npm run preview` con copias de `app/` en una carpeta temporal.
 - `e2e/server.js` sirve la página host (`e2e/host/index.html`), el bundle, `examples/schemas` y reutiliza `scripts/mock-api.js`; escucha en un puerto libre, no hay que arrancar nada aparte.
 - Si tu Chromium está en otra ruta, define `PW_CHROMIUM_PATH=/ruta/al/chromium`.
 - Si cambias el código del widget, reconstruye (`npm run build`) antes de volver a ejecutarlas: si no, prueban el bundle viejo.

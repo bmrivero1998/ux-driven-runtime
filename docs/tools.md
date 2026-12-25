@@ -1,0 +1,122 @@
+# Herramientas
+
+Lo que hay alrededor de una [app](apps.md): desarrollar, compilar y probar lo compilado.
+
+| Comando | Qué hace |
+|---|---|
+| `npm start` | Sirve la app sin compilar en http://localhost:4200 y recarga la página al guardar. |
+| `npm run build:app` | Genera `dist/app`, lista para publicar. |
+| `npm run preview` | Sirve `dist/app` como en producción, en http://localhost:4300. |
+
+## Configuración
+
+Sin configurar nada, funciona. Para cambiar algo, crea `ux.config.mjs` junto a `package.json`:
+
+```js
+export default {
+  port: 4200,
+  base: '/mi-app',
+  proxy: { '/api': 'https://api.ejemplo.com' },
+};
+```
+
+| Opción | Por defecto | Qué es |
+|---|---|---|
+| `app` | `app` | Carpeta de la app, con su `index.html`. |
+| `out` | `dist/app` | Dónde se genera la compilación. Se vacía cada vez. |
+| `port` | `4200` | Puerto de `npm start`. |
+| `host` | `127.0.0.1` | Quién puede entrar: solo este equipo. `0.0.0.0`, toda la red. |
+| `base` | — | [Carpeta del sitio](#en-una-carpeta-del-sitio) donde se publica. |
+| `sourcemap` | `false` | Genera los [mapas de código](#mapas-de-código). |
+| `proxy` | `/api` a `http://localhost:3001` | A dónde van las peticiones a [tu API](#proxy). |
+
+Para un solo uso, `PORT`, `HOST` y `BASE` también son variables de entorno y tienen preferencia: `PORT=5000 npm run preview`.
+
+### `proxy`
+
+El navegador no deja llamar a otro dominio sin permiso de este (CORS). Con `proxy`, `npm start` y `npm run preview` reciben la petición y la reenvían. No depende de ninguna API concreta: tú dices qué rutas y a dónde.
+
+```js
+proxy: {
+  // Se añade la ruta completa: /api/clientes -> https://api.ejemplo.com/api/clientes
+  '/api': 'https://api.ejemplo.com',
+
+  // Una función puede cambiar la petición y devolver la URL completa a la que enviarla...
+  '/graphql': (req) => {
+    req.headers['x-clave'] = process.env.CLAVE;
+    return 'https://otro.ejemplo.com/v2/graphql';
+  },
+
+  // ...o responder ella, si todavía no tienes backend.
+  '/usuarios': (req, res) => res.end(JSON.stringify([{ nombre: 'Ana' }])),
+}
+```
+
+Lo que escribas sustituye al valor por defecto; con `proxy: {}` no se reenvía nada. Un WebSocket no necesita proxy: usa su URL completa.
+
+`proxy` solo existe en desarrollo y en la vista previa. En producción, sirve la API desde el mismo dominio o usa su URL completa.
+
+## Errores en pantalla
+
+Con `npm start`, un panel en la parte de abajo de la página muestra lo que falla, con el archivo, la línea y el código:
+
+- Errores de sintaxis, y un `import` que no existe o no exporta lo que se pide. Se revisan al guardar, así que también se ven si la página queda en blanco. Salen además en la terminal.
+- Una pantalla mal escrita: un `{{ dato }}` que no existe, una constante con otro nombre, una ruta sin pantalla en una app sin `*`.
+- Una acción que falla, y cualquier error o promesa sin capturar.
+- Un script o una hoja de estilos que no carga.
+
+Se cierra con Esc o con el botón, y desaparece solo al corregir el archivo y guardar. Un formulario con datos inválidos no es un error de programación y no lo abre. Tampoco lo que tu código escriba en la consola.
+
+Solo existe en desarrollo: lo compilado no lo lleva.
+
+## Compilar
+
+`npm run build:app` lee los `.html` de la app y, a partir de ellos:
+
+- Une y minifica el JavaScript. **Cada pantalla con `() => import(...)` sigue en su archivo** y se descarga al abrirla; lo que comparten va aparte. `index.html` adelanta la descarga (`modulepreload`) de lo que `index.js` necesita siempre.
+- Une y minifica las hojas de estilo, con sus `@import` y las imágenes y fuentes de sus `url()`.
+- Pone en el nombre de cada uno un hash de su contenido, lo guarda en `immutable/` y cambia las rutas en el HTML.
+- Copia lo demás con su nombre: imágenes, `robots.txt`, datos…
+- Muestra el tamaño de cada archivo.
+
+Las URL externas (un CDN), los comentarios y los scripts en línea no se tocan. Los archivos ocultos no se publican, salvo `.well-known`, y un `.js` que nadie usa tampoco: se avisa.
+
+Si falta un archivo o un `import` no se puede resolver, la compilación falla, dice dónde y conserva la anterior.
+
+### Rutas dentro del JavaScript
+
+Un `import` necesita la ruta exacta, con su extensión, igual que en el navegador. Para usar una librería, declárala en un `<script type="importmap">` de `index.html`, con su URL o con un archivo tuyo.
+
+Una ruta escrita en un texto, como `<img src="/img/logo.png">`, funciona si la app está en la raíz del sitio. Para que funcione en cualquier carpeta:
+
+```js
+export const data = { logo: new URL('../img/logo.png', import.meta.url).href };
+export const template = `<img src="{{ logo }}" alt="Mi tienda">`;
+```
+
+### En una carpeta del sitio
+
+```bash
+BASE=/mi-app npm run build:app
+```
+
+Todas las rutas apuntan a `/mi-app/` y `createApp` lo sabe sin que lo repitas en su opción `base`. Sube el contenido de `dist/app` a esa carpeta. Los enlaces de tus pantallas se siguen escribiendo igual: `<a href="/contacto">`.
+
+### Caché
+
+El nombre de un archivo de `immutable/` cambia cuando cambia su contenido, así que se puede guardar para siempre. El resto, no:
+
+| Archivos | `Cache-Control` |
+|---|---|
+| `immutable/*` | `public, max-age=31536000, immutable` |
+| Los demás, sobre todo `index.html` | `no-cache` |
+
+Es lo que hace `npm run preview`. Al publicar una versión nueva, deja un tiempo los `immutable/` de la anterior: quien tenga la app abierta los pedirá al cambiar de pantalla.
+
+### Mapas de código
+
+Por defecto no se generan, para no publicar tu código con sus comentarios. Con `sourcemap: true` se crea un `.map` junto a cada archivo: el navegador muestra tu código original en las herramientas de desarrollo, y solo lo descarga entonces.
+
+---
+
+[← Volver al índice de documentación](../README.md#documentación)
