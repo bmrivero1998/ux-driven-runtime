@@ -166,7 +166,11 @@ test('cada paquete lleva lo que debe, con sus datos, y nada del repositorio', as
   for (const field of ['main', 'unpkg', 'jsdelivr']) assert.equal(runtime[field], 'ux-driven-viewer.js');
   assert.equal(JSON.parse(read('engine', 'package.json')).dependencies.dompurify, root.dependencies.dompurify);
   assert.equal(JSON.parse(read('engine', 'package.json')).peerDependencies['@uxdriven/core'], `^${root.version}`);
-  for (const name of ['dompurify', 'rxjs']) assert.match(read('runtime', 'LICENCIAS-DE-TERCEROS.txt'), new RegExp(`^${name} \\d[\\s\\S]*Apache License`, 'm'));
+  // Solo lo que va dentro del widget, que no lleva RxJS sino su propia versión.
+  const licenses = read('runtime', 'LICENCIAS-DE-TERCEROS.txt');
+  assert.match(licenses, /^dompurify \d[\s\S]*Apache License/m);
+  assert.doesNotMatch(licenses, /^rxjs \d/m);
+  for (const name of ['core', 'engine']) assert.equal(JSON.parse(read(name, 'package.json')).peerDependencies.rxjs, '^7.8.0');
   assert.ok(read('runtime', 'ux-driven-viewer.js').startsWith(`/*! UXDriven ${root.version} |`));
 });
 
