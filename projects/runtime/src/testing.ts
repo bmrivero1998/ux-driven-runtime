@@ -6,7 +6,7 @@
  * No forma parte del widget: se publica como `@uxdriven/runtime/testing`.
  */
 import * as authoring from '@uxdriven/engine/authoring';
-import type { ActionContext, HttpConfig, I18nConfig, ScreenModule, ScreenRoute, SessionConfig } from '@uxdriven/engine/authoring';
+import type { ActionContext, FieldErrors, FormValues, HttpConfig, I18nConfig, ScreenModule, ScreenRoute, SessionConfig } from '@uxdriven/engine/authoring';
 import type * as api from './api';
 import { isSubmitAction } from './lib/actions/action-names';
 import { state as dialogState } from './lib/dialogs/state';
@@ -78,6 +78,10 @@ export interface TestContext<D extends object, F extends object> extends ActionC
   visited: string[];
   /** Lo que la acción pasó a `close`. */
   closedWith: unknown[];
+  /** El último `setErrors` de la acción: `{ correo: 'Ya está registrado.' }`. */
+  fieldErrors: FieldErrors<F>;
+  /** Un elemento por cada `reset`, con sus valores (o `{}`). */
+  resets: Array<Partial<FormValues<F>>>;
 }
 
 export type ContextInit<D extends object, F extends object> = Partial<Omit<ActionContext<D, F>, 'route'>> & { route?: Partial<ScreenRoute> };
@@ -91,7 +95,8 @@ export function createContext<D extends object = Record<string, any>, F extends 
 ): TestContext<D, F> {
   const visited: string[] = [];
   const closedWith: unknown[] = [];
-  return {
+  const resets: unknown[] = [];
+  const context = {
     action: '',
     params: {},
     values: {},
@@ -100,12 +105,18 @@ export function createContext<D extends object = Record<string, any>, F extends 
     viewer: { updateSections: () => undefined, refresh: () => undefined },
     go: (path: string) => void visited.push(path),
     close: (result?: unknown) => void closedWith.push(result),
+    setErrors: (errors: object) => void (context.fieldErrors = errors),
+    reset: (values: object = {}) => void resets.push(values),
+    signal: new AbortController().signal,
     ...init,
     route: routeOf(init.route),
     data: authoring.store(copyData(init.data ?? {})),
     visited,
     closedWith,
-  } as unknown as TestContext<D, F>;
+    fieldErrors: {},
+    resets,
+  };
+  return context as unknown as TestContext<D, F>;
 }
 
 export interface MockRequest {

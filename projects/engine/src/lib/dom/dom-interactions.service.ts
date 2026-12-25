@@ -84,6 +84,9 @@ export class DomInteractionsService {
       const action = button.getAttribute('data-dynamic-action');
       if (!action) return;
 
+      // El navegador enviaría también el formulario, y la acción pudo haberlo quitado ya de la página.
+      if (ctx.isForm && button.type === 'submit') event.preventDefault();
+
       onActionClicked({
         action,
         sourceId: ctx.formId || ctx.contentId,

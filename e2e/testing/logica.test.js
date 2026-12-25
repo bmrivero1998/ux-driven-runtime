@@ -46,6 +46,32 @@ test('mockHttp: acentos, sin conexión, y una petición que se cancela', async (
   await assert.rejects(http.config.fetch('http://localhost/lento', { signal: cancelada() }), { name: 'AbortError' });
 });
 
+test('createContext: errores por campo, formulario vaciado y una petición que se cancela al salir', async () => {
+  mockHttp({ 'POST /gastos': () => Response.json({ detalle: 'Supera el límite.' }, { status: 422 }), 'GET /lento': () => new Promise(() => {}) });
+  const submit = async ({ values, setErrors, reset }) => {
+    try {
+      await http.post('/gastos', values);
+      reset({ fecha: values.fecha });
+    } catch (error) {
+      if (error.status === 422) return setErrors({ monto: error.data?.detalle });
+      throw error;
+    }
+  };
+  const context = createContext({ values: { monto: '50', fecha: 'hoy' } });
+  await submit(context);
+  assert.deepEqual([context.fieldErrors, context.resets], [{ monto: 'Supera el límite.' }, []]);
+  mockHttp({ 'POST /gastos': null });
+  await submit(context);
+  assert.deepEqual(context.resets, [{ fecha: 'hoy' }]);
+  assert.equal(context.signal.aborted, false);
+
+  const salir = new AbortController();
+  const load = ({ signal }) => http.get('/lento', { signal });
+  const cargando = load(createContext({ signal: salir.signal }));
+  salir.abort();
+  await assert.rejects(cargando, { kind: 'aborted' });
+});
+
 test('mockHttp: una petición sin respuesta dice cuál es', async (t) => {
   const { mock } = t.mock.method(console, 'error', () => {});
   mockHttp({ 'GET /a': 1 });

@@ -30,7 +30,7 @@ Devuelve el cuerpo ya interpretado: un objeto si es JSON, texto si no, y `null` 
 |---|---|
 | `params` | Lo que va tras `?`. Omite `null` y `undefined`; un arreglo repite el nombre. |
 | `headers` | Cabeceras de esta petición. |
-| `signal` | Un `AbortSignal`, para cancelarla. |
+| `signal` | Un `AbortSignal`, para cancelarla. El que [recibe cada acción](apps.md#acciones-que-tardan) la cancela al salir de la pantalla. |
 | `as` | `'blob'` (descargar un archivo), `'text'` o `'response'` (la `Response` de `fetch`). |
 | `auth: false` | Sin la [sesión](session.md). |
 
@@ -41,19 +41,19 @@ Una petición admite también `timeout`, `retries`, `credentials`, `parse`, `err
 Si algo falla, se lanza un `HttpError`. Su `message` se puede mostrar al usuario:
 
 ```js
-export async function submit({ data, values }) {
+export async function submit({ values, setErrors }) {
   try {
     await crear(values);
   } catch (error) {
-    data.error = error.message;               // "No se pudo conectar con el servidor. ..."
-    if (error.status === 422) data.campos = error.data.campos;
+    if (error.status === 422) return setErrors({ monto: error.data?.detalle }); // en su campo
+    throw error; // un aviso: "No se pudo conectar con el servidor. ..."
   }
 }
 ```
 
-Si no quieres un sitio fijo para el error en la pantalla, muéstralo con un aviso: `UXDriven.toast(error.message, { type: 'error' })` ([Avisos y ventanas](dialogs.md#toast)).
+Captura solo lo que sepas resolver. De lo demás [ya se avisa al usuario](apps.md#cuando-algo-falla). Si lo quieres en un sitio fijo de la pantalla, captúralo y guárdalo: `data.error = error.message`. Más sobre `setErrors`: [Errores de un formulario](apps.md#errores-de-un-formulario).
 
-Un error que una acción no captura se informa con `errorOccurred` y, con `npm start`, [en la propia página](tools.md#errores-en-pantalla). No cuentan una petición cancelada ni la respuesta que terminó la [sesión](session.md#cuando-caduca).
+Un error que una acción no captura se informa también con `errorOccurred` y, con `npm start`, [en la propia página](tools.md#errores-en-pantalla). No cuentan una petición cancelada ni la respuesta que terminó la [sesión](session.md#cuando-caduca).
 
 | Propiedad | |
 |---|---|
@@ -149,6 +149,31 @@ serializeQuery: (params) => new URLSearchParams(params),     // o la librería q
 ```js
 fetch: async (url, { method, body }) => Response.json([{ id: '1', nombre: 'Café' }])
 ```
+
+## El servidor manda
+
+Cambia los datos de la pantalla **cuando el servidor confirme**, no antes: así nunca se ve algo que no ocurrió. Y si responde que alguien se adelantó (409), pide los datos otra vez:
+
+```js
+const { http, toast } = UXDriven;
+
+export async function load({ data, signal }) {
+  data.productos = await http.get('/productos', { signal });
+}
+
+export async function borrar({ data, params, signal }) {
+  try {
+    await http.delete(`/productos/${params.id}`);
+    data.productos = data.productos.filter((producto) => producto.id !== params.id);
+  } catch (error) {
+    if (error.status !== 409) throw error;
+    toast('Otra persona lo cambió. Estos son los datos de ahora.', { type: 'warning' });
+    data.productos = await http.get('/productos', { signal });
+  }
+}
+```
+
+Mientras espera, el botón de esa fila se ve ocupado y no se repite; las demás filas siguen disponibles.
 
 ## En Node
 

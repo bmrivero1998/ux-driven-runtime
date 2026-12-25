@@ -11,9 +11,16 @@ import {
   inject,
 } from '@uxdriven/core';
 import { keepFocus } from '../screen/keep-focus';
+import { ActionScope } from '../actions/action-scope';
 import { isCloseAction, isSaveAction, isSubmitAction } from '../actions/action-names';
 import { DynamicViewerComponent, DynamicClickPayload, frameworkText, localize } from '@uxdriven/engine';
 import { ApiDrivenContent, DynamicFormSubmited, ViewerState } from '@uxdriven/engine';
+
+export interface ModalActions {
+  scope: ActionScope;
+  form: () => DynamicViewerComponent | undefined;
+}
+export type ModalAction = (payload: DynamicClickPayload, modal: ModalActions) => void;
 
 export class ModalFrameComponent implements View, OnInit, OnDestroy {
   static readonly component: ComponentDef<ModalFrameComponent> = {
@@ -75,7 +82,9 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
   }
 
   /** Ejecuta la acción registrada por el host, si la hay. */
-  onAction?: (payload: DynamicClickPayload) => void;
+  onAction?: ModalAction;
+  /** Lo que necesita una acción de este modal, que no está dentro del visor. */
+  private readonly actions: ModalActions = { scope: new ActionScope(() => this.bodyElement), form: () => this.viewer?.instance };
 
   updateView(): void {
     this.titleElement.textContent = this.modalTitle;
@@ -119,10 +128,12 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
       this.modalTitle = frameworkText('information');
       this.ngOnInit(); // el título del contenido, si lo tiene
       this.updateView();
+      this.actions.scope.paint();
     });
   }
 
   ngOnDestroy(): void {
+    this.actions.scope.close();
     this.viewer?.destroy();
   }
 
@@ -163,6 +174,8 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
       return;
     }
 
+    if (this.actions.scope.isRunning(payload)) return;
+
     // Preparar el paquete de datos para el padre
     const dataToEmit = {
         action: payload.action, 
@@ -181,6 +194,6 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
 
     // 3. EMITIR ACCIÓN (Persistencia: El modal sigue abierto)
     this.triggerAction.emit(dataToEmit);
-    this.onAction?.(payload);
+    this.onAction?.(payload, this.actions);
   }
 }

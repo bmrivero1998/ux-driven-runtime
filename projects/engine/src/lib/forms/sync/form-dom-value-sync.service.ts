@@ -6,6 +6,7 @@ import { FormSpecialControlsService } from '../controls/form-special-controls.se
 import { InputMaskingService } from '../controls/input-masking.service';
 import { es } from '../../i18n/es';
 import { text } from '../../i18n/i18n';
+import { serverErrorOf } from '../validation/field-errors';
 
 /** Mensaje de último recurso, por la clave del error en minúsculas. Recibe lo que informa el validador: `{requiredLength}`, por ejemplo. */
 const defaultMessage = (key: string, details?: unknown): string | undefined =>
@@ -184,8 +185,9 @@ export class FormDomValueSyncService {
     if (elements.length === 0) return;
 
     const isDisabled = control.disabled;
-    const isInvalid = control.invalid && (control.dirty || control.touched);
-    const isValid = control.valid && (control.dirty || control.touched);
+    const serverError = serverErrorOf(control);
+    const isInvalid = (control.invalid && (control.dirty || control.touched)) || serverError !== undefined;
+    const isValid = control.valid && (control.dirty || control.touched) && !isInvalid;
     const value = control.value;
 
     elements.forEach((el) => {
@@ -202,7 +204,7 @@ export class FormDomValueSyncService {
       this.specialControls.updateSpecialElements(el, value, mapping, container);
     });
 
-    this.updateErrorMessages(control, mapping, container);
+    this.updateErrorMessages(control, mapping, container, serverError);
   }
 
   /**
@@ -474,7 +476,7 @@ export class FormDomValueSyncService {
     }
   }
 
-  private updateErrorMessages(control: AbstractControl, mapping: FormFieldMapping, container: HTMLElement): void {
+  private updateErrorMessages(control: AbstractControl, mapping: FormFieldMapping, container: HTMLElement, serverError?: string): void {
     if (!mapping.errorDisplaySelector) return;
 
     const errorEl = container.querySelector(mapping.errorDisplaySelector);
@@ -487,7 +489,7 @@ export class FormDomValueSyncService {
 
       this.renderer.setProperty(errorEl, 'textContent', finalMessage);
     } else {
-      this.renderer.setProperty(errorEl, 'textContent', '');
+      this.renderer.setProperty(errorEl, 'textContent', serverError === undefined ? '' : serverError || text('form.invalidValue'));
     }
   }
 

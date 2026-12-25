@@ -115,12 +115,17 @@ test('el editor completa las acciones y la plantilla', () => {
   offers(`${template}({ | }) => '';`, 'estado', 'fields', 'carrito', 'shared', 'session', 'route');
   offers(`${template}({ fields }) => fields.|`, 'correo');
   offers(`${screen}fields.correo.|`, 'label');
+  const validate = `${screen}/** @type {UXDriven.Validate<typeof data, typeof import('../stores/carrito.js'), typeof fields>} */\nexport const validate = `;
+  offers(`${validate}({ | }) => ({});`, 'data', 'values', 'carrito', 'route', 'shared', 't');
+  offers(`${validate}({ values, data }) => ({ correo: values.| });`, 'correo');
+  offers(`${validate}() => ({ | });`, 'correo');
 });
 
 test('el editor completa un controlador en su propio archivo', () => {
   const load = (code) => `/** @param {UXDriven.ContextOf<typeof import('../screens/entrar.js')>} context */\nexport function submit(${code}`;
-  offers(load('{ | }) {}'), 'data', 'values', 'go');
-  offers(load('{ data }) { data.| }'), 'error');
+  offers(load('{ | }) {}'), 'data', 'values', 'go', 'setErrors', 'reset', 'signal');
+  offers(load('{ setErrors }) { setErrors({ | }) }'), 'correo', 'clave');
+  offers(load('{ reset }) { reset({ | }) }'), 'correo', 'clave');
   offers(load('{ values }) { values.| }'), 'correo', 'clave');
   offers(load('context) { context.route.| }'), 'params', 'query', 'path');
 });
@@ -133,7 +138,7 @@ test('el editor completa los datos y funciones de un store, por dentro y por fue
 });
 
 test('el editor completa createApp, http, session, ventanas y el elemento', () => {
-  offers('UXDriven.createApp({ | });', 'routes', 'stores', 'http', 'session', 'title');
+  offers('UXDriven.createApp({ | });', 'routes', 'stores', 'http', 'session', 'title', 'onError');
   offers('UXDriven.createApp({ routes: {}, http: { | } });', 'baseUrl', 'parse', 'errorMessage');
   offers('UXDriven.createApp({ routes: {}, session: { | } });', 'login', 'me', 'loginRoute');
   offers("UXDriven.createApp({ routes: { '/': { screen: { template: '' }, | } } });", 'auth', 'roles', 'guard');

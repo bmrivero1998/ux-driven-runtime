@@ -1,4 +1,5 @@
 import {
+  AbstractControl,
   AfterViewInit,
   ComponentDef,
   DomSanitizer,
@@ -21,6 +22,7 @@ import DOMPurify from 'dompurify';
 import { Subscription, filter } from 'rxjs';
 
 import { DataBinding, DynamicClickPayload } from '../models/dynamic-content.model';
+import { text } from '../i18n/i18n';
 
 /**
  * Snapshot completo de un control cada vez que cambia su valor o su estado
@@ -51,6 +53,7 @@ import { DYNAMIC_CONFIG } from '../config/dynamic-config.token';
 import { DynamicValidationService } from '../forms/validation/dynamic-validation.service';
 
 import { resolveValidator } from '../forms/validation/validators.helper';
+import { messageOf, serverErrorOf, setServerError } from '../forms/validation/field-errors';
 import { TimerManagerService } from '../dom/timer-manager.service';
 import { ButtonStateService } from '../forms/buttons/button-state.service';
 import { ExternalLibsCleanupService } from '../dom/external-libs-cleanup.service';
@@ -62,6 +65,14 @@ export interface ViewerState {
   dirty: string[];
   step: StepperState | null;
   files: Map<string, FileFieldState>;
+  /** Con qué valor empezó cada campo, y el `defaultValue` que tenía entonces. */
+  initial: Map<string, InitialValue>;
+  serverErrors: Array<[controlName: string, message: string]>;
+}
+
+interface InitialValue {
+  value: unknown;
+  declared: unknown;
 }
 
 /**
@@ -91,6 +102,7 @@ export class DynamicViewerComponent<T = any>
       dataBindings: true,
       scrollOffset: true,
       allowedOrigins: true,
+      validate: true,
     },
     outputs: [
       'formSubmitted',
@@ -132,6 +144,8 @@ export class DynamicViewerComponent<T = any>
   scrollOffset = 0;
   /** Orígenes, además del de la página y de `DYNAMIC_CONFIG.apiUrl`, a los que el contenido puede enviar datos (subida de archivos, sugerencias). */
   allowedOrigins: string[] = [];
+  /** Valida el formulario entero: devuelve el mensaje de cada campo que esté mal. Se llama con cada cambio. */
+  validate?: (values: Record<string, unknown>) => Record<string, unknown>;
 
   formSubmitted = new EventEmitter<{ formId: string; data: T }>();
   actionClicked = new EventEmitter<DynamicClickPayload>();
@@ -156,6 +170,10 @@ export class DynamicViewerComponent<T = any>
   /** Presente si el HTML de la sección es un formulario de varios pasos. */
   private stepper: FormStepper | null = null;
   private fileFields = new Map<string, FileFieldState>();
+  private initial: ViewerState['initial'] = new Map();
+  /** Lo último que dijo `validate`. */
+  private formErrors: Record<string, string> = {};
+  private validating = false;
   /** Lo que tenía el componente al que este sustituye, hasta que se aplica. */
   private restored: ViewerState | null = null;
   private config = inject(DYNAMIC_CONFIG, { optional: true });
@@ -329,7 +347,17 @@ export class DynamicViewerComponent<T = any>
     const named = (condition: 'touched' | 'dirty') =>
       (this.formMappings ?? []).map((mapping) => mapping.controlName).filter((name) => this.dynamicForm.get(name)?.[condition]);
     this.fileFields.forEach((field) => (field.handedOver = true));
-    return { touched: named('touched'), dirty: named('dirty'), step: this.stepper?.state ?? null, files: this.fileFields };
+    return {
+      touched: named('touched'),
+      dirty: named('dirty'),
+      step: this.stepper?.state ?? null,
+      files: this.fileFields,
+      initial: this.initial,
+      serverErrors: this.controls().flatMap(([name, control]) => {
+        const message = serverErrorOf(control);
+        return message === undefined ? [] : [[name, message]];
+      }),
+    };
   }
 
   /** Continúa con el estado de otro componente. Hay que llamarlo antes de pintar este. */
@@ -361,6 +389,85 @@ export class DynamicViewerComponent<T = any>
         this.dynamicForm.get(mapping.controlName)?.setValue(mapping.defaultValue);
       }
     });
+  }
+
+  /**
+   * Muestra lo que dijo el servidor de cada campo, en lugar de lo que hubiera
+   * dicho antes, y lleva el foco al primero. No toca los errores de los
+   * validadores. Devuelve los campos que no tienen dónde mostrarlo.
+   */
+  public setServerErrors(errors: Record<string, unknown>): string[] {
+    const container = this.htmlContainerRef.nativeElement;
+    const find = (selector?: string | null) => (selector ? container.querySelector<HTMLElement>(selector) : null);
+    const pending = new Map(Object.entries(errors));
+    const hadErrors = this.controls().some(([, control]) => serverErrorOf(control) !== undefined);
+    const fields: string[] = [];
+    this.controls().forEach(([name, control]) => {
+      const mapping = this.formMappings?.find((candidate) => candidate.controlName === name);
+      const visible = pending.has(name) && control.enabled && find(mapping?.domSelector) && find(mapping?.errorDisplaySelector);
+      setServerError(control, visible ? messageOf(pending.get(name)) : undefined);
+      if (!visible) return;
+      pending.delete(name);
+      fields.push(mapping!.domSelector);
+    });
+    if (hadErrors || fields.length > 0) this.synchronizer.forceDomUpdateForForm(this.formId);
+
+    const first = find(fields.join(','));
+    if (first) {
+      this.stepper?.reveal(first);
+      first.focus();
+    }
+    return [...pending.keys()];
+  }
+
+  /**
+   * Vuelve a los valores con los que se abrió el formulario, o a los de
+   * `values`, como recién abierto: sin tocar, sin errores, sin archivos y en el
+   * primer paso. No mueve el foco, salvo que su paso deje de verse.
+   */
+  public restart(values: Record<string, unknown> = {}): void {
+    this.controls().forEach(([, control]) => setServerError(control, undefined));
+    const initial = Object.fromEntries([...this.initial].map(([name, { value }]) => [name, value]));
+    this.dynamicForm.reset({ ...initial, ...values });
+    this.stepper?.restart();
+  }
+
+  /** Lo que hay ahora en los campos que el usuario no ha cambiado es su valor inicial. */
+  public rememberInitialValues(): void {
+    this.controls().forEach(([name, control]) => {
+      if (control.pristine) this.initial.set(name, { value: control.value, declared: this.initial.get(name)?.declared });
+    });
+  }
+
+  /** Vuelve a validar el formulario entero: cambió algo de lo que depende `validate`. */
+  public validateForm(): void {
+    // Lo que se revalida aquí avisa de un cambio en el formulario, que volvería a entrar.
+    if (!this.validate || !this.isForm || this.validating) return;
+    this.validating = true;
+    try {
+      const previous = this.formErrors;
+      this.formErrors = {};
+      for (const [name, error] of Object.entries(this.validate(this.dynamicForm.value))) {
+        // `{ monto: valor > tope && 'Es demasiado' }`: sin error si no se cumple.
+        if (error) this.formErrors[name] = messageOf(error) || text('form.invalidValue');
+      }
+      const changed = (name: string) => previous[name] !== this.formErrors[name];
+      const names = Object.keys({ ...previous, ...this.formErrors }).filter(changed);
+      names.forEach((name) => this.dynamicForm.get([name])?.updateValueAndValidity());
+      // Los que no son de ningún campo invalidan el formulario.
+      if (names.some((name) => !this.dynamicForm.get([name]))) this.dynamicForm.updateValueAndValidity();
+    } finally {
+      this.validating = false;
+    }
+  }
+
+  /** Los errores de `validate` que no son de ningún campo de la pantalla: quien la muestra decide dónde se ven. */
+  get generalErrors(): Record<string, string> {
+    return Object.fromEntries(Object.entries(this.formErrors).filter(([name]) => !this.dynamicForm.get([name])));
+  }
+
+  private controls(): Array<[string, AbstractControl]> {
+    return Object.entries(this.dynamicForm.controls);
   }
 
   public getControlStatus(controlName: string) {
@@ -470,6 +577,10 @@ export class DynamicViewerComponent<T = any>
     }
     this.restored?.touched.forEach((name) => this.dynamicForm.get(name)?.markAsTouched({ emitEvent: false }));
     this.restored?.dirty.forEach((name) => this.dynamicForm.get(name)?.markAsDirty({ emitEvent: false }));
+    this.restored?.serverErrors.forEach(([name, message]) => {
+      const control = this.dynamicForm.get(name);
+      if (control) setServerError(control, message);
+    });
 
     this.setupFormSubscriptions();
   }
@@ -485,6 +596,8 @@ export class DynamicViewerComponent<T = any>
       const validators = (map.validatorConfig || [])
         .map((c) => resolveValidator(c.type, c.value, (t) => this.emitError(`Validador no reconocido: ${t}`)))
         .filter((v): v is ValidatorFn => v !== null);
+      // El último: si el campo ya está mal por sí mismo, se ve ese error.
+      if (this.validate) validators.push(() => (this.formErrors[map.controlName] ? { form: this.formErrors[map.controlName] } : null));
 
       const asyncValidators = map.asyncValidator
         ? [this.validationService.createAsyncValidator(map.asyncValidator)]
@@ -494,12 +607,16 @@ export class DynamicViewerComponent<T = any>
     });
 
     this.dynamicForm = this.formBuilder.group(groupConfig);
+    if (this.validate) {
+      this.dynamicForm.setValidators(() => (Object.keys(this.generalErrors).length > 0 ? { form: this.generalErrors } : null));
+    }
   }
 
   private setupFormSubscriptions(): void {
     if (!this.isForm) return;
 
     const updateAll = () => this.updateButtonStates();
+    this.subscriptions.add(this.dynamicForm.valueChanges.subscribe(() => this.validateForm()));
     this.subscriptions.add(this.dynamicForm.valueChanges.subscribe(updateAll));
     this.subscriptions.add(this.dynamicForm.statusChanges.subscribe(updateAll));
 
@@ -607,6 +724,9 @@ export class DynamicViewerComponent<T = any>
           this.formMappings,
           this.allowedOrigins
         );
+        // Aquí los campos ya tienen el valor que trae el HTML.
+        this.captureInitialValues();
+        this.validateForm();
 
         this.domListeners.push(
           ...this.domInteractions.setupFormSubmitPrevention(ctx, () => this.onNativeSubmit()),
@@ -662,6 +782,18 @@ export class DynamicViewerComponent<T = any>
         subtree: true,
       });
     }
+  }
+
+  /** Al volver a pintar la pantalla, un campo que ya estaba conserva su valor inicial, salvo que la pantalla ahora declare otro. */
+  private captureInitialValues(): void {
+    const previous = this.restored?.initial;
+    this.initial = new Map(
+      this.formMappings!.map(({ controlName, defaultValue: declared }) => {
+        const known = previous?.get(controlName);
+        if (known && JSON.stringify(known.declared) === JSON.stringify(declared)) return [controlName, known];
+        return [controlName, { value: known ? (declared ?? '') : this.dynamicForm.get(controlName)?.value, declared }];
+      }),
+    );
   }
 
   private cleanupDomInteractions(): void {

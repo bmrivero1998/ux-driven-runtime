@@ -54,4 +54,5 @@ export const COMPONENT_STYLES = `
 :where(.ux-button.btn-sm) { padding: 4px 10px; font-size: 0.875em; }
 :where(.ux-button-primary) { color: #fff; background-color: #0b5ed7; border-color: #0b5ed7; }
 :where(.ux-button:disabled) { opacity: 0.6; cursor: not-allowed; }
+:where(app-dynamic-viewer [aria-busy="true"][aria-disabled="true"]) { opacity: 0.6; cursor: progress; }
 `;

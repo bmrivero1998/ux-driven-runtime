@@ -19,11 +19,12 @@ UXDriven.createApp({
 // controllers/entrar.js
 const { session } = UXDriven;
 
-export async function submit({ data, values }) {
+export async function submit({ values, setErrors }) {
   try {
     await session.login(values);      // la app vuelve sola a donde el usuario quería ir
   } catch (error) {
-    data.error = error.message;
+    if (error.status === 401) return setErrors({ clave: error.message });
+    throw error;
   }
 }
 ```

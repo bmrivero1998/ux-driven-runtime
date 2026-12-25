@@ -56,6 +56,7 @@ Los campos se declaran en `formMappings` como siempre (un solo formulario, un so
 - **"Atrás" no valida.** Lo que el usuario escribió se conserva.
 - **Enter** dentro de un paso intermedio avanza al siguiente; solo en el último paso envía.
 - **Al enviar**, si un paso anterior quedó inválido (el usuario volvió y lo borró, o algo lo cambió), el formulario vuelve a ese paso y muestra su error en lugar de fallar en silencio. Si hay varias secciones, cada una con pasos vuelve a su primer paso inválido.
+- Un [error del servidor](apps.md#errores-de-un-formulario) lleva también al paso de su campo.
 - Los campos **deshabilitados** (por ejemplo, ocultos por `showIf`) no cuentan para validar un paso.
 - El envío lleva los datos de **todos** los pasos en un solo `formSubmit`.
 - Un `next_step` / `previous_step` en una sección **sin** `data-dynamic-stepper` llega al host como cualquier otra acción.

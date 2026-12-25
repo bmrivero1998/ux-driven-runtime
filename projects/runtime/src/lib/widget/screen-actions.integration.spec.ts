@@ -1,0 +1,304 @@
+import { ComponentFixture, HttpTestingController, TestBed, provideHttpClientTesting } from '@uxdriven/core/testing';
+import { ActionContext, ScreenModule, action, store } from '@uxdriven/engine';
+import { state as dialogState } from '../dialogs/state';
+import { UXDrivenViewerWidgetComponent } from './ux-driven-viewer.component';
+
+/** Las acciones y los formularios de una pantalla, con el widget y sus servicios de verdad. */
+describe('pantallas: acciones y formularios', () => {
+  let fixture: ComponentFixture<UXDrivenViewerWidgetComponent>;
+  let host: HTMLElement;
+  let context: ActionContext;
+  let errors: string[];
+  const wait = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] }));
+  afterEach(() => {
+    fixture?.destroy();
+    dialogState.region?.remove();
+    dialogState.region = undefined;
+    dialogState.toasts.clear();
+  });
+
+  async function open(screen: Partial<ScreenModule>, stores = {}): Promise<void> {
+    if (!fixture || !host?.isConnected) {
+      fixture = TestBed.createComponent(UXDrivenViewerWidgetComponent);
+      host = fixture.nativeElement;
+      errors = [];
+      fixture.componentInstance.errorOccurred.subscribe((message) => errors.push(message));
+      fixture.componentRef.setInput('screenContext', { route: { path: '/', params: {}, query: {} }, shared: {}, stores, go: () => undefined });
+    }
+    fixture.componentRef.setInput('screen', { template: '', ...screen });
+    fixture.detectChanges();
+    await wait();
+  }
+  /** Una acción que deja su contexto a mano. */
+  const keep = (received: ActionContext) => void (context = received);
+  const button = (action = 'guardar') => host.querySelector<HTMLButtonElement>(`[data-dynamic-action="${action}"]`)!;
+  const input = (name: string) => host.querySelector<HTMLInputElement>(`[id="screen-${name}"]`)!;
+  const type = (name: string, value: string) => {
+    input(name).value = value;
+    input(name).dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const toasts = () => [...document.querySelectorAll('.ux-toast-text')].map((element) => element.textContent);
+
+  describe('setErrors y reset', () => {
+    const screen: Partial<ScreenModule> = {
+      data: { extra: false, n: 0 },
+      fields: ({ extra }) => ({ monto: { label: 'Monto', value: '5' }, ...(extra ? { motivo: { label: 'Motivo' } } : {}) }),
+      template: ({ fields, n }) => [fields.monto, fields.motivo, `n: ${n}`, { type: 'button', text: 'Guardar', action: 'guardar' }, { type: 'button', text: 'Enviar' }],
+      actions: { guardar: keep, submit: keep },
+    };
+
+    it('sobreviven a un cambio de datos, y ya encuentran los campos que ese cambio puso', async () => {
+      await open(screen);
+      button().click();
+      context.data['extra'] = true;
+      context.setErrors({ motivo: ['Falta', 'el motivo.'] });
+      expect(host.textContent).toContain('Falta el motivo.');
+      expect(document.activeElement).toBe(input('motivo'));
+      context.data['n'] = 1;
+      await wait();
+      expect(host.textContent).toContain('n: 1');
+      expect(host.textContent).toContain('Falta el motivo.');
+      expect(document.activeElement).toBe(input('motivo'));
+      expect(toasts()).toEqual([]);
+    });
+
+    it('lo que no es de un campo a la vista sale en un aviso, y se avisa a quien programa', async () => {
+      const warn = spyOn(console, 'warn');
+      await open(screen);
+      button().click();
+      context.setErrors({ monto: 'Mucho.', cuenta: 'Está bloqueada.', otro: { a: 1 } as never });
+      await wait(150);
+      expect(host.textContent).toContain('Mucho.');
+      expect(toasts()).toEqual(['Está bloqueada. Valor no válido.']);
+      expect(warn.calls.mostRecent().args[0]).toContain('"cuenta", "otro"');
+      context.setErrors(undefined as never);
+      await wait(150);
+      expect(toasts()).toContain('Valor no válido.');
+    });
+
+    it('no impiden volver a enviar, y al enviar se quitan', async () => {
+      await open(screen);
+      const submit = [...host.querySelectorAll('button')].at(-1)!;
+      submit.click();
+      const first = context;
+      first.setErrors({ monto: 'Mucho.' });
+      submit.click();
+      expect(context).not.toBe(first);
+      expect(host.textContent).not.toContain('Mucho.');
+    });
+
+    it('reset vuelve a los valores iniciales aunque la pantalla se haya vuelto a pintar', async () => {
+      await open(screen);
+      type('monto', '8');
+      button().click();
+      context.data['n'] = 2;
+      await wait();
+      expect(input('monto').value).toBe('8');
+      button().focus();
+      context.reset();
+      expect(input('monto').value).toBe('5');
+      expect(document.activeElement).toBe(button());
+      context.reset({ monto: '1' });
+      expect(input('monto').value).toBe('1');
+    });
+
+    it('de una pantalla que ya no está no hacen nada', async () => {
+      await open(screen);
+      button().click();
+      const old = context;
+      await open(screen);
+      type('monto', '8');
+      old.reset();
+      old.setErrors({ monto: 'Mucho.' });
+      expect(input('monto').value).toBe('8');
+      expect(host.textContent).not.toContain('Mucho.');
+    });
+  });
+
+  describe('acciones en marcha', () => {
+    const template = [1, 2].map((id) => ({ type: 'button', text: `${id}`, action: 'guardar', params: { id } }) as const);
+
+    it('una asíncrona no se repite hasta que termina, también si falla; con otros parámetros, en paralelo', async () => {
+      spyOn(console, 'error');
+      const calls: string[] = [];
+      let fail!: (error: Error) => void;
+      await open({ template: () => [...template], actions: { guardar: ({ params }) => (calls.push(params['id']), new Promise((_, reject) => (fail = reject))) } });
+      const triggered = jasmine.createSpy('actionTriggered');
+      fixture.componentInstance.actionTriggered.subscribe(triggered);
+      const [one, two] = host.querySelectorAll('button');
+      one.click();
+      one.click();
+      expect(triggered).toHaveBeenCalledTimes(1);
+      expect([one.getAttribute('aria-busy'), one.disabled, two.getAttribute('aria-busy')]).toEqual(['true', false, null]);
+      fail(new Error('x'));
+      await wait();
+      expect(one.hasAttribute('aria-busy')).toBeFalse();
+      one.click();
+      two.click();
+      expect(calls).toEqual(['1', '1', '2']);
+    });
+
+    it('una síncrona cuenta todas las veces', async () => {
+      await open({ data: { n: 0 }, template: ({ n }) => [`n: ${n}`, ...template], actions: { guardar: ({ data }) => { data['n']++; } } });
+      host.querySelector('button')!.click();
+      host.querySelector('button')!.click();
+      await wait();
+      expect(host.textContent).toContain('n: 2');
+    });
+
+    it('un envío a la vez: Enter y el botón son lo mismo; `formSubmit` tampoco se repite', async () => {
+      let finish!: (value?: unknown) => void;
+      const submitted = jasmine.createSpy('formSubmit');
+      const submit = jasmine.createSpy('submit').and.callFake(() => new Promise((resolve) => (finish = resolve)));
+      await open({ data: { n: 0 }, fields: { monto: { label: 'Monto' } }, template: ({ fields, n }) => [`n: ${n}`, fields.monto, { type: 'button', text: 'Enviar' }], actions: { submit } });
+      fixture.componentInstance.formSubmit.subscribe(submitted);
+      const send = () => host.querySelector('form')!.requestSubmit();
+      host.querySelector('button')!.click();
+      send();
+      submit.calls.mostRecent().args[0].data.n = 1; // se vuelve a pintar
+      await wait();
+      expect(host.textContent).toContain('n: 1');
+      expect(host.querySelector('button')!.getAttribute('aria-busy')).toBe('true');
+      host.querySelector('button')!.click();
+      expect([submit.calls.count(), submitted.calls.count()]).toEqual([1, 1]);
+      finish();
+      await wait();
+      expect(host.querySelector('button')!.hasAttribute('aria-busy')).toBeFalse();
+      send();
+      expect(submit).toHaveBeenCalledTimes(2);
+    });
+
+    it('`load` no bloquea su botón, y otra pantalla empieza de cero', async () => {
+      const load = jasmine.createSpy('load').and.callFake(() => new Promise(() => undefined));
+      const screen = { template: '<button type="button" data-dynamic-action="load">Actualizar</button>', actions: { load } };
+      await open(screen);
+      button('load').click();
+      button('load').click();
+      expect(load).toHaveBeenCalledTimes(2);
+      await open(screen);
+      button('load').click();
+      expect(load).toHaveBeenCalledTimes(4);
+    });
+  });
+
+  it('`signal` se cancela al cambiar de pantalla y al quitar el visor', async () => {
+    const signals: AbortSignal[] = [];
+    const screen = { actions: { load: ({ signal }: ActionContext) => void signals.push(signal) } };
+    await open(screen);
+    await open(screen);
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true, false]);
+    fixture.destroy();
+    expect(signals[1].aborted).toBeTrue();
+  });
+
+  describe('validate', () => {
+    const fields = { monto: { label: 'Monto', value: '50' } };
+    const submitButton = { type: 'button', text: 'Enviar' } as const;
+
+    it('impide enviar, y se vuelve a comprobar si cambian los datos o los stores que lee', async () => {
+      const cuenta = store({ saldo: 10 });
+      const submit = jasmine.createSpy('submit');
+      const seen: unknown[] = [];
+      await open(
+        {
+          data: { extra: 0 },
+          fields,
+          template: ({ fields }) => [fields.monto, submitButton],
+          validate: ({ values, data, cuenta, route, t }) => {
+            seen.push([route.path, typeof t]);
+            return Number(values.monto) > cuenta.saldo + data.extra ? { monto: 'Supera tu presupuesto' } : {};
+          },
+          actions: { submit, load: keep },
+        },
+        { cuenta },
+      );
+      expect(host.textContent).not.toContain('Supera');
+      host.querySelector('button')!.click();
+      expect(submit).not.toHaveBeenCalled();
+      expect(errors).toEqual(['El formulario contiene errores.']);
+      expect(host.textContent).toContain('Supera tu presupuesto');
+      cuenta.saldo = 45;
+      context.data['extra'] = 5;
+      await wait();
+      expect(host.textContent).not.toContain('Supera');
+      host.querySelector('button')!.click();
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(seen[0]).toEqual(['/', 'function']);
+    });
+
+    it('un error que no es de un campo sale en un aviso al enviar; el de un campo que no se pintó no cuenta', async () => {
+      spyOn(console, 'warn');
+      const submit = jasmine.createSpy('submit');
+      await open({
+        fields: { ...fields, rfc: { label: 'RFC' } },
+        template: ({ fields }) => [fields.monto, submitButton],
+        validate: ({ values }) => ({ rfc: 'Falta.', total: values.monto === '50' && 'Elige algo.' }),
+        actions: { submit },
+      });
+      host.querySelector('button')!.click();
+      await wait(150);
+      expect([toasts(), submit.calls.count()]).toEqual([['Elige algo.'], 0]);
+      type('monto', '1');
+      host.querySelector('button')!.click();
+      expect(submit).toHaveBeenCalledTimes(1);
+    });
+
+    it('si falla, o es asíncrona, se informa una vez y no impide enviar', async () => {
+      const error = spyOn(console, 'error');
+      const submit = jasmine.createSpy('submit');
+      await open({ fields, template: ({ fields }) => [fields.monto, submitButton], validate: ({ data }) => data.nada.saldo, actions: { submit } });
+      type('monto', '1');
+      type('monto', '2');
+      expect(errors.length).toBe(1);
+      expect(errors[0]).toMatch(/^"validate" falló: /);
+      expect(error).toHaveBeenCalledTimes(1);
+      host.querySelector('button')!.click();
+      expect(submit).toHaveBeenCalledTimes(1);
+      await open({ fields, template: ({ fields }) => [fields.monto], validate: (async () => ({})) as never });
+      expect(errors.at(-1)).toContain('no puede ser "async"');
+    });
+  });
+
+  it('una acción propia en el modal del visor: sus errores van a los campos del modal', async () => {
+    const section = (id: string, components: unknown[]) => ({ id_DocumentHTMLCSS: id, renderType: 'dynamic', components });
+    let calls = 0;
+    action('probar-modal', (received) => {
+      calls++;
+      context = received;
+      return new Promise(() => undefined);
+    });
+    await open({ template: 'Hola' });
+    fixture.componentRef.setInput('modalSchema', [section('m', [{ type: 'input', name: 'correo', label: 'Correo', value: 'a' }, { type: 'button', text: 'Probar', action: 'probar-modal' }])]);
+    fixture.detectChanges();
+    const modal = () => document.querySelector('app-modal-frame')!;
+    const probe = modal().querySelector<HTMLButtonElement>('[data-dynamic-action="probar-modal"]')!;
+    probe.click();
+    probe.click();
+    expect([calls, probe.getAttribute('aria-busy')]).toEqual([1, 'true']);
+    context.setErrors({ correo: 'Ya está.' });
+    expect(modal().textContent).toContain('Ya está.');
+    modal().querySelector<HTMLElement>('.btn-close')!.click();
+    expect(context.signal.aborted).toBeTrue();
+    TestBed.inject(HttpTestingController).verify();
+  });
+
+  it('sin pantalla, reset vuelve a `initial-data`', async () => {
+    action('vaciar-todo', keep);
+    fixture = TestBed.createComponent(UXDrivenViewerWidgetComponent);
+    host = fixture.nativeElement;
+    fixture.componentRef.setInput('initialData', { correo: 'ana@b.co' });
+    fixture.componentRef.setInput('localSchema', [
+      { id_DocumentHTMLCSS: 's', renderType: 'dynamic', components: [{ type: 'input', name: 'correo', label: 'Correo' }, { type: 'button', text: 'x', action: 'vaciar-todo' }] },
+    ]);
+    fixture.detectChanges();
+    await wait(80);
+    const correo = host.querySelector('input')!;
+    correo.value = 'otro';
+    correo.dispatchEvent(new Event('input', { bubbles: true }));
+    button('vaciar-todo').click();
+    context.reset();
+    expect(correo.value).toBe('ana@b.co');
+  });
+});

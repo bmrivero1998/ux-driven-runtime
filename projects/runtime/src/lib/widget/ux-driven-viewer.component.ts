@@ -26,10 +26,13 @@ import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
 import { ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@uxdriven/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
 import { isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD_ACTION } from '../actions/action-names';
+import { ActionScope } from '../actions/action-scope';
+import { showFieldErrors, showLooseErrors } from '../actions/field-errors';
 import { runAction } from '../actions/run-action';
 import { ScreenInstance, importScreen, standaloneContext } from '../screen/screen-instance';
 import { ErrorCode } from './log-errors';
 import { keepFocus } from '../screen/keep-focus';
+import { ModalAction } from '../modal/modal-frame.component';
 import { ModalService } from '../modal/modal.service';
 import { FilePayload, FileUploadChange, StepChange } from '@uxdriven/engine';
 import { FormStateSnapshot, ViewerEvents, ViewerOutputs, ViewerProperties } from './viewer-element';
@@ -240,6 +243,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   private subs = new Subscription();
   private formStateSub?: Subscription;
   private activeScreen: ScreenInstance | null = null;
+  /** Las acciones de la pantalla abierta: con otra pantalla se empieza de cero. */
+  private scope = this.newScope();
   /** Mientras se vuelven a pintar secciones: lo que el componente nuevo de cada una debe conservar. */
   private readonly repainting = new Map<string, ViewerState>();
   private readonly language = new Observer(() => this.changeLanguage());
@@ -374,6 +379,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     this.backToTop = this.toggle(this.backToTop, this.showBackToTop && this.showBackToTopButton, this.host, () =>
       this.createBackToTopButton(),
     );
+    this.scope.paint();
   }
 
   /**
@@ -439,6 +445,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     ref.setInput('parentForm', this.formGroup);
     ref.setInput('scrollOffset', this.scrollOffset);
     ref.setInput('allowedOrigins', this.trustedOrigins);
+    if (section.id_DocumentHTMLCSS === this.activeScreen?.id) ref.setInput('validate', this.activeScreen.validate);
     ref.detectChanges();
   }
 
@@ -553,6 +560,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     this.destroyed = true;
     this.language.stop();
     this.closeScreen();
+    this.scope.close();
     window.removeEventListener('scroll', this.scrollListener);
     this.sectionRefs.forEach((ref) => ref.destroy());
     this.sectionRefs.clear();
@@ -705,9 +713,11 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
         this.applyChange(this.dws.setLocalContent(module['default']));
         return;
       }
-      const screen = new ScreenInstance(module as unknown as ScreenModule, context, (changed) => this.updateScreen(changed));
+      const screen = new ScreenInstance(module as unknown as ScreenModule, context, (changed) => this.updateScreen(changed), () => this.viewerOf(screen.id)?.validateForm());
       const section = screen.render((message) => this.errorOccurred.emit(message));
-      this.activeScreen?.close();
+      this.closeScreen();
+      this.scope.close();
+      this.scope = this.newScope();
       this.activeScreen = screen;
       // Otra pantalla empieza de cero, aunque tenga el mismo id que la anterior.
       this.dws.clearContent();
@@ -726,8 +736,19 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   }
 
   private closeScreen(): void {
-    this.activeScreen?.close();
+    if (!this.activeScreen) return;
+    this.activeScreen.close();
     this.activeScreen = null;
+    this.scope.close();
+    this.scope = this.newScope();
+  }
+
+  private newScope(): ActionScope {
+    return new ActionScope(() => this.host);
+  }
+
+  private viewerOf(formId: string | undefined): DynamicViewerComponent | undefined {
+    return this.viewers.find((viewer) => (viewer.formId || viewer.contentId) === formId);
   }
 
   /** Vuelve a pintar la pantalla cuando cambian los datos que usa. Conserva lo escrito en el formulario, el paso, los archivos y el foco. */
@@ -783,6 +804,9 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       return;
     }
 
+    // Aún no ha terminado: es como si no se hubiera pulsado.
+    if (this.scope.isRunning(payload)) return;
+
     // Las acciones integradas se reconocen por palabras completas (ver
     // action-names.ts): `open_modal` ya no se confunde con cerrar un modal ni
     // `reset_password` con vaciar el formulario.
@@ -818,12 +842,19 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   }
 
   /** Ejecuta la acción de la pantalla o, si no la tiene, la registrada con `UXDriven.action`. */
-  private readonly runCustomAction = (payload: DynamicClickPayload): void => {
+  private readonly runCustomAction = (payload: DynamicClickPayload, modal?: Parameters<ModalAction>[1]): void => {
     const screen = this.activeScreen;
+    const scope = modal?.scope ?? this.scope;
     const context = this.screenContext ?? this.ownContext;
     const handler = screen?.action(payload.action) ?? customAction(payload.action);
     if (!handler) return;
-    runAction(handler, payload, {
+    const onForm = (run: (form?: DynamicViewerComponent) => void) => {
+      if (scope.signal.aborted) return; // ya se cambió de pantalla
+      // Con los datos de ahora ya pintados: la acción pudo cambiar qué campos hay.
+      if (screen) this.updateScreen(screen);
+      run(modal ? modal.form() : this.viewerOf(payload.formId ?? payload.sourceId ?? screen?.id));
+    };
+    const pending = runAction(handler, payload, {
       viewer: this.hostRef.nativeElement,
       data: screen?.data ?? {},
       shared: context.shared,
@@ -833,8 +864,14 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       go: (path, options) => {
         if (screen === this.activeScreen && !this.destroyed) context.go(path, options);
       },
+      signal: scope.signal,
+      setErrors: (errors) => onForm((form) => showFieldErrors(form, errors)),
+      reset: (values) => onForm((form) => form?.restart(values)),
       onError: (message) => this.errorOccurred.emit(message),
+      tellUser: context.onError,
     });
+    const isOpening = payload.action === 'load' && !payload.clickedElement;
+    if (pending && !isOpening) scope.run(payload, pending);
   };
 
   // --- LOGICA DEL MODAL ---
@@ -875,7 +912,10 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
 
   private handleDataPatching(): void {
       if (this.initialData) {
-          setTimeout(() => this.setFormValues(this.initialData), 50);
+          setTimeout(() => {
+            this.setFormValues(this.initialData);
+            this.viewers.forEach((viewer) => viewer.rememberInitialValues());
+          }, 50);
       }
   }
 
@@ -890,19 +930,25 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
    * siempre la misma forma: `{ [formId]: { campo: valor } }`.
    */
   private submitAllForms(): void {
+      if (this.scope.isRunning({ action: 'submit' })) return;
       if (this.formGroup.pending) {
         // Una subida de archivos (o un validador asíncrono) sigue en curso.
         this.reportError(frameworkText('form.pending'), 'form-pending');
         return;
       }
       if (this.formGroup.valid) {
+        // Lo que dijo el servidor era de lo que se envió antes.
+        this.viewers.forEach((viewer) => viewer.setServerErrors({}));
         this.formSubmit.emit(this.formGroup.value);
         const values = this.activeScreen && this.formGroup.value[this.activeScreen.id];
         if (values) this.runCustomAction({ action: 'submit', formData: values, formIsValid: true });
       } else {
         this.formGroup.markAllAsTouched();
         // Con formularios de varios pasos el error puede estar en un paso que ya no se ve.
-        this.viewers.forEach((viewer) => viewer.revealFirstInvalidStep());
+        this.viewers.forEach((viewer) => {
+          viewer.revealFirstInvalidStep();
+          showLooseErrors(viewer.generalErrors);
+        });
         this.reportError(frameworkText('form.invalid'), 'form-invalid');
       }
   }

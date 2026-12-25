@@ -1,0 +1,67 @@
+import { DynamicClickPayload } from '@uxdriven/engine';
+import { isSubmitAction } from './action-names';
+
+const SUBMIT = 'submit';
+
+/**
+ * Las acciones de una pantalla (o de una ventana) mientras está abierta. Una
+ * que no ha terminado no se vuelve a ejecutar con los mismos parámetros, y su
+ * botón lo muestra. Al cerrarla se cancelan sus peticiones y se olvida todo.
+ */
+export class ActionScope {
+  private readonly controller = new AbortController();
+  private readonly running = new Set<string>();
+  /** Los botones que se ven ocupados. */
+  private readonly busy = new Set<Element>();
+
+  /** `root`: dónde están sus botones. */
+  constructor(private readonly root: () => HTMLElement) {}
+
+  get signal(): AbortSignal {
+    return this.controller.signal;
+  }
+
+  isRunning({ action, clickedElement }: DynamicClickPayload): boolean {
+    return this.running.has(keyOf(action, clickedElement));
+  }
+
+  /** La acción está en marcha hasta que termine `pending`, que nunca falla. */
+  run({ action, clickedElement }: DynamicClickPayload, pending: Promise<void>): void {
+    const key = keyOf(action, clickedElement);
+    this.running.add(key);
+    this.paint();
+    void pending.then(() => {
+      this.running.delete(key);
+      this.paint();
+    });
+  }
+
+  /** Marca los botones de lo que está en marcha. Hay que repetirlo al volver a pintar: son otros elementos. */
+  paint(): void {
+    if (this.signal.aborted || this.running.size + this.busy.size === 0) return;
+    const isRunning = (element: HTMLElement) => {
+      const action = element.dataset['dynamicAction'] ?? ((element as HTMLButtonElement).type === 'submit' ? SUBMIT : '');
+      return this.running.has(keyOf(action, element));
+    };
+    const found = this.root().querySelectorAll<HTMLElement>('[data-dynamic-action], button, input[type="submit"]');
+    const now = new Set<Element>([...found].filter(isRunning));
+    // No se desactivan: un botón desactivado pierde el foco, y con él quien usa el teclado.
+    for (const name of ['aria-busy', 'aria-disabled']) {
+      this.busy.forEach((element) => !now.has(element) && element.removeAttribute(name));
+      now.forEach((element) => element.setAttribute(name, 'true'));
+    }
+    this.busy.clear();
+    now.forEach((element) => this.busy.add(element));
+  }
+
+  close(): void {
+    this.controller.abort();
+  }
+}
+
+/** Qué se ejecuta, no qué botón: da igual si fue con el ratón o con Enter. Los envíos van de uno en uno. */
+function keyOf(action: string, element?: HTMLElement): string {
+  if (isSubmitAction(action)) return SUBMIT;
+  const section = element?.closest('app-dynamic-viewer')?.classList[0];
+  return JSON.stringify([action, section, { ...element?.dataset }, element?.getAttribute('href')]);
+}

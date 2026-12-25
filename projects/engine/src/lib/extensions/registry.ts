@@ -59,17 +59,22 @@ export interface ScreenContext {
   setTitle?: (title: string) => void;
   /** Solo si la pantalla se abrió con `UXDriven.modal`: cierra la ventana y devuelve `result` a quien la abrió. */
   close?: (result?: unknown) => void;
+  /** Una acción falló y nadie capturó el error: cómo enterar al usuario. Lo pone `createApp`. */
+  onError?: (error: unknown, context: ActionContext) => void;
 }
 
 /** Los valores de un formulario, con los nombres de sus campos si se conocen. */
 export type FormValues<F> = 0 extends 1 & F ? any : { [Name in keyof F]: any };
+
+/** Un mensaje, o varios que se muestran juntos, para cada campo. */
+export type FieldErrors<F> = { [Name in keyof F]?: string | string[] | null };
 
 /**
  * Lo que recibe una acción. Con los tipos de la pantalla, el editor completa sus
  * datos y sus campos: `ActionContext<typeof data, typeof fields>`.
  */
 export interface ActionContext<D extends object = Record<string, any>, F extends object = Record<string, any>>
-  extends Omit<ScreenContext, 'setTitle' | 'stores'> {
+  extends Omit<ScreenContext, 'setTitle' | 'stores' | 'onError'> {
   /** El nombre de la acción: el `data-dynamic-action` del botón. */
   action: string;
   /** Atributos `data-*` del botón. */
@@ -80,12 +85,21 @@ export interface ActionContext<D extends object = Record<string, any>, F extends
   values: FormValues<F>;
   /** ¿Es válido el formulario? */
   valid: boolean;
+  /**
+   * Muestra en cada campo lo que respondió tu servidor: `setErrors({ correo: 'Ya está registrado.' })`.
+   * Sustituye a lo anterior, y cada error se quita al cambiar su campo o al volver a enviar. No impide enviar.
+   */
+  setErrors: (errors: FieldErrors<F>) => void;
+  /** Deja el formulario como recién abierto; `values` cambia algunos de sus valores iniciales. */
+  reset: (values?: Partial<FormValues<F>>) => void;
+  /** Se cancela al salir de la pantalla o cerrar la ventana: `http.get('/informe', { signal })`. */
+  signal: AbortSignal;
   /** El botón pulsado. */
   element?: HTMLElement;
   /** El `<ux-driven-viewer>` donde ocurrió. */
   viewer: HTMLElement & { updateSections(sections: unknown): unknown; refresh(): void };
 }
-/** Una acción. Puede ser `async`: si falla, se informa con `errorOccurred`. */
+/** Una acción. Puede ser `async`: mientras no termine, no se vuelve a ejecutar; si falla, se informa con `errorOccurred`. */
 export type ActionHandler<D extends object = any, F extends object = any> = (context: ActionContext<D, F>) => unknown;
 
 interface Registry {

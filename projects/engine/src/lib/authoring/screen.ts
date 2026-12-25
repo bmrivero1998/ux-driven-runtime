@@ -1,6 +1,6 @@
 import { InputComponent, SelectComponent, CheckboxComponent, FileComponent, RadioComponent, UIComponent } from '../models/component.model';
 import { ApiDrivenContent } from '../models/dynamic-content.model';
-import { ActionContext, ActionHandler, Content, ScreenRoute, toComponents } from '../extensions/registry';
+import { ActionContext, ActionHandler, Content, FormValues, ScreenRoute, toComponents } from '../extensions/registry';
 import { Session } from '../session/session';
 import { Translate, t } from '../i18n/i18n';
 import { html } from './authoring';
@@ -46,6 +46,18 @@ export type Template<D extends object = Record<string, any>, S extends object = 
   scope: TemplateScope<D, S, F>,
 ) => Content;
 
+/**
+ * `validate`: revisa el formulario entero, para lo que no depende de un solo
+ * campo. Devuelve el mensaje de cada campo que esté mal.
+ */
+export type Validate<D extends object = Record<string, any>, S extends object = Record<string, any>, F extends object = Record<string, any>> = (
+  scope: Omit<TemplateScope<{}, S>, 'fields'> & {
+    data: D;
+    /** Lo que recibiría `submit`: sin los campos ocultos. */
+    values: FormValues<FieldsOf<F>>;
+  },
+) => { [Name in keyof FieldsOf<F>]?: string | string[] | false | null };
+
 /** Lo que recibe la plantilla: `data`, los `stores` y esto. */
 export type TemplateScope<D extends object = Record<string, any>, S extends object = Record<string, any>, F extends object = Record<string, any>> = D &
   S & {
@@ -77,11 +89,13 @@ export interface ScreenModule {
   template: string | ((data: any) => Content);
   /** Los campos del formulario, por su nombre. Se colocan con `{{ fields.correo }}`. Una función si dependen de los datos o del idioma: `({ t }) => ({ nombre: { label: t('nombre') } })`. */
   fields?: Fields | ((scope: any) => Fields);
+  /** Revisa el formulario entero con cada cambio: `({ values, data }) => (values.monto > data.saldo ? { monto: 'Supera tu saldo.' } : {})`. */
+  validate?: (scope: any) => Record<string, unknown>;
   /** Por el nombre del botón. `load` se ejecuta al abrir la pantalla y `submit`, al enviar un formulario válido. */
   actions?: Actions<any, any>;
 }
 
-export const SCREEN_NAMES = ['id', 'title', 'data', 'styles', 'template', 'fields', 'actions'];
+export const SCREEN_NAMES = ['id', 'title', 'data', 'styles', 'template', 'fields', 'validate', 'actions'];
 export const screenId = (module: ScreenModule): string => module.id || 'screen';
 
 /**

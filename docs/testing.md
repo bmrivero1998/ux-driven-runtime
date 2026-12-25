@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { createContext, mockDialogs, mockHttp, reset, waitFor } from '@uxdriven/runtime/testing'; // el primero
 import * as carritoController from '../controllers/carrito.js';
 import * as contactoController from '../controllers/contacto.js';
+import * as entrarController from '../controllers/entrar.js';
 import * as contacto from '../screens/contacto.js';
 import { carrito } from '../stores/carrito.js';
 
@@ -55,6 +56,14 @@ test('un servicio, sin su servidor', async () => {
   assert.deepEqual(await http.get('/productos/7'), { id: '7', nombre: 'Café' });
   await assert.rejects(http.post('/productos', { nombre: 'Café' }), { status: 409, message: 'Ya existe.' });
   assert.deepEqual(requests[1].body, { nombre: 'Café' });
+});
+
+test('entrar con una contraseña que no es: el error sale en su campo', async () => {
+  mockHttp({ 'POST /login': () => Response.json({ message: 'No es correcta.' }, { status: 401 }) });
+  UXDriven.session.configure({ login: '/login' });
+  const context = createContext({ values: { correo: 'ana@ejemplo.com', clave: 'mal' } });
+  await entrarController.submit(context);
+  assert.deepEqual(context.fieldErrors, { clave: 'No es correcta.' });
 });
 
 test('esperar a un store que cambia después', async () => {
@@ -127,7 +136,7 @@ Para buscar por etiqueta, rol o texto usa Testing Library con `within(element)`,
 
 | Función | Qué hace |
 |---|---|
-| `createContext({ data, values, params, route, shared… })` | Lo que recibe una acción. Copia `data`. Lo que la acción pidió queda en `visited` (rutas de `go`) y `closedWith` (lo que pasó a `close`). |
+| `createContext({ data, values, params, route, shared… })` | Lo que recibe una acción. Copia `data`. Lo que la acción pidió queda en `visited` (rutas de `go`), `closedWith` (lo que pasó a `close`), `fieldErrors` (su último `setErrors`) y `resets` (los valores de cada `reset`). Para probar una cancelación, pasa tu `signal`. |
 | `mockHttp(rutas, config?)` | Responde a `UXDriven.http`. Cada respuesta es un dato (JSON), una `Response` o una función que recibe `{ method, url, params, query, body, headers }`. Si la función lanza un error, es como no tener conexión. Devuelve `requests`. Una petición sin respuesta falla y dice cuál es. |
 | `mockDialogs({ confirm, modal })` | Responde por el usuario, con un valor o una función. Devuelve `toasts` y `confirms`. |
 | `waitFor(fn, { timeout })` | Espera a que `fn` devuelva algo verdadero, 1 segundo por defecto. Con aserciones, termina con `return true`. |

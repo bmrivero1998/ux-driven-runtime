@@ -130,7 +130,7 @@ test('una pantalla que habla con la API y con la sesión', async () => {
     const pantalla = await renderScreen(app.entrar);
     await pantalla.fill({ clave: 'mal' });
     await pantalla.click('submit');
-    const alert = await waitFor(() => pantalla.element.querySelector('[role=alert]').textContent);
+    const alert = await waitFor(() => pantalla.element.querySelector('#screen-clave-error').textContent);
     await pantalla.fill({ clave: 'demo' });
     await pantalla.click('submit');
     const user = await waitFor(() => UXDriven.session.user?.nombre);

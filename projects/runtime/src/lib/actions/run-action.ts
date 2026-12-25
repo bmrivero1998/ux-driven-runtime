@@ -1,40 +1,64 @@
 import { ActionContext, ActionHandler, DynamicClickPayload, HttpError, ScreenContext, sessionControl } from '@uxdriven/engine';
 
-export interface ActionHost extends Omit<ScreenContext, 'setTitle' | 'stores'> {
+export interface ActionHost
+  extends Omit<ScreenContext, 'setTitle' | 'stores' | 'onError'>,
+    Pick<ActionContext, 'setErrors' | 'reset' | 'signal'> {
   viewer: HTMLElement;
   /** Los datos de la pantalla, que la acción puede cambiar. */
   data: Record<string, any>;
   onError: (message: string) => void;
+  /** Entera al usuario de que algo falló, si la app se encarga. */
+  tellUser?: ScreenContext['onError'];
 }
+
+/** Sin `instanceof`: una página con zone.js cambia `Promise`, y lo que devuelve una función `async` es del original. */
+export const isPromise = (value: unknown): value is PromiseLike<unknown> => typeof (value as PromiseLike<unknown> | null)?.then === 'function';
 
 /** La petición se canceló, o la sesión terminó y la app ya va a la pantalla de entrar: no es un fallo de la acción. */
 const isExpected = (error: unknown): boolean =>
-  error instanceof HttpError && (error.kind === 'aborted' || !!sessionControl()?.endedBy(error));
+  (error as Error | null)?.name === 'AbortError' ||
+  (error instanceof HttpError && (error.kind === 'aborted' || !!sessionControl()?.endedBy(error)));
 
-/** Ejecuta una acción del host. Un fallo suyo (también el de una promesa) se informa y no afecta a la pantalla. */
-export function runAction(handler: ActionHandler, payload: DynamicClickPayload, host: ActionHost): void {
+/**
+ * Ejecuta una acción del host. Un fallo suyo (también el de una promesa) se
+ * informa y no afecta a la pantalla. Si es asíncrona, devuelve una promesa que
+ * termina con ella y nunca falla.
+ */
+export function runAction(handler: ActionHandler, payload: DynamicClickPayload, host: ActionHost): Promise<void> | undefined {
   const { dynamicAction, ...params } = payload.clickedElement?.dataset ?? {};
   const report = (error: unknown) => {
     if (isExpected(error)) return;
     console.error(error);
     host.onError(`La acción "${payload.action}" falló: ${error instanceof Error ? error.message : String(error)}`);
+    // La carga de una pantalla de la que ya se fue no le importa a nadie. Lo que pidió el usuario, sí.
+    if (payload.action === 'load' && host.signal.aborted) return;
+    try {
+      host.tellUser?.(error, context);
+    } catch (failure) {
+      console.error(failure);
+    }
+  };
+  const context: ActionContext = {
+    action: payload.action,
+    params: params as Record<string, string>,
+    data: host.data,
+    shared: host.shared,
+    route: host.route,
+    go: host.go,
+    close: host.close,
+    values: payload.formData ?? {},
+    valid: payload.formIsValid ?? true,
+    setErrors: host.setErrors,
+    reset: host.reset,
+    signal: host.signal,
+    element: payload.clickedElement,
+    viewer: host.viewer as ActionContext['viewer'],
   };
   try {
-    const result = handler({
-      action: payload.action,
-      params: params as Record<string, string>,
-      data: host.data,
-      shared: host.shared,
-      route: host.route,
-      go: host.go,
-      close: host.close,
-      values: payload.formData ?? {},
-      valid: payload.formIsValid ?? true,
-      element: payload.clickedElement,
-      viewer: host.viewer as ActionContext['viewer'],
-    });
-    if (result instanceof Promise) result.catch(report);
+    const result = handler(context);
+    if (isPromise(result)) return Promise.resolve(result).then(() => undefined, report);
   } catch (error) {
     report(error);
   }
+  return undefined;
 }

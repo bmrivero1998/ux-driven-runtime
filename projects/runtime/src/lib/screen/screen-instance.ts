@@ -1,4 +1,5 @@
-import { ActionHandler, ApiDrivenContent, Observer, SCREEN_NAMES, ScreenContext, ScreenModule, isReactive, reactive, screen, screenId, screenTitle } from '@uxdriven/engine';
+import { isPromise } from '../actions/run-action';
+import { ActionHandler, ApiDrivenContent, Observer, SCREEN_NAMES, ScreenContext, ScreenModule, isReactive, reactive, screen, screenId, screenTitle, t } from '@uxdriven/engine';
 
 /** Una pantalla abierta: su copia de `data`, lo último que pintó y de qué datos dependía. */
 export class ScreenInstance {
@@ -9,13 +10,21 @@ export class ScreenInstance {
   /** Las funciones de lo último que se pintó (`upload`, por ejemplo), que no caben en un JSON. */
   private functions: Function[] = [];
   private readonly functionKey = `function-${Math.random()}`;
+  private readonly validation: Observer;
+  /** Los campos que declara la pantalla, estén o no a la vista. */
+  private declared: string[] = [];
+  private onError: (message: string) => void = () => undefined;
+  private lastFailure = '';
 
   constructor(
     private readonly module: ScreenModule,
     private readonly context: ScreenContext,
     onChange: (screen: ScreenInstance) => void,
+    /** Cambió un dato del que depende `validate`. */
+    revalidate: () => void,
   ) {
     this.observer = new Observer(() => onChange(this));
+    this.validation = new Observer(revalidate);
     this.id = screenId(module);
     this.data = reactive(copy(module.data ?? {}));
     const unknown = Object.keys(module).filter((name) => !SCREEN_NAMES.includes(name));
@@ -31,13 +40,23 @@ export class ScreenInstance {
 
   /** La sección con los datos actuales, o `null` si se vería igual que ahora. */
   render(onError: (message: string) => void): ApiDrivenContent | null {
+    this.onError = onError;
     const { route, shared, stores, setTitle } = this.context;
+    const module: ScreenModule = {
+      ...this.module,
+      fields: (data: object) => {
+        const { fields } = this.module;
+        const declared = (typeof fields === 'function' ? fields(data) : fields) ?? {};
+        this.declared = Object.keys(declared);
+        return declared;
+      },
+    };
     const functions: Function[] = [];
     const [painted, title] = this.observer.track(() => {
       const scope = { ...stores, ...this.data, route, shared };
       const replaceFunctions = (_: string, value: unknown) =>
         typeof value === 'function' ? { [this.functionKey]: functions.push(value) - 1 } : value;
-      return [JSON.stringify(screen(this.module, scope, onError), replaceFunctions), screenTitle(this.module, scope)];
+      return [JSON.stringify(screen(module, scope, onError), replaceFunctions), screenTitle(this.module, scope)];
     });
     this.functions = functions;
     setTitle?.(title);
@@ -51,9 +70,35 @@ export class ScreenInstance {
     });
   }
 
+  /** El `validate` de la pantalla con sus datos de ahora, si lo tiene. Un fallo suyo se informa y no impide enviar. */
+  get validate(): ((values: Record<string, unknown>) => Record<string, unknown>) | undefined {
+    return this.module.validate && this.runValidate;
+  }
+
+  private readonly runValidate = (values: Record<string, unknown>): Record<string, unknown> => {
+    const { route, shared, stores } = this.context;
+    try {
+      const errors = this.validation.track(() => this.module.validate!({ t, ...stores, data: this.data, values, route, shared })) ?? {};
+      if (isPromise(errors)) throw new Error('no puede ser "async". Lo que depende del servidor se comprueba en "submit", con "setErrors"');
+      this.lastFailure = '';
+      // Un campo que ahora no se ve no se valida, como con sus propios validadores.
+      return Object.fromEntries(Object.entries(errors).filter(([name]) => name in values || !this.declared.includes(name)));
+    } catch (error) {
+      const message = `"validate" falló: ${error instanceof Error ? error.message : String(error)}`;
+      // Se ejecuta con cada tecla: el mismo fallo se informa una vez.
+      if (message !== this.lastFailure) {
+        console.error(error);
+        this.onError(message);
+      }
+      this.lastFailure = message;
+      return {};
+    }
+  };
+
   /** Deja de observar sus datos. */
   close(): void {
     this.observer.stop();
+    this.validation.stop();
   }
 }
 
