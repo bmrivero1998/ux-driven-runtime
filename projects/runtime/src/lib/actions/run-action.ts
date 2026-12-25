@@ -1,29 +1,34 @@
-import { ActionContext, DynamicClickPayload, customAction } from '@ux-driven-viewer/engine';
+import { ActionContext, ActionHandler, DynamicClickPayload } from '@ux-driven-viewer/engine';
 
-/**
- * Ejecuta la acción que el host registró con `UXDriven.action`, si la hay. Un
- * fallo suyo (también el de una promesa) se informa y no afecta a la pantalla.
- */
-export function runAction(payload: DynamicClickPayload, viewer: HTMLElement, onError: (message: string) => void): void {
-  const handler = customAction(payload.action);
-  if (!handler) return;
+export interface ActionHost {
+  viewer: HTMLElement;
+  /** Los datos de la pantalla, que la acción puede cambiar. */
+  data: Record<string, any>;
+  onError: (message: string) => void;
+  /** Se llama cuando la acción pudo haber cambiado `data`: al volver y, si es asíncrona, también al terminar. */
+  onChange: () => void;
+}
 
-  const { dynamicAction, ...data } = payload.clickedElement?.dataset ?? {};
+/** Ejecuta una acción del host. Un fallo suyo (también el de una promesa) se informa y no afecta a la pantalla. */
+export function runAction(handler: ActionHandler, payload: DynamicClickPayload, host: ActionHost): void {
+  const { dynamicAction, ...params } = payload.clickedElement?.dataset ?? {};
   const report = (error: unknown) => {
     console.error(error);
-    onError(`La acción "${payload.action}" falló: ${error instanceof Error ? error.message : String(error)}`);
+    host.onError(`La acción "${payload.action}" falló: ${error instanceof Error ? error.message : String(error)}`);
   };
   try {
     const result = handler({
       action: payload.action,
-      data: data as Record<string, string>,
+      params: params as Record<string, string>,
+      data: host.data,
       values: payload.formData ?? {},
       valid: payload.formIsValid ?? true,
       element: payload.clickedElement,
-      viewer: viewer as ActionContext['viewer'],
+      viewer: host.viewer as ActionContext['viewer'],
     });
-    Promise.resolve(result).catch(report);
+    if (result instanceof Promise) result.catch(report).then(host.onChange);
   } catch (error) {
     report(error);
   }
+  host.onChange();
 }

@@ -265,7 +265,7 @@ function renderButton(button: ButtonComponent, context: Context): string {
     id,
     type: submits ? 'submit' : 'button',
     class: classes(style, button.class),
-    ...dataAttributes(button.data),
+    ...dataAttributes(button.params),
     'data-dynamic-action': action,
   })}>${escape(button.text)}</button>`;
 }
@@ -313,8 +313,8 @@ function attributes(values: Record<string, unknown>): string {
     .join('');
 }
 
-function dataAttributes(data: ButtonComponent['data']): Record<string, unknown> {
-  const entries = Object.entries(data && typeof data === 'object' ? data : {}).filter(([name]) => /^[a-zA-Z][\w-]*$/.test(name));
+function dataAttributes(params: ButtonComponent['params']): Record<string, unknown> {
+  const entries = Object.entries(params && typeof params === 'object' ? params : {}).filter(([name]) => /^[a-zA-Z][\w-]*$/.test(name));
   // `idProducto` se escribe `data-id-producto`, y `dataset` lo devuelve como `idProducto`.
   return Object.fromEntries(entries.map(([name, value]) => [`data-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, value]));
 }

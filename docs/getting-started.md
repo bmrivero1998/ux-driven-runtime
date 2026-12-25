@@ -35,6 +35,7 @@
 | `local-schema` | *(solo por JS)* | — | El arreglo JSON directo, sin pegarle a ninguna API. Ver más abajo. Tiene prioridad sobre `api-url`. |
 | `external-form` | *(solo por JS)* | — | Un `FormGroup` externo (de `@ux-driven-viewer/core` o de Reactive Forms de Angular), si quieres que el widget se integre a un form padre existente en vez de crear el suyo. |
 | `initial-data` | *(solo por JS, objeto)* | — | `{campo: valor}` para precargar el form una vez construido. |
+| `screen` | texto u objeto | — | Un [archivo de pantalla](javascript.md#archivo-de-pantalla) `.js` del mismo origen, o el módulo ya importado (por JS). Tiene prioridad sobre los dos anteriores. |
 | `modal-schema` / `modal-endpoint` / `modal-context` | — | — | Igual que `local-schema`/`api-url` pero para abrir un modal. |
 | `scroll-offset` | number | `0` | Píxeles de compensación para el scroll suave de anchors (`#id`). Úsalo si tienes un navbar `fixed-top`. |
 | `grid-gap` | number | `0` | Gap en px entre secciones del grid estructural de 12 columnas. |

@@ -1,6 +1,86 @@
 # Pantallas en JavaScript y extensiones
 
-En lugar de escribir el JSON a mano puedes armar la pantalla en un archivo `.js`, con plantillas, CSS, variables y funciones. El resultado **es el mismo JSON**, así que todo lo demás (validación, saneado, actualización parcial) funciona igual.
+Hay dos formas de escribir una pantalla en un archivo `.js`:
+
+- **[Archivo de pantalla](#archivo-de-pantalla)**: constantes con nombres fijos. Es la más sencilla, y la pantalla se actualiza sola.
+- **[Con funciones](#con-funciones)**: `section(...)`, `input(...)`… Para pantallas de varias secciones, o para generar el JSON en un backend.
+
+## Archivo de pantalla
+
+```html
+<script src="ux-driven-viewer.js"></script>
+<ux-driven-viewer screen="contacto.js"></ux-driven-viewer>
+```
+
+```js
+// contacto.js
+export const data = { titulo: 'Contacto', likes: 0 };
+
+export const styles = `
+  .caja { padding: 16px; }
+`;
+
+export const fields = {
+  correo: { label: 'Correo', inputType: 'email', required: true },
+};
+
+export const template = `
+  <div class="caja">
+    <h1>{{ titulo }}</h1>
+    <button type="button" data-dynamic-action="like">Me gusta ({{ likes }})</button>
+    {{ fields.correo }}
+    <button type="submit">Enviar</button>
+  </div>
+`;
+
+export const actions = {
+  like: ({ data }) => { data.likes++; },
+  submit: ({ values }) => { console.log(values.correo); },
+};
+```
+
+| Constante | Qué es |
+|---|---|
+| `template` | **Obligatoria.** El HTML, como texto o como [función](#listas-y-condiciones). |
+| `data` | Los datos de la pantalla. En el HTML se escriben `{{ titulo }}` o `{{ cliente.nombre }}`, y se escapan. |
+| `styles` | CSS que solo afecta a esta pantalla. |
+| `fields` | Los campos del formulario, por su nombre. Se colocan con `{{ fields.correo }}`. Aceptan las opciones de los [componentes](components.md) `input`, `select` y `checkbox`; `type` es `input` si no se indica. |
+| `actions` | Qué hace cada botón, por el nombre de su `data-dynamic-action`. Reciben lo mismo que las [acciones registradas](#acciones). `submit` se ejecuta al enviar el formulario, si es válido. |
+| `id` | Identifica el formulario en `formSubmit`. Por defecto, `screen`. Dale uno distinto a cada pantalla. |
+
+**Cambia `data` y la pantalla se actualiza sola** cuando la acción termina. Si la acción es `async`, se actualiza también en el primer `await`, así que puedes mostrar "Cargando…" mientras esperas. Se conserva lo escrito en el formulario y el foco.
+
+No pongas un `<form>` en la plantilla: si hay `fields`, el motor lo agrega. Un nombre mal escrito en `{{ }}` se informa con `errorOccurred`, y una constante con otro nombre, en la consola.
+
+### Listas y condiciones
+
+`{{ }}` solo admite el nombre de un dato. Para lo demás, escribe `template` como función, con [`html`](#plantillas-html):
+
+```js
+const { html } = UXDriven;
+
+export const data = { productos: ['Café', 'Taza'] };
+
+export const template = ({ productos, fields }) => html`
+  <ul>${productos.map((p) => html`<li>${p}</li>`)}</ul>
+  ${productos.length > 0 && fields.correo}
+`;
+```
+
+### Pasar datos desde la página
+
+El archivo de `screen="..."` debe estar en el mismo origen que la página. También puedes importarlo tú y cambiar sus datos:
+
+```js
+import * as contacto from './contacto.js';
+viewer.screen = { ...contacto, data: { ...contacto.data, titulo: 'Escríbenos' } };
+```
+
+Ejemplo completo: [`examples/screens/contacto.js`](../examples/screens/contacto.js).
+
+## Con funciones
+
+Cada función devuelve un trozo de pantalla. El resultado **es el mismo JSON**, así que todo lo demás (validación, saneado, actualización parcial) funciona igual.
 
 ```html
 <script src="ux-driven-viewer.js"></script>
@@ -36,7 +116,7 @@ export default [
 
 | Función | Qué devuelve |
 |---|---|
-| `section(id, opciones?, ...contenido)` | Una sección. Por defecto es `dynamic`. En `opciones`: `css`, `data` (valores iniciales) y cualquier otro campo de la [sección](schema.md). |
+| `section(id, opciones?, ...contenido)` | Una sección. Por defecto es `dynamic`. En `opciones`: `css`, `values` (valores iniciales del formulario) y cualquier otro campo de la [sección](schema.md). |
 | `text(texto, opciones?)` | Un [componente](components.md) `text`. |
 | `input(name, opciones?)`, `select(name, opciones)`, `checkbox(name, opciones?)` | Un campo. |
 | `button(texto, opciones?)` | Un botón. |
@@ -137,19 +217,20 @@ Devuelve `true` si es válido, y `false` o un texto con el motivo si no. No se l
 ### Acciones
 
 ```js
-UXDriven.action('agregar', async ({ data, values, viewer }) => {
-  await fetch('/api/carrito', { method: 'POST', body: JSON.stringify({ id: data.id }) });
+UXDriven.action('agregar', async ({ params, values, viewer }) => {
+  await fetch('/api/carrito', { method: 'POST', body: JSON.stringify({ id: params.id }) });
   viewer.refresh();
 });
 ```
 
 ```json
-{ "type": "button", "text": "Agregar", "action": "agregar", "data": { "id": 7 } }
+{ "type": "button", "text": "Agregar", "action": "agregar", "params": { "id": 7 } }
 ```
 
 | Recibe | Qué es |
 |---|---|
-| `data` | Los `data-*` del botón, siempre como texto. |
+| `params` | Los `data-*` del botón, siempre como texto. |
+| `data` | Los datos del [archivo de pantalla](#archivo-de-pantalla), si se usa uno. |
 | `values`, `valid` | Valores del formulario de la sección, y si es válido. |
 | `element`, `viewer` | El botón y el `<ux-driven-viewer>` ([`updateSections`, `refresh`](updating-content.md)). |
 

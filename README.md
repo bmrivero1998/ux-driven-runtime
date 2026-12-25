@@ -1,6 +1,6 @@
 # ux-driven-viewer
 
-**Motor de UI dinámica (Backend-Driven UI), sin framework.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. Un solo script de 62 kB con gzip, sin Angular, React ni zone.js.
+**Motor de UI dinámica (Backend-Driven UI), sin framework.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. Un solo script de 63 kB con gzip, sin Angular, React ni zone.js.
 
 [![CI](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?logo=typescript&logoColor=white)
@@ -32,7 +32,7 @@
 </script>
 ```
 
-En lugar de `localSchema` puedes indicar `api-url="https://tu-api.com/pantalla"` y el widget pedirá el JSON por su cuenta.
+En lugar de `localSchema` puedes indicar `api-url="https://tu-api.com/pantalla"` y el widget pedirá el JSON por su cuenta. ¿Prefieres escribir la pantalla en un archivo `.js`, con plantilla y estilos? `<ux-driven-viewer screen="contacto.js">`: ver [Archivo de pantalla](docs/javascript.md#archivo-de-pantalla).
 
 ## Estilos: Bootstrap, Tailwind u otro
 

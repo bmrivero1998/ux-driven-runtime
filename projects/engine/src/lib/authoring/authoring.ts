@@ -32,13 +32,13 @@ export interface SectionOptions extends Partial<Omit<ApiDrivenContent, 'id_Docum
   /** Atajo de `cssComponent`. */
   css?: string;
   /** Atajo de `formInitialData`. */
-  data?: ApiDrivenContent['formInitialData'];
+  values?: ApiDrivenContent['formInitialData'];
 }
 
 /** Una sección de la pantalla. Por defecto es `dynamic`: al cambiar se actualiza solo ella. */
 export function section(id: string, ...content: Array<SectionOptions | Content>): ApiDrivenContent {
   const [options, children] = splitOptions<SectionOptions>(content);
-  const { css: cssComponent, data: formInitialData, ...rest } = options;
+  const { css: cssComponent, values: formInitialData, ...rest } = options;
   return {
     id_DocumentHTMLCSS: id,
     renderType: 'dynamic',

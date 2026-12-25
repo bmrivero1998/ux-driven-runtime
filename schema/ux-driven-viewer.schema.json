@@ -174,7 +174,7 @@
         "action": {"type": "string", "minLength": 1, "description": "Por defecto submit_form."},
         "variant": {"enum": ["primary", "secondary"]},
         "disableWhen": {"type": "string"},
-        "data": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] }, "description": "Atributos data-* que recibe la acción." },
+        "params": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] }, "description": "Atributos data-* que recibe la acción." },
         "class": {"type": "string"}
       }
     },

@@ -10,6 +10,7 @@ import '../../runtime/src/main';
 
 /** Esquemas servidos desde examples/schemas (ver scripts/serve.js). */
 const EXAMPLES: Record<string, string> = {
+  'Contacto (archivo de pantalla)': 'screens/contacto.js',
   'Tienda (pantalla en JavaScript)': 'screens/tienda.js',
   'Componentes (sin escribir HTML)': 'schemas/componentes.json',
   'Static y dynamic (actualizar secciones)': 'schemas/secciones.json',
@@ -45,6 +46,7 @@ interface Section {
 
 type ViewerElement = HTMLElement & {
   localSchema?: unknown;
+  screen?: unknown;
   /** Lo publica el widget en el propio elemento (ver docs/updating-content.md). */
   updateSections?: (sections: unknown) => { mode: string; changedIds: string[]; issues: string[] };
 };
@@ -85,7 +87,14 @@ async function loadExample(url: string): Promise<void> {
   status.textContent = `Cargando ${url}…`;
   try {
     if (url.endsWith('.js')) {
-      currentSchema = (await import(new URL(url, document.baseURI).href)).default;
+      const module = await import(new URL(url, document.baseURI).href);
+      if (!module.default) {
+        currentSchema = [];
+        viewer.screen = module;
+        status.textContent = url;
+        return;
+      }
+      currentSchema = module.default;
     } else {
       const response = await fetch(url);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);

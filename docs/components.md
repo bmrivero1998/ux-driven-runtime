@@ -65,7 +65,7 @@ Ejemplo completo: [`examples/schemas/componentes.json`](../examples/schemas/comp
 | `text` | **Obligatorio.** |
 | `action` | Nombre de la acción que recibe el host en `actionTriggered`. Por defecto `submit_form`, que valida y envía. |
 | `variant` | `primary` o `secondary`. Por defecto, `primary` si envía. |
-| `data` | Datos para la acción: `{ "id": 7 }` se escribe como `data-id="7"`. |
+| `params` | Datos para la acción: `{ "id": 7 }` se escribe como `data-id="7"`. |
 | `disableWhen` | Condición de [`buttonConfigs`](schema.md#buttonconfigs--habilitardeshabilitar-botones), por ejemplo `"formIsInvalid"`. |
 
 ### `container`

@@ -19,7 +19,7 @@ const issuesOf = (...components: unknown[]) =>
 
 describe('pantallas en JavaScript', () => {
   it('section produce JSON plano, con las opciones primero y opcionales', () => {
-    const made = section('s', { css: css`a { color: ${'red'}; }`, data: { a: 1 } }, input('a', { required: true }), row('hola', false, null, [button('Ok')]));
+    const made = section('s', { css: css`a { color: ${'red'}; }`, values: { a: 1 } }, input('a', { required: true }), row('hola', false, null, [button('Ok')]));
     expect(made as unknown).toEqual({
       id_DocumentHTMLCSS: 's',
       renderType: 'dynamic',
@@ -99,7 +99,7 @@ describe('extensiones', () => {
   });
 
   it('un botón lleva sus datos en data-*, sin poder pisar otros atributos', () => {
-    const { find } = paint(button('x', { action: 'comprar', data: { idProducto: 5, 'x onclick': 'a', dynamicAction: 'otra' } }));
+    const { find } = paint(button('x', { action: 'comprar', params: { idProducto: 5, 'x onclick': 'a', dynamicAction: 'otra' } }));
     const el = find('button');
     expect(el.dataset['idProducto']).toBe('5');
     expect(el.dataset['dynamicAction']).toBe('comprar');

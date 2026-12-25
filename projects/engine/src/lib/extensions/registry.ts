@@ -39,7 +39,9 @@ export type CustomValidator = (value: any, option: any, control: AbstractControl
 export interface ActionContext {
   action: string;
   /** Atributos `data-*` del botón. */
-  data: Record<string, string>;
+  params: Record<string, string>;
+  /** El `data` de la pantalla: al cambiarlo, la pantalla se actualiza sola. */
+  data: Record<string, any>;
   /** Valores del formulario de la sección. */
   values: Record<string, any>;
   valid: boolean;

@@ -99,8 +99,8 @@ export interface ButtonComponent extends BaseComponent {
   variant?: 'primary' | 'secondary';
   /** Como en `buttonConfigs`. */
   disableWhen?: string;
-  /** Se escribe como atributos `data-*`: `{ id: 5 }` llega a la acción como `data.id`. */
-  data?: Record<string, string | number | boolean>;
+  /** Se escribe como atributos `data-*`: `{ id: 5 }` llega a la acción como `params.id`. */
+  params?: Record<string, string | number | boolean>;
 }
 
 export interface ContainerComponent extends BaseComponent {

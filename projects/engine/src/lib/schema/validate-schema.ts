@@ -186,7 +186,7 @@ const COMPONENT_SPECS: Record<string, { spec: Spec; required: string[] }> = {
       action: 'nonEmptyString',
       variant: { kind: 'string', enum: ['primary', 'secondary'] },
       disableWhen: 'string',
-      data: 'object',
+      params: 'object',
       class: 'string',
     },
     required: ['text'],

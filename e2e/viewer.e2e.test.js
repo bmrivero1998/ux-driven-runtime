@@ -391,8 +391,8 @@ test('acciones propias: también en un modal, y un fallo se informa', async () =
   await page.evaluate(() => {
     window.__calls = [];
     UXDriven.action('fallar', async () => { throw new Error('sin red'); });
-    UXDriven.action('guardar-nota', ({ values, data, valid, viewer }) => {
-      window.__calls.push({ values, data, valid, isViewer: viewer === document.getElementById('viewer') });
+    UXDriven.action('guardar-nota', ({ values, params, valid, viewer }) => {
+      window.__calls.push({ values, params, valid, isViewer: viewer === document.getElementById('viewer') });
     });
   });
   await viewer().getByRole('button', { name: 'Falla' }).click();
@@ -402,10 +402,64 @@ test('acciones propias: también en un modal, y un fallo se informa', async () =
   await page.evaluate(() => {
     const { section, input, button } = UXDriven;
     document.getElementById('viewer').modalSchema = [
-      section('m', input('nota', { value: 'Hola' }), button('Guardar', { action: 'guardar-nota', data: { id: 7 } })),
+      section('m', input('nota', { value: 'Hola' }), button('Guardar', { action: 'guardar-nota', params: { id: 7 } })),
     ];
   });
   await page.getByRole('button', { name: 'Guardar' }).click();
   await page.waitForFunction(() => window.__calls.length === 1);
-  assert.deepEqual(await page.evaluate(() => window.__calls[0]), { values: { nota: 'Hola' }, data: { id: '7' }, valid: true, isViewer: true });
+  assert.deepEqual(await page.evaluate(() => window.__calls[0]), { values: { nota: 'Hola' }, params: { id: '7' }, valid: true, isViewer: true });
+});
+
+test('archivo de pantalla: data, styles, template, fields y actions', async () => {
+  await open();
+  await page.evaluate(() => document.getElementById('viewer').setAttribute('screen', '/screens/contacto.js'));
+  await waitEvents('ready', 1);
+  assert.deepEqual((await events('errorOccurred')).map((e) => e.detail), []);
+  assert.equal(await viewer().locator('h1').textContent(), 'Contacto');
+  assert.equal(await viewer().locator('.contacto').evaluate((el) => getComputedStyle(el).maxWidth), '480px');
+
+  // Cambiar un dato actualiza la pantalla, sin perder lo escrito ni el foco.
+  await viewer().getByLabel('Correo *').fill('ana@ejemplo.com');
+  const like = viewer().getByRole('button', { name: 'Me gusta' });
+  await like.focus();
+  await page.keyboard.press('Enter');
+  await viewer().getByText('Le gusta a 1').waitFor();
+  assert.equal(await like.evaluate((el) => el === document.activeElement), true);
+  await page.keyboard.press('Enter');
+  await viewer().getByText('Le gusta a 2').waitFor();
+  assert.equal(await viewer().getByLabel('Correo *').inputValue(), 'ana@ejemplo.com');
+
+  // Envío: primero falta un campo; después, la acción asíncrona pinta antes y después de esperar.
+  const send = viewer().getByRole('button', { name: 'Enviar' });
+  await send.click();
+  assert.equal(await countEvents('formSubmit'), 0);
+  await viewer().getByLabel('Mensaje *').fill('Hola');
+  await send.click();
+  await viewer().getByText('Enviando').waitFor();
+  await viewer().getByText('Gracias, ana@ejemplo.com').waitFor();
+  assert.equal(await countEvents('formSubmit'), 1);
+});
+
+test('archivo de pantalla: cada visor tiene sus datos, y los errores se informan', async () => {
+  await open();
+  const result = await page.evaluate(async () => {
+    const module = await import('/screens/contacto.js');
+    const viewer = document.getElementById('viewer');
+    const other = document.createElement('ux-driven-viewer');
+    document.body.append(other);
+    viewer.screen = module;
+    other.screen = { ...module, data: { ...module.data, titulo: '<b>Otro</b>' } };
+    viewer.querySelector('[data-dynamic-action="like"]').click();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const texts = [viewer, other].map((v) => v.querySelector('.likes').textContent + '|' + v.querySelector('h1').textContent);
+    other.remove();
+    viewer.screen = { template: '<p>{{ nada }}{{ a + b }}</p>' };
+    viewer.screen = {};
+    viewer.screen = 'https://otro.example.com/x.js';
+    return { texts, moduleLikes: module.data.likes };
+  });
+  assert.deepEqual(result, { texts: ['Le gusta a 1|Contacto', 'Le gusta a 0|<b>Otro</b>'], moduleLikes: 0 });
+  await waitEvents('errorOccurred', 4);
+  const details = (await events('errorOccurred')).map((e) => e.detail).join('\n');
+  for (const part of ['nada', 'a + b', '"template"', 'otro origen']) assert.ok(details.includes(part), details);
 });

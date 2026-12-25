@@ -4,6 +4,8 @@
  */
 export { button, checkbox, column, component, css, html, input, row, section, select, text } from './lib/authoring/authoring';
 export type { SectionOptions } from './lib/authoring/authoring';
+export { screen } from './lib/authoring/screen';
+export type { ScreenField, ScreenModule } from './lib/authoring/screen';
 export { registerAction as action, registerValidator as validator } from './lib/extensions/registry';
 export type {
   ActionContext,
