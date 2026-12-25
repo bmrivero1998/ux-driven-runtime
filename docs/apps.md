@@ -99,10 +99,11 @@ export const template = ({ producto }) => html`
 export * as actions from '../controllers/producto.js';
 ```
 
-Dos nombres son especiales:
+Tres nombres son especiales:
 
 - **`load`** se ejecuta al abrir la pantalla. Es el sitio para pedir datos. Mientras tanto se ve la pantalla con su `data` inicial.
 - **`submit`** se ejecuta al enviar el formulario, solo si es válido.
+- **`scroll`** se ejecuta al desplazar la página, y una vez al abrir la pantalla: `scroll({ data }, y) { data.lejos = y > 400; }`. Ver [Al desplazar la página](javascript.md#al-desplazar-la-página).
 
 El resto las llama el elemento que las nombra: `@click="agregar"` o, [mientras se escribe](javascript.md#mientras-se-escribe), `@input="buscar"`. Al cambiar `data` o un [`store`](state.md), la pantalla se actualiza sola.
 

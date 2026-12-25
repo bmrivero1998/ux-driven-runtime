@@ -35,8 +35,11 @@ export const validate = ({ values, data, tienda, pagos, session, t }) => ({
 export const actions = {
   load: async ({ data }) => { data.intentos++; },
   submit: ({ values, close }) => close?.(values.correo),
+  scroll: ({ data }, y) => { data.estado = y.toFixed(); },
 };
 
+// @ts-expect-error la posición es un número
+export const mal10 = /** @satisfies {UXDriven.Actions<typeof data>} */ ({ scroll: ({ data }, y) => { data.estado = y; } });
 // @ts-expect-error `labl` no existe
 export const mal = /** @satisfies {UXDriven.Fields} */ ({ correo: { labl: 'Correo' } });
 // @ts-expect-error no es un tipo de campo

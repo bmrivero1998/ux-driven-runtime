@@ -3,6 +3,16 @@
 Los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.0.0-beta.1]
+
+### Añadido
+
+- **Acción `scroll`** en las pantallas, como `load` y `submit`: `scroll({ data }, y) { data.bajando = y > 50; }`. Se ejecuta al abrir la pantalla y al desplazar la página, una vez por fotograma como mucho. Ver `docs/javascript.md`.
+
+### Cambiado
+
+- Si una pantalla ya tenía una acción llamada `scroll` para un botón, su `@click` sigue funcionando, pero ahora se ejecuta también al abrir la pantalla y al desplazar la página. Si no lo quieres, cámbiale el nombre.
+
 ## [2.0.0-beta.0] - 2026-12-25
 
 El proyecto deja de depender de Angular, y una pantalla se puede describir sin escribir HTML. El JSON que ya tengas, los atributos, los eventos y los métodos de `<ux-driven-viewer>` siguen funcionando igual.

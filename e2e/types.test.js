@@ -132,6 +132,13 @@ test('el editor completa un controlador en su propio archivo', () => {
   offers(load('context) { context.route.| }'), 'params', 'query', 'path');
 });
 
+test('el editor completa la acción `scroll`, con su posición', () => {
+  const actions = (code) => `export const data = { lejos: false };\n/** @type {UXDriven.Actions<typeof data>} */\nexport const actions = { ${code} };`;
+  offers(actions('|'), 'scroll');
+  offers(actions('scroll({ data }, y) { data.| }'), 'lejos');
+  offers(actions('scroll({ data }, y) { y.| }'), 'toFixed');
+});
+
 test('el editor completa los datos y funciones de un store, por dentro y por fuera', () => {
   const store = (code) => `const tienda = UXDriven.store({ items: [], vaciar() { ${code[0]} } }, { ${code[1]} });\n${code[2]}`;
   offers(store(['this.|', '', '']), 'items', 'vaciar');

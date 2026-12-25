@@ -46,6 +46,8 @@ export async function submit({ data, values, go }) {
 }
 ```
 
+Con la acción `scroll`, anota también la posición: `@param {number} y`. Dentro de `Actions` ya se sabe.
+
 | Tipo | Para |
 |---|---|
 | `Fields` | `fields`. Con `@satisfies`, el editor recuerda además qué campos hay. |

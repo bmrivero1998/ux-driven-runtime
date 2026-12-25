@@ -44,7 +44,7 @@ export const actions = {
 | `data` | Los datos de la pantalla. En el HTML se escriben `${titulo}` o `${cliente.nombre}`, y se escapan. |
 | `styles` | CSS que solo afecta a esta pantalla. |
 | `fields` | [Campos](#campos) con etiqueta, ayuda y mensaje de error ya hechos, por su nombre. Se colocan con `${fields.correo}`. `type` es `text` si no se indica, otro de los de un `<input>` (`email`, `number`, `password`, `tel`, `url`, `date`, `time`, `search`, `datetime-local`), `textarea`, `select`, `checkbox`, `radio` o `file`. Aceptan las opciones de los [componentes](components.md) `input`, `select`, `checkbox`, `radio` y `file`, y `pattern` puede ser una expresión regular: `/\d{5}/`. También puede ser una función que recibe los datos y `t`, para [traducir](i18n.md) las etiquetas. |
-| `actions` | Qué hace cada botón, por el nombre que pone en [`@click`](#click-input-y-change). Reciben lo mismo que las [acciones registradas](#acciones). `load` se ejecuta al abrir la pantalla y `submit`, al enviar el formulario si es válido. Pueden ir en [su propio archivo](apps.md#dónde-va-la-lógica). |
+| `actions` | Qué hace cada botón, por el nombre que pone en [`@click`](#click-input-y-change). Reciben lo mismo que las [acciones registradas](#acciones). `load` se ejecuta al abrir la pantalla; `submit`, al enviar el formulario si es válido, y [`scroll`](#al-desplazar-la-página), al desplazar la página. Pueden ir en [su propio archivo](apps.md#dónde-va-la-lógica). |
 | `validate` | Una regla que mira varios campos o los datos. Ver [Validar el formulario entero](#validar-el-formulario-entero). |
 | `title` | Título de la pestaña, en una [app con rutas](apps.md). |
 | `id` | Identifica el formulario en `formSubmit`. Por defecto, `screen`. Dale uno distinto a cada pantalla. |
@@ -53,6 +53,42 @@ export const actions = {
 **Cambia `data` y la pantalla se actualiza sola**, también desde un temporizador o a mitad de una acción `async`: puedes mostrar "Cargando…" mientras esperas. Se conserva lo escrito en el formulario, el foco, el [paso](steppers.md) en el que iba el usuario y los archivos que esté subiendo. Para datos de varias pantallas, ver [Estado compartido](state.md).
 
 Una constante con otro nombre se avisa en la consola.
+
+### Al desplazar la página
+
+La acción `scroll` recibe la posición: los píxeles que se ha bajado. Aquí, una barra que se vuelve blanca y un botón para volver arriba:
+
+```js
+const { html } = UXDriven;
+
+export const data = { bajando: false, lejos: false };
+
+export const styles = `
+  .barra { position: sticky; top: 0; }
+  .barra.blanca { background: white; }
+  .arriba { position: fixed; bottom: 1rem; right: 1rem; }
+`;
+
+export const template = ({ bajando, lejos }) => html`
+  <header class="barra ${bajando && 'blanca'}">Mi tienda</header>
+  <main style="height: 3000px">…</main>
+  ${lejos && html`<button type="button" class="arriba" @click="subir">Volver arriba</button>`}
+`;
+
+export const actions = {
+  scroll({ data }, y) {
+    data.bajando = y > 50;
+    data.lejos = y > 400;
+  },
+  subir: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
+};
+```
+
+- Se ejecuta también al abrir la pantalla, sin esperar a que termine `load`: al recargar a media página, la barra ya sale blanca.
+- Va una vez por fotograma como mucho, y siempre llega la última posición. La pantalla solo se vuelve a pintar si cambia un dato: guarda `y > 50`, no `y`.
+- No deja ningún botón ocupado ni espera a otras acciones. Si falla, el mismo error se informa una sola vez.
+- Deja de ejecutarse al salir de la pantalla. En una [ventana](dialogs.md) no se ejecuta.
+- Es la posición de la página, no la de un elemento con su propio desplazamiento.
 
 ### Campos
 

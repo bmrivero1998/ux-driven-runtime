@@ -193,6 +193,116 @@ describe('pantallas: acciones y formularios', () => {
     expect(signals[1].aborted).toBeTrue();
   });
 
+  describe('la acción `scroll`', () => {
+    let space: HTMLElement;
+    const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+    const moveTo = async (top: number) => {
+      window.scrollTo(0, top);
+      await frame();
+      await frame();
+    };
+    beforeEach(() => {
+      space = document.body.appendChild(document.createElement('div'));
+      space.style.height = '5000px';
+    });
+    afterEach(() => {
+      space.remove();
+      window.scrollTo(0, 0);
+    });
+
+    it('recibe la posición al abrir, sin esperar a `load`, y luego la última de cada fotograma', async () => {
+      await moveTo(300);
+      const calls: unknown[] = [];
+      await open({ actions: { load: () => (calls.push('load'), new Promise(() => undefined)), scroll: (received: ActionContext, y: number) => (keep(received), void calls.push(y)) } });
+      await frame();
+      expect(calls).toEqual(['load', 300]);
+      expect([context.action, context.viewer as HTMLElement, context.signal.aborted]).toEqual(['scroll', host, false]);
+      for (const top of [400, 500, 600]) {
+        window.scrollTo(0, top);
+        window.dispatchEvent(new Event('scroll'));
+      }
+      await frame();
+      await frame();
+      expect(calls).toEqual(['load', 300, 600]);
+    });
+
+    it('solo se vuelve a pintar si cambia un dato', async () => {
+      const template = jasmine.createSpy('template').and.callFake(({ lejos }) => `lejos: ${lejos}`);
+      const scroll = jasmine.createSpy('scroll').and.callFake(({ data }: ActionContext, y: number) => { data['lejos'] = y > 400; });
+      await open({ data: { lejos: false }, template, actions: { scroll } });
+      await frame();
+      const painted = template.calls.count();
+      for (const top of [100, 200, 300]) await moveTo(top);
+      expect(scroll).toHaveBeenCalledTimes(4);
+      expect(template).toHaveBeenCalledTimes(painted);
+      await moveTo(500);
+      expect(host.textContent).toContain('lejos: true');
+      const far = template.calls.count();
+      await moveTo(600);
+      expect(template).toHaveBeenCalledTimes(far);
+    });
+
+    it('deja de ejecutarse al cambiar de pantalla y al quitar el visor, y sin la acción no se escucha nada', async () => {
+      const listen = spyOn(window, 'addEventListener').and.callThrough();
+      const listeners = () => listen.calls.allArgs().filter(([type, , options]) => (type as string) === 'scroll' && !!(options as AddEventListenerOptions).signal);
+      await open({ actions: { load: () => undefined } });
+      expect(listeners()).toEqual([]);
+      const [first, second] = [jasmine.createSpy('first'), jasmine.createSpy('second')];
+      await open({ actions: { scroll: first } });
+      expect(listeners().map(([, , options]) => (options as AddEventListenerOptions).passive)).toEqual([true]);
+      await frame();
+      await open({ actions: { scroll: second } });
+      await moveTo(100);
+      expect(first).toHaveBeenCalledTimes(1);
+      const before = second.calls.count();
+      window.scrollTo(0, 200);
+      window.dispatchEvent(new Event('scroll')); // el fotograma ya está pedido
+      fixture.destroy();
+      await frame();
+      await frame();
+      expect(second).toHaveBeenCalledTimes(before);
+    });
+
+    it('asíncrona no espera a la anterior ni ocupa nada; el botón que se llama igual sigue funcionando', async () => {
+      const calls: unknown[][] = [];
+      const scroll = (_: ActionContext, ...args: unknown[]) => (calls.push(args), new Promise(() => undefined));
+      await open({ template: '<button type="button" @click="scroll(\'boton\')">Mover</button>', actions: { scroll } });
+      await moveTo(100);
+      await moveTo(200);
+      expect(host.querySelector('[aria-busy]')).toBeNull();
+      button('scroll').click();
+      button('scroll').click(); // en marcha: no se repite
+      expect(button('scroll').getAttribute('aria-busy')).toBe('true');
+      await moveTo(300);
+      expect(calls.map(([value]) => value).filter((value) => value !== 0)).toEqual([100, 200, 'boton', 300]);
+    });
+
+    it('un fallo se informa como los demás, pero el mismo no se repite hasta que vaya bien', async () => {
+      const log = spyOn(console, 'error');
+      await open({ actions: { scroll: (_: ActionContext, y: number) => { if (y > 50) throw new Error('uno'); } } });
+      for (const top of [100, 200, 300]) await moveTo(top);
+      expect(errors).toEqual(['La acción "scroll" falló: uno']);
+      expect(log).toHaveBeenCalledTimes(1);
+      await moveTo(0);
+      await moveTo(100);
+      expect(errors.length).toBe(2);
+      await open({ actions: { scroll: async () => { throw new Error('dos'); } } });
+      for (const top of [200, 300]) await moveTo(top);
+      expect(errors.slice(2)).toEqual(['La acción "scroll" falló: dos']);
+    });
+
+    it('en una ventana no se ejecuta', async () => {
+      await open({});
+      const dialog = document.body.appendChild(document.createElement('dialog'));
+      dialog.append(host);
+      const scroll = jasmine.createSpy('scroll');
+      await open({ actions: { scroll } });
+      await moveTo(100);
+      expect(scroll).not.toHaveBeenCalled();
+      dialog.remove();
+    });
+  });
+
   describe('validate', () => {
     const fields = { monto: { label: 'Monto', value: '50' } };
     const submitButton = makeButton('Enviar');
