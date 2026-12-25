@@ -24,6 +24,20 @@ export const template = ({ estado, intentos, fields, tienda, route, session }) =
   ${table({ columns: [{ label: 'Total', align: 'right', cell: ({ precio }) => precio.toFixed() }], rows: tienda.items })}
 `;
 
+/** Lo mismo, descrito. @type {UXDriven.Components<typeof data, typeof import('./tienda.js'), typeof fields>} */
+export const components = ({ estado, intentos, fields, tienda, route }) => [
+  { type: 'text', as: 'h1', text: `${estado.toUpperCase()} ${intentos.toFixed()} ${route.params.id}` },
+  intentos > 0 && { type: 'text', text: 'Otra vez' },
+  fields.correo,
+  tienda.items.map(({ precio }) => ({ type: 'text', text: precio.toFixed() })),
+];
+/** @type {UXDriven.UIComponent[]} */
+export const fija = [{ type: 'text', text: '{{ estado }}' }, { type: 'select', name: 'pais', options: ['México'] }];
+// @ts-expect-error `inputTipe` no existe
+export const mal11 = /** @satisfies {UXDriven.UIComponent[]} */ ([{ type: 'input', name: 'a', inputTipe: 'email' }]);
+// @ts-expect-error el dato no existe
+export const mal12 = /** @type {UXDriven.Components<typeof data, {}>} */ (({ stado }) => [stado]);
+
 /** @type {UXDriven.Validate<typeof data, typeof import('./tienda.js'), typeof fields>} */
 export const validate = ({ values, data, tienda, pagos, session, t }) => ({
   correo: data.intentos > 3 && t('muchos', { n: tienda.total }),

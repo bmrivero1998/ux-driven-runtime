@@ -13,6 +13,8 @@
  */
 
 import { ComponentDefinition, customComponent, customUploader, customValidator } from '../extensions/registry';
+import { describedScreen } from '../authoring/description';
+import { screen } from '../authoring/screen';
 import { isSafeName } from '../dom/safe-names';
 import { INPUT_TYPES, TEXT_TAGS, bytesOf, expandComponents } from '../components/expand-components';
 
@@ -100,6 +102,15 @@ const SECTION_SPEC: Spec = {
   dataBindings: 'array',
   tableBindings: 'array',
   otros: 'object',
+};
+
+/** Una pantalla descrita: ver `ScreenDescription`. Un `null` es que no lo lleva. */
+const DESCRIPTION_SPEC: Spec = {
+  title: { kind: 'string', nullable: true },
+  data: { kind: 'object', nullable: true },
+  components: { kind: 'array', nullable: true },
+  template: { kind: 'string', nullable: true },
+  sections: { kind: 'array', nullable: true },
 };
 
 const MAPPING_SPEC: Spec = {
@@ -367,14 +378,15 @@ interface SectionContext {
 }
 
 /**
- * Valida el JSON de pantalla. Acepta el valor ya parseado (un arreglo de
- * secciones). Devuelve `[]` si no hay nada que avisar.
+ * Valida el JSON de pantalla. Acepta el valor ya parseado: un arreglo de
+ * secciones o una descripción (`{ title, data, components }`). Devuelve `[]` si no hay nada que avisar.
  */
 export function validateSchema(json: unknown): SchemaIssue[] {
   const issues: SchemaIssue[] = [];
   const add = (path: string, message: string, code: SchemaIssueCode, severity: SchemaIssueSeverity = 'error') =>
     issues.push({ path, message, code, severity });
 
+  if (isObject(json) && Object.keys(json).some((name) => name in DESCRIPTION_SPEC)) return validateDescription(json, issues, add);
   if (!Array.isArray(json)) {
     add('', 'El contenido debe ser un arreglo de secciones.', 'not-array');
     return issues;
@@ -472,6 +484,22 @@ export function validateSchema(json: unknown): SchemaIssue[] {
   });
 
   return issues;
+}
+
+function validateDescription(json: Record<string, unknown>, issues: SchemaIssue[], add: Add): SchemaIssue[] {
+  checkFields(json, DESCRIPTION_SPEC, '', [], (path, ...rest) => add(path.slice(1), ...rest));
+  if (issues.some(({ severity }) => severity === 'error')) return issues;
+  try {
+    const described = describedScreen(json);
+    if (Array.isArray(json['sections'])) return [...issues, ...validateSchema(json['sections']).map((issue) => ({ ...issue, path: `sections${issue.path}` }))];
+    // De la URL aún no se sabe nada.
+    const onError = (message: string) => message.startsWith('"{{ route.') || add('', message, 'template-error');
+    const section = screen(described, { route: {}, ...described.data }, onError);
+    return [...issues, ...validateSchema([section]).map((issue) => ({ ...issue, path: issue.path.replace(/^\[0\]\.?/, '') }))];
+  } catch (error) {
+    add('', (error as Error).message, 'invalid-value');
+    return issues;
+  }
 }
 
 /** Una línea legible por problema: `[2].formMappings[0].domSelector: mensaje`. */

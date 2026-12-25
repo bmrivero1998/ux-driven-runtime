@@ -1,5 +1,5 @@
 import { isPromise } from '../actions/run-action';
-import { ActionHandler, ApiDrivenContent, OWN_FORM, Observer, SCREEN_NAMES, ScreenContext, ScreenForm, ScreenModule, copyData, hasMember, instanceProblem, methodNames, reactive, sameValue, screen, screenId, screenTitle, t } from '@uxdriven/engine';
+import { ActionHandler, ApiDrivenContent, DESCRIBED, DescribedScreen, OWN_FORM, Observer, SCREEN_NAMES, ScreenContext, ScreenForm, ScreenModule, copyData, hasMember, instanceProblem, methodNames, reactive, sameValue, screen, screenId, screenTitle, t } from '@uxdriven/engine';
 
 /** Una pantalla abierta: su copia de `data`, lo último que pintó y de qué datos dependía. */
 export class ScreenInstance implements ScreenForm {
@@ -26,7 +26,7 @@ export class ScreenInstance implements ScreenForm {
   private lastFailure = '';
 
   constructor(
-    private readonly module: ScreenModule,
+    private module: ScreenModule,
     private readonly context: ScreenContext,
     onChange: (screen: ScreenInstance) => void,
     /** Cambió un dato del que depende `validate`. */
@@ -46,6 +46,24 @@ export class ScreenInstance implements ScreenForm {
     if (unknown.length > 0) {
       console.warn(`[UXWidget] La pantalla "${this.id}" exporta ${unknown.join(', ')}, que no se usa. Los nombres son: ${SCREEN_NAMES.join(', ')}.`);
     }
+  }
+
+  /** La describió un servidor: ver `DESCRIBED`. */
+  private get described(): DescribedScreen[typeof DESCRIBED] | undefined {
+    return (this.module as DescribedScreen)[DESCRIBED];
+  }
+
+  /** Si su contenido son secciones, no lo pinta la pantalla: aquí están. */
+  get sections(): unknown[] | undefined {
+    return this.described?.sections;
+  }
+
+  /** Llegó otra descripción: la misma pantalla, desde sus datos nuevos. */
+  replace(module: DescribedScreen): void {
+    this.module = { ...module, actions: this.module.actions };
+    for (const name of Object.keys(this.data)) if (!Object.hasOwn(module.data ?? {}, name)) delete this.data[name];
+    Object.assign(this.data, copyData(module.data ?? {}));
+    this.painted = '';
   }
 
   /** También un método heredado, y con su `this`. El nombre puede venir de un JSON: solo vale lo que escribió la app. */
@@ -92,7 +110,8 @@ export class ScreenInstance implements ScreenForm {
     };
     const functions: Function[] = [];
     const [painted, title] = this.observer.track(() => {
-      const scope = { values: this.values, ...stores, ...members(this.data), route };
+      const scope = this.described ? { ...members(this.data), route: { ...route, query: {} } } : { values: this.values, ...stores, ...members(this.data), route };
+      if (this.sections) return ['', screenTitle(this.module, scope)];
       const replaceFunctions = (_: string, value: unknown) =>
         typeof value === 'function' ? { [this.functionKey]: functions.push(value) - 1 } : value;
       return [JSON.stringify(screen(module, scope, onError), replaceFunctions), screenTitle(this.module, scope)];

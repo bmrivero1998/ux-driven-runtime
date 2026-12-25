@@ -1,8 +1,8 @@
-import { ActionContext, HttpConfig, HttpError, I18nConfig, LocalLink, Observer, SCREEN_NAMES, ScreenContext, ScreenModule, ScreenRoute, SessionConfig, findAnchor, frameworkText, http, i18n, readPath, routeLinks, screenTitle, scrollToAnchor, session, sessionControl } from '@uxdriven/engine';
+import { ActionContext, HttpConfig, HttpError, I18nConfig, LocalLink, Observer, SCREEN_NAMES, ScreenContext, ScreenModule, ScreenRoute, SessionConfig, describedScreen, findAnchor, frameworkText, http, i18n, readPath, routeLinks, screenTitle, scrollToAnchor, session, sessionControl } from '@uxdriven/engine';
 import { closeDialogs } from '../dialogs/dialogs';
 import { state as dialogState } from '../dialogs/state';
 import { toast } from '../dialogs/toast';
-import { FORBIDDEN, GuardedRoute, RouteTarget, afterLogin, checkAccess, isAccess, isLogin, isPrivate, loginUrl, routeProblem, toGuarded } from './access';
+import { FORBIDDEN, GuardedRoute, RouteTarget, ServerRoute, afterLogin, checkAccess, fromProblem, isAccess, isLogin, isPrivate, loginUrl, routeProblem, serverUrl, toGuarded } from './access';
 import { logErrors } from '../widget/log-errors';
 import { visit } from '../screen/screen-instance';
 import { UXDrivenViewerElement, ViewerProperties } from '../widget/viewer-element';
@@ -41,7 +41,7 @@ export interface AppOptions {
   onError?: ((error: unknown, context: ActionContext) => unknown) | false;
 }
 
-/** Varias pantallas, en `routes`; o una sola, en `screen` o escrita aquí mismo: `createApp({ data, template, actions })`. */
+/** Varias pantallas, en `routes`; o una sola, en `screen` o escrita aquí mismo: `createApp({ data, components, actions })`. */
 export type AppConfig = AppOptions &
   (
     | {
@@ -83,6 +83,9 @@ const MAX_REDIRECTS = 10;
 
 const APP_NAMES = ['routes', 'root', 'stores', 'stylesheets', 'title', 'viewer', 'base', 'http', 'session', 'i18n', 'onError'];
 
+/** La pantalla está escrita ahí mismo. */
+const isScreen = (config: object): boolean => 'template' in config || 'components' in config;
+
 /** Las rutas de la app. Una sola pantalla se ve en cualquier dirección. */
 function routesOf(config: AppConfig): Record<string, RouteTarget> {
   const names = Object.keys(config);
@@ -90,8 +93,8 @@ function routesOf(config: AppConfig): Record<string, RouteTarget> {
     throw new Error('createApp: "shared" ya no existe. Para datos de varias pantallas usa un store: export const visita = UXDriven.store({ nombre: "" }), y regístralo con stores: { visita }.');
   }
   const { routes } = config;
-  if (!routes && !('screen' in config) && !('template' in config)) {
-    throw new Error("createApp necesita qué mostrar: { routes: { '/': () => import('./screens/inicio.js') } }, o una sola pantalla: { template, data, actions }.");
+  if (!routes && !('screen' in config) && !isScreen(config)) {
+    throw new Error("createApp necesita qué mostrar: { routes: { '/': () => import('./screens/inicio.js') } }, o una sola pantalla: { components, data, actions }.");
   }
   const screenNames = routes ? [] : 'screen' in config ? ['screen', 'auth', 'roles', 'guard'] : SCREEN_NAMES;
   const unknown = names.filter((name) => !APP_NAMES.includes(name) && !screenNames.includes(name));
@@ -105,7 +108,7 @@ function routesOf(config: AppConfig): Record<string, RouteTarget> {
 
 /**
  * Arranca una app de varias pantallas, cada una con su URL: `createApp({ routes: { '/': () => import('./screens/inicio.js') } })`.
- * De una sola, sin rutas: `createApp({ data, template, actions })`.
+ * De una sola, sin rutas: `createApp({ data, components, actions })`.
  */
 export function createApp(config: AppConfig): App {
   const root = typeof config.root === 'object' ? config.root : document.querySelector<HTMLElement>(config.root ?? '#app');
@@ -114,7 +117,7 @@ export function createApp(config: AppConfig): App {
   const table = routesOf(config);
   for (const [path, target] of Object.entries(table)) {
     if (!/object|function/.test(typeof target) || !target) throw new Error(`createApp: la ruta "${path}" necesita una pantalla: () => import('./screens/...').`);
-    const problem = routeProblem(target);
+    const problem = routeProblem(target) ?? fromProblem(path, target);
     if (problem) throw new Error(`createApp: la ruta "${path}" ${problem}`);
   }
   const routes = new RouteTable(table);
@@ -164,20 +167,46 @@ export function createApp(config: AppConfig): App {
   let navigation = 0;
   let current = '';
   let opening: Promise<void>;
-  let currentEntry: GuardedRoute = { screen: NOT_FOUND };
+  let currentEntry: GuardedRoute | ServerRoute = { screen: NOT_FOUND };
   let redirects = 0;
+  /** Se cancela al ir a otra pantalla: la descripción de esta ya no hace falta. */
+  let leaving = new AbortController();
   /** Se ve la pantalla de `current`, y no un fallo ni "sin permiso": un enlace a ella no tiene que volver a abrirla. */
   let isShown = false;
 
+  async function load(entry: GuardedRoute | ServerRoute, route: ScreenRoute): Promise<ScreenModule> {
+    const { path, params } = route;
+    if ('from' in entry) {
+      const { signal } = leaving;
+      const url = serverUrl(entry.from, params);
+      try {
+        return { ...describedScreen(await http.get(url, { signal })), actions: entry.actions };
+      } catch (error) {
+        if (!(error instanceof HttpError)) throw new Error(`[app] La ruta "${path}", que pide "${url}": ${error instanceof Error ? error.message : error}`);
+        if (error.status !== 404) throw error;
+        // No existe ese producto: como una dirección que no existe.
+        console.warn(`[app] "${url}" respondió 404, y la ruta "${path}" no se encuentra.`);
+        const fallback = toGuarded(routes.fallback ?? NOT_FOUND);
+        return load(fallback === entry || isPrivate(fallback) || fallback.guard ? { screen: NOT_FOUND } : fallback, route);
+      }
+    }
+    const { screen } = entry;
+    const module = typeof screen === 'function' ? await screen() : screen;
+    if (!module) throw new Error(`[app] La función de la ruta "${path}" no devuelve la pantalla. Quita las llaves: () => import('./screens/...').`);
+    return module;
+  }
+
   async function open(isFirst: boolean): Promise<void> {
     const id = ++navigation;
+    leaving.abort();
+    const { signal } = (leaving = new AbortController());
     const url = new URL(location.href);
     current = url.pathname + url.search;
     const path = pathOf(url);
     const match = routes.match(path);
     const route: ScreenRoute = { path, params: match?.params ?? {}, query: Object.fromEntries(url.searchParams) };
     const entry = (currentEntry = toGuarded(match?.target ?? routes.fallback ?? NOT_FOUND));
-    if (entry.screen === NOT_FOUND) console.warn(`[app] Ninguna ruta coincide con "${path}", y la app no tiene "*".`);
+    if ('screen' in entry && entry.screen === NOT_FOUND) console.warn(`[app] Ninguna ruta coincide con "${path}", y la app no tiene "*".`);
 
     if (!isFirst || routes.match(painted?.dataset['uxPrerender'] ?? '')?.target !== match?.target) dropPainted();
 
@@ -193,15 +222,14 @@ export function createApp(config: AppConfig): App {
         return id === navigation ? undefined : opening; // la otra pantalla
       }
       isRight = access;
-      const { screen } = access ? entry : toGuarded(routes.forbidden ?? FORBIDDEN);
-      module = typeof screen === 'function' ? await screen() : screen;
-      if (!module) throw new Error(`[app] La función de la ruta "${path}" no devuelve la pantalla. Quita las llaves: () => import('./screens/...').`);
+      module = await load(access ? entry : toGuarded(routes.forbidden ?? FORBIDDEN), route);
       const misplaced = routeProblem(module, false);
       if (misplaced) {
         console.error(`[app] La ruta "${path}" ${misplaced} Va en "routes", no en el archivo de la pantalla.`);
         module = FORBIDDEN;
       }
     } catch (error) {
+      if (signal.aborted) return opening; // ya se fue a otra
       console.error(error);
       module = loadFailed(error);
       isRight = false;
@@ -224,7 +252,7 @@ export function createApp(config: AppConfig): App {
       onError: config.onError === false ? undefined : (config.onError ?? showError),
       setTitle: (title) => {
         // El de una sola pantalla escrita ahí mismo ya es el suyo.
-        const appTitle = !('template' in config) && config.title && screenTitle({ title: config.title, template: '' }, stores);
+        const appTitle = !isScreen(config) && config.title && screenTitle({ title: config.title, template: '' }, stores);
         const fullTitle = [title, appTitle].filter(Boolean).join(' · ');
         if (id === navigation && fullTitle && fullTitle !== document.title) document.title = fullTitle;
       },

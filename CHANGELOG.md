@@ -7,6 +7,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Añadido
 
+- **Describe la pantalla**: un archivo de pantalla puede exportar `components`, la lista de lo que se ve, en lugar de `template`: `[{ type: 'text', text: 'Hola, {{ nombre }}' }]`, o una función de los datos. También en `createApp`, en `UXDriven.modal` y ya pintada al compilar. Tipo `Components`. Ver `docs/components.md`.
+- **Pantallas que describe tu servidor**: `'/producto/:id': { from: '/screens/producto/:id', actions, auth }`. Se pide en cada visita y responde `{ title, data, components }`; solo datos, nunca código. Ver `docs/apps.md`.
+- `api-url` y `localSchema` de `<ux-driven-viewer>`, `validateSchema` y el JSON Schema admiten esa misma descripción, además del arreglo de secciones.
 - Avisos durante el desarrollo: un formulario que no se envía por un campo cuyo error no se ve (oculto, de tamaño cero, sin sitio para el mensaje o con `pattern=""`), y qué hacer con un `contenteditable`, un `<iframe>` o la etiqueta de otra librería que quitó el saneado.
 - **Piezas**: `UXDriven.piece('mapa', (element, { options, send, signal }) => { … })` pone tu propio código en los elementos con `data-piece="mapa"`: un mapa, un vídeo de YouTube, un `<canvas>`, una librería. Se monta y se limpia sola con la pantalla, y lo que hace se respeta al actualizarla. Ver `docs/piezas.md`.
 - **Piezas que se actualizan**: si devuelven `{ update, destroy }`, al cambiar sus `data-*` reciben los nuevos sin volver a empezar. `data-props="${objeto}"` les pasa un objeto o una lista, y `fail(error)` avisa de un error posterior. Ver `docs/piezas.md`.
@@ -17,6 +20,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Cambiado
 
+- La documentación y la plantilla `minima` empiezan por describir la pantalla.
 - `contentUpdated` y `ready` se emiten con el contenido ya en la página; antes, justo antes de pintarlo. `updateSections` lo pinta en el acto.
 - En `` html`...` `` y en `{{ }}`, un atributo cuyo valor entero es `undefined` o `null` no se pone. Antes quedaba vacío: `src=""`, o un `pattern=""` que no dejaba enviar.
 - `` html`...` `` conserva el espacio del principio y del final si no tiene un salto de línea: `` html`a${html` <em>x</em>`}` ``.

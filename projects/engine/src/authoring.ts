@@ -5,7 +5,8 @@
 export { button, checkbox, column, component, css, file, html, input, radio, row, section, select, step, steps, table, text } from './lib/authoring/authoring';
 export type { SectionOptions, TableOptions } from './lib/authoring/authoring';
 export { screen } from './lib/authoring/screen';
-export type { Actions, ContextOf, Fields, FieldsFunction, ScreenField, ScreenModule, Template, TemplateScope, Validate } from './lib/authoring/screen';
+export type { ScreenDescription } from './lib/authoring/description';
+export type { Actions, Components, ContextOf, Fields, FieldsFunction, ScreenField, ScreenModule, Template, TemplateScope, Validate } from './lib/authoring/screen';
 export { watch } from './lib/reactive/reactive';
 export { store } from './lib/reactive/store';
 export type { StoreOptions } from './lib/reactive/store';

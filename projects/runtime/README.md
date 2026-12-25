@@ -1,6 +1,17 @@
 # @uxdriven/runtime
 
-**UXDriven**, un framework de interfaz ligero: pantallas en JavaScript o en JSON, con rutas, formularios, estado compartido, peticiones, sesión, idiomas y ventanas. Un solo script de 104 kB con gzip, sin Angular, React ni Vue.
+**UXDriven: tú describes la pantalla, él la pinta.**
+
+```js
+export const data = { nombre: 'Ana' };
+export const components = [
+  { type: 'text', as: 'h1', text: 'Hola, {{ nombre }}' },
+  { type: 'input', name: 'correo', label: 'Tu correo', inputType: 'email', required: true },
+  { type: 'button', text: 'Enviar' },
+];
+```
+
+La describes tú en un archivo, o tu servidor en JSON. Con rutas, formularios, estado compartido, peticiones, sesión, idiomas y ventanas, en un solo script de 106 kB con gzip.
 
 Este paquete trae:
 
@@ -26,9 +37,9 @@ npm create @uxdriven@beta mi-app
 
 <script src="https://cdn.jsdelivr.net/npm/@uxdriven/runtime@beta"></script>
 <script>
-  document.getElementById('viewer').localSchema = [
-    { id_DocumentHTMLCSS: 'hola', renderType: 'static', htmlComponent: '<h1>Hola</h1>' },
-  ];
+  document.getElementById('viewer').localSchema = {
+    components: [{ type: 'text', as: 'h1', text: 'Hola' }],
+  };
 </script>
 ```
 

@@ -53,6 +53,7 @@ Con la acción `scroll`, anota también la posición: `@param {number} y`. Dentr
 | `Fields` | `fields`. Con `@satisfies`, el editor recuerda además qué campos hay. |
 | `FieldsFunction<typeof data>` | `fields` como función, para [traducir](i18n.md) las etiquetas. También con `@satisfies`. |
 | `Template<typeof data, Stores, typeof fields>` | La función `template`. Todos son opcionales: escribe `{}` en el que no uses. `Stores` es lo que exporta el archivo de tus stores. |
+| `Components<typeof data, Stores, typeof fields>` | La función `components`. Los mismos tipos que en `Template`. Una lista fija: `UIComponent[]`. |
 | `ContextOf<typeof import('...')>` | Lo que recibe una acción, con los `data` y `fields` de esa pantalla. |
 | `Actions<typeof data, typeof fields>` | `actions`, si las escribes en la propia pantalla. |
 | `Validate<typeof data, Stores, typeof fields>` | La función [`validate`](javascript.md#validar-el-formulario-entero). Los mismos tipos que en `Template`. |

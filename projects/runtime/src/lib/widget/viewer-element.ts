@@ -6,6 +6,7 @@ import {
   FilePayload,
   FileUploadChange,
   ScreenContext,
+  ScreenDescription,
   ScreenModule,
   StepChange,
 } from '@uxdriven/engine';
@@ -19,10 +20,10 @@ import { ErrorCode } from './log-errors';
 
 /** Sus propiedades. Las de texto, número y booleanas también son atributos: `apiUrl` es `api-url`. */
 export interface ViewerProperties {
-  /** De dónde pedir el JSON de la pantalla. */
+  /** De dónde pedir la pantalla: su descripción (`{ title, data, components }`) o un arreglo de secciones. */
   apiUrl?: string;
-  /** El JSON de la pantalla: una sección o un arreglo. También el resultado de `UXDriven.section(...)`. */
-  localSchema?: ApiDrivenContent | ApiDrivenContent[] | object;
+  /** La pantalla, descrita: `{ data, components }`, o un arreglo de secciones. */
+  localSchema?: ScreenDescription | ApiDrivenContent | ApiDrivenContent[] | object;
   /** Un archivo de pantalla: su URL (del mismo origen) o el módulo ya importado. */
   screen?: string | ScreenModule;
   /** La ruta, los datos comunes y los `stores` que ve la pantalla. Se asigna antes que `screen`; `createApp` lo hace solo. */

@@ -40,7 +40,8 @@ export const actions = {
 
 | Constante | Qué es |
 |---|---|
-| `template` | **Obligatoria.** Una función que recibe los datos y devuelve el HTML, escrito con [`html`](#plantillas-html). Sin datos, basta un texto. |
+| `components` | Lo que se ve, descrito con [componentes](components.md#en-un-archivo-de-pantalla), sin escribir HTML. Una lista, o una función que recibe los datos. |
+| `template` | Lo que se ve, con tu propio HTML. Hace falta una de las dos. Una función que recibe los datos y devuelve el HTML, escrito con [`html`](#plantillas-html). Sin datos, basta un texto. |
 | `data` | Los datos de la pantalla. En el HTML se escriben `${titulo}` o `${cliente.nombre}`, y se escapan. |
 | `styles` | CSS que solo afecta a esta pantalla. |
 | `fields` | [Campos](#campos) con etiqueta, ayuda y mensaje de error ya hechos, por su nombre. Se colocan con `${fields.correo}`. `type` es `text` si no se indica, otro de los de un `<input>` (`email`, `number`, `password`, `tel`, `url`, `date`, `time`, `search`, `datetime-local`), `textarea`, `select`, `checkbox`, `radio` o `file`. Aceptan las opciones de los [componentes](components.md) `input`, `select`, `checkbox`, `radio` y `file`, y `pattern` puede ser una expresión regular: `/\d{5}/`. También puede ser una función que recibe los datos y `t`, para [traducir](i18n.md) las etiquetas. |

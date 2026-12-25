@@ -1,8 +1,30 @@
 # Componentes
 
-> ¿Prefieres escribirlo en JavaScript, con plantillas? Ver [Pantallas en JavaScript y extensiones](javascript.md). Ahí se explica también cómo crear tus propios componentes.
+Con ellos describes una pantalla sin escribir HTML. El motor genera el HTML, la validación, los mensajes de error y la accesibilidad (etiquetas, `aria-*`).
 
-En vez de escribir el HTML de una sección, puedes declararla con `components`. El motor genera el HTML, la validación, los mensajes de error y la accesibilidad (etiquetas, `aria-*`).
+## En un archivo de pantalla
+
+```js
+export const data = { quien: 'Ana', pedidos: [] };
+
+export const components = [
+  { type: 'text', as: 'h1', text: 'Hola, {{ quien }}' },
+  { type: 'table', columns: [{ key: 'total', label: 'Total' }], rows: '{{ pedidos }}' },
+  { type: 'input', name: 'correo', label: 'Correo', inputType: 'email', required: true },
+  { type: 'button', text: 'Enviar' },
+];
+```
+
+- `{{ dato }}` vale en cualquier texto. Si es todo el valor (`rows: '{{ pedidos }}'`), llega el dato entero: una lista sigue siendo una lista. En la función no: ahí escribe el dato.
+- Con listas y condiciones, una función: `({ pedidos }) => [ … ]`. Recibe lo mismo que [`template`](javascript.md#archivo-de-pantalla), y admite `condición && { … }`, `map` y los [`fields`](javascript.md#campos).
+- Una pantalla lleva `components` **o** `template`. Para un trozo de HTML entre componentes está [`html`](#html).
+- Lo demás es igual: `data`, `actions`, `validate`, `title`, `styles`… Ver [Archivo de pantalla](javascript.md#archivo-de-pantalla).
+
+La misma descripción, en JSON, la puede mandar [tu servidor](apps.md#pantallas-que-describe-tu-servidor), o ir en `api-url` y `localSchema` de `<ux-driven-viewer>`: `{ "title", "data", "components" }`.
+
+> ¿Tus propios componentes? Ver [Pantallas en JavaScript y extensiones](javascript.md#componentes).
+
+## En una sección del JSON
 
 ```json
 {

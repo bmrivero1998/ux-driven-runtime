@@ -6,7 +6,7 @@
 import './testing'; // pone el `UXDriven` que funciona sin navegador
 import { DynamicViewerComponent, SCREEN_NAMES, ScreenModule, controls, expandComponents, i18n, readPath, scopeClassFor, scopeCss, screenTitle, session } from '@uxdriven/engine';
 import type * as api from './api';
-import { RouteTarget, isPrivate, routeProblem, toGuarded } from './lib/app/access';
+import { GuardedRoute, RouteTarget, isPrivate, routeProblem, toGuarded } from './lib/app/access';
 import type { AppConfig } from './lib/app/create-app';
 import { ScreenInstance } from './lib/screen/screen-instance';
 
@@ -31,7 +31,7 @@ export const useControls = (connect: typeof controls.connect): void => void (con
 /** Las pantallas de la app. Una sola, sin rutas, tiene `path` vacío. */
 export function routesOf(config: AppConfig): Array<{ path: string; target: RouteTarget; isPublic: boolean }> {
   const table = config.routes ?? { '': 'screen' in config ? config : (Object.fromEntries(Object.entries(config).filter(([name]) => SCREEN_NAMES.includes(name))) as unknown as ScreenModule) };
-  return Object.entries(table).map(([path, target]) => ({ path, target, isPublic: !/^(\*|403)$|\/:/.test(path) && !!target && !routeProblem(target) && !isPrivate(toGuarded(target)) && !toGuarded(target).guard }));
+  return Object.entries(table).map(([path, target]) => ({ path, target, isPublic: !/^(\*|403)$|\/:/.test(path) && !!target && !('from' in target) && !routeProblem(target) && !isPrivate(toGuarded(target)) && !toGuarded(target).guard }));
 }
 
 export const languagesOf = (config: AppConfig): string[] => Object.keys(config.i18n?.messages ?? {});
@@ -49,7 +49,7 @@ export const pageText = (config: AppConfig, path: string): string => String(read
 
 /** La pantalla con sus datos iniciales, como texto. `load` no se ejecuta. */
 export async function renderRoute(config: AppConfig, path: string, target: RouteTarget) {
-  const { screen } = toGuarded(target);
+  const { screen } = toGuarded(target) as GuardedRoute;
   const module = typeof screen === 'function' ? await screen() : screen;
   if (!module) throw new Error('su función no devuelve la pantalla');
   const stores = storesOf(config);
@@ -58,7 +58,7 @@ export async function renderRoute(config: AppConfig, path: string, target: Route
   const instance = new ScreenInstance({ ...module }, context, () => undefined, () => undefined);
   const section = expandComponents(instance.render(() => undefined)!);
   instance.close();
-  const appTitle = !('template' in config) && config.title && screenTitle({ title: config.title, template: '' }, stores);
+  const appTitle = !('template' in config || 'components' in config) && config.title && screenTitle({ title: config.title, template: '' }, stores);
   return {
     title: [title, appTitle].filter(Boolean).join(' · '),
     html: section.htmlComponent ?? '',

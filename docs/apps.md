@@ -39,7 +39,7 @@ UXDriven.createApp({
 
 | Opción | Qué es |
 |---|---|
-| `routes` | Cada URL con su [archivo de pantalla](javascript.md#archivo-de-pantalla). `:id` es una parte variable y `*`, lo que no coincide con ninguna. Con `() => import(...)` cada pantalla se descarga al abrirla. Una ruta puede ser [privada](session.md#rutas-privadas): `{ screen: () => import(...), auth: true }`. |
+| `routes` | Cada URL con su [archivo de pantalla](javascript.md#archivo-de-pantalla). `:id` es una parte variable y `*`, lo que no coincide con ninguna. Con `() => import(...)` cada pantalla se descarga al abrirla. Una ruta puede ser [privada](session.md#rutas-privadas): `{ screen: () => import(...), auth: true }`, o venir [de tu servidor](#pantallas-que-describe-tu-servidor): `{ from: '/screens/promo' }`. |
 | `root` | Dónde se pinta. Por defecto, `#app`. |
 | `title` | Nombre de la app. Se une al `title` de cada pantalla en la pestaña. |
 | `stores` | Los [`store`](state.md) que usan las plantillas, por su nombre: `{ carrito }`. |
@@ -56,16 +56,56 @@ UXDriven.createApp({
 Sin `routes`, escribe la pantalla ahí mismo:
 
 ```js
-const { html } = UXDriven;
-
 UXDriven.createApp({
   data: { n: 0 },
-  template: ({ n }) => html`<p>${n}</p><button type="button" @click="sumar">Sumar</button>`,
+  components: [{ type: 'text', text: '{{ n }}' }, { type: 'button', text: 'Sumar', action: 'sumar' }],
   actions: { sumar({ data }) { data.n++; } },
 });
 ```
 
 O en su archivo: `createApp({ screen: () => import('./screens/inicio.js') })`. Las demás opciones son las mismas.
+
+## Pantallas que describe tu servidor
+
+Con `from`, la pantalla la manda tu servidor y tú pones lo que hacen sus botones:
+
+```js
+routes: {
+  '/promo': { from: '/screens/promo' },
+  '/producto/:id': {
+    from: '/screens/producto/:id',
+    actions: { comprar({ data, go }) { carrito.agregar(data.producto); go('/carrito'); } },
+    auth: true,
+  },
+},
+```
+
+Responde lo mismo que escribirías en un archivo, en JSON:
+
+```json
+{
+  "title": "{{ producto.nombre }}",
+  "data": { "producto": { "id": 7, "nombre": "Café" } },
+  "components": [
+    { "type": "text", "as": "h1", "text": "{{ producto.nombre }}" },
+    { "type": "button", "text": "Comprar", "action": "comprar" }
+  ]
+}
+```
+
+| Puede llevar | Qué es |
+|---|---|
+| `title`, `data` | Como en un archivo de pantalla. |
+| `components` | Los [componentes](components.md). O, en su lugar, `template` (un texto con HTML y `{{ dato }}`) o `sections` (el [JSON de secciones](schema.md)). Una respuesta que es un arreglo son sus `sections`. |
+
+- Se pide **en cada visita** con [`http`](http.md): con su `baseUrl`, su sesión y sus reintentos. Los `:id` se rellenan con los de la ruta. La búsqueda (`?pagina=2`) no se manda.
+- Mientras llega se ve la pantalla anterior. Si falla, sale la página de error, con "Reintentar". Si responde 404, la pantalla `*`.
+- Un botón llama a la acción de `actions` con ese nombre o, si no está, a una [registrada](javascript.md#acciones). También valen `load`, `submit` y `scroll`. Con varios formularios en `sections`, `submit` recibe el que se envió.
+- **Solo manda datos.** No puede traer funciones, ni decidir `auth` o `actions`. Todo pasa por el [saneado](security.md). Sus `{{ }}` ven sus propios `data`, `route.params` y los textos `t`; no `values`, los stores ni la sesión.
+- Tus [piezas](piezas.md) funcionan dentro, con `template` o un componente `html`.
+- No va [ya pintada](tools.md#pantallas-ya-pintadas) al compilar.
+
+Para comprobar en tu servidor lo que mandas: [`validateSchema`](schema.md#contrato-y-validación).
 
 ## Dónde va la lógica
 

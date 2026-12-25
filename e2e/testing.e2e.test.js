@@ -77,6 +77,22 @@ test('un store, botones de cada fila, respuestas del usuario, y reset', async ()
   assert.deepEqual([result.left, result.total], [0, 0]);
 });
 
+test('una pantalla descrita con components', async () => {
+  const result = await page.evaluate(async () => {
+    const pantalla = await renderScreen({
+      data: { nombre: '' },
+      components: [{ type: 'text', text: 'Hola {{ nombre }}' }, { type: 'input', name: 'nombre', required: true }, { type: 'button', text: 'Borrar', action: 'borrar' }, { type: 'button', text: 'Enviar' }],
+      actions: { submit({ data, values }) { data.nombre = values.nombre; }, borrar({ data }) { data.nombre = 'nadie'; } },
+    });
+    await pantalla.fill({ nombre: 'Ana' });
+    await pantalla.click('submit');
+    const text = pantalla.element.querySelector('p').textContent;
+    await pantalla.click('borrar');
+    return [text, pantalla.element.querySelector('p').textContent, pantalla.errors];
+  });
+  assert.deepEqual(result, ['Hola Ana', 'Hola nadie', []]);
+});
+
 test('radios, un campo que depende de otro y lo que devuelve la ventana', async () => {
   const result = await page.evaluate(async () => {
     const pantalla = await renderScreen(app.comprar, { stores: { carrito: app.tienda } });

@@ -2,10 +2,24 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/ux-driven-viewer/schema/ux-driven-viewer.schema.json",
   "title": "UX Driven Viewer: pantalla",
-  "description": "Contrato del JSON que consume el widget: un arreglo de secciones. Lo que un JSON Schema no puede comprobar (ids repetidos, selectores que no encuentran su elemento en el HTML, matchControl hacia un control inexistente) lo comprueba validateSchema() del engine.",
-  "type": "array",
-  "items": { "$ref": "#/definitions/section" },
+  "description": "Contrato del JSON que consume el widget: una descripción de la pantalla ({ title, data, components }) o un arreglo de secciones. Lo que un JSON Schema no puede comprobar (ids repetidos, selectores que no encuentran su elemento en el HTML, matchControl hacia un control inexistente) lo comprueba validateSchema() del engine.",
+  "oneOf": [{ "$ref": "#/definitions/sections" }, { "$ref": "#/definitions/description" }],
   "definitions": {
+    "sections": { "type": "array", "items": { "$ref": "#/definitions/section" } },
+    "description": {
+      "type": "object",
+      "description": "Una pantalla descrita. Lleva components, template o sections: uno de los tres. En los textos de components y template, {{ dato }} es un valor de data.",
+      "oneOf": [{ "required": ["components"] }, { "required": ["template"] }, { "required": ["sections"] }],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "description": "Título de la pestaña. Admite {{ dato }}." },
+        "data": { "type": "object", "description": "Lo que muestran los {{ dato }}, y lo que reciben las acciones." },
+        "components": { "type": "array", "items": { "$ref": "#/definitions/component" } },
+        "template": { "type": "string", "description": "HTML con {{ dato }}." },
+        "sections": { "$ref": "#/definitions/sections" }
+      }
+    },
+    "fromData": { "type": "string", "pattern": "^\\s*\\{\\{[^{}]+\\}\\}\\s*$", "description": "Un dato de data, con su tipo: \"{{ pedidos }}\". Solo en una descripción." },
     "section": {
       "type": "object",
       "description": "Una sección de la pantalla. id_DocumentHTMLCSS debe ser único en el arreglo.",
@@ -145,7 +159,7 @@
         "alwaysDisabled": {"type": "boolean"},
         "asyncValidator": {"$ref": "#/definitions/asyncValidatorConfig"},
         "validators": { "$ref": "#/definitions/fieldValidators" },
-        "options": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object", "required": ["value", "label"], "additionalProperties": false, "properties": {"value": {"type": ["string", "number"]}, "label": {"type": "string"}}}]}},
+        "options": {"anyOf": [{"$ref": "#/definitions/fromData"}, {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object", "required": ["value", "label"], "additionalProperties": false, "properties": {"value": {"type": ["string", "number"]}, "label": {"type": "string"}}}]}}]},
         "placeholder": {"type": "string"},
         "value": {"type": ["string", "number"]}
       }
@@ -169,7 +183,7 @@
         "alwaysDisabled": {"type": "boolean"},
         "asyncValidator": {"$ref": "#/definitions/asyncValidatorConfig"},
         "validators": { "$ref": "#/definitions/fieldValidators" },
-        "value": {"type": "boolean"}
+        "value": {"anyOf": [{"$ref": "#/definitions/fromData"}, {"type": "boolean"}]}
       }
     },
     "radioComponent": {
@@ -191,7 +205,7 @@
         "alwaysDisabled": {"type": "boolean"},
         "asyncValidator": {"$ref": "#/definitions/asyncValidatorConfig"},
         "validators": { "$ref": "#/definitions/fieldValidators" },
-        "options": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object", "required": ["value", "label"], "additionalProperties": false, "properties": {"value": {"type": ["string", "number"]}, "label": {"type": "string"}}}]}},
+        "options": {"anyOf": [{"$ref": "#/definitions/fromData"}, {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object", "required": ["value", "label"], "additionalProperties": false, "properties": {"value": {"type": ["string", "number"]}, "label": {"type": "string"}}}]}}]},
         "direction": {"enum": ["column", "row"]},
         "value": {"type": ["string", "number"]}
       }
@@ -282,7 +296,7 @@
             }
           }
         },
-        "rows": {"type": "array", "items": {"type": "object"}},
+        "rows": {"anyOf": [{"$ref": "#/definitions/fromData"}, {"type": "array", "items": {"type": "object"}}]},
         "actions": {
           "type": "array",
           "items": {
