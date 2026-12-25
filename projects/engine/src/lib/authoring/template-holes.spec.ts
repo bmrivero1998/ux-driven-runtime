@@ -173,4 +173,29 @@ expect(root.innerHTML.replace(/ (title="a"|(?=>))/g, '')).withContext(String(val
     expect(paint(html`<h${2}>x</h${2}>`).querySelector('h2')).not.toBeNull();
     expect(warnings).toEqual([]);
   });
+
+  it('data-props con un objeto o una lista se escribe como JSON, y llega igual con cualquier texto', () => {
+    const value = { textos: [...HOSTILE, '--></title></style>', 'ñ 🙂 \\ \u2028'], type: 'html', html: '<b>', nada: null, fecha: new Date(0), sin: undefined };
+    const expected = JSON.parse(JSON.stringify(value));
+    for (const content of [html`<i data-props="${value as any}">x</i>`, html`<i data-props=${value as any}>x</i>`, html`<i data-props='${value as any}'>x</i>`]) {
+      const root = paint(content);
+      expect(root.querySelectorAll('*').length).toBe(1);
+      expect(JSON.parse(attributesOf(content, root)['data-props'])).toEqual(expected);
+    }
+    expect(attributesOf(html`<i data-props="${[1, { a: 'b' }] as any}"></i>`)).toEqual({ 'data-props': '[1,{"a":"b"}]' });
+    expect(attributesOf(html`<i data-props="${[]}"></i>`)).toEqual({ 'data-props': '[]' });
+    expect(attributesOf(html`<i data-props="${null}" data-x="${undefined}"></i>`)).toEqual({});
+    expect(attributesOf(html`<i data-props="${'{"a":1}'}"></i>`)).toEqual({ 'data-props': '{"a":1}' });
+    const { components } = screen({ data: { rows: [{ n: 1 }] }, template: '<i data-props="{{ rows }}"></i>' });
+    expect(attributesOf(components![0])).toEqual({ 'data-props': '[{"n":1}]' });
+    expect(warnings).toEqual([]);
+  });
+
+  it('solo data-props, y solo si es todo su valor; una función dentro se avisa', () => {
+    expect(attributesOf(html`<i data-rows="${{ a: 1 } as any}" data-props="a${{ b: 1 } as any}"></i>`)).toEqual({ 'data-props': 'a' });
+    expect(warnings.length).toBe(2);
+    expect(attributesOf(html`<i data-props="${{ n: 1, filas: [{ alPulsar: () => 1 }] } as any}"></i>`)).toEqual({ 'data-props': '{"n":1,"filas":[{}]}' });
+    expect(warnings.length).toBe(3);
+    expect(warnings[2]).toMatch(/data-props.*"alPulsar".*función.*send/);
+  });
 });

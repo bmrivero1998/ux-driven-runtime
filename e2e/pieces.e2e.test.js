@@ -200,6 +200,120 @@ describe('en la página', () => {
     assert.deepEqual(result, ['', 'uno', 'dos', ['adiós uno']]);
   });
 
+  test('con `update` no se vuelve a montar: recibe las opciones nuevas, y data-props como objeto', async () => {
+    const result = await run(async () => {
+      UXDriven.piece('lista', (element, { options, send, signal }) => {
+        const show = ({ n, props }) => log.push([n, props, typeof props]);
+        show(options);
+        signal.addEventListener('abort', () => log.push('x'));
+        element.append(document.createElement('i'));
+        return {
+          update(next) { this.count = (this.count ?? 0) + 1; show(next); send(`vez ${this.count}`); log.push('fin'); },
+          destroy() { log.push(`- ${this.count}`); },
+        };
+      });
+      await open_({
+        data: { n: 1, rows: [{ a: '<"&' }], ver: true, otro: 1 },
+        template: ({ n, rows, ver, otro }) => html`<b>${otro}</b>${ver && html`<div data-piece="lista" data-n="${n}" data-props="${{ rows }}" @change="x"></div>`}`,
+        actions: { x: ({ value }) => log.push(value) },
+      });
+      const inside = $('i');
+      const steps = [log.splice(0)];
+      for (const change of [() => (d.n = 2), () => (d.rows = [{ a: '<"&' }]), () => d.rows.push({ b: null }), () => (d.otro = 2), () => (d.ver = false)]) {
+        change();
+        await wait();
+        steps.push(log.splice(0));
+        if (d.ver && $('i') !== inside) steps.push('otra');
+      }
+      return steps;
+    });
+    const row = { a: '<"&' };
+    assert.deepEqual(result, [
+      [['1', { rows: [row] }, 'object']],
+      [['2', { rows: [row] }, 'object'], 'fin', 'vez 1'],
+      [],
+      [['2', { rows: [row, { b: null }] }, 'object'], 'fin', 'vez 2'],
+      [],
+      ['x', '- 2'],
+    ]);
+  });
+
+  test('solo `destroy`: se vuelve a montar, como con una función', async () => {
+    const result = await run(async () => {
+      UXDriven.piece('solo', (element, { options }) => (log.push(`+${options.n}`), { destroy: () => log.push(`-${options.n}`) }));
+      UXDriven.piece('vacia', () => ({}));
+      await open_({ data: { n: 1 }, template: ({ n }) => html`<div data-piece="solo" data-n="${n}"></div><div data-piece="vacia" data-n="${n}"></div>` });
+      d.n = 2;
+      await wait();
+      return log;
+    });
+    assert.deepEqual(result, ['+1', '-1', '+2']);
+  });
+
+  test('si las opciones cambian antes de que termine, `update` recibe las últimas; sin `update`, se monta otra vez', async () => {
+    const result = await run(async () => {
+      const finish = {};
+      const slow = (name, end) => UXDriven.piece(name, async (element, { options: { n }, signal }) => {
+        log.push(`${name} +${n}`);
+        signal.addEventListener('abort', () => log.push(`${name} x${n}`));
+        await new Promise((resolve) => (finish[name] = resolve));
+        return end(n);
+      });
+      slow('con', () => ({ update: ({ n }) => log.push(`con ~${n}`), destroy: () => log.push('con -') }));
+      slow('sin', (n) => () => log.push(`sin -${n}`));
+      slow('mal', (n) => { if (n === '1') throw new Error('uno'); });
+      await open_({ data: { n: 1, ver: true }, template: ({ n, ver }) => ver && html`<div>${['con', 'sin', 'mal'].map((name) => html`<i data-piece="${name}" data-n="${n}"></i>`)}</div>` });
+      const steps = [];
+      const next = async (change) => (change(), await wait(), steps.push(log.splice(0).sort()));
+      const all = () => Object.values(finish).forEach((end) => end());
+      await next(() => {});
+      await next(() => (d.n = 2));
+      await next(() => (d.n = 3));
+      await next(all);
+      await next(all);
+      await next(() => (d.n = 4));
+      await next(() => (d.n = 3));
+      await next(all);
+      await next(() => (d.ver = false));
+      return { steps, errors: __events.filter((e) => e.name === 'errorOccurred').map((e) => e.detail) };
+    });
+    assert.deepEqual(result, {
+      steps: [
+        ['con +1', 'mal +1', 'sin +1'], [], [],
+        ['con ~3', 'mal +3', 'mal x1', 'sin +3', 'sin -1', 'sin x1'], [],
+        ['con ~4', 'mal +4', 'mal x3', 'sin +4', 'sin -3', 'sin x3'],
+        ['con ~3'], ['mal +3', 'mal x4', 'sin +3', 'sin -4', 'sin x4'],
+        ['con -', 'con x1', 'mal x3', 'sin x3'],
+      ],
+      errors: [],
+    });
+  });
+
+  test('un fallo en `update`, uno avisado con `fail` y un data-props mal escrito se informan, y la pieza sigue', async () => {
+    const result = await run(async () => {
+      let late;
+      UXDriven.piece('a', (element, { fail }) => ((late = fail), { update({ n }) { if (n === '2') throw new Error('dos'); log.push(n); } }));
+      UXDriven.piece('b', () => ({ async update({ n }) { if (n === '2') throw new Error('dos async'); } }));
+      UXDriven.piece('c', () => log.push('no'));
+      UXDriven.piece('d', () => ({ update: ({ props }) => log.push(props) }));
+      await open_({
+        data: { n: 1, texto: '[1]', ver: true },
+        template: ({ n, texto, ver }) => ver && html`<div><i data-piece="a" data-n="${n}"></i><i data-piece="b" data-n="${n}"></i><i data-piece="c" data-props="{ a: 1 }"></i><i data-piece="d" data-props="${texto}"></i></div>`,
+      });
+      const errors = () => __events.splice(0).filter((e) => e.name === 'errorOccurred').map((e) => e.detail);
+      const steps = [errors()];
+      for (const change of [() => (d.n = 2), () => (d.n = 3), () => late(new Error('tarde')), () => (d.texto = '['), () => (d.texto = '[2]'), () => (d.ver = false), () => late(new Error('ya no está'))]) {
+        change();
+        await wait();
+        steps.push(errors());
+      }
+      return { steps, log };
+    });
+    const bad = (name, text) => `La pieza "${name}" falló: data-props no es JSON: ${text}. En html, escribe data-props="\${{ … }}".`;
+    assert.deepEqual(result.steps, [[bad('c', '{ a: 1 }')], ['La pieza "a" falló: dos', 'La pieza "b" falló: dos async'], [], ['La pieza "a" falló: tarde'], [bad('d', '[')], [], [], []]);
+    assert.deepEqual(result.log, ['3', [2]]);
+  });
+
   test('una que falla se informa como una acción, y las demás siguen; async también', async () => {
     const result = await run(async () => {
       let finish;
@@ -351,7 +465,7 @@ test('en una pantalla ya pintada queda vacía, y se monta en el mismo elemento',
 
 describe('los ejemplos de docs/piezas.md', () => {
   const examples = [...fs.readFileSync(path.join(ROOT, 'docs/piezas.md'), 'utf8').matchAll(/```js\n([\s\S]*?)```/g)].map((match) => match[1]);
-  const [map, mapScreen, video, signature, hover] = examples;
+  const [map, mapScreen, chart, video, signature, hover] = examples;
   let count = 0;
 
   async function open(files) {
@@ -364,7 +478,7 @@ describe('los ejemplos de docs/piezas.md', () => {
     await page.goto(url);
   }
 
-  test('están todos', () => assert.equal(examples.length, 5));
+  test('están todos', () => assert.equal(examples.length, 6));
 
   test('el mapa', async () => {
     // Lo que usa de Leaflet: la prueba no sale a internet.
@@ -377,6 +491,25 @@ describe('los ejemplos de docs/piezas.md', () => {
     await page.getByRole('button', { name: 'Acercar' }).click();
     await page.getByText('zoom 13').waitFor();
     assert.deepEqual(await run(() => window.removed), ['zoom 12']);
+    assert.deepEqual(logs, []);
+  });
+
+  test('la gráfica que se actualiza', async () => {
+    await page.addInitScript(() => {
+      window.Chart = class { constructor(element, { data }) { this.data = data; window.log = ['nueva']; this.update(); } update() { window.log.push(this.data.labels.join()); } destroy() { window.log.push('fuera'); } };
+    });
+    const use = /^\/\/ (html`.*`)$/m.exec(chart)[1];
+    await open({
+      'components/ventas.js': `const { piece } = UXDriven;\n${chart}`,
+      'screens/inicio.js': `import '../components/ventas.js'; const { html } = UXDriven;
+        export const data = { meses: ['ene'], series: [{ data: [1] }], ver: true };
+        export const template = (data) => html\`<button type="button" @click="sumar">Sumar</button><button type="button" @click="quitar">Quitar</button>\${data.ver && ${use}}\`;
+        export const actions = { sumar({ data }) { data.meses.push('feb'); }, quitar({ data }) { data.ver = false; } };`,
+    });
+    await page.getByRole('button', { name: 'Sumar' }).click();
+    await page.getByRole('button', { name: 'Quitar' }).click();
+    await page.waitForFunction(() => window.log.includes('fuera'));
+    assert.deepEqual(await run(() => window.log), ['nueva', 'ene', 'ene,feb', 'fuera']);
     assert.deepEqual(logs, []);
   });
 

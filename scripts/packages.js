@@ -1,6 +1,7 @@
 /**
  * Monta en `dist/` los paquetes de npm, listos para publicar (guía: docs/publishing.md):
  *   dist/core, dist/engine   librerías: módulos ES con sus tipos
+ *   dist/react               `reactPiece`: componentes de React como piezas
  *   dist/runtime             el widget y sus textos en inglés, los tipos, las herramientas de prueba y el comando `uxdriven`
  *   dist/create              `npm create @uxdriven`
  * La versión de todos es la del package.json de la raíz.
@@ -53,7 +54,7 @@ async function buildLibs() {
   const types = from('dist/.types');
   execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'), '-p', from('tsconfig.libs.json')], { stdio: 'inherit' });
 
-  for (const name of ['core', 'engine']) {
+  for (const name of ['core', 'engine', 'react']) {
     const out = startPackage(name);
     const entryPoints = { index: from('projects', name, 'src/public-api.ts') };
     if (name === 'engine') Object.assign(entryPoints, { authoring: from('projects/engine/src/authoring.ts'), en: from('projects/engine/src/en.ts') });
@@ -67,7 +68,7 @@ async function buildLibs() {
       format: 'esm',
       target: 'es2022',
       charset: 'utf8',
-      external: ['rxjs', 'rxjs/*', 'dompurify', ...(name === 'engine' ? ['@uxdriven/core'] : [])],
+      external: ['rxjs', 'rxjs/*', 'dompurify', 'react', 'react-dom', ...(name === 'engine' ? ['@uxdriven/core'] : [])],
     });
     fs.cpSync(path.join(types, name, 'src'), path.join(out, 'types'), { recursive: true });
     // Con `moduleResolution: nodenext`, TypeScript exige la extensión en las rutas.

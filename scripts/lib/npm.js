@@ -64,7 +64,7 @@ const isCssFile = (file) => /\.css$/i.test(file ?? '');
  * `folder` es la del archivo que lo pide.
  */
 async function findPackage(asked, { folder, css, mode }) {
-  if (!css && /^@uxdriven\/runtime(\/ux-driven-viewer.*)?$/.test(asked)) return { error: 'El framework no se importa: ya está en la página, en el global UXDriven.' };
+  if (!css && /^@uxdriven\/(runtime(\/ux-driven-viewer.*)?|(core|engine)(?!\/en$)(\/.*)?)$/.test(asked)) return { error: 'El framework no se importa: ya está en la página, en el global UXDriven.' };
   const file = await locate(asked, { folder, css, mode });
   if (css) {
     if (isCssFile(file)) return { path: file };

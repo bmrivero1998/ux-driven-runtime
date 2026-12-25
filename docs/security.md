@@ -28,7 +28,7 @@ Durante el desarrollo, de lo que se quita se avisa **una vez en la consola** (`[
 
 Lo que hace una [pieza](piezas.md) es código tuyo y **no se sanea**: con `element.innerHTML = dato` puede entrar cualquier cosa. Usa `textContent`.
 
-Un servidor no puede registrar piezas, pero su JSON sí puede poner `data-piece` con una de las tuyas y elegir sus `data-*`. En `options` llega lo que escribió él: si es una URL para un `<iframe>`, un `<script>` o un `fetch`, comprueba su protocolo y su dominio, como en el [ejemplo del vídeo](piezas.md#youtube-spotify).
+Un servidor no puede registrar piezas, pero su JSON sí puede poner `data-piece` con una de las tuyas y elegir sus `data-*`. En `options` llega lo que escribió él: si es una URL para un `<iframe>`, un `<script>` o un `fetch`, comprueba su protocolo y su dominio, como en el [ejemplo del vídeo](piezas.md#youtube-spotify). En un [componente de React](react.md), no le pases `...props` sin más: podría traer `dangerouslySetInnerHTML`.
 
 ## A dónde se pueden enviar datos
 

@@ -99,6 +99,7 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 | [Estado compartido](docs/state.md) | `store` y `watch`: datos que actualizan solos lo que los usa. |
 | [Avisos y ventanas](docs/dialogs.md) | `toast`, `confirm` y `modal`, desde la lógica. |
 | [Piezas](docs/piezas.md) | `piece`: tu propio código en un elemento. Un mapa, un vídeo de YouTube, un `<canvas>`, una librería. |
+| [Componentes de React](docs/react.md) | `reactPiece`: una librería de React en una pantalla, con el paquete opcional `@uxdriven/react`. |
 | [Idiomas](docs/i18n.md) | `i18n` y `t`: textos en varios idiomas, plurales, y los del framework en inglés o a tu gusto. |
 | [Componentes](docs/components.md) | Pantallas sin escribir HTML: textos, campos, botones, radios, archivos, pasos, tablas y contenedores. |
 | [Pantallas en JavaScript y extensiones](docs/javascript.md) | Plantillas con `html` y `css`; componentes, validadores y acciones propios. |
@@ -122,6 +123,7 @@ projects/
 ├── engine/       El motor (render, formularios, validación).
 ├── runtime/      El custom element <ux-driven-viewer>: motor + carga de contenido,
 │                 modal. Produce ux-driven-viewer.js.
+├── react/        `@uxdriven/react`: componentes de React como piezas.
 ├── create/       `npm create @uxdriven`.
 └── playground/   Página host para desarrollar y probar.
 app/              Plantilla de una app de varias pantallas: lo que levanta `npm start`.
@@ -146,7 +148,7 @@ npm run playground     # ejemplos y visor de eventos, en el mismo puerto
 npm run build:app      # dist/app, tu app lista para publicar
 npm run preview        # sirve dist/app como en producción, en http://localhost:4300
 npm run build          # todo: widget (dist/elements/ux-driven-viewer.js y su versión .dev), app y paquetes
-npm run build:packages # los paquetes de npm: dist/core, engine, runtime y create
+npm run build:packages # los paquetes de npm: dist/core, engine, runtime, react y create
 npm run test:ci        # las pruebas unitarias, de tipos y de las herramientas; las e2e, con test:e2e
 npm run mock-api       # API de demostración (puerto 3001); `npm start` ya la incluye
 ```

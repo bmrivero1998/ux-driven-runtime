@@ -21,7 +21,7 @@ export { session } from './lib/session/session';
 export type { Session, SessionConfig, SessionData, SessionStep, SessionStorage } from './lib/session/session';
 export { registerAction as action, registerUploader as uploader, registerValidator as validator } from './lib/extensions/registry';
 export { registerPiece as piece } from './lib/extensions/pieces';
-export type { Piece, PieceTools } from './lib/extensions/pieces';
+export type { Piece, PieceControls, PieceOptions, PieceTools } from './lib/extensions/pieces';
 export type {
   ActionContext,
   ActionHandler,

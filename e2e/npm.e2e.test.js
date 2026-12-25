@@ -216,6 +216,8 @@ describe('build', () => {
     await fails(`import 'estilos/css/base.css';`, /es una hoja de estilos/, { 'node_modules/estilos/package.json': json({ name: 'estilos' }) });
     await fails(`import 'inicio.js';`, /"inicio\.js" es un archivo de la app: escribe "\.\/inicio\.js"/);
     await fails(`import { store } from '@uxdriven/runtime';`, /El framework no se importa/);
+    await fails(`import { html } from '@uxdriven/engine/authoring';`, /El framework no se importa/);
+    await fails(`import '@uxdriven/core';`, /El framework no se importa/);
     await fails(`import 'servidor';`, /node_modules\/servidor\/index\.mjs:1:\d+ {2}"fs" es de Node/, {
       'node_modules/servidor/package.json': json({ name: 'servidor', main: 'index.mjs' }),
       'node_modules/servidor/index.mjs': `import 'fs';`,

@@ -116,7 +116,7 @@ export const template = `
   </div>`;
 ```
 
-Una librería que toca la página va en una [pieza](piezas.md): se crea y se limpia con la pantalla. Una que solo calcula, como `dayjs`, se usa donde quieras.
+Una librería que toca la página va en una [pieza](piezas.md): se crea y se limpia con la pantalla. Una que solo calcula, como `dayjs`, se usa donde quieras. Una de React, con [`@uxdriven/react`](react.md).
 
 Su CSS va en un `.css` de la app, con `@import` al principio. Las fuentes e imágenes que use van incluidas:
 

@@ -145,10 +145,22 @@ export function attribute({ name, whole, call }: Hole, value: Content): string {
   if (call && call !== 'name') return writeInCall(name, call, value);
   // Un nombre a medias no puede traer sus propios argumentos.
   if (call && !whole && !isWrong(value)) return textOf(name, value).replace(/[()]/g, '…');
+  if (whole && name === 'data-props' && typeof value === 'object' && value) return `${name}="${escapeHtml(jsonOf(value))}"`;
   if (!whole || isWrong(value)) return textOf(name, value);
   if (value === undefined || value === null) return '';
   if (BOOLEAN.test(name)) return value ? `${name.replace('?', '')}="${textOf(name, value)}"` : '';
   return `${name}="${typeof value === 'boolean' && TRUE_OR_FALSE.test(name) ? value : textOf(name, value)}"`;
+}
+
+/** Los datos de una pieza (`data-props`). El saneado quita un atributo con `-->` o `</style`: `<` y `>` van con su código. */
+function jsonOf(value: object): string {
+  if (globalThis.UX_DEV !== false) {
+    JSON.stringify(value, (key, item) => {
+      if (typeof item === 'function') warnOnce(`[html] data-props: "${key}" es una función, y no llega a la pieza. Para avisar a la pantalla, la pieza usa "send", que ejecuta su @change.`);
+      return item;
+    });
+  }
+  return JSON.stringify(value).replace(/[<>]/g, (char) => (char === '<' ? '\\u003c' : '\\u003e'));
 }
 
 /**

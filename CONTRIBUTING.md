@@ -17,6 +17,7 @@ npm run playground    # ejemplos y visor de eventos en http://localhost:4200
 | `projects/core` | Inyección, componentes, formularios y HTTP propios. No sabe nada del JSON. | Nada del repo. |
 | `projects/engine` | El motor de render y formularios. | `core`, siempre vía `@uxdriven/core`. |
 | `projects/runtime` | El custom element `<ux-driven-viewer>`: widget, carga de contenido, modal. | `core` y `engine`, por su nombre de paquete. |
+| `projects/react` | `@uxdriven/react`: componentes de React como piezas. | Solo tipos de `engine`; usa el global `UXDriven`. |
 | `projects/playground` | Página host para desarrollar y probar. | `runtime`. |
 | `projects/create` | `npm create @uxdriven`: copia una plantilla. La de la tienda es `app/`, que se añade al montar el paquete. | Nada. |
 | `app` | Plantilla de una app con rutas. Es lo que levanta `npm start`. | Nada: usa el global `UXDriven`. |
@@ -59,11 +60,11 @@ Todo lo que deba ser público se exporta en `projects/engine/src/public-api.ts`.
 ## Comandos
 
 ```bash
-npm run build:libs         # compila las librerías en dist/core y dist/engine
+npm run build:libs         # compila las librerías en dist/core, dist/engine y dist/react
 npm run build:runtime      # compila el widget y genera dist/elements/ux-driven-viewer.js y ux-driven-viewer.dev.js
 npm run build:app          # compila la app de app/ en dist/app
 npm run preview            # sirve dist/app como en producción (puerto 4300)
-npm run build:packages     # monta los paquetes de npm: dist/core, engine, runtime y create
+npm run build:packages     # monta los paquetes de npm: dist/core, engine, runtime, react y create
 npm run build              # comprueba tipos y compila todo
 
 npm run test:core          # pruebas del núcleo
@@ -77,11 +78,11 @@ npm run mock-api           # API de demostración (puerto 3001); `npm start` y e
 
 ### Cómo se empaqueta el widget
 
-`scripts/build.js` lo empaqueta con esbuild en un solo script que se registra al cargarse. Las librerías (`dist/core`, `dist/engine`) salen como módulos ES con sus tipos.
+`scripts/build.js` lo empaqueta con esbuild en un solo script que se registra al cargarse. Las librerías (`dist/core`, `dist/engine`, `dist/react`) salen como módulos ES con sus tipos.
 
 El widget no lleva RxJS, sino `projects/runtime/src/lib/rxjs/mini-rxjs.ts`, con solo lo que usa: `scripts/mini-rxjs.js` lo pone en su lugar al compilar. `core` y `engine` siguen dependiendo de `rxjs`. En el código se importa de `rxjs`, como siempre; si usas algo que el archivo no tiene, la compilación falla y dice qué falta. Añádelo ahí, con su caso en `mini-rxjs.spec.ts`, que compara los resultados con los de RxJS. `MINI_RXJS=1 npm test` ejecuta todas las pruebas con esa versión.
 
-`scripts/packages.js` monta los cuatro paquetes de npm. Todos toman la versión del `package.json` de la raíz; en los suyos, `workspace:^` significa esa versión. Cómo se publican: [docs/publishing.md](docs/publishing.md).
+`scripts/packages.js` monta los cinco paquetes de npm. Todos toman la versión del `package.json` de la raíz; en los suyos, `workspace:^` significa esa versión. Cómo se publican: [docs/publishing.md](docs/publishing.md).
 
 ### Los tipos y las herramientas de prueba
 
@@ -121,7 +122,7 @@ npm run test:e2e
 - Usa la librería `playwright` con el runner de Node (`node --test`), sin `@playwright/test` ni trazas. Los tests corren en serie.
 - `e2e/app.e2e.test.js` prueba `createApp` con la app de `app/`, compilada en `dist/app`; `e2e/dialogs.e2e.test.js`, los avisos y ventanas.
 - `e2e/updates.e2e.test.js` prueba que al cambiar un dato solo se toca lo que depende de él.
-- `e2e/tools.e2e.test.js` prueba `npm start`, la compilación y `npm run preview` con copias de `app/` en una carpeta temporal. `e2e/npm.e2e.test.js`, las librerías de npm, con paquetes de mentira.
+- `e2e/tools.e2e.test.js` prueba `npm start`, la compilación y `npm run preview` con copias de `app/` en una carpeta temporal. `e2e/npm.e2e.test.js`, las librerías de npm, con paquetes de mentira; `e2e/react.e2e.test.js`, `@uxdriven/react` con React de verdad.
 - `e2e/session.e2e.test.js` prueba `http`, `session` y las rutas privadas contra servidores locales, con un segundo origen.
 - `e2e/apis.e2e.test.js` prueba varias APIs con logins distintos, y que ninguna recibe la credencial de otra.
 - `e2e/i18n.e2e.test.js` prueba los idiomas: cambiar sin perder lo escrito, textos que se descargan y derecha a izquierda.
@@ -130,7 +131,7 @@ npm run test:e2e
 - `e2e/classes.e2e.test.js` prueba las clases en `store`, `data` y `actions`, las apps de una sola pantalla y las opciones mal escritas.
 - `e2e/actions.e2e.test.js` prueba las acciones y los formularios: errores del servidor, vaciar, acciones en marcha, `signal`, `validate` y `onError`.
 - `e2e/security.e2e.test.js` prueba que un JSON o unos datos hostiles no ejecutan código, no envían nada a otro origen ni leen la página.
-- `e2e/packages.e2e.test.js` empaqueta `dist/core`, `engine`, `runtime` y `create`, y con esos archivos crea un proyecto fuera del repositorio y lo usa. No necesita red.
+- `e2e/packages.e2e.test.js` empaqueta `dist/core`, `engine`, `runtime`, `react` y `create`, y con esos archivos crea un proyecto fuera del repositorio y lo usa. No necesita red.
 - `e2e/server.js` sirve la página host (`e2e/host/index.html`), el bundle, `examples/schemas` y reutiliza `scripts/mock-api.js`; escucha en un puerto libre, no hay que arrancar nada aparte.
 - `e2e/typing.js` escribe como una persona en cualquier navegador: `replaceText` (en Firefox, `fill` no borra lo que ya tenía un campo `email` o `number`) y `startIme` (un teclado que compone).
 - Si tu Chromium está en otra ruta, define `PW_CHROMIUM_PATH=/ruta/al/chromium`.

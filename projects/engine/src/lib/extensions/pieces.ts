@@ -1,18 +1,36 @@
 import { closest } from '../util/closest';
 import { warnOnce } from '../util/warn-once';
 
+/** Los `data-*` de una pieza, como texto: `data-zoom="12"` es `options.zoom`. */
+export interface PieceOptions {
+  [name: string]: string;
+  /** Lo que se puso en `data-props="${objeto}"`, ya como objeto. Una fecha llega como texto. */
+  props: any;
+}
+
 /** Lo que recibe una pieza, además de su elemento. */
 export interface PieceTools {
-  /** Los `data-*` de su elemento, como texto: `data-zoom="12"` es `options.zoom`. */
-  options: Record<string, string>;
+  options: PieceOptions;
   /** Ejecuta la acción de `@change` de su elemento, que recibe esto en `value`. */
   send: (value?: unknown) => void;
-  /** Se cancela cuando el elemento se va de la página o cambia uno de sus `data-*`. */
+  /** Avisa de un error que ocurre más tarde, por ejemplo en un evento, como si fallara la pieza. */
+  fail: (error: unknown) => void;
+  /** Se cancela cuando la pieza se quita: su elemento se va de la página o, sin `update`, cambia uno de sus `data-*`. */
   signal: AbortSignal;
 }
 
-/** Tu propio código sobre un elemento de la plantilla. Puede devolver cómo deshacer lo que hizo, y ser `async`. */
-export type Piece = (element: HTMLElement, tools: PieceTools) => void | (() => void) | Promise<void | (() => void)>;
+/** Lo que puede devolver una pieza para actualizarse sin volver a empezar. */
+export interface PieceControls {
+  /** Cambió alguno de sus `data-*`. Sin `update`, la pieza se quita y se vuelve a poner. */
+  update?(options: PieceOptions): void | Promise<void>;
+  /** Se va de la página. */
+  destroy?(): void;
+}
+
+type PieceResult = void | (() => void) | PieceControls;
+
+/** Tu propio código sobre un elemento de la plantilla. Puede devolver cómo deshacer lo que hizo, o `{ update, destroy }`, y ser `async`. */
+export type Piece = (element: HTMLElement, tools: PieceTools) => PieceResult | Promise<PieceResult>;
 
 export interface PieceFailure {
   name: string;
@@ -45,7 +63,14 @@ interface Mounted {
   make: Piece;
   options: string;
   controller: AbortController;
-  cleanup?: () => void;
+  controls?: PieceControls;
+  /** Su promesa no ha terminado: aún no se sabe si tiene `update`. */
+  isPending?: boolean;
+  /** Sus opciones cambiaron y todavía no las tiene. */
+  isStale?: boolean;
+  /** Mientras se pinta no se ejecuta nada de la pantalla: `send` espera a que termine. */
+  isPainting?: boolean;
+  report: (error: unknown) => void;
 }
 
 /** Lo que necesitan del visor donde están. */
@@ -78,7 +103,11 @@ export class Pieces {
     const written = this.host.list();
     for (const [element, piece] of [...this.mounted]) {
       const now = written.get(element);
-      if (now && shared.makers.get(piece.name) === piece.make && JSON.stringify(optionsOf(now)) === piece.options) continue;
+      if (now && shared.makers.get(piece.name) === piece.make) {
+        piece.isStale = JSON.stringify(optionsOf(now)) !== piece.options;
+        // Las nuevas se las da `mount`, o el final de su promesa.
+        if (!piece.isStale || piece.isPending || piece.controls?.update) continue;
+      }
       this.unmount(element);
       if (now) this.host.restore(element, now);
     }
@@ -93,7 +122,9 @@ export class Pieces {
     for (const [element, written] of this.host.list()) {
       const name = written.dataset['piece']!;
       const make = shared.makers.get(name);
-      if (make && !this.mounted.has(element)) this.start(element, name, make, optionsOf(written));
+      const piece = this.mounted.get(element);
+      if (piece?.isStale && !piece.isPending) this.update(piece, optionsOf(written));
+      else if (make && !piece) this.start(element, name, make, optionsOf(written));
       // La pieza hizo que se volviera a pintar: el resto ya está puesto.
       if (pass !== this.pass) return;
       isMissing ||= !make && !!name;
@@ -111,35 +142,54 @@ export class Pieces {
   private start(element: HTMLElement, name: string, make: Piece, options: Record<string, string>): void {
     const controller = new AbortController();
     const { signal } = controller;
-    const piece: Mounted = { name, make, options: JSON.stringify(options), controller };
+    const report = (error: unknown) => {
+      if (!signal.aborted) this.report(name, element, error); // si ya se fue, lo que dejó a medias no le importa a nadie
+    };
+    const piece: Mounted = { name, make, options: JSON.stringify(options), controller, report, isPainting: true };
     this.mounted.set(element, piece);
 
-    let isPainting = true;
     const deliver = (value: unknown) => {
       if (signal.aborted) return;
       if (element.hasAttribute('data-dynamic-change')) this.host.send(element, value);
       else if (globalThis.UX_DEV !== false) warnOnce(`[UXDriven] La pieza "${name}" usó "send", pero su elemento no tiene @change: <div data-piece="${name}" @change="guardar">.`);
     };
-    // Mientras se pinta no se ejecuta nada de la pantalla: espera a que termine.
-    const send = (value?: unknown) => (isPainting ? queueMicrotask(() => deliver(value)) : deliver(value));
-    const finish = (result: unknown) => {
-      if (typeof result !== 'function') return;
-      piece.cleanup = result as () => void;
+    const send = (value?: unknown) => (piece.isPainting ? queueMicrotask(() => deliver(value)) : deliver(value));
+    const finish = (result: PieceResult) => {
+      if (result) piece.controls = typeof result === 'function' ? { destroy: result } : result;
       if (signal.aborted) this.clean(element, piece);
     };
     const fail = (error: unknown) => {
-      if (signal.aborted) return; // ya se fue: lo que dejó a medias no le importa a nadie
+      report(error);
       controller.abort();
-      this.report(name, element, error);
+    };
+    /** Si mientras tanto cambiaron sus opciones, las recibe ahora, o se vuelve a poner. */
+    const settle = () => {
+      piece.isPending = false;
+      if (piece.isStale && !signal.aborted) this.refresh();
     };
     try {
-      const result = make(element, { options, send, signal });
-      if (typeof (result as PromiseLike<unknown> | undefined)?.then === 'function') (result as Promise<unknown>).then(finish, fail);
-      else finish(result);
+      const result = make(element, { options: parse(options), send, fail: report, signal });
+      if (isPromise(result)) {
+        piece.isPending = true;
+        result.then(finish, (error) => piece.isStale || fail(error)).then(settle);
+      } else finish(result);
     } catch (error) {
       fail(error);
     }
-    isPainting = false;
+    piece.isPainting = false;
+  }
+
+  private update(piece: Mounted, options: Record<string, string>): void {
+    piece.isStale = false;
+    piece.options = JSON.stringify(options);
+    piece.isPainting = true;
+    try {
+      const result = piece.controls!.update!(parse(options));
+      if (isPromise(result)) result.then(undefined, piece.report);
+    } catch (error) {
+      piece.report(error);
+    }
+    piece.isPainting = false;
   }
 
   private unmount(element: HTMLElement): void {
@@ -149,9 +199,9 @@ export class Pieces {
     this.clean(element, piece);
   }
 
-  private clean(element: HTMLElement, { name, cleanup }: Mounted): void {
+  private clean(element: HTMLElement, { name, controls }: Mounted): void {
     try {
-      cleanup?.();
+      controls?.destroy?.();
     } catch (error) {
       this.report(name, element, error);
     }
@@ -176,6 +226,18 @@ export class Pieces {
         }
       }, 1000);
     }
+  }
+}
+
+const isPromise = (result: unknown): result is Promise<any> => typeof (result as PromiseLike<unknown> | undefined)?.then === 'function';
+
+function parse(options: Record<string, string>): PieceOptions {
+  const { props } = options;
+  if (props === undefined) return options as PieceOptions;
+  try {
+    return { ...options, props: JSON.parse(props) };
+  } catch {
+    throw new Error(`data-props no es JSON: ${props.slice(0, 60)}. En html, escribe data-props="\${{ … }}".`);
   }
 }
 

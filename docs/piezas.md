@@ -38,16 +38,38 @@ La función recibe su elemento, ya en la página, y:
 
 | | |
 |---|---|
-| `options` | Sus `data-*`, siempre como texto: `data-zoom` es `options.zoom`. |
+| `options` | Sus `data-*`, como texto: `data-zoom` es `options.zoom`. Un objeto va en [`data-props`](#datos-y-actualizaciones). |
 | `send(valor)` | Ejecuta la acción de su `@change`, que recibe el valor en `value`. |
+| `fail(error)` | Avisa de un error que ocurre más tarde, por ejemplo en un evento. |
 | `signal` | Se cancela al quitarlo. Pásalo a `addEventListener` y a `fetch`, y no hay nada que limpiar. |
 
-- **Cuándo se ejecuta**: al aparecer el elemento, en cualquier pantalla, sección o ventana. Si cambia uno de sus `data-*`, se quita y se vuelve a poner, vacío.
+- **Cuándo se ejecuta**: al aparecer el elemento, en cualquier pantalla, sección o ventana. Si cambia uno de sus `data-*`, se quita y se vuelve a poner, vacío, salvo que tenga [`update`](#datos-y-actualizaciones).
 - **Lo que hace se respeta**: lo que crea dentro, y las clases, estilos y atributos que añade, siguen ahí al actualizar la pantalla. Mover una fila con `data-key` no la reinicia.
 - **Si la plantilla pone algo dentro**, eso es de la plantilla: se actualiza como siempre.
 - **`@change` es solo para `send`**: los campos que haya dentro usan el suyo.
 - **Si falla**, se avisa como con una acción y lo demás sigue. Puede ser `async`, por ejemplo para descargar una librería con `await import(…)`.
 - **En las pruebas en Node y en la compilación** no se ejecuta: el elemento queda vacío.
+
+## Datos y actualizaciones
+
+Para pasar un objeto o una lista, `data-props`. Para no empezar de cero cuando cambian, devuelve `update`:
+
+```js
+piece('ventas', (element, { options }) => {
+  const chart = new Chart(element, { type: 'bar', data: options.props });
+  return {
+    update({ props }) { chart.data = props; chart.update(); },
+    destroy() { chart.destroy(); },
+  };
+});
+// html`<canvas data-piece="ventas" data-props="${{ labels: data.meses, datasets: data.series }}"></canvas>`
+```
+
+- Los dos son opcionales. `update` recibe las `options` nuevas; `destroy` se ejecuta al quitarlo, como la función.
+- `data-props` viaja como JSON: una fecha llega como texto, y una función no llega (usa `send`). Un objeto igual al anterior no actualiza nada. Solo ese atributo admite un objeto, y tiene que ser todo su valor.
+- En una pieza `async`, lo que cambie antes de que termine le llega a `update` al terminar.
+
+¿Es un componente de React? [`reactPiece`](react.md) lo hace por ti.
 
 ## YouTube, Spotify…
 

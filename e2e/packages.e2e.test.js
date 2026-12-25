@@ -14,7 +14,7 @@ const { launchBrowser } = require('../scripts/browser');
 const root = require('../package.json');
 
 const ROOT = path.resolve(__dirname, '..');
-const NAMES = ['core', 'engine', 'runtime', 'create'];
+const NAMES = ['core', 'engine', 'runtime', 'react', 'create'];
 const isWindows = process.platform === 'win32';
 const modules = (...parts) => path.join(ROOT, 'node_modules', ...parts);
 let temporary, tarballs, work, env, browser;
@@ -144,6 +144,7 @@ test('cada paquete lleva lo que debe, con sus datos, y nada del repositorio', as
   const withoutTypes = (name) => contents[name].filter((file) => !file.startsWith('types/'));
   assert.deepEqual(withoutTypes('core'), [...basic, 'index.js'].sort());
   assert.deepEqual(withoutTypes('engine'), [...basic, 'authoring.js', 'en.js', 'index.js'].sort());
+  assert.deepEqual(contents.react, [...basic, 'index.js', 'types/public-api.d.ts'].sort());
   for (const name of ['core', 'engine']) assert.ok(contents[name].filter((file) => file.startsWith('types/')).every((file) => file.endsWith('.d.ts')));
   const lib = fs.readdirSync(path.join(ROOT, 'scripts/lib')).map((file) => `lib/${file}`);
   assert.deepEqual(withoutTypes('runtime'), [...basic, ...lib, 'LICENCIAS-DE-TERCEROS.txt', 'bin/uxdriven.js', 'prerender.mjs', 'testing.mjs', 'ux-driven-viewer.dev.js', 'ux-driven-viewer.en.js', 'ux-driven-viewer.js'].sort());
@@ -153,7 +154,7 @@ test('cada paquete lleva lo que debe, con sus datos, y nada del repositorio', as
   const app = filesOf(path.join(ROOT, 'app')).map((file) => `templates/tienda/app/${file}`);
   assert.deepEqual(contents.create, [...basic, 'create.js', ...templates, ...app, 'templates/minima/app/jsconfig.json'].sort());
 
-  for (const name of ['core', 'engine', 'runtime']) {
+  for (const name of ['core', 'engine', 'runtime', 'react']) {
     const { exports } = JSON.parse(fs.readFileSync(path.join(temporary, 'contenido', name, 'package/package.json'), 'utf8'));
     for (const file of Object.values(exports).flatMap((entry) => Object.values(typeof entry === 'string' ? { entry } : entry))) assert.ok(contents[name].includes(file.slice(2)), `${name}: ${file}`);
   }
@@ -171,6 +172,9 @@ test('cada paquete lleva lo que debe, con sus datos, y nada del repositorio', as
   assert.match(licenses, /^dompurify \d[\s\S]*Apache License/m);
   assert.doesNotMatch(licenses, /^rxjs \d/m);
   for (const name of ['core', 'engine']) assert.equal(JSON.parse(read(name, 'package.json')).peerDependencies.rxjs, '^7.8.0');
+  const { dependencies, peerDependencies } = JSON.parse(read('react', 'package.json'));
+  assert.deepEqual([dependencies, peerDependencies], [undefined, { react: '>=18', 'react-dom': '>=18' }]);
+  assert.ok(require('zlib').gzipSync(read('react', 'index.js')).length < 1000);
   assert.ok(read('runtime', 'ux-driven-viewer.js').startsWith(`/*! UXDriven ${root.version} |`));
 });
 
@@ -192,6 +196,33 @@ test('core y engine se importan en Node, y TypeScript encuentra sus tipos', asyn
     const args = ['--noEmit', '--strict', '--target', 'es2022', '--module', module, '--moduleResolution', resolution, 'uso.mts'];
     assert.deepEqual(await exec(process.execPath, [modules('typescript/bin/tsc'), ...args], folder), { code: 0, output: '' }, resolution);
   }
+});
+
+test('react: TypeScript comprueba las props, también sin los tipos de React', async () => {
+  const folder = path.join(work, 'con react');
+  const own = path.join(folder, 'node_modules/@uxdriven');
+  fs.mkdirSync(own, { recursive: true });
+  await exec('tar', ['-xzf', tarballs.react, '-C', own]);
+  fs.renameSync(path.join(own, 'package'), path.join(own, 'react'));
+  fs.writeFileSync(path.join(folder, 'uso.mts'), `import { reactPiece } from '@uxdriven/react';
+type Common = { mes?: Date; pares?: Array<[number, string]> };
+type Props = Common & ({ mode: 'single'; onSelect?: (day: Date, all: string) => void } | { mode: 'range'; selected?: Date[]; onSelect?: (days: Date[]) => void });
+declare function Calendar(props: Props): unknown;
+declare class Card { constructor(props: { titulo: string; n?: number }); render(): unknown }
+reactPiece('calendar', Calendar, ({ props, send }) => ({ ...props, mes: new Date(props.mes), mode: 'single', onSelect: send }));
+reactPiece('calendar', Calendar, () => ({ mode: 'range', pares: [[1, 'a'], [2, 'b']] }));
+reactPiece('card', Card);
+reactPiece('card', Card, ({ props, options }) => ({ titulo: options.titulo, n: props.filas.length }));
+// @ts-expect-error no es un modo
+reactPiece('calendar', Calendar, ({ props }) => ({ ...props, mode: 'otro' }));
+// @ts-expect-error es un texto
+reactPiece('card', Card, () => ({ titulo: 3 }));
+// @ts-expect-error falta el título
+reactPiece('card', Card, () => ({ n: 3 }));
+// @ts-expect-error es un número
+reactPiece('card', Card, ({ props }) => ({ ...props, n: 'x' }));
+`);
+  assert.deepEqual(await exec(process.execPath, [modules('typescript/bin/tsc'), '--noEmit', '--strict', '--target', 'es2022', '--module', 'nodenext', '--moduleResolution', 'nodenext', 'uso.mts'], folder), { code: 0, output: '' });
 });
 
 test('un proyecto nuevo: crear, instalar, desarrollar, compilar y ver lo compilado', { timeout: 110000 }, async () => {
