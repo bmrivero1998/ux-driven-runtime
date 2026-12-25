@@ -29,6 +29,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - **Idiomas**: `createApp({ i18n })`, `UXDriven.t` y `UXDriven.i18n.locale`, que cambia el idioma sin recargar y conserva lo escrito. Con plurales, idiomas que se descargan al usarlos y escritura de derecha a izquierda. Los textos del framework se pueden cambiar uno a uno, y en inglés están en `ux-driven-viewer.en.js` (`@uxdriven/runtime/en`). Ver `docs/i18n.md`.
 - `event.code` en `errorOccurred`: el tipo de error, sin depender del texto. Ver `docs/errors.md`.
 - **Errores del servidor en su campo**: `setErrors({ campo: mensaje })` en las acciones, con el foco en el primero, también si está en otro paso. Y `reset()`, para vaciar el formulario sin salir de la pantalla. Ver `docs/apps.md`.
+- **`setValues({ nombre: 'Ana' })`** en las acciones: escribe solo en esos campos, también en los escritos a mano, y quita sus errores.
 - **Campos escritos a mano** en los archivos de pantalla: todo `<input name="correo">` está en `values` sin declararlo en `fields`, y `<button type="submit">` y Enter ejecutan `submit`. Valida el navegador, con sus mensajes. Se puede usar un `<form>` propio. Ver `docs/javascript.md`.
 - **`values` en la plantilla**: `${values.buscar}` se actualiza al escribir, y solo se vuelve a pintar si cambia un valor que se lee.
 - **`id`** en los campos y en los botones, y **`formId`** en los archivos de pantalla, que es también el `id` del `<form>`: para scripts de terceros que buscan los suyos. Una sección JSON con `components` y `formId` también lo recibe: comprueba que otra parte de la página no use el mismo.
@@ -97,6 +98,11 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Corregido
 
+- Tras un `reset()` al enviar con el ratón, el último campo ya no muestra "Este campo es obligatorio." sin haberlo tocado.
+- Un campo escrito a mano (`value="${nombre}"`, también `<textarea>`, `<select>` y `checked`) toma el valor nuevo cuando la plantilla lo cambia, aunque el usuario hubiera escrito en él. Si tiene el foco, se queda lo escrito.
+- Enter en un campo sin `name`, como un buscador, ya no envía el formulario que tiene al lado.
+- Una clase sin `new` en `data`, `actions` o `store` da un solo error, que dice qué escribir.
+- Si el código de una pantalla falla al cargar, la página de error ya no pide revisar la conexión: eso queda para los fallos de red.
 - Un valor sin comillas en un atributo de `` html`...` `` (`value=${texto}`) ya no se corta en el primer espacio, ni puede añadir otros atributos.
 - **Editar algo que ya existe**: un campo con `value` toma los datos que llegan en `load`. Antes se quedaba vacío, y al guardar se mandaba en blanco. Ver `docs/apps.md`.
 - Escribir un número con decimales, una fecha o una tilde mientras la pantalla se actualiza ya no pierde lo que está a medias.

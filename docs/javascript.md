@@ -75,7 +75,8 @@ export const actions = {
 - Una casilla vale `true` o `false`; varias con el mismo `name`, la lista de las marcadas. Un número es un número, y `null` si está vacío. Los desactivados no cuentan.
 - El `<form>` se agrega solo si hay acción `submit`. Si la plantilla trae el suyo, se usa ese.
 - La plantilla recibe `values`, solo para leer: `` ${values.buscar} `` se actualiza al escribir. Un campo que aún no está vale `''`.
-- Lo que el usuario escribió no se pierde al actualizar la pantalla. Si no lo ha tocado, sigue a los datos: `value="${nombre}"`.
+- Lo que el usuario escribió no se pierde al actualizar la pantalla. Con `value="${nombre}"`, el campo toma el valor nuevo cuando cambia `nombre`, salvo que se esté escribiendo en él. Para rellenarlo desde una acción, [`setValues`](apps.md#dónde-va-la-lógica).
+- Un campo sin `name`, como un buscador, no es parte del formulario: ni está en `values`, ni lo vacía `reset`, ni lo envía con Enter.
 
 Usa `fields` si quieres la etiqueta, la ayuda y el mensaje de error ya hechos. Puedes mezclar los dos, con nombres distintos:
 
@@ -389,7 +390,7 @@ Después del contexto llegan los argumentos de [`@click`](#click-input-y-change)
 | `route`, `go` | La URL y el cambio de pantalla, en una [app con rutas](apps.md). |
 | `close` | Cierra la ventana y devuelve un resultado, si la pantalla se abrió con [`UXDriven.modal`](dialogs.md#modal). |
 | `values`, `valid` | Valores del formulario de la sección, y si es válido. |
-| `setErrors`, `reset` | Mostrar errores en los campos y vaciar el formulario. Ver [Errores de un formulario](apps.md#errores-de-un-formulario). |
+| `setErrors`, `setValues`, `reset` | Mostrar errores en los campos, escribir en algunos y vaciar el formulario. Ver [Errores de un formulario](apps.md#errores-de-un-formulario). |
 | `signal` | Se cancela al salir de la pantalla y, con `@input`, al escribir otra vez. Ver [Al salir de la pantalla](apps.md#al-salir-de-la-pantalla). |
 | `updateSections` | Cambia o añade [secciones](updating-content.md) en esta pantalla. Si ya se salió de ella, no hace nada. |
 | `element`, `viewer` | El elemento que lleva el `@click`, `@input` o `@change`, y el `<ux-driven-viewer>` ([`updateSections`, `refresh`](updating-content.md)). |

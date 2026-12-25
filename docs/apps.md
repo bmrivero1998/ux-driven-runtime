@@ -114,6 +114,7 @@ El resto las llama el elemento que las nombra: `@click="agregar"` o, [mientras s
 | `route` | La URL actual: `route.params.id`, `route.query.pagina` (siempre texto), `route.path`. |
 | `go(ruta)` | Cambia de pantalla. Con `{ replace: true }` no deja la actual en el historial. También sale a otro sitio, con su URL completa: si el destino viene de fuera (`?volver=`), comprueba antes que sea tuyo. |
 | `setErrors({ campo: mensaje })` | Muestra en sus campos los [errores del servidor](#errores-de-un-formulario). |
+| `setValues({ campo: valor })` | Escribe solo en esos campos y quita sus errores. Los demás siguen igual. Uno que no está en la pantalla se avisa en la consola. |
 | `reset(valores?)` | Devuelve el formulario a sus valores iniciales, sin errores ni archivos, y al primer paso. Con `valores`, cambia los que indiques. |
 | `signal` | Un `AbortSignal` que [se cancela al salir](#al-salir-de-la-pantalla) de la pantalla. |
 | `updateSections([...])` | Cambia o añade [secciones](updating-content.md) en esta pantalla. Ya están pintadas en la línea siguiente. |
@@ -156,7 +157,7 @@ export async function submit({ values, route }) {
 }
 ```
 
-Un campo que el usuario ya cambió conserva lo escrito aunque lleguen datos nuevos. Si prefieres no usar `value`, `reset(datos)` en `load` rellena los campos con esos nombres.
+Un campo de `fields` que el usuario ya cambió conserva lo escrito aunque lleguen datos nuevos. Si prefieres no usar `value`, `setValues(datos)` en `load` rellena los campos con esos nombres.
 
 ## Errores de un formulario
 
@@ -214,7 +215,7 @@ No lo pases a las peticiones que cambian algo en el servidor: cancelar la espera
 - Con un enlace normal: `<a href="/contacto">`. Funciona en las plantillas y en `index.html`. Los del menú que llevan a la pantalla abierta reciben `aria-current="page"`, para poder resaltarlos.
 - Desde la lógica: `go('/gracias')`.
 
-Los botones Atrás y Adelante funcionan, y recuperan la posición del scroll. Si el usuario cambia de pantalla antes de que termine una acción, su `go` ya no tiene efecto, ni `setErrors`, `reset` y `updateSections`. En cambio, `viewer.updateSections` actúa sobre el visor, que es el mismo para todas: si la respuesta llega tarde, pondría la sección en la pantalla siguiente.
+Los botones Atrás y Adelante funcionan, y recuperan la posición del scroll. Si el usuario cambia de pantalla antes de que termine una acción, su `go` ya no tiene efecto, ni `setErrors`, `setValues`, `reset` y `updateSections`. En cambio, `viewer.updateSections` actúa sobre el visor, que es el mismo para todas: si la respuesta llega tarde, pondría la sección en la pantalla siguiente.
 
 - Un enlace a la pantalla que ya se ve no la vuelve a abrir: sube al principio y conserva lo escrito. `go` con su misma ruta sí la abre de nuevo.
 - Lo demás lo hace el navegador, como en cualquier página: otro sitio, `mailto:`, `tel:`, `download`, `target="_blank"` y abrir en otra pestaña con Ctrl o el botón central.

@@ -137,7 +137,7 @@ Para buscar por etiqueta, rol o texto usa Testing Library con `within(element)`,
 
 | Función | Qué hace |
 |---|---|
-| `createContext({ data, values, params, route… })` | Lo que recibe una acción. Copia `data`. Lo que la acción pidió queda en `visited` (rutas de `go`), `closedWith` (lo que pasó a `close`), `fieldErrors` (su último `setErrors`) y `resets` (los valores de cada `reset`). Para probar una cancelación, pasa tu `signal`. |
+| `createContext({ data, values, params, route… })` | Lo que recibe una acción. Copia `data`. Lo que la acción pidió queda en `visited` (rutas de `go`), `closedWith` (lo que pasó a `close`), `fieldErrors` (su último `setErrors`), `fieldValues` (lo que escribió con `setValues`) y `resets` (los valores de cada `reset`). Para probar una cancelación, pasa tu `signal`. |
 | `mockHttp(rutas, config?)` | Responde a `UXDriven.http` y a los clientes de `createHttp`. Cada respuesta es un dato (JSON), una `Response` o una función que recibe `{ method, url, params, query, body, headers }`. Si la función lanza un error, es como no tener conexión. Devuelve `requests`. Una petición sin respuesta falla y dice cuál es. |
 | `mockDialogs({ confirm, modal })` | Responde por el usuario, con un valor o una función. Devuelve `toasts` y `confirms`. |
 | `waitFor(fn, { timeout })` | Espera a que `fn` devuelva algo verdadero, 1 segundo por defecto. Con aserciones, termina con `return true`. |
