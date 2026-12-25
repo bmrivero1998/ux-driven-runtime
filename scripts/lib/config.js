@@ -38,6 +38,12 @@ async function loadConfig(folder = process.cwd(), defaults = {}) {
   if (unknown.length > 0) {
     throw new Error(`${path.basename(file)}: no existe la opción ${unknown.join(', ')}. Las opciones son: ${Object.keys(DEFAULTS).join(', ')}.`);
   }
+  for (const [route, target] of Object.entries(own.proxy ?? {})) {
+    if (!route.startsWith('/')) throw new Error(`proxy: "${route}" debe empezar por "/".`);
+    if (typeof target !== 'function' && !/^https?:\/\/[^/]/.test(target)) {
+      throw new Error(`proxy: el valor de "${route}" debe ser una función o una URL completa, como "http://localhost:3001". Se recibió "${target}".`);
+    }
+  }
   const { PORT, HOST, BASE } = process.env;
   const config = { ...DEFAULTS, ...defaults, ...own, ...(PORT ? { port: PORT } : {}), ...(HOST ? { host: HOST } : {}), ...(BASE === undefined ? {} : { base: BASE }) };
   return {

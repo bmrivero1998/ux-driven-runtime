@@ -16,7 +16,7 @@ async function buildApp(options) {
   const { out, widget, base = '', log = console.log } = options;
   if (!isFile(widget)) throw new Error(`Falta el widget: ${widget}.`);
   const source = fs.realpathSync(options.app);
-  if (`${source}${path.sep}`.startsWith(`${path.resolve(out)}${path.sep}`)) throw new Error(`La carpeta de salida (${out}) contiene la app: se borraría.`);
+  if (`${source}${path.sep}`.startsWith(`${fs.existsSync(out) ? fs.realpathSync(out) : path.resolve(out)}${path.sep}`)) throw new Error(`La carpeta de salida (${out}) contiene la app: se borraría.`);
   if (fs.existsSync(out) && fs.readdirSync(out).length > 0 && !isFile(path.join(out, 'index.html'))) {
     throw new Error(`${out} tiene archivos que no son de una compilación anterior. Vacíala o elige otra carpeta con "out".`);
   }
@@ -77,19 +77,22 @@ async function buildApp(options) {
   // una hoja de `stylesheets`): así no se publica por error un `server.js` que esté en la carpeta.
   const code = all.filter((name) => CODE.test(name));
   for (const name of all) if (!CODE.test(name) && !copied.has(name)) copied.set(name, read(name));
-  const pending = [...outputs].filter(([name]) => name.endsWith('.js') && `${base}/${name}` !== widgetUrl).map(([, content]) => String(content));
-  pages.forEach((page) => pending.push(String(copied.get(page.name))));
-  const texts = [...pending];
+  // `folder`: desde dónde son relativas sus rutas.
+  const pending = [...outputs].filter(([name]) => name.endsWith('.js') && `${base}/${name}` !== widgetUrl).map(([, content]) => ({ folder: '', text: String(content) }));
+  const addPending = (name) => pending.push({ folder: path.posix.dirname(name), text: String(copied.get(name)) });
+  pages.forEach((page) => addPending(page.name));
+  const texts = pending.map(({ text }) => text);
   const copyCode = (name) => {
     if (copied.has(name)) return;
     copied.set(name, read(name));
-    pending.push(String(copied.get(name)));
+    addPending(name);
   };
   referenced.forEach((name) => CODE.test(name) && copyCode(name));
   for (let i = 0; i < pending.length; i++) {
     for (const name of code) {
       const isLoose = i >= texts.length || !inputs.has(name); // lo que copiamos sin empaquetar necesita sus imports tal cual
-      if (isLoose && pending[i].includes(path.basename(name))) copyCode(name);
+      const { folder, text } = pending[i];
+      if (isLoose && (text.includes(name) || text.includes(path.posix.relative(folder, name)))) copyCode(name);
     }
   }
 

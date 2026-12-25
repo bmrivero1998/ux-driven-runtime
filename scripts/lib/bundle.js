@@ -19,9 +19,6 @@ const CODE = /\.([cm]?[jt]s|css)$/;
 const EXTERNAL = /^([a-z][a-z\d+.-]*:|\/\/)/i;
 /** Lo que no es de la app cuando su carpeta es también la raíz del proyecto. */
 const PROJECT_FILES = /^(node_modules|package(-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|[jt]sconfig\.json|ux\.config\.m?js|[^/]*\.md)$/;
-const ASSET_LOADERS = Object.fromEntries(
-  ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'avif', 'ico', 'cur', 'woff', 'woff2', 'ttf', 'otf', 'eot'].map((type) => [`.${type}`, 'file']),
-);
 
 const slash = (file) => file.replaceAll('\\', '/');
 const hashOf = (content) => crypto.createHash('sha256').update(content).digest('hex').slice(0, 8).toUpperCase();
@@ -43,10 +40,13 @@ function toProblem({ text, location }) {
   if (/^This "import" expression will not be bundled/.test(text)) {
     text = 'Este import() usa una variable: lo que importe no se publica. Deja escritos el comienzo y el final, como en import(`./screens/${nombre}.js`).';
   }
+  const noMatch = /^Could not resolve import\("(.+)"\)$/.exec(text);
+  if (noMatch) text = `Ningún archivo coincide con "${noMatch[1]}".`;
   const syntax = /^(Expected|Unexpected|Unterminated|Syntax error)/.test(text);
   return {
     text: missing ? `"${missing[1]}" no exporta "${missing[2]}".` : syntax ? `Error de sintaxis: ${text}` : text,
-    ...(location ? { file: slash(location.file), line: location.line, column: location.column + 1, code: location.lineText } : {}),
+    // Una línea larguísima es de un archivo minificado: no ayuda verla.
+    ...(location ? { file: slash(location.file), line: location.line, column: location.column + 1, code: location.lineText.length > 500 ? '' : location.lineText } : {}),
   };
 }
 
@@ -83,7 +83,8 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
   const outputs = new Map(); // archivo publicado -> contenido
   const published = new Map(); // archivo de la app -> su URL con hash
   const referenced = new Set(); // archivos que el código pide tal cual, con new URL(...)
-  const inline = new Map();
+  const inline = new Map(); // <script type="module"> con imports
+  const scripts = []; // los demás scripts escritos en un HTML: solo se revisan
   const entries = new Map();
   const classics = new Map();
   const imports = {}; // de los <script type="importmap">
@@ -120,7 +121,8 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
     if (!attribute || !attributes[attribute]) return null;
     const key = localName(attributes[attribute], page);
     if (!key) {
-      if (!EXTERNAL.test(attributes[attribute])) warnings.add(`${page.name} usa "${attributes[attribute]}", que no está en la carpeta de la app: se deja igual.`);
+      if (isModule && !EXTERNAL.test(attributes[attribute])) problems.push({ text: `${page.name} carga "${attributes[attribute]}", y ese archivo no existe.` });
+      else if (!EXTERNAL.test(attributes[attribute])) warnings.add(`${page.name} usa "${attributes[attribute]}", que no está en la carpeta de la app: se deja igual.`);
       return null;
     }
     if (key === widgetUrl) return { kind: 'widget', key, attribute };
@@ -136,9 +138,13 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
           problems.push({ text: `El importmap de ${page.name} no es un JSON válido: ${error.message}` });
         }
       }
-      if (tag.name === 'script' && tag.attributes.src === undefined && !/^(module|importmap)$/.test(tag.attributes.type)) checkClassic(tag.content, page.name);
       const entry = entryOf(tag, page);
-      if (entry?.kind === 'inline') inline.set(entry.key, { page, content: tag.content, line: lineOf(page.html, page.html.indexOf(tag.content)) });
+      if (tag.name === 'script' && tag.attributes.src === undefined) {
+        const script = { page, content: tag.content, line: lineOf(page.html, page.html.indexOf(tag.content)) };
+        if (entry) inline.set(entry.key, script);
+        // Otro `type` (JSON, una plantilla...) no es código.
+        else if (/^(|module|(text|application)\/javascript)$/i.test(tag.attributes.type ?? '')) scripts.push({ ...script, isModule: tag.attributes.type === 'module' });
+      }
       if (entry?.kind === 'classic') classics.set(entry.key, page.name);
       if (entry?.kind === 'entry' || entry?.kind === 'inline') entries.set(entry.key, { in: entry.key, out: entry.kind === 'inline' ? 'inline' : entry.key.replace(/\.\w+$/, '') });
     });
@@ -173,7 +179,7 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
           return { errors: [{ text: `"${asked}" no se puede importar desde JavaScript: solo archivos .js y .json, con su extensión.` }] };
         }
         const file = name === widgetUrl ? widget : path.join(name.startsWith('/') || prefix !== undefined ? app : resolveDir, decodeURI(name));
-        if (isFile(file)) return { path: file, suffix };
+        if (isFile(file)) return { path: file, suffix, pluginData: { isAsset: kind === 'url-token' } };
         if (kind === 'url-token' && name.startsWith('/')) {
           warnings.add(`Un CSS usa url(${asked}), que no está en la carpeta de la app: se deja igual.`);
           return { path: asked, external: true };
@@ -187,16 +193,21 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
       });
 
       // `new URL('../img/foto.png', import.meta.url)`: al empaquetar, el módulo cambia de carpeta.
-      build.onLoad({ filter: /\.m?js$/ }, ({ path: file }) => {
+      build.onLoad({ filter: /.*/ }, ({ path: file, pluginData }) => (pluginData?.isAsset ? { contents: fs.readFileSync(file), loader: 'file' } : undefined));
+
+      build.onLoad({ filter: /\.m?js$/ }, async ({ path: file }) => {
         const source = file === widget ? '' : fs.readFileSync(file, 'utf8');
         if (!source.includes('import.meta.url')) return undefined;
+        // Sin comentarios: lo que mencionen no tiene por qué existir. Si no compila, ya lo dirá esbuild.
+        const code = await esbuild.transform(source, { charset: 'utf8', logLevel: 'silent', tsconfigRaw: {} }).then((result) => result.code, () => '');
+        if (!code.includes('import.meta.url')) return undefined;
         const errors = [];
-        const contents = source.replace(/new URL\(\s*(["'`])([^"'`$]+)\1\s*,\s*import\.meta\.url\s*,?\s*\)/g, (code, _, url, index) => {
-          if (EXTERNAL.test(url)) return code;
+        const contents = source.replace(/new URL\(\s*(["'`])([^"'`$]+)\1\s*,\s*import\.meta\.url\s*,?\s*\)/g, (match, _, url, index) => {
+          if (EXTERNAL.test(url) || !code.includes(url)) return match;
           const [, name, suffix] = /^([^?#]*)(.*)$/s.exec(url);
           const asset = path.join(name.startsWith('/') ? app : path.dirname(file), decodeURI(name));
-          const relative = slash(path.relative(app, asset));
-          if (!isFile(asset) || relative.startsWith('../')) errors.push(problemAt(file, source, index, `No existe el archivo "${url}".`));
+          const relative = slash(path.relative(app, asset)).replace(/[^/]$/, (end) => (/(^|\/)\.{0,2}$/.test(name) ? `${end}/` : end));
+          if (!fs.existsSync(asset) || relative.startsWith('../')) errors.push(problemAt(file, source, index, `No existe el archivo "${url}".`));
           referenced.add(relative);
           return `new URL(${JSON.stringify(`${base}/${encodeURI(relative)}${suffix}`)}, location.origin)`;
         });
@@ -207,6 +218,9 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
       });
     },
   };
+
+  /** Un mensaje sobre un script escrito en un HTML, con la línea que tiene en ese HTML. */
+  const inPage = (message, { page, line }) => ({ ...message, location: { ...message.location, file: page.name, line: message.location.line + line - 1 } });
 
   const names = `${HASHED}/[name]-[hash]`;
   const inputs = new Set();
@@ -229,7 +243,6 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
         chunkNames: names,
         assetNames: names,
         publicPath: base || '/',
-        loader: ASSET_LOADERS,
         // El tsconfig y el "browserslist" de quien use esto no deben cambiar el resultado.
         tsconfigRaw: {},
         logLevel: 'silent',
@@ -243,10 +256,10 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
 
     const fromInline = (message) => {
       const source = inline.get(message.location?.file);
-      return source ? { ...message, location: { ...message.location, file: source.page.name, line: message.location.line + source.line - 1 } } : message;
+      return source ? inPage(message, source) : message;
     };
     problems.push(...result.errors.map(fromInline).map(toProblem));
-    result.warnings.map(fromInline).map(toProblem).forEach((warning) => warnings.add(formatProblem(warning)));
+    result.warnings.filter(({ location }) => !location || path.resolve(app, location.file) !== widget).map(fromInline).map(toProblem).forEach((warning) => warnings.add(formatProblem(warning)));
 
     for (const file of result.outputFiles ?? []) outputs.set(slash(path.relative(app, file.path)), Buffer.from(file.contents));
     const built = result.metafile?.outputs ?? {};
@@ -265,6 +278,14 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
     }
   }
 
+  for (const { isModule, ...script } of scripts) {
+    if (!isModule) checkClassic(script.content, script.page.name);
+    try {
+      await esbuild.transform(script.content, { format: isModule ? 'esm' : undefined, logLevel: 'silent', tsconfigRaw: {} });
+    } catch (error) {
+      problems.push(...error.errors.map((message) => toProblem(inPage(message, script))));
+    }
+  }
   for (const [name, page] of classics) {
     const source = fs.readFileSync(path.join(app, name), 'utf8');
     try {

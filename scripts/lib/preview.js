@@ -16,7 +16,7 @@ async function startPreview({ out, port = 4300, host = '127.0.0.1', proxy }) {
   const server = createServer((req, res) => {
     if (useProxy(proxy, req, res)) return;
     if (base && !req.url.startsWith(`${base}/`)) {
-      if (req.url !== '/' && req.url !== base) return sendText(res, 404, `La app está en ${base}/`);
+      if (!['/', base].includes(req.url.split('?')[0])) return sendText(res, 404, `La app está en ${base}/`);
       return res.writeHead(302, { Location: `${base}/` }).end();
     }
     req.url = req.url.slice(base.length);

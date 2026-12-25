@@ -215,6 +215,41 @@ describe('npm start', () => {
     assert.equal(await page.locator('ux-dev-errors').evaluate((element) => getComputedStyle(element).opacity), '1');
   });
 
+  test('dos acciones con el mismo mensaje tienen cada una su línea', async () => {
+    write(
+      app('screens/fallos.js'),
+      `export const template = '<button type="button" data-dynamic-action="uno">Uno</button> <button type="button" data-dynamic-action="dos">Dos</button>';
+export const actions = {
+  uno() { throw new Error('igual'); },
+  dos() { throw new Error('igual'); },
+};`,
+    );
+    write(app('fallos.html'), '<!doctype html><script src="/ux-driven-viewer.js"></script><ux-driven-viewer screen="/screens/fallos.js"></ux-driven-viewer>');
+    await page.waitForTimeout(400); // las recargas de guardar
+    await page.goto(`${server.url}/fallos.html`);
+    for (const name of ['Uno', 'Dos', 'Uno']) await page.getByRole('button', { name }).click();
+    await panel().getByText('La acción "dos" falló: igual').waitFor();
+    await panel().getByRole('link', { name: /^screens\/fallos\.js:3:/ }).waitFor();
+    await panel().getByRole('link', { name: /^screens\/fallos\.js:4:/ }).waitFor();
+    assert.equal(await panel().getByRole('article').count(), 2);
+  });
+
+  test('un error que se repite no vuelve a pintar el panel; una copia oculta del editor no recarga', async () => {
+    await page.goto(server.url);
+    await heading('Productos');
+    await page.evaluate(() => {
+      window.timer = setInterval(() => {
+        throw new Error('repetido');
+      }, 20);
+    });
+    await panel().getByText('repetido').waitFor();
+    const first = await page.locator('ux-dev-errors').elementHandle();
+    write(app('screens/.contacto.js.swp'), 'x');
+    await page.waitForTimeout(400);
+    assert.equal(await first.evaluate((element) => element.isConnected), true);
+    await page.evaluate(() => clearInterval(window.timer));
+  });
+
   test('una constante mal escrita y una ruta que no existe', async () => {
     edit(app('screens/gracias.js'), 'export const title', 'export const titulo');
     edit(app('index.js'), "    '*': () => import('./screens/no-encontrada.js'),\n", '');
@@ -278,6 +313,8 @@ test('la API se configura: otra ruta, otro servidor, una función o ninguna', as
   api.close();
 
   await assert.rejects(loadConfig(project({ 'ux.config.mjs': 'export default { puerto: 1 };' })), /no existe la opción puerto/);
+  await assert.rejects(loadConfig(project({ 'ux.config.mjs': 'export default { proxy: { "/api": "localhost:3001" } };' })), /"\/api" debe ser una función o una URL completa/);
+  await assert.rejects(loadConfig(project({ 'ux.config.mjs': 'export default { proxy: { api: "http://localhost:3001" } };' })), /"api" debe empezar por "\/"/);
   await assert.rejects(loadConfig(project({ 'ux.config.mjs': 'export default { base: "https://cdn.com/x" };' })), /"base" debe ser una carpeta/);
 });
 
@@ -391,7 +428,7 @@ export const template = '<h1>{{ shared.saludo }}</h1><img class="propia" src="{{
       const cacheOf = async (name) => (await get(preview.url, `${base}/${name}`)).headers['cache-control'];
       assert.equal(await cacheOf(result.files.find((name) => /immutable\/index-/.test(name))), 'public, max-age=31536000, immutable');
       for (const name of ['', 'otra', 'robots.txt']) assert.equal(await cacheOf(name), 'no-cache', name);
-      if (base) assert.equal((await get(preview.url, '/')).headers.location, `${base}/`);
+      if (base) for (const route of ['/', base, `${base}?x=1`]) assert.equal((await get(preview.url, route)).headers.location, `${base}/`, route);
       preview.stop();
     });
   }
@@ -444,9 +481,35 @@ export const template = '<h1>{{ shared.saludo }}</h1><img class="propia" src="{{
     await fails('screens/gracias.js', 'export const title', "new URL('../no.png', import.meta.url); export const title", /screens\/gracias\.js:3:1 {2}No existe el archivo "\.\.\/no\.png"/);
     await fails('index.html', '<main id="app">', `<script>import('./index.js')</script><main id="app">`, /Ponle type="module"/);
 
+    await fails('index.html', 'src="/index.js"', 'src="/indice.js"', /index\.html carga "\/indice\.js", y ese archivo no existe/);
+    await fails('index.html', '<main id="app">', '<script>\nconst x = {;\n</script><main id="app">', /index\.html:\d+:12 {2}Error de sintaxis/);
+    await fails('index.js', "'./screens/gracias.js'", '`./no/${location.hash}.js`', /index\.js:\d+:\d+ {2}Ningún archivo coincide con "\.\/no\//);
+
+    const link = path.join(temporary, 'enlace');
+    fs.symlinkSync(folder, link);
+    await assert.rejects(build(folder, { out: link }), /contiene la app: se borraría/);
     await assert.rejects(build(folder, { out: folder }), /contiene la app: se borraría/);
     await assert.rejects(build(folder, { out: path.join(folder, 'app/screens') }), /no son de una compilación anterior/);
     await assert.rejects(build(folder, { widget: path.join(folder, 'no.js') }), /Falta el widget/);
+  });
+
+  test('casos sueltos: comentarios, carpetas, extensiones en mayúsculas y código de servidor', async () => {
+    const folder = project();
+    const app = (name) => path.join(folder, 'app', name);
+    edit(app('index.js'), 'UXDriven.createApp', `// new URL('./img/borrada.png', import.meta.url)
+console.log(new URL('./datos/', import.meta.url).href, new URL('./', import.meta.url).href, 'index.js');
+UXDriven.createApp`);
+    write(app('datos/a.json'), '{}');
+    write(app('FOTO.JPG'), 'foto');
+    write(app('api/index.js'), `const CLAVE = 'privada';`);
+    edit(app('styles.css'), 'body {', 'body { background: url(FOTO.JPG);');
+    const { files, read, log } = await build(folder, { base: '/x' });
+    const index = read(files.find((name) => /immutable\/index-\w+\.js$/.test(name)));
+    assert.match(index, /new URL\("\/x\/datos\/",location\.origin\)/);
+    assert.match(index, /new URL\("\/x\/",location\.origin\)/);
+    assert.match(read(files.find((name) => name.endsWith('.css'))), /url\("?\/x\/immutable\/FOTO-\w{8}\.JPG"?\)/);
+    assert.ok(!files.includes('api/index.js'));
+    assert.match(log, /No se publican, porque nada los usa: api\/index\.js/);
   });
 
   test('los mapas de código son opcionales', async () => {

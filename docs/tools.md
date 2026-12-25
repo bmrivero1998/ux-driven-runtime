@@ -79,9 +79,9 @@ Solo existe en desarrollo: lo compilado no lo lleva.
 - Copia lo demás con su nombre: imágenes, `robots.txt`, datos…
 - Muestra el tamaño de cada archivo.
 
-Las URL externas (un CDN), los comentarios y los scripts en línea no se tocan. Los archivos ocultos no se publican, salvo `.well-known`, y un `.js` que nadie usa tampoco: se avisa.
+Las URL externas (un CDN), los comentarios y los scripts en línea sin `import` no se tocan. Un script o una hoja de estilos del HTML que no esté en la carpeta se deja igual, por si lo genera tu servidor, y se avisa. Los archivos ocultos no se publican, salvo `.well-known`, y un `.js` que nadie usa tampoco: se avisa.
 
-Si falta un archivo o un `import` no se puede resolver, la compilación falla, dice dónde y conserva la anterior.
+Si falta un `<script type="module">`, un `import` o un archivo de un `url()`, o hay un error de sintaxis, la compilación falla, dice dónde y conserva la anterior.
 
 ### Rutas dentro del JavaScript
 

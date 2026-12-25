@@ -36,9 +36,14 @@
     const text = String(message || 'Error sin mensaje').replace(PREFIX, '').replace(PREFIX, '');
     if (FOR_THE_USER.test(text) || error?.name === 'AbortError' || error?.name === 'HttpErrorResponse') return;
     // El mismo error llega por varios caminos: se queda con el texto más completo.
-    let entry = entries.find((other) => other.text.includes(text) || text.includes(other.text));
-    if (!entry) entries.push((entry = { text: '' }));
-    if (text.length > entry.text.length) entry.text = text;
+    let entry = entries.find(
+      (other) => (other.text.includes(text) || text.includes(other.text)) && !(error?.stack && other.stack && error.stack !== other.stack),
+    );
+    // Uno que se repite sin parar no vuelve a pintar el panel: no se podría leer ni cerrar.
+    if (entry && entry.text.length >= text.length && (entry.stack || !error?.stack)) return;
+    if (!entry) entries.push((entry = {}));
+    if (!(entry.text?.length >= text.length)) entry.text = text;
+    entry.stack ??= error?.stack;
     if (error?.name && error.name !== 'Error') entry.title = error.name;
     paint();
     if (!entry.file) {

@@ -15,7 +15,10 @@ function watchFolder(folder, skip, onChange) {
   const scan = () => {
     for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
       if (!entry.isDirectory() || ignored(entry.name) || watchers.has(entry.name)) continue;
-      const watcher = fs.watch(path.join(folder, entry.name), { recursive: true }, onChange);
+      const watcher = fs.watch(path.join(folder, entry.name), { recursive: true }, (_, name) => {
+        // Un editor guarda copias ocultas mientras se escribe (.contacto.js.swp).
+        if (!name || !path.basename(name).startsWith('.')) onChange();
+      });
       const forget = () => (watcher.close(), watchers.delete(entry.name));
       watcher.on('error', forget);
       watchers.set(entry.name, watcher);

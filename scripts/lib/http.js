@@ -13,7 +13,7 @@ const TYPES = {
 };
 const TEXT = /^(text\/|application\/(manifest\+)?json|image\/svg)/;
 // Archivos ocultos (.env, .git) y la configuración, que puede tener claves.
-const HIDDEN = /\/\.(?!well-known(\/|$))|\/ux\.config\.m?js$/;
+const HIDDEN = /\/\.(?!well-known(\/|$))|\/ux\.config\.m?js$/i;
 
 function sendText(res, status, text, type = 'text/plain') {
   res.writeHead(status, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store' });
