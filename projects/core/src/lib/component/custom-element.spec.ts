@@ -11,6 +11,7 @@ import {
 } from '@uxdriven/core';
 
 let log: string[] = [];
+let last: CounterComponent;
 
 class CounterComponent implements View {
   static readonly component: ComponentDef<CounterComponent> = {
@@ -38,6 +39,7 @@ class CounterComponent implements View {
   }
   ngOnInit(): void {
     log.push('init');
+    last = this;
     this.ready.emit(this.label);
   }
   ngAfterViewInit(): void {
@@ -86,6 +88,16 @@ describe('createCustomElement', () => {
     document.body.appendChild(element);
     expect(log).toEqual(['changes(label:undefined>a!)', 'init', 'view', 'afterView']);
     expect(received).toEqual(['a']);
+  });
+
+  it('un valor emitido con `code` lo lleva también en su evento, y solo ese', () => {
+    const received: unknown[] = [];
+    element.addEventListener('ready', (event: CustomEvent & { code?: string }) => received.push([event.detail, event.code]));
+    document.body.appendChild(element);
+    const { ready } = last;
+    ready.emitWithCode('b', 'especial');
+    ready.emit('c');
+    expect(received).toEqual([['sin nombre', undefined], ['b', 'especial'], ['c', undefined]]);
   });
 
   it('aplica cada cambio en el acto e ignora los que no cambian nada', () => {

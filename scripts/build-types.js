@@ -11,7 +11,7 @@ const ts = require('typescript');
 
 const root = path.join(__dirname, '..');
 /** Nombre publicado -> archivo, dentro de `projects/`. */
-const ENTRIES = { index: 'runtime/src/types', testing: 'runtime/src/testing' };
+const ENTRIES = { index: 'runtime/src/types', testing: 'runtime/src/testing', en: 'engine/src/en' };
 /** Lo único de rxjs que asoma en los tipos: los cambios de un `FormGroup`. */
 const RXJS = `/** Lo mínimo de rxjs que usan estos tipos, para no pedir que se instale. */
 export declare class Subscription {
@@ -24,6 +24,12 @@ export declare class Observable<T> {
 export declare class Subject<T> extends Observable<T> {
   next(value: T): void;
   complete(): void;
+}
+`;
+/** `import ux from '/ux-driven-viewer.en.js'`: es una ruta del navegador, que TypeScript no encuentra. */
+const LANGUAGE = `declare module '*/ux-driven-viewer.en.js' {
+  const ux: import('./en.js').FrameworkTexts;
+  export default ux;
 }
 `;
 
@@ -68,6 +74,11 @@ function buildTypes(out) {
   };
   fs.rmSync(out, { recursive: true, force: true });
   for (const [published, name] of Object.entries(ENTRIES)) write(name, published);
+  // El widget es un script, y su paquete también; los tipos son módulos.
+  fs.writeFileSync(path.join(out, 'package.json'), '{ "type": "module" }\n');
+  fs.writeFileSync(path.join(out, 'language.d.ts'), LANGUAGE);
+  const index = path.join(out, 'index.d.ts');
+  fs.writeFileSync(index, `/// <reference path="./language.d.ts" />\n${fs.readFileSync(index, 'utf8')}`);
 }
 
 module.exports = { buildTypes };

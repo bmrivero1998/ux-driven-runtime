@@ -76,6 +76,8 @@ Los campos se declaran en `formMappings` como siempre (un solo formulario, un so
 
 Hacer clic en un paso **ya alcanzado** vuelve a él. A uno al que todavía no se llegó no se puede saltar: solo se llega con "Siguiente".
 
+Con el teclado es igual: el título de cada paso ya alcanzado se comporta como un botón (Tab, y Enter o espacio).
+
 Los pasos también reciben `data-step-state`, por si quieres estilarlos.
 
 ## Evento `stepChanged`

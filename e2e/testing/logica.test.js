@@ -138,6 +138,15 @@ test('reset borra también la sesión guardada, sin avisar al servidor', async (
   assert.equal(requests.length, 1);
 });
 
+test('reset vuelve al idioma con el que se configuró', async () => {
+  const messages = { es: { hola: 'Hola' }, en: async () => ({ default: { hola: 'Hello' } }) };
+  await UXDriven.i18n.configure({ locale: 'es', messages });
+  UXDriven.i18n.locale = 'en';
+  await waitFor(() => UXDriven.t('hola') === 'Hello');
+  await reset();
+  assert.equal(UXDriven.t('hola'), 'Hola');
+});
+
 test('waitFor lanza el último error, y renderScreen explica que necesita un DOM', async () => {
   await assert.rejects(waitFor(() => assert.equal(1, 2), { timeout: 30 }), assert.AssertionError);
   await assert.rejects(waitFor(() => false, { timeout: 30 }), /en 30 ms solo devolvió false/);

@@ -6,6 +6,8 @@
  * No usa el DOM: también funciona en Node.
  */
 
+import { text as uxText } from '../i18n/i18n';
+
 /** La petición antes de salir. Una función de la configuración puede cambiar `url` y `headers`. */
 export interface OutgoingRequest {
   url: URL;
@@ -353,7 +355,7 @@ async function sendOnce(config: HttpConfig, method: string, url: URL, options: S
         data = JSON.parse(text);
       } catch {
         // Sin el motivo de JSON.parse: cita un trozo de la respuesta, que puede traer un token.
-        if (ok) throw fail({ kind: 'http', status, data, response, message: 'La respuesta del servidor no es válida.' });
+        if (ok) throw fail({ kind: 'http', status, data, response, message: uxText('http.badResponse') });
       }
     }
     if (!ok) throw fail({ kind: 'http', status, data, response });
@@ -391,21 +393,21 @@ function isNativeBody(body: unknown): boolean {
 }
 
 function defaultMessage({ kind, status, data }: HttpError): string {
-  if (kind === 'network') return 'No se pudo conectar con el servidor. Revisa tu conexión.';
-  if (kind === 'timeout') return 'El servidor tardó demasiado en responder.';
-  if (kind === 'aborted') return 'La petición se canceló.';
+  if (kind === 'network') return uxText('http.network');
+  if (kind === 'timeout') return uxText('http.timeout');
+  if (kind === 'aborted') return uxText('http.aborted');
   // De un 5xx no se muestra lo que diga el servidor: suele ser un detalle interno.
   if (status < 500) {
     const found = ['message', 'error.message', 'error_description', 'detail', 'error', 'title']
       .map((path) => at(path, data))
-      .find((text) => typeof text === 'string' && text.includes(' ')); // una frase, no un código como "invalid_grant"
+      .find((value) => typeof value === 'string' && value.includes(' ')); // una frase, no un código como "invalid_grant"
     if (found) return found;
   }
-  if (status === 401) return 'No pudimos comprobar tu identidad. Revisa tus datos de acceso.';
-  if (status === 403) return 'No tienes permiso para hacer esto.';
-  if (status === 404) return 'No encontramos lo que buscas.';
-  if (status === 409) return 'Los datos cambiaron mientras los editabas. Vuelve a intentarlo.';
-  if (status === 429) return 'Demasiadas peticiones seguidas. Espera un momento.';
-  if (status >= 500) return 'El servidor no está disponible. Inténtalo más tarde.';
-  return 'No se pudo completar la petición.';
+  if (status === 401) return uxText('http.unauthorized');
+  if (status === 403) return uxText('http.forbidden');
+  if (status === 404) return uxText('http.notFound');
+  if (status === 409) return uxText('http.conflict');
+  if (status === 429) return uxText('http.tooMany');
+  if (status >= 500) return uxText('http.unavailable');
+  return uxText('http.failed');
 }

@@ -1,4 +1,4 @@
-import { COMPONENT_STYLES } from '@uxdriven/engine';
+import { COMPONENT_STYLES, localize } from '@uxdriven/engine';
 
 /**
  * Aspecto de avisos y ventanas. Con `:where()`, como el de los componentes:
@@ -15,7 +15,7 @@ const STYLES = `
 :where(.ux-confirm) { width: 400px; padding: 24px; }
 :where(.ux-dialog)::backdrop { background-color: rgb(0 0 0 / 0.5); }
 :where(.ux-dialog-header) {
-  position: sticky; top: 0; z-index: 1; display: flex; gap: 16px; align-items: flex-start; padding: 16px 16px 8px 24px;
+  position: sticky; top: 0; z-index: 1; display: flex; gap: 16px; align-items: flex-start; padding: 16px 16px 8px; padding-inline-start: 24px;
   background-color: inherit;
 }
 :where(.ux-dialog-title) { flex: 1; font-size: 1.25em; font-weight: 600; line-height: 1.4; }
@@ -34,7 +34,7 @@ const STYLES = `
   margin: 0 auto; padding: 16px; overflow: visible; background: none; border: 0; pointer-events: none;
 }
 :where(.ux-toast) {
-  display: flex; gap: 8px; align-items: center; margin-top: 8px; padding: 8px 8px 8px 16px; overflow-wrap: anywhere;
+  display: flex; gap: 8px; align-items: center; margin-top: 8px; padding: 8px; padding-inline-start: 16px; overflow-wrap: anywhere;
   color: #fff; background-color: #1f2933; border: 1px solid rgb(255 255 255 / 0.25); border-radius: 8px;
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.3); pointer-events: auto;
 }
@@ -77,7 +77,5 @@ export function button(className: string, text: string, onClick: () => void): HT
 }
 
 export function closeButton(onClick: () => void): HTMLButtonElement {
-  const created = button('ux-close', '\u00d7', onClick);
-  created.setAttribute('aria-label', 'Cerrar');
-  return created;
+  return localize(button('ux-close', '\u00d7', onClick), 'close', 'uxLabel');
 }

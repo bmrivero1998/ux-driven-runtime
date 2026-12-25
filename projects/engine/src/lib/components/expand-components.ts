@@ -22,6 +22,7 @@ import {
 } from '../extensions/registry';
 import { STEPPER_NEXT_ACTION, STEPPER_PREVIOUS_ACTION } from '../forms/stepper/form-stepper';
 import { ButtonConfig, FileUploadConfig, FormFieldMapping } from '../models/form-field-mapping.model';
+import { text } from '../i18n/i18n';
 import { valueAt } from '../util/value-at';
 import { formatterFor } from './format-value';
 
@@ -315,9 +316,9 @@ function renderFile(field: FileComponent, shared: Record<string, string>, mappin
   const clear = { id: `${id}-clear`, type: 'button', class: 'ux-button ux-file-clear btn btn-sm btn-outline-secondary', hidden: '' };
   return (
     `<input${attributes({ ...shared, type: 'file', class: classes('ux-input form-control', field.inputClass) })}>` +
-    (uploads ? `<progress${attributes({ id: `${id}-progress`, class: 'ux-progress', max: 100, value: 0, 'aria-label': `Subiendo ${field.label ?? ''}`.trim(), hidden: '' })}></progress>` : '') +
+    (uploads ? `<progress${attributes({ id: `${id}-progress`, class: 'ux-progress', max: 100, value: 0, 'aria-label': text('file.uploading', { label: field.label ?? '' }).trim(), hidden: '' })}></progress>` : '') +
     `<div class="ux-files"><ul${attributes({ id: `${id}-files`, class: 'list-unstyled mb-0', 'aria-live': 'polite' })}></ul>` +
-    `<button${attributes(clear)}>${escape(field.clearText ?? 'Quitar')}</button></div>`
+    `<button${attributes(clear)}>${escape(field.clearText ?? text('remove'))}</button></div>`
   );
 }
 
@@ -345,12 +346,12 @@ function renderSteps(steps: StepsComponent, context: Context): string {
   if (!content.includes('data-dynamic-step=')) return content;
   return (
     `<div${attributes({ class: classes('ux-container ux-steps', steps.class), 'data-dynamic-stepper': '' })}>` +
-    `<ol${attributes({ class: 'ux-steps-nav list-unstyled mb-0', 'data-dynamic-stepper-nav': '', 'aria-label': steps.label ?? 'Pasos' })}></ol>` +
+    `<ol${attributes({ class: 'ux-steps-nav list-unstyled mb-0', 'data-dynamic-stepper-nav': '', 'aria-label': steps.label ?? text('steps') })}></ol>` +
     content +
     '<div class="ux-container ux-row">' +
-    button(steps.previousText ?? 'Atrás', 'not-first', STEPPER_PREVIOUS_ACTION, 'secondary') +
-    button(steps.nextText ?? 'Siguiente', 'not-last', STEPPER_NEXT_ACTION, 'primary') +
-    button(steps.submitText ?? 'Enviar', 'last') +
+    button(steps.previousText ?? text('previous'), 'not-first', STEPPER_PREVIOUS_ACTION, 'secondary') +
+    button(steps.nextText ?? text('next'), 'not-last', STEPPER_NEXT_ACTION, 'primary') +
+    button(steps.submitText ?? text('submit'), 'last') +
     '</div></div>'
   );
 }
@@ -382,7 +383,7 @@ function renderTable(table: TableComponent, context: Context): string {
   );
 
   const head = columns.map((column, i) => `<th${attributes({ scope: 'col', class: styles[i] })}>${escape(column.label)}</th>`);
-  if (actions.length > 0) head.push(`<th scope="col" class="${ALIGNMENT.right}">${escape(table.actionsLabel ?? 'Acciones')}</th>`);
+  if (actions.length > 0) head.push(`<th scope="col" class="${ALIGNMENT.right}">${escape(table.actionsLabel ?? text('actions'))}</th>`);
 
   const rows = listOf(table.rows).map((row, rowIndex) => {
     const texts = columns.map(({ key }, i) => formats[i](key === undefined ? undefined : valueAt(row, key)));
@@ -407,7 +408,7 @@ function renderTable(table: TableComponent, context: Context): string {
     }
     return `<tr>${cells.join('')}</tr>`;
   });
-  if (rows.length === 0) rows.push(`<tr><td class="ux-empty" colspan="${head.length}">${escape(table.empty ?? 'No hay datos.')}</td></tr>`);
+  if (rows.length === 0) rows.push(`<tr><td class="ux-empty" colspan="${head.length}">${escape(table.empty ?? text('empty'))}</td></tr>`);
 
   // En pantallas estrechas se desplaza la tabla, no la página. Con `tabindex`, también desde el teclado.
   const region = table.caption ? { role: 'region', 'aria-labelledby': captionId } : {};

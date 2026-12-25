@@ -6,7 +6,7 @@
  * No forma parte del widget: se publica como `@uxdriven/runtime/testing`.
  */
 import * as authoring from '@uxdriven/engine/authoring';
-import type { ActionContext, HttpConfig, ScreenModule, ScreenRoute, SessionConfig } from '@uxdriven/engine/authoring';
+import type { ActionContext, HttpConfig, I18nConfig, ScreenModule, ScreenRoute, SessionConfig } from '@uxdriven/engine/authoring';
 import type * as api from './api';
 import { isSubmitAction } from './lib/actions/action-names';
 import { state as dialogState } from './lib/dialogs/state';
@@ -228,8 +228,8 @@ export async function waitFor<T>(check: () => T | Promise<T>, { timeout = 1000 }
   }
 }
 
-/** Deja todo como al empezar: stores, sesión, `http`, ventanas y pantallas. Ponlo en `afterEach(reset)`. */
-export function reset(): void {
+/** Deja todo como al empezar: stores, sesión, `http`, idioma, ventanas y pantallas. Ponlo en `afterEach(reset)`: la promesa espera a los textos del idioma. */
+export function reset(): Promise<void> {
   cleanups.splice(0).reverse().forEach((undo) => undo());
   dialogs = null;
   stores.forEach((restore) => restore());
@@ -244,6 +244,15 @@ export function reset(): void {
     session.configure({});
     shared.hook = null; // como si nunca se hubiera configurado
   } else void session.logout();
+  return resetLanguage();
+}
+
+/** Vuelve al idioma con el que se configuró, y olvida el que eligió el usuario. */
+async function resetLanguage(): Promise<void> {
+  const { view, config } = (globalThis as Record<symbol, unknown>)[Symbol.for('ux-driven-viewer.i18n')] as { view: { locale: string }; config: I18nConfig };
+  if (!view.locale) return;
+  if (config.remember) globalThis.localStorage?.removeItem(config.remember);
+  await authoring.i18n.configure(config);
 }
 
 /** Las ventanas y los avisos de verdad que dejó abiertos la prueba, si no usó `mockDialogs`. */

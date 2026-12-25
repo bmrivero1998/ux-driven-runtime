@@ -1,7 +1,7 @@
 /**
  * Monta en `dist/` los paquetes de npm, listos para publicar (guía: docs/publishing.md):
  *   dist/core, dist/engine   librerías: módulos ES con sus tipos
- *   dist/runtime             el widget, sus tipos, las herramientas de prueba y el comando `uxdriven`
+ *   dist/runtime             el widget y sus textos en inglés, los tipos, las herramientas de prueba y el comando `uxdriven`
  *   dist/create              `npm create @uxdriven`
  * La versión de todos es la del package.json de la raíz.
  */
@@ -56,7 +56,7 @@ async function buildLibs() {
   for (const name of ['core', 'engine']) {
     const out = startPackage(name);
     const entryPoints = { index: from('projects', name, 'src/public-api.ts') };
-    if (name === 'engine') entryPoints.authoring = from('projects/engine/src/authoring.ts');
+    if (name === 'engine') Object.assign(entryPoints, { authoring: from('projects/engine/src/authoring.ts'), en: from('projects/engine/src/en.ts') });
     await esbuild.build({
       entryPoints,
       // Las rutas de los comentarios son relativas a esta carpeta.
@@ -101,7 +101,7 @@ async function buildRuntimeTools(out) {
 async function buildRuntimePackage(bundled) {
   const out = from('dist/runtime');
   await buildRuntimeTools(out);
-  fs.copyFileSync(from('dist/elements/ux-driven-viewer.js'), path.join(out, 'ux-driven-viewer.js'));
+  for (const file of ['ux-driven-viewer.js', 'ux-driven-viewer.en.js']) fs.copyFileSync(from('dist/elements', file), path.join(out, file));
   fs.cpSync(from('projects/runtime/bin'), path.join(out, 'bin'), { recursive: true });
   fs.cpSync(from('scripts/lib'), path.join(out, 'lib'), { recursive: true });
   fs.writeFileSync(path.join(out, 'LICENCIAS-DE-TERCEROS.txt'), licensesOf(bundled));

@@ -21,13 +21,14 @@ import {
 import { Observable, Subscription, filter, finalize, take, debounceTime } from 'rxjs';
 
 // Imports de tu librería
-import { DynamicViewerComponent, ControlChangeEvent, ViewerState, DYNAMIC_CONFIG, resolveTrustedUrl, UntrustedUrlError } from '@uxdriven/engine';
+import { DynamicViewerComponent, ControlChangeEvent, ViewerState, DYNAMIC_CONFIG, Observer, frameworkText, languageVersion, localize, resolveTrustedUrl, UntrustedUrlError } from '@uxdriven/engine';
 import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
 import { ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@uxdriven/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
 import { isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD_ACTION } from '../actions/action-names';
 import { runAction } from '../actions/run-action';
 import { ScreenInstance, importScreen, standaloneContext } from '../screen/screen-instance';
+import { ErrorCode } from './log-errors';
 import { keepFocus } from '../screen/keep-focus';
 import { ModalService } from '../modal/modal.service';
 import { FilePayload, FileUploadChange, StepChange } from '@uxdriven/engine';
@@ -239,8 +240,9 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   private subs = new Subscription();
   private formStateSub?: Subscription;
   private activeScreen: ScreenInstance | null = null;
-  /** Mientras se vuelve a pintar la pantalla: su sección y lo que el componente nuevo debe conservar. */
-  private repainting: { id: string; state: ViewerState } | null = null;
+  /** Mientras se vuelven a pintar secciones: lo que el componente nuevo de cada una debe conservar. */
+  private readonly repainting = new Map<string, ViewerState>();
+  private readonly language = new Observer(() => this.changeLanguage());
   private scrollListenerTicking = false;
 
   private readonly components = inject(ComponentFactory);
@@ -393,7 +395,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       let ref = this.sectionRefs.get(key);
       if (!ref) {
         ref = this.createSection();
-        if (this.repainting?.id === this.sections[index].id_DocumentHTMLCSS) ref.instance.restoreState(this.repainting.state);
+        const state = this.repainting.get(this.sections[index].id_DocumentHTMLCSS);
+        if (state) ref.instance.restoreState(state);
         this.sectionRefs.set(key, ref);
       }
       return ref;
@@ -414,7 +417,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     const ref = this.components.create(DynamicViewerComponent, { injector: this.injector });
     const viewer = ref.instance;
     viewer.actionClicked.subscribe((event) => this.handleViewerActionClick(event));
-    viewer.componentError.subscribe((event) => this.errorOccurred.emit(event));
+    viewer.componentError.subscribe((event) => this.errorOccurred.emitWithCode(event, viewer.componentError.code));
     viewer.formSubmitted.subscribe((event) => this.onFormSubmitted(event));
     viewer.fileSelected.subscribe((event) => this.fileSelected.emit(event));
     viewer.fileUploadChanged.subscribe((event) => this.fileUploadChanged.emit(event));
@@ -457,9 +460,11 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     spinner.style.cssText =
       'grid-column: span 12; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 0;';
     spinner.innerHTML = `
-      <div role="status" aria-label="Cargando" style="width: 48px; height: 48px; border: 4px solid rgba(0,0,0,0.1);
+      <div role="status" style="width: 48px; height: 48px; border: 4px solid rgba(0,0,0,0.1);
         border-top-color: currentColor; border-radius: 50%; animation: ux-spin 0.8s linear infinite;"></div>
-      <p style="margin-top: 12px;">Cargando formulario...</p>`;
+      <p style="margin-top: 12px;"></p>`;
+    localize(spinner.querySelector<HTMLElement>('[role="status"]')!, 'loading', 'uxLabel');
+    localize(spinner.querySelector('p')!, 'loadingForm');
     return spinner;
   }
 
@@ -467,10 +472,10 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   private createBackToTopButton(): HTMLElement {
     const button = document.createElement('button');
     button.type = 'button';
-    button.setAttribute('aria-label', 'Volver arriba');
+    localize(button, 'backToTop', 'uxLabel');
     button.textContent = '\u2191';
     button.style.cssText =
-      'position: fixed; bottom: 24px; right: 24px; width: 48px; height: 48px; border-radius: 50%; border: none; ' +
+      'position: fixed; bottom: 24px; inset-inline-end: 24px; width: 48px; height: 48px; border-radius: 50%; border: none; ' +
       'background-color: rgba(0,0,0,0.75); color: #ffffff; font-size: 20px; cursor: pointer; z-index: 9999; ' +
       'box-shadow: 0 2px 10px rgba(0,0,0,0.3);';
     button.addEventListener('click', () => this.scrollToTop());
@@ -488,6 +493,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     this.subs.add(this.content$.subscribe((sections) => this.loadSectionStyles(sections)));
     this.initContentStrategy();
     this.subscribeToFormState();
+    this.language.track(languageVersion);
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -545,6 +551,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.language.stop();
     this.closeScreen();
     window.removeEventListener('scroll', this.scrollListener);
     this.sectionRefs.forEach((ref) => ref.destroy());
@@ -655,7 +662,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
         error: (err) => {
           console.error('[UXWidget] Error:', err);
           const status = err instanceof HttpErrorResponse && err.status > 0 ? ` (HTTP ${err.status})` : '';
-          this.errorOccurred.emit(`Error cargando configuración dinámica${status}`);
+          this.reportError(`${frameworkText('load.failed')}${status}`, 'load-failed');
 
           // Solo la primera carga: si ya hay una pantalla funcionando, un fallo
           // al volver a cargar no la reemplaza por una página de error.
@@ -710,8 +717,12 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     } catch (error) {
       console.error('[UXWidget] Error:', error);
       const name = typeof source === 'string' ? ` "${source}"` : '';
-      this.errorOccurred.emit(`No se pudo abrir la pantalla${name}: ${error instanceof Error ? error.message : String(error)}`);
+      this.reportError(`No se pudo abrir la pantalla${name}: ${error instanceof Error ? error.message : String(error)}`, 'screen-failed');
     }
+  }
+
+  private reportError(message: string, code: ErrorCode): void {
+    this.errorOccurred.emitWithCode(message, code);
   }
 
   private closeScreen(): void {
@@ -725,10 +736,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     try {
       const section = screen.render((message) => this.errorOccurred.emit(message));
       if (!section) return;
-      const form = this.formGroup.get(screen.id) as FormGroup | null;
-      if (form) section.formInitialData = form.getRawValue();
-      const viewer = this.viewers.find((candidate) => candidate.contentId === screen.id);
-      this.repainting = viewer ? { id: screen.id, state: viewer.takeState() } : null;
+      this.handOver(section);
       keepFocus(this.hostRef.nativeElement, () => {
         this.updateSections([section]);
         this.changeDetector.detectChanges(); // ya, sin esperar: el foco se devuelve al terminar
@@ -737,8 +745,27 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       console.error('[UXWidget] Error:', error);
       this.errorOccurred.emit(`No se pudo actualizar la pantalla: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
-      this.repainting = null;
+      this.repainting.clear();
     }
+  }
+
+  /** La sección va a sustituir a la que se ve: hereda lo escrito y el estado de su componente. */
+  private handOver(section: ApiDrivenContent): void {
+    const id = section.id_DocumentHTMLCSS;
+    const form = this.formGroup.controls[section.formId || id] as FormGroup | undefined;
+    if (form) section.formInitialData = form.getRawValue();
+    const viewer = this.viewers.find((candidate) => candidate.contentId === id);
+    if (viewer) this.repainting.set(id, viewer.takeState());
+  }
+
+  /** La pantalla se pinta antes: sus textos pueden venir de `t()`. El resto lleva los del motor. */
+  private changeLanguage(): void {
+    if (this.activeScreen) this.updateScreen(this.activeScreen);
+    keepFocus(this.hostRef.nativeElement, () => {
+      this.dws.changeLanguage((section) => this.handOver(section));
+      this.changeDetector.detectChanges();
+    });
+    this.repainting.clear();
   }
 
   private loadDataFromApi(): void {
@@ -865,7 +892,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   private submitAllForms(): void {
       if (this.formGroup.pending) {
         // Una subida de archivos (o un validador asíncrono) sigue en curso.
-        this.errorOccurred.emit('Hay operaciones en curso (por ejemplo, un archivo subiéndose). Espera a que terminen para enviar.');
+        this.reportError(frameworkText('form.pending'), 'form-pending');
         return;
       }
       if (this.formGroup.valid) {
@@ -876,7 +903,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
         this.formGroup.markAllAsTouched();
         // Con formularios de varios pasos el error puede estar en un paso que ya no se ve.
         this.viewers.forEach((viewer) => viewer.revealFirstInvalidStep());
-        this.errorOccurred.emit('El formulario contiene errores.');
+        this.reportError(frameworkText('form.invalid'), 'form-invalid');
       }
   }
 

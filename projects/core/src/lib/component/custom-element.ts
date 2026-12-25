@@ -11,7 +11,7 @@ const toAttribute = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${let
 /**
  * Convierte un componente en un custom element:
  * - cada entrada es una propiedad (`apiUrl`) y un atributo (`api-url`);
- * - cada salida se despacha como `CustomEvent`, con el valor en `detail`.
+ * - cada salida se despacha como `CustomEvent`, con el valor en `detail` (y su `code`, si tiene).
  */
 export function createCustomElement<T extends object>(type: ComponentType<T>, injector: Injector): CustomElementConstructor {
   const inputs = Object.keys(type.component.inputs ?? {});
@@ -89,7 +89,12 @@ export function createCustomElement<T extends object>(type: ComponentType<T>, in
       const events = new Subscription();
       for (const name of outputs) {
         const emitter = ref.instance[name] as EventEmitter<unknown>;
-        events.add(emitter.subscribe((detail) => this.dispatchEvent(new CustomEvent(name, { detail }))));
+        events.add(
+          emitter.subscribe((detail) => {
+            const event = new CustomEvent(name, { detail });
+            this.dispatchEvent(emitter.code ? Object.assign(event, { code: emitter.code }) : event);
+          }),
+        );
       }
       this.#events = events;
     }

@@ -7,6 +7,7 @@ import {
   FormFieldMapping,
   MultiSelectConfig,
 } from '../../models/form-field-mapping.model';
+import { text as uxText } from '../../i18n/i18n';
 import { resolveTrustedUrl } from './trusted-url';
 
 /** Un datalist con cientos de opciones es inusable; se muestran las primeras. */
@@ -214,7 +215,7 @@ export class FormSpecialControlsService {
               ['clean'],
             ],
           },
-          placeholder: 'Escribe aquí...',
+          placeholder: uxText('editor'),
         });
 
         if (control.value) {
@@ -475,9 +476,11 @@ export class FormSpecialControlsService {
 
     const toggleBtn = this.renderer.createElement('button');
     this.renderer.setAttribute(toggleBtn, 'type', 'button');
+    this.renderer.setAttribute(toggleBtn, 'aria-label', uxText('showPassword'));
+    this.renderer.setAttribute(toggleBtn, 'aria-pressed', 'false');
     this.renderer.addClass(toggleBtn, 'password-toggle');
     this.renderer.setStyle(toggleBtn, 'position', 'absolute');
-    this.renderer.setStyle(toggleBtn, 'right', '10px');
+    this.renderer.setStyle(toggleBtn, 'insetInlineEnd', '10px');
     this.renderer.setStyle(toggleBtn, 'top', '50%');
     this.renderer.setStyle(toggleBtn, 'transform', 'translateY(-50%)');
     this.renderer.setStyle(toggleBtn, 'background', 'transparent');
@@ -494,6 +497,7 @@ export class FormSpecialControlsService {
     this.renderer.listen(toggleBtn, 'click', () => {
       const isPassword = input.type === 'password';
       input.type = isPassword ? 'text' : 'password';
+      this.renderer.setAttribute(toggleBtn, 'aria-pressed', String(isPassword));
 
       this.renderer.removeClass(eyeIcon, isPassword ? 'fa-eye' : 'fa-eye-slash');
       this.renderer.addClass(eyeIcon, isPassword ? 'fa-eye-slash' : 'fa-eye');
@@ -509,7 +513,7 @@ export class FormSpecialControlsService {
       this.renderer.setProperty(
         displayEl,
         'textContent',
-        `${selected.slice(0, config.maxSelections).join(separator)} y ${selected.length - config.maxSelections} más`,
+        uxText('more', { list: selected.slice(0, config.maxSelections).join(separator), n: selected.length - config.maxSelections }),
       );
     } else {
       this.renderer.setProperty(displayEl, 'textContent', text);

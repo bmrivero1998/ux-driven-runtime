@@ -285,7 +285,7 @@ export class DynamicViewerComponent<T = any>
     }
     if (this.dynamicForm.pending) {
       // Una subida (o un validador asíncrono) sigue en curso: aún no se sabe si es válido.
-      this.emitError(`Intento de submit con operaciones en curso (por ejemplo, un archivo subiéndose).`);
+      this.emitError(`Intento de submit con operaciones en curso (por ejemplo, un archivo subiéndose).`, 'form-pending');
       return;
     }
 
@@ -300,7 +300,7 @@ export class DynamicViewerComponent<T = any>
     } else {
       // Con varios pasos, el error puede estar en uno que ya no se ve: se vuelve a él.
       this.stepper?.revealFirstInvalid();
-      this.emitError(`Intento de submit con formulario inválido.`);
+      this.emitError(`Intento de submit con formulario inválido.`, 'form-invalid');
     }
   }
 
@@ -816,9 +816,10 @@ export class DynamicViewerComponent<T = any>
     this.timers.safeTimeout(() => document.head.appendChild(link), 0);
   }
 
-  private emitError(message: string): void {
-    console.warn(`DynamicViewer (${this.contentId}): ${message}`);
-    this.componentError.emit(`[${this.contentId}] ${message}`);
+  /** Con `code` es algo que hizo el usuario, no un fallo de la pantalla: se ve como `info`. */
+  private emitError(message: string, code?: 'form-invalid' | 'form-pending'): void {
+    console[code ? 'info' : 'warn'](`DynamicViewer (${this.contentId}): ${message}`);
+    this.componentError.emitWithCode(`[${this.contentId}] ${message}`, code);
   }
 
   private setControlError(controlName: string, error: any): void {

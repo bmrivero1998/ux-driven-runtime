@@ -24,6 +24,11 @@ viewer.apiUrl = '/api/pantalla';
 viewer.localSchema = [UXDriven.section('a')];
 viewer.gridGap = 8;
 viewer.addEventListener('errorOccurred', (event) => event.detail.trim());
+viewer.addEventListener('errorOccurred', ({ code }) => code === 'form-invalid');
+// @ts-expect-error no es un tipo de error
+viewer.addEventListener('errorOccurred', ({ code }) => code === 'formulario');
+// @ts-expect-error solo `errorOccurred` lo lleva
+viewer.addEventListener('ready', ({ code }) => code);
 viewer.addEventListener('contentUpdated', ({ detail }) => detail.changedIds.join());
 viewer.addEventListener('click', (event) => event.clientX);
 document.querySelector('ux-driven-viewer')?.updateSections([]).mode.trim();

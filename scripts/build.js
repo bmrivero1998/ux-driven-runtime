@@ -1,7 +1,7 @@
 /**
  * Compila el proyecto en `dist/`:
  *   node scripts/build.js            todo
- *   node scripts/build.js runtime    dist/elements/ux-driven-viewer.js  (el widget, un solo script)
+ *   node scripts/build.js runtime    dist/elements/ux-driven-viewer.js  (el widget, un solo script) y ux-driven-viewer.en.js (sus textos en inglés)
  *   node scripts/build.js app        dist/app                         (tu app con el widget, lista para publicar; ver docs/tools.md)
  *   node scripts/build.js libs       dist/core y dist/engine            (ES modules con tipos)
  *   node scripts/build.js packages   los paquetes de npm: core, engine, runtime y create (ver docs/publishing.md)
@@ -29,11 +29,23 @@ const widgetOptions = {
   conditions: ['es2015', 'module'],
 };
 
+/** Los textos del framework en otros idiomas: módulos aparte, para que solo los descargue quien los use. */
+const languageOptions = {
+  entryPoints: { 'ux-driven-viewer.en': from('projects/engine/src/en.ts') },
+  tsconfig: from('tsconfig.json'),
+  bundle: true,
+  format: 'esm',
+  target: 'es2022',
+  charset: 'utf8',
+  minify: true,
+};
+
 /** Devuelve los paquetes de node_modules que van dentro. */
 async function buildRuntime() {
   const outfile = from('dist/elements/ux-driven-viewer.js');
   const banner = { js: `/*! UXDriven ${version} | MIT | Incluye RxJS y DOMPurify (Apache-2.0) | github.com/bmrivero1998/ux-driven-runtime */` };
   const { metafile } = await esbuild.build({ ...widgetOptions, outfile, banner, minify: true, legalComments: 'inline', metafile: true });
+  await esbuild.build({ ...languageOptions, outdir: path.dirname(outfile) });
   const code = fs.readFileSync(outfile);
   const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
   console.log(`dist/elements/ux-driven-viewer.js  ${kb(code.length)}  (${kb(zlib.gzipSync(code).length)} con gzip)`);
@@ -41,7 +53,7 @@ async function buildRuntime() {
   return [...new Set(used.map((name) => /.*node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(name)?.[1]).filter(Boolean))].sort();
 }
 
-module.exports = { widgetOptions };
+module.exports = { languageOptions, widgetOptions };
 
 if (require.main === module) {
   const target = process.argv[2];

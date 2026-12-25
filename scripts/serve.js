@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
-const { widgetOptions } = require('./build');
+const { languageOptions, widgetOptions } = require('./build');
 const { run } = require('./lib/cli');
 const { loadConfig } = require('./lib/config');
 const { startDevServer } = require('./lib/dev-server');
@@ -44,6 +44,7 @@ const save = {
     logLevel: 'warning',
     plugins: [save],
   });
+  await esbuild.build({ ...languageOptions, outdir: path.dirname(widget), logLevel: 'warning' });
   await context.rebuild();
   await context.watch();
 

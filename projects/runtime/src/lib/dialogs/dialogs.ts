@@ -1,4 +1,5 @@
-import { ScreenContext, ScreenModule } from '@uxdriven/engine';
+import { ScreenContext, ScreenModule, localize } from '@uxdriven/engine';
+import { ErrorCode, logErrors } from '../widget/log-errors';
 import { rememberControl } from '../screen/keep-focus';
 import { standaloneContext } from '../screen/screen-instance';
 import { state } from './state';
@@ -21,7 +22,7 @@ export type ModalSource = ScreenModule | Promise<ScreenModule> | (() => ScreenMo
 
 /** Pregunta y espera la respuesta. Cerrar con Esc o pulsando fuera equivale a cancelar. */
 export function confirm(text: string, options: ConfirmOptions = {}): Promise<boolean> {
-  const { title, accept = 'Aceptar', cancel = 'Cancelar', danger } = options;
+  const { title, accept, cancel, danger } = options;
   const { dialog, finish, show, result } = createDialog('ux-confirm', false);
   const message = element('div', 'ux-dialog-text', String(text));
   message.id = `ux-dialog-text-${++state.count}`;
@@ -33,8 +34,13 @@ export function confirm(text: string, options: ConfirmOptions = {}): Promise<boo
   }
 
   const actions = element('div', 'ux-dialog-actions');
-  const acceptButton = button(`ux-button ux-button-${danger ? 'danger' : 'primary'}`, accept, () => finish(true));
-  if (cancel !== false) actions.append(button('ux-button', cancel, () => finish(false)));
+  const acceptButton = button(`ux-button ux-button-${danger ? 'danger' : 'primary'}`, accept ?? '', () => finish(true));
+  if (accept === undefined) localize(acceptButton, 'accept');
+  if (cancel !== false) {
+    const cancelButton = button('ux-button', cancel ?? '', () => finish(false));
+    if (cancel === undefined) localize(cancelButton, 'cancel');
+    actions.append(cancelButton);
+  }
   actions.append(acceptButton);
   dialog.append(message, actions);
   show(danger ? [] : [acceptButton]); // sin indicarlo, el foco va al primero: "Cancelar"
@@ -43,7 +49,8 @@ export function confirm(text: string, options: ConfirmOptions = {}): Promise<boo
 
 /**
  * Abre una pantalla en una ventana y espera a que se cierre. Devuelve lo que su
- * acción pase a `close(...)`, o `undefined` si se cancela.
+ * acción pase a `close(...)`, o `undefined` si se cancela. Si la pantalla no se
+ * puede pintar no se abre, y la promesa falla.
  */
 export async function modal<T = any>(source: ModalSource, options: { data?: Record<string, any> } = {}): Promise<T | undefined> {
   if (state.opening?.()) return undefined; // un doble clic mientras se descarga
@@ -83,7 +90,12 @@ export async function modal<T = any>(source: ModalSource, options: { data?: Reco
       tabIndex: -1,
     });
     viewer.style.outline = 'none';
-    viewer.addEventListener('errorOccurred', (event) => console.warn(`[modal] ${(event as CustomEvent).detail}`));
+    logErrors(viewer, 'modal');
+    let failure: Error | undefined;
+    viewer.addEventListener('errorOccurred', (event) => {
+      const { detail, code } = event as CustomEvent<string> & { code?: ErrorCode };
+      if (code === 'screen-failed') failure = new Error(detail);
+    });
     // Los enlaces los sigue la app o el navegador, no el visor (que los cancela para que decida el host).
     dialog.addEventListener('click', (event) => {
       const href = (event.target as Element).closest?.('a')?.getAttribute('href');
@@ -95,6 +107,7 @@ export async function modal<T = any>(source: ModalSource, options: { data?: Reco
     // Se pinta antes de mostrarla, para no enseñarla vacía y saber dónde poner el foco.
     document.body.append(dialog);
     await new Promise((resolve) => setTimeout(resolve));
+    if (failure) throw failure; // la plantilla falló: no se abre vacía
     nameDialog();
     show(viewer.querySelectorAll('input, select, textarea'));
   } catch (error) {

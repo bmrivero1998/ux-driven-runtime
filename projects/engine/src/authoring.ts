@@ -5,10 +5,13 @@
 export { button, checkbox, column, component, css, file, html, input, radio, row, section, select, step, steps, table, text } from './lib/authoring/authoring';
 export type { SectionOptions, TableOptions } from './lib/authoring/authoring';
 export { screen } from './lib/authoring/screen';
-export type { Actions, ContextOf, Fields, ScreenField, ScreenModule, Template, TemplateScope } from './lib/authoring/screen';
+export type { Actions, ContextOf, Fields, FieldsFunction, ScreenField, ScreenModule, Template, TemplateScope } from './lib/authoring/screen';
 export { watch } from './lib/reactive/reactive';
 export { store } from './lib/reactive/store';
 export type { StoreOptions } from './lib/reactive/store';
+export { createT, i18n, t } from './lib/i18n/i18n';
+export type { I18n, I18nConfig, Messages, PluralText, Translate } from './lib/i18n/i18n';
+export type { FrameworkTexts } from './lib/i18n/es';
 export { HttpError, createHttp, http } from './lib/http/http';
 export type { Http, HttpConfig, HttpErrorInit, HttpHeaders, HttpOptions, OutgoingRequest } from './lib/http/http';
 export { session } from './lib/session/session';

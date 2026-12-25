@@ -10,6 +10,7 @@ import {
   StepChange,
 } from '@uxdriven/engine';
 import { ContentChange } from '../content/dynamic-viewer.service';
+import { ErrorCode } from './log-errors';
 
 /**
  * `<ux-driven-viewer>` visto desde la página. El componente comprueba al
@@ -92,6 +93,9 @@ export interface ViewerEvents {
   formStateChanged: FormStateSnapshot;
 }
 
+/** El evento que recibe quien escucha. En `errorOccurred`, `code` dice qué pasó sin depender del idioma. */
+export type ViewerEvent<K extends keyof ViewerEvents> = CustomEvent<ViewerEvents[K]> & (K extends 'errorOccurred' ? { readonly code?: ErrorCode } : unknown);
+
 /** Lo mismo, visto desde el componente. */
 export type ViewerOutputs = { [Name in keyof ViewerEvents]: EventEmitter<ViewerEvents[Name]> };
 
@@ -103,7 +107,7 @@ export interface UXDrivenViewerElement extends HTMLElement, ViewerProperties {
   refresh(): void;
   addEventListener<K extends keyof ViewerEvents>(
     type: K,
-    listener: (this: UXDrivenViewerElement, event: CustomEvent<ViewerEvents[K]>) => unknown,
+    listener: (this: UXDrivenViewerElement, event: ViewerEvent<K>) => unknown,
     options?: boolean | AddEventListenerOptions,
   ): void;
   addEventListener<K extends keyof HTMLElementEventMap>(
@@ -114,7 +118,7 @@ export interface UXDrivenViewerElement extends HTMLElement, ViewerProperties {
   addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
   removeEventListener<K extends keyof ViewerEvents>(
     type: K,
-    listener: (this: UXDrivenViewerElement, event: CustomEvent<ViewerEvents[K]>) => unknown,
+    listener: (this: UXDrivenViewerElement, event: ViewerEvent<K>) => unknown,
     options?: boolean | EventListenerOptions,
   ): void;
   removeEventListener<K extends keyof HTMLElementEventMap>(

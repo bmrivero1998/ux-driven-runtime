@@ -10,10 +10,12 @@
   "exports": {
     ".": { "types": "./types/index.d.ts", "default": "./ux-driven-viewer.js" },
     "./testing": { "types": "./types/testing.d.ts", "default": "./testing.mjs" },
+    "./en": { "types": "./types/en.d.ts", "default": "./ux-driven-viewer.en.js" },
     "./ux-driven-viewer.js": "./ux-driven-viewer.js",
+    "./ux-driven-viewer.en.js": "./ux-driven-viewer.en.js",
     "./package.json": "./package.json"
   },
-  "files": ["ux-driven-viewer.js", "testing.mjs", "types", "LICENCIAS-DE-TERCEROS.txt", "bin", "lib"],
+  "files": ["ux-driven-viewer.js", "ux-driven-viewer.en.js", "testing.mjs", "types", "LICENCIAS-DE-TERCEROS.txt", "bin", "lib"],
   "dependencies": {
     "esbuild": "^0.25.4"
   },

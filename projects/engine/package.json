@@ -7,9 +7,10 @@
   "types": "types/public-api.d.ts",
   "exports": {
     ".": { "types": "./types/public-api.d.ts", "default": "./index.js" },
-    "./authoring": { "types": "./types/authoring.d.ts", "default": "./authoring.js" }
+    "./authoring": { "types": "./types/authoring.d.ts", "default": "./authoring.js" },
+    "./en": { "types": "./types/en.d.ts", "default": "./en.js" }
   },
-  "files": ["index.js", "authoring.js", "types"],
+  "files": ["index.js", "authoring.js", "en.js", "types"],
   "peerDependencies": {
     "@uxdriven/core": "workspace:^",
     "rxjs": "^7.8.0"

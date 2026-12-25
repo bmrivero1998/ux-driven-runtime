@@ -68,6 +68,26 @@ describe('FormStepper', () => {
     form.get('email')!.setValue('ana@correo.com');
   };
 
+  it('solo se puede ir con el teclado a los pasos alcanzados', () => {
+    const titles = () => [...container.querySelectorAll<HTMLElement>('.step-title')];
+    const press = (title: HTMLElement, key: string) => title.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    const reachable = () => titles().map((title) => [title.getAttribute('role'), title.getAttribute('tabindex')]);
+    expect(reachable()).toEqual([[null, '-1'], [null, null], [null, null]]);
+    press(titles()[1], 'Enter');
+    expect(stepper.index).toBe(0);
+
+    fill();
+    stepper.next();
+    expect(reachable()).toEqual([['button', '0'], [null, '-1'], [null, null]]);
+    press(titles()[0], 'a');
+    expect(stepper.index).toBe(1);
+    expect(press(titles()[0], ' ')).toBeFalse(); // no desplaza la página
+    expect(stepper.index).toBe(0);
+    expect(reachable()[1]).toEqual(['button', '0']);
+    press(titles()[1], 'Enter');
+    expect(stepper.index).toBe(1);
+  });
+
   describe('descubrimiento', () => {
     it('encuentra los pasos en el orden del HTML, con su id y título', () => {
       expect(stepper.steps.map((s) => [s.id, s.title])).toEqual([

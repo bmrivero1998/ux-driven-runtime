@@ -1,7 +1,7 @@
 import { ComponentFactory, ComponentRef } from '@uxdriven/core';
 import { Observable, Subject, Subscription } from 'rxjs';
 import { DynamicContentService } from '../content/dynamic-content.service';
-import { ApiDrivenContent, DynamicClickPayload, expandComponents } from '@uxdriven/engine';
+import { ApiDrivenContent, DynamicClickPayload, Observer, expandComponents, languageVersion } from '@uxdriven/engine';
 import { ModalFrameComponent } from './modal-frame.component';
 
 export class ModalService {
@@ -41,6 +41,9 @@ export class ModalService {
          const content = expandComponents(config[0]);
          content.formInitialData = { ...content.formInitialData, ...initialData };
          this.attachModalComponent(content, onAction);
+         const language = new Observer(() => this.activeComponentRef?.instance.changeLanguage(expandComponents(config[0])));
+         language.track(languageVersion);
+         this.activeComponentSubscriptions.add(() => language.stop());
        } else {
          console.warn('ModalService: Configuración vacía o inválida.');
        }

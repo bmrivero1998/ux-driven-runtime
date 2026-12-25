@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@uxdriven/core';
-import { ApiDrivenContent } from '@uxdriven/engine';
+import { ApiDrivenContent, frameworkText } from '@uxdriven/engine';
 import { RETRY_LOAD_ACTION } from '../actions/action-names';
 
 /** `id_DocumentHTMLCSS` de la sección que se pinta cuando falla la primera carga. */
@@ -33,28 +33,13 @@ export function classifyLoadError(error: unknown): ClassifiedError {
   return { kind: 'error', status };
 }
 
-const PAGES: Record<ErrorPageKind, { title: string; text: string; retry: boolean }> = {
-  'not-found': {
-    title: 'No encontramos este contenido',
-    text: 'El contenido que buscas no existe o cambió de lugar.',
-    retry: false,
-  },
-  forbidden: {
-    title: 'Acceso no autorizado',
-    text: 'No tienes permisos para ver este contenido, o tu sesión expiró.',
-    retry: false,
-  },
-  unavailable: {
-    title: 'Servicio no disponible',
-    text: 'No pudimos conectar con el servidor. Inténtalo de nuevo en unos minutos.',
-    retry: true,
-  },
-  error: {
-    title: 'Algo salió mal',
-    text: 'No pudimos cargar el contenido. Inténtalo de nuevo.',
-    retry: true,
-  },
-};
+/** Sus textos son `ux.load.<nombre>Title` y `ux.load.<nombre>`. */
+const PAGES = {
+  'not-found': { name: 'notFound', retry: false },
+  forbidden: { name: 'forbidden', retry: false },
+  unavailable: { name: 'unavailable', retry: true },
+  error: { name: 'error', retry: true },
+} as const;
 
 /**
  * Estilos propios y autocontenidos: no dependen de Bootstrap ni de una fuente
@@ -79,13 +64,13 @@ export function buildErrorPage(kind: ErrorPageKind, status: number | null): ApiD
 
   const code = status ? `<p class="ux-error__code">${status}</p>` : '';
   const retry = page.retry
-    ? `<button type="button" class="ux-error__retry" data-dynamic-action="${RETRY_LOAD_ACTION}">Reintentar</button>`
+    ? `<button type="button" class="ux-error__retry" data-dynamic-action="${RETRY_LOAD_ACTION}">${frameworkText('retry')}</button>`
     : '';
 
   return {
     id_DocumentHTMLCSS: ERROR_PAGE_ID,
     renderType: 'static',
-    htmlComponent: `<div class="ux-error" role="alert">${code}<h2 class="ux-error__title">${page.title}</h2><p class="ux-error__text">${page.text}</p>${retry}</div>`,
+    htmlComponent: `<div class="ux-error" role="alert">${code}<h2 class="ux-error__title">${frameworkText(`load.${page.name}Title`)}</h2><p class="ux-error__text">${frameworkText(`load.${page.name}`)}</p>${retry}</div>`,
     cssComponent: ERROR_PAGE_CSS,
   };
 }

@@ -1,7 +1,8 @@
-import { HttpConfig, Observer, ScreenContext, ScreenModule, ScreenRoute, SessionConfig, http, reactive, readPath, session, sessionControl } from '@uxdriven/engine';
+import { HttpConfig, I18nConfig, Observer, ScreenContext, ScreenModule, ScreenRoute, SessionConfig, http, i18n, reactive, readPath, screenTitle, session, sessionControl } from '@uxdriven/engine';
 import { closeDialogs } from '../dialogs/dialogs';
 import { state as dialogState } from '../dialogs/state';
 import { FORBIDDEN, GuardedRoute, RouteTarget, afterLogin, checkAccess, isLogin, isPrivate, loginUrl, toGuarded } from './access';
+import { logErrors } from '../widget/log-errors';
 import { UXDrivenViewerElement } from '../widget/viewer-element';
 import { RouteTable } from './routes';
 
@@ -16,7 +17,7 @@ export interface AppConfig {
   stores?: Record<string, object>;
   /** Hojas de estilo para toda la app (Bootstrap, la tuya...). */
   stylesheets?: string[];
-  /** Nombre de la app, para el título de la pestaña. */
+  /** Nombre de la app, para el título de la pestaña. Admite `{{ t.clave }}`. */
   title?: string;
   /** Carpeta donde se publica, si no es la raíz del sitio: `/mi-app`. Por defecto, la que se indicó al compilar. */
   base?: string;
@@ -24,6 +25,8 @@ export interface AppConfig {
   http?: HttpConfig;
   /** Cómo entra el usuario: configura `UXDriven.session`, que las plantillas ven como `session`. */
   session?: SessionConfig;
+  /** El idioma y los textos: configura `UXDriven.i18n`. */
+  i18n?: I18nConfig;
 }
 
 export interface App {
@@ -36,13 +39,13 @@ export interface App {
 }
 
 const NOT_FOUND: ScreenModule = {
-  title: 'Página no encontrada',
-  template: '<h1>Página no encontrada</h1><p><a href="/">Ir al inicio</a></p>',
+  title: '{{ t.ux.app.notFound }}',
+  template: '<h1>{{ t.ux.app.notFound }}</h1><p><a href="/">{{ t.ux.app.home }}</a></p>',
 };
 const LOAD_FAILED: ScreenModule = {
-  title: 'No se pudo abrir la página',
+  title: '{{ t.ux.app.loadFailed }}',
   template:
-    '<h1>No se pudo abrir la página</h1><p>Revisa tu conexión.</p><button type="button" data-dynamic-action="retry">Reintentar</button>',
+    '<h1>{{ t.ux.app.loadFailed }}</h1><p>{{ t.ux.app.checkConnection }}</p><button type="button" data-dynamic-action="retry">{{ t.ux.retry }}</button>',
   // Se recarga todo: el navegador puede recordar un import() fallido.
   actions: { retry: () => location.reload() },
 };
@@ -63,6 +66,7 @@ export function createApp(config: AppConfig): App {
   const base = `/${(config.base ?? builtFor ?? '').replace(/^\/+|\/+$/g, '')}`.replace(/^\/$/, '');
   const shared = reactive(config.shared ?? {});
   if (config.http) http.config = config.http;
+  const languageReady = config.i18n && i18n.configure(config.i18n);
   if (config.session) session.configure(config.session);
   else if (Object.values(config.routes ?? {}).some((target) => isPrivate(toGuarded(target))) && !sessionControl()) {
     throw new Error('createApp: hay rutas con "auth" o "roles", pero falta configurar "session".');
@@ -70,7 +74,7 @@ export function createApp(config: AppConfig): App {
   const stores = { ...(sessionControl() ? { session } : {}), ...config.stores };
   const viewer = document.createElement('ux-driven-viewer') as UXDrivenViewerElement;
   if (config.stylesheets) viewer.stylesheets = config.stylesheets;
-  viewer.addEventListener('errorOccurred', (event) => console.warn(`[app] ${(event as CustomEvent).detail}`));
+  logErrors(viewer, 'app');
   // Recibe el foco al cambiar de pantalla, para que un lector de pantalla siga desde ahí.
   viewer.tabIndex = -1;
   viewer.style.outline = 'none';
@@ -113,6 +117,7 @@ export function createApp(config: AppConfig): App {
       console.error(error);
       module = LOAD_FAILED;
     }
+    if (languageReady) await languageReady; // para no enseñar las claves de los textos
     if (id !== navigation) return opening; // mientras cargaba se fue a otra
 
     redirects = 0;
@@ -122,7 +127,8 @@ export function createApp(config: AppConfig): App {
       stores,
       go,
       setTitle: (title) => {
-        if (id === navigation) document.title = [title, config.title].filter(Boolean).join(' · ') || document.title;
+        const appTitle = config.title && screenTitle({ title: config.title, template: '' }, { ...stores, shared });
+        if (id === navigation) document.title = [title, appTitle].filter(Boolean).join(' · ') || document.title;
       },
     };
     if (!isFirst) closeDialogs(); // las que se abrieron mientras se descargaba
@@ -228,14 +234,17 @@ export function createApp(config: AppConfig): App {
     });
   }
 
-  bindPageTexts(root, { ...stores, shared });
+  const paintPage = () => bindPageTexts(root, { ...stores, shared });
+  if (languageReady) void languageReady.then(paintPage);
+  else paintPage();
   void open(true);
   return { viewer, shared, go };
 }
 
 /**
  * Lo que está fuera de la app (el menú) también puede mostrar datos:
- * `<span data-text="carrito.total">0</span>`. Se escribe como texto.
+ * `<span data-text="carrito.total">0</span>`, y textos: `data-text="t.menu.inicio"`.
+ * Se escribe como texto.
  */
 function bindPageTexts(root: HTMLElement, scope: Record<string, unknown>): void {
   document.querySelectorAll<HTMLElement>('[data-text]').forEach((element) => {

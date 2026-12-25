@@ -1,3 +1,4 @@
+import { text } from '../i18n/i18n';
 import { reactive } from '../reactive/reactive';
 import { Http, HttpError, HttpOptions, OutgoingRequest, Pass, SessionHook, at, http, isOwn, shared } from '../http/http';
 
@@ -115,7 +116,6 @@ interface SessionPass extends Pass {
 }
 
 const REFRESH_TIMEOUT = 30_000;
-const CHANGED = 'La sesión cambió mientras se hacía la petición.';
 
 /** Lee los nombres más habituales. */
 function readResponse(response: any): SessionData {
@@ -197,7 +197,7 @@ export function createSession(client: Http, register: (control: SessionControl) 
       const { active: carried, epoch: before, free } = (pass ?? {}) as SessionPass;
       if (!carried || free || before === epoch) return;
       // Al cargar la página se pide con lo guardado, sin saber aún si vale. Si no valía, y sigue sin haber nadie, la respuesta sirve.
-      if (known.has(before) || known.has(epoch)) throw new HttpError({ kind: 'aborted', message: CHANGED });
+      if (known.has(before) || known.has(epoch)) throw new HttpError({ kind: 'aborted', message: text('session.changed') });
     },
     async recover(pass, error) {
       const { active: carried, epoch: before, turn: used, free, access } = (pass ?? {}) as SessionPass;
@@ -360,7 +360,7 @@ export function createSession(client: Http, register: (control: SessionControl) 
     await save();
     if (mine !== epoch) throw superseded();
     try {
-      if (!(await loadUser()) && mine === epoch) throw new Error('El servidor no reconoce la sesión.');
+      if (!(await loadUser()) && mine === epoch) throw new Error(text('session.unknown'));
     } catch (error) {
       if (mine === epoch) clear('logout');
       throw error;
@@ -371,7 +371,7 @@ export function createSession(client: Http, register: (control: SessionControl) 
     if (mine === epoch) channel?.postMessage('login');
   }
 
-  const superseded = () => new HttpError({ kind: 'aborted', message: CHANGED });
+  const superseded = () => new HttpError({ kind: 'aborted', message: text('session.changed') });
 
   /**
    * Renueva la credencial, una sola vez aunque la pidan varias peticiones.
@@ -544,6 +544,13 @@ export function createSession(client: Http, register: (control: SessionControl) 
     config = control.config = next;
     cookies = control.cookies = next.mode === 'cookie';
     const key = next.key ?? 'ux-session';
+    // Un nombre mal escrito dejaría la sesión en otro modo sin que se note.
+    const checkName = (option: 'mode' | 'storage', names: string[]) => {
+      const value = next[option] ?? names[0];
+      if (typeof value !== 'object' && !names.includes(value)) console.warn(`"session.${option}" no admite "${value}": se usa "${names[0]}". Valen ${names.map((name) => `"${name}"`).join(', ')}.`);
+    };
+    checkName('mode', ['token', 'cookie']);
+    checkName('storage', ['memory', 'session', 'local']);
     store = typeof next.storage === 'object' ? next.storage : browserStorage(next.storage, key);
     epoch++;
     attempt++;

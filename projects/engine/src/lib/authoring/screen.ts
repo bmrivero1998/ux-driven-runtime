@@ -2,6 +2,7 @@ import { InputComponent, SelectComponent, CheckboxComponent, FileComponent, Radi
 import { ApiDrivenContent } from '../models/dynamic-content.model';
 import { ActionContext, ActionHandler, Content, ScreenRoute, toComponents } from '../extensions/registry';
 import { Session } from '../session/session';
+import { Translate, t } from '../i18n/i18n';
 import { html } from './authoring';
 
 type FieldOptions<T> = Omit<T, 'name' | 'type'>;
@@ -21,8 +22,12 @@ export type ScreenField =
 /** `fields`: los campos del formulario, por su nombre. */
 export type Fields = Record<string, ScreenField>;
 
+/** `fields` como función, para traducir las etiquetas: `({ t }) => ({ correo: { label: t('correo') } })`. */
+export type FieldsFunction<D extends object = Record<string, any>, S extends object = Record<string, any>> = (scope: Omit<TemplateScope<D, S>, 'fields'>) => Fields;
+type FieldsOf<F> = F extends (...args: any[]) => infer R ? R : F;
+
 /** `actions`: qué hace cada botón, por su nombre. `Actions<typeof data, typeof fields>` completa además los datos y los campos. */
-export type Actions<D extends object = Record<string, any>, F extends object = Record<string, any>> = Record<string, ActionHandler<D, F>>;
+export type Actions<D extends object = Record<string, any>, F extends object = Record<string, any>> = Record<string, ActionHandler<D, FieldsOf<F> & object>>;
 
 /**
  * Lo que reciben las acciones de una pantalla, para escribirlas en su propio
@@ -30,7 +35,7 @@ export type Actions<D extends object = Record<string, any>, F extends object = R
  */
 export type ContextOf<S extends object> = ActionContext<
   S extends { data: infer D extends object } ? D : Record<string, any>,
-  S extends { fields: infer F extends object } ? F : Record<string, any>
+  S extends { fields: infer F } ? FieldsOf<F> & object : Record<string, any>
 >;
 
 /**
@@ -45,7 +50,9 @@ export type Template<D extends object = Record<string, any>, S extends object = 
 export type TemplateScope<D extends object = Record<string, any>, S extends object = Record<string, any>, F extends object = Record<string, any>> = D &
   S & {
     /** Los campos, listos para colocarlos: `${fields.correo}`. */
-    fields: { [Name in keyof F]: UIComponent };
+    fields: { [Name in keyof FieldsOf<F>]: UIComponent };
+    /** Un texto en el idioma de la app: `t('saludo', { nombre })`. */
+    t: Translate;
     route: ScreenRoute;
     /** Datos comunes a todas las pantallas. */
     shared: Record<string, any>;
@@ -66,10 +73,10 @@ export interface ScreenModule {
   data?: Record<string, any>;
   /** CSS que solo afecta a esta pantalla. */
   styles?: string;
-  /** Texto con `{{ dato }}`, o una función si necesitas listas o condiciones. */
+  /** Texto con `{{ dato }}` y `{{ t.clave }}`, o una función si necesitas listas o condiciones. */
   template: string | ((data: any) => Content);
-  /** Los campos del formulario, por su nombre. Se colocan con `{{ fields.correo }}`. */
-  fields?: Fields;
+  /** Los campos del formulario, por su nombre. Se colocan con `{{ fields.correo }}`. Una función si dependen de los datos o del idioma: `({ t }) => ({ nombre: { label: t('nombre') } })`. */
+  fields?: Fields | ((scope: any) => Fields);
   /** Por el nombre del botón. `load` se ejecuta al abrir la pantalla y `submit`, al enviar un formulario válido. */
   actions?: Actions<any, any>;
 }
@@ -92,10 +99,10 @@ export function screen(
   }
 
   const fields: Record<string, UIComponent> = {};
-  for (const [name, options] of Object.entries(module.fields ?? {})) {
+  const scope: Record<string, unknown> = { t, ...data, fields };
+  for (const [name, options] of Object.entries((typeof module.fields === 'function' ? module.fields(scope) : module.fields) ?? {})) {
     fields[name] = { type: 'input', ...options, name } as UIComponent;
   }
-  const scope = { ...data, fields };
   const content = typeof template === 'function' ? template(scope) : interpolate(template, scope, onError);
 
   return {
@@ -119,12 +126,14 @@ function interpolate(template: string, scope: Record<string, unknown>, onError: 
 export const screenTitle = (module: ScreenModule, data: Record<string, unknown>): string =>
   (module.title ?? '').replace(/\{\{(.*?)\}\}/gs, (_, path) => String(readPath(path.trim(), data, () => undefined) ?? ''));
 
-/** El dato en `ruta.al.dato`, solo entre propiedades propias. */
+/** El dato en `ruta.al.dato`, solo entre propiedades propias. `t.clave` es un texto de la app, salvo que haya un dato llamado `t`. */
 export function readPath(path: string, scope: Record<string, unknown>, onError: (message: string) => void): Content {
   if (!/^[\p{L}\p{N}_$]+(\.[\p{L}\p{N}_$]+)*$/u.test(path)) {
     onError(`"{{ ${path} }}" no es válido: solo admite el nombre de un dato. Para lógica, escribe "template" como función.`);
     return '';
   }
+  const translate = Object.hasOwn(scope, 't') ? scope['t'] : t;
+  if (path.startsWith('t.') && typeof translate === 'function') return translate(path.slice(2));
   let value: unknown = scope;
   for (const key of path.split('.')) {
     if (value === null) return ''; // aún no hay dato, como `session.user` antes de entrar

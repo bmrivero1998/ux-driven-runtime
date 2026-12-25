@@ -20,6 +20,7 @@ export { COMPONENT_STYLES } from './lib/components/component-styles';
 export * from './authoring';
 export { SCREEN_NAMES, readPath, screenId, screenTitle } from './lib/authoring/screen';
 export { Observer, isReactive, reactive } from './lib/reactive/reactive';
+export { languageVersion, localize, text as frameworkText } from './lib/i18n/i18n';
 export { customAction } from './lib/extensions/registry';
 export { sessionControl } from './lib/session/session';
 export { sessionInterceptor } from './lib/session/session-interceptor';

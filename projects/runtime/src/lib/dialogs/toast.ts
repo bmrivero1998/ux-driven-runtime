@@ -1,3 +1,4 @@
+import { localize } from '@uxdriven/engine';
 import { rememberControl } from '../screen/keep-focus';
 import { state } from './state';
 import { addStyles, button, closeButton, element } from './styles';
@@ -82,7 +83,7 @@ export function placeToasts(): HTMLElement {
   const region = element('div', 'ux-toasts');
   region.popover = 'manual';
   region.setAttribute('role', 'region');
-  region.setAttribute('aria-label', 'Avisos');
+  localize(region, 'notices', 'uxLabel');
   for (const role of ['status', 'alert']) {
     const live = element('div', '');
     live.setAttribute('role', role);
