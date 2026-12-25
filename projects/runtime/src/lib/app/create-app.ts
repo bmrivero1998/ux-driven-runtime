@@ -92,8 +92,8 @@ export function createApp(config: AppConfig): App {
   }
   const stores = { ...(sessionControl() ? { session } : {}), ...config.stores };
   const viewer = document.createElement('ux-driven-viewer') as UXDrivenViewerElement;
-  // El botón "volver arriba" no se pone solo: una app tiene su propio diseño.
-  Object.assign(viewer, { showBackToTop: false }, config.viewer);
+  // Una app tiene su propio diseño: ni el botón "volver arriba" ni los campos en verde al rellenarlos se ponen solos.
+  Object.assign(viewer, { showBackToTop: false, successClass: '' }, config.viewer);
   if (config.stylesheets) viewer.stylesheets = config.stylesheets;
   logErrors(viewer, 'app');
   // Recibe el foco al cambiar de pantalla, para que un lector de pantalla siga desde ahí.
