@@ -1,17 +1,18 @@
 import { HttpErrorResponse, HttpEvent, HttpEventType, HttpInterceptor, HttpRequest } from '@ux-driven-viewer/core';
 import { Observable, catchError, defer, from, of, switchMap, tap, throwError } from 'rxjs';
-import { HttpError, OutgoingRequest, Pass, SessionHook, addOwnHeaders, http, setHeaders, shared } from '../http/http';
+import { HttpError, OutgoingRequest, Pass, SessionHook, addOwnHeaders, http, isOwn, setHeaders, shared } from '../http/http';
 
 /**
  * Las peticiones que hace el propio widget (contenido, validadores, sugerencias,
  * subidas) llevan la sesión, y lo que se configuró para tu API, con las mismas
- * reglas que `http`. Sin una sesión
- * configurada, o hacia otro origen, no cambia nada.
+ * reglas que `http`. Sin configurar nada, o hacia otro origen, no cambian.
  */
 export const sessionInterceptor: HttpInterceptor = (request, next) => {
   const { hook } = shared;
-  if (!hook) return next(request);
+  const { headers, csrf, credentials } = http.config;
+  if (!hook && !headers && !csrf && !credentials) return next(request);
   const url = new URL(request.urlWithParams, document.baseURI);
+  if (!hook) return isOwn(http.config, url) ? from(authorize(null, null, request, url)).pipe(switchMap(next)) : next(request);
 
   const sendWith = (pass: Pass): Observable<HttpEvent<any>> =>
     from(authorize(hook, pass, request, url)).pipe(
@@ -41,13 +42,13 @@ export const sessionInterceptor: HttpInterceptor = (request, next) => {
   );
 };
 
-async function authorize(hook: SessionHook, pass: Pass, request: HttpRequest, url: URL): Promise<HttpRequest> {
+async function authorize(hook: SessionHook | null, pass: Pass | null, request: HttpRequest, url: URL): Promise<HttpRequest> {
   const { method, body, responseType, reportProgress } = request;
   const outgoing: OutgoingRequest = { url: new URL(url), method, headers: new Headers(), body };
   await addOwnHeaders(http.config, outgoing);
   setHeaders(outgoing.headers, Object.fromEntries(request.headers));
-  await hook.attach(pass, outgoing);
-  const { credentials = hook.cookies ? 'include' : undefined } = http.config;
+  if (hook && pass) await hook.attach(pass, outgoing);
+  const { credentials = hook?.cookies ? 'include' : undefined } = http.config;
   return new HttpRequest({
     method,
     url: outgoing.url.href,

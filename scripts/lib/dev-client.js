@@ -34,7 +34,8 @@
 
   function report(message, error, place) {
     const text = String(message || 'Error sin mensaje').replace(PREFIX, '').replace(PREFIX, '');
-    if (FOR_THE_USER.test(text) || error?.name === 'AbortError' || error?.name === 'HttpErrorResponse') return;
+    if (FOR_THE_USER.test(text) || error?.name === 'AbortError' || error?.name === 'HttpErrorResponse' ) return;
+    if (error?.name === 'HttpError' && error.kind === 'aborted') return; // la canceló la propia app
     // El mismo error llega por varios caminos: se queda con el texto más completo.
     let entry = entries.find(
       (other) => (other.text.includes(text) || text.includes(other.text)) && !(error?.stack && other.stack && error.stack !== other.stack),
@@ -197,8 +198,9 @@
     );
     panel.setAttribute('role', 'alert');
     root.append(panel);
-    document.documentElement.append(host); // fuera de <body>: la app puede sustituirlo
-    // En la capa superior, por encima de un <dialog> abierto.
+    // Fuera de <body>, que la app puede sustituir. Con una ventana abierta, dentro de ella: fuera no se podría pulsar.
+    parent().append(host);
+    // En la capa superior, por encima de todo lo demás.
     host.popover = 'manual';
     host.showPopover?.();
     window.addEventListener('keydown', onKey, true);
@@ -208,6 +210,13 @@
       closePanel = () => {};
     };
   }
+
+  const parent = () => [...document.querySelectorAll('dialog:modal')].at(-1) ?? document.documentElement;
+  // Se abrió o se cerró una ventana: el panel pasa a la que quede encima.
+  new MutationObserver(() => {
+    const host = document.querySelector('ux-dev-errors');
+    if (host ? host.parentElement !== parent() : problems.length + entries.length > 0) paint();
+  }).observe(document.documentElement, { subtree: true, attributeFilter: ['open'] });
 
   function onKey(event) {
     if (event.key !== 'Escape') return;

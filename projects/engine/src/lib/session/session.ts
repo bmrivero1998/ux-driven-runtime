@@ -90,6 +90,8 @@ export type SessionChange = 'login' | 'logout' | 'expired';
 export interface SessionControl extends SessionHook {
   config: SessionConfig;
   restored(): Promise<void>;
+  /** ¿Es la respuesta que dio por terminada la sesión? La app ya va a la pantalla de entrar. */
+  endedBy(error: unknown): boolean;
   onChange: (change: SessionChange) => void;
 }
 
@@ -150,6 +152,10 @@ export function createSession(client: Http, register: (control: SessionControl) 
   /** El pase de las peticiones que hace ahora mismo un paso de la sesión. */
   let step: { pass: SessionPass } | null = null;
   let gate = openGate();
+  /** Los `epoch` en los que se supo que había alguien dentro. */
+  const known = new Set<number>();
+  /** Los errores que se explican porque la sesión terminó. */
+  const endings = new WeakSet<object>();
 
   const view = reactive({ user: null as Session['user'], isLoggedIn: false, ready: true });
 
@@ -158,6 +164,7 @@ export function createSession(client: Http, register: (control: SessionControl) 
     cookies,
     onChange: () => undefined,
     restored: () => gate.ready,
+    endedBy: (error) => endings.has(error as object),
     begin(url) {
       if (!isOwn(client.config, url)) return null;
       if (step) return step.pass;
@@ -181,14 +188,19 @@ export function createSession(client: Http, register: (control: SessionControl) 
     },
     check(pass) {
       const { active: carried, epoch: before, free } = (pass ?? {}) as SessionPass;
-      if (carried && !free && before !== epoch) throw new HttpError({ kind: 'aborted', message: CHANGED });
+      if (!carried || free || before === epoch) return;
+      // Al cargar la página se pide con lo guardado, sin saber aún si vale. Si no valía, y sigue sin haber nadie, la respuesta sirve.
+      if (known.has(before) || known.has(epoch)) throw new HttpError({ kind: 'aborted', message: CHANGED });
     },
     async recover(pass, error) {
-      const { active: carried, epoch: before, turn: used, free } = (pass ?? {}) as SessionPass;
-      if (!carried || free || before !== epoch || !isExpired(error)) return null;
+      const { active: carried, epoch: before, turn: used, free, access } = (pass ?? {}) as SessionPass;
+      if (!carried || free || !isExpired(error)) return null;
       // Si otra petición ya la renovó mientras tanto, basta con repetir.
-      if (used === turn && !(await renew())) return null;
-      return before === epoch ? current() : null;
+      if (before === epoch && (used !== turn || (await renew())) && before === epoch) return current();
+      if (known.has(before)) endings.add(error);
+      // Lo guardado no valía: se repite como quien no ha entrado, por si es un dato público.
+      else if (access && !active) return current();
+      return null;
     },
   };
 
@@ -285,6 +297,7 @@ export function createSession(client: Http, register: (control: SessionControl) 
   }
 
   function publish(change?: SessionChange): void {
+    known.add(epoch);
     view.user = saved.user ?? null;
     view.isLoggedIn = active = true;
     view.ready = true;

@@ -1,4 +1,4 @@
-import { ActionContext, ActionHandler, DynamicClickPayload, ScreenContext } from '@ux-driven-viewer/engine';
+import { ActionContext, ActionHandler, DynamicClickPayload, HttpError, ScreenContext, sessionControl } from '@ux-driven-viewer/engine';
 
 export interface ActionHost extends Omit<ScreenContext, 'setTitle' | 'stores'> {
   viewer: HTMLElement;
@@ -7,10 +7,15 @@ export interface ActionHost extends Omit<ScreenContext, 'setTitle' | 'stores'> {
   onError: (message: string) => void;
 }
 
+/** La petición se canceló, o la sesión terminó y la app ya va a la pantalla de entrar: no es un fallo de la acción. */
+const isExpected = (error: unknown): boolean =>
+  error instanceof HttpError && (error.kind === 'aborted' || !!sessionControl()?.endedBy(error));
+
 /** Ejecuta una acción del host. Un fallo suyo (también el de una promesa) se informa y no afecta a la pantalla. */
 export function runAction(handler: ActionHandler, payload: DynamicClickPayload, host: ActionHost): void {
   const { dynamicAction, ...params } = payload.clickedElement?.dataset ?? {};
   const report = (error: unknown) => {
+    if (isExpected(error)) return;
     console.error(error);
     host.onError(`La acción "${payload.action}" falló: ${error instanceof Error ? error.message : String(error)}`);
   };

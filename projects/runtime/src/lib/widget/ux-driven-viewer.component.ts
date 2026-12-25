@@ -23,7 +23,7 @@ import { Observable, Subscription, filter, finalize, take, debounceTime } from '
 // Imports de tu librería
 import { DynamicViewerComponent, ControlChangeEvent, ViewerState, DYNAMIC_CONFIG, resolveTrustedUrl, UntrustedUrlError } from '@ux-driven-viewer/engine';
 import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
-import { ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction } from '@ux-driven-viewer/engine';
+import { ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@ux-driven-viewer/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
 import { isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD_ACTION } from '../actions/action-names';
 import { runAction } from '../actions/run-action';
@@ -238,7 +238,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   public isLoading = false;
   /** Las secciones pintadas: se usan para llevar cada formulario de varios pasos a su primer paso inválido. */
   private viewers: DynamicViewerComponent[] = [];
-  /** Orígenes de confianza para las URLs del JSON: `allowedOrigins` más el origen de `api-url`. */
+  /** Orígenes de confianza para las URLs del JSON: `allowedOrigins`, el de `api-url` y los de `http`. */
   public trustedOrigins: string[] = [];
   /** Evita pedir el contenido dos veces: lo dispara tanto ngOnChanges como ngOnInit. */
   private initialContentRequested = false;
@@ -297,13 +297,15 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     this.exposeHostApi(hostRef.nativeElement);
   }
 
-  /** El origen de `api-url` es de confianza para las URLs del JSON; el resto lo declara el host. */
+  /** El origen de `api-url` y los de tu API (`http`) son de confianza para las URLs del JSON; el resto lo declara el host. */
   private updateTrustedOrigins(): void {
     const origins = [...this.allowedOrigins];
-    try {
-      if (this.apiUrl) origins.push(new URL(this.apiUrl, location.href).origin);
-    } catch {
-      // api-url no es una URL válida: no aporta ningún origen.
+    for (const url of [this.apiUrl, http.config.baseUrl, ...(http.config.origins ?? [])]) {
+      try {
+        if (url) origins.push(new URL(url, location.href).origin);
+      } catch {
+        // No es una URL válida: no aporta ningún origen.
+      }
     }
     this.trustedOrigins = Array.from(new Set(origins));
   }

@@ -1,7 +1,7 @@
 import { HttpClient } from '@ux-driven-viewer/core';
 import { ComponentFixture, HttpTestingController, TestBed, provideHttpClientTesting } from '@ux-driven-viewer/core/testing';
 import { firstValueFrom } from 'rxjs';
-import { ApiDrivenContent } from '@ux-driven-viewer/engine';
+import { ApiDrivenContent, http as apiClient } from '@ux-driven-viewer/engine';
 import { ContentChange } from '../content/dynamic-viewer.service';
 import { ModalService } from '../modal/modal.service';
 import { UXDrivenViewerWidgetComponent } from './ux-driven-viewer.component';
@@ -596,6 +596,18 @@ describe('UXDrivenViewerWidgetComponent (actualización de contenido, integraci�
 
       http.expectOne('https://files.b.com/up').flush('{}');
       expect(component.trustedOrigins).toEqual(['https://files.a.com', 'https://files.b.com']);
+    });
+
+    it('los orígenes de tu API, los de `http`, están permitidos sin repetirlos', () => {
+      const before = apiClient.config;
+      apiClient.config = { baseUrl: 'https://api.a.com/v1', origins: ['https://files.a.com'] };
+      createWith({}, [uploadSection('https://files.a.com/up')]);
+      apiClient.config = before;
+
+      choose();
+
+      http.expectOne('https://files.a.com/up').flush('{}');
+      expect(component.trustedOrigins).toEqual(['https://api.a.com', 'https://files.a.com']);
     });
 
     it('allowed-origins también acepta un arreglo asignado por JS', () => {

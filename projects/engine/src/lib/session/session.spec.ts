@@ -517,6 +517,39 @@ describe('session', () => {
     });
   });
 
+  it('lo que se pide al cargar la página sirve aunque luego resulte que no había sesión', async () => {
+    const saved = { get: () => JSON.stringify({ access: 'vieja' }), set: () => undefined, remove: () => undefined };
+    for (const config of [{ mode: 'cookie', me: '/me' }, { storage: saved, me: '/me', refresh: '/refresh' }] as SessionConfig[]) {
+      let answerPublic!: () => void;
+      const { http, session, restored } = await boot(config, (call) =>
+        call.path === '/publico' ? new Promise((resolve) => (answerPublic = () => resolve(json('hola')))) : json(null, 401),
+      );
+      const reading = http.get('/publico');
+      await restored;
+      await until(() => answerPublic);
+      expect(session.isLoggedIn).toBe(false);
+      answerPublic();
+      expect(await reading).toBe('hola');
+    }
+  });
+
+  it('si la credencial guardada ya no vale, lo público se vuelve a pedir sin ella', async () => {
+    const storage = { get: () => JSON.stringify({ access: 'vieja' }), set: () => undefined, remove: () => undefined };
+    const { http, server } = await boot({ storage, me: '/me', refresh: '/refresh' }, (call) => (bearer(call) || call.path !== '/publico' ? json(null, 401) : json('hola')));
+    expect(await http.get('/publico')).toBe('hola');
+    expect(server.to('/publico').map(bearer)).toEqual(['Bearer vieja', null]);
+  });
+
+  it('distingue el 401 que terminó la sesión del de quien nunca entró', async () => {
+    const { http, session, restored } = await boot({}, () => json(null, 401));
+    await restored;
+    const anonymous = await failure(http.get('/a'));
+    await session.set({ access: 'a' });
+    const both = await Promise.all([failure(http.get('/a')), failure(http.get('/b'))]);
+    expect([anonymous, ...both].map((error) => [error.status, control.endedBy(error)])).toEqual([[401, false], [401, true], [401, true]]);
+    expect(changes).toEqual(['login', 'expired']);
+  });
+
   describe('peticiones del propio widget', () => {
     function widget() {
       const injector = new Injector([provideHttpClientTesting(), { provide: HTTP_INTERCEPTORS, useValue: [sessionInterceptor] }]);
@@ -530,6 +563,19 @@ describe('session', () => {
       client.get('/x', { params: { a: 1 } }).subscribe();
       const { request } = mock.expectOne('/x?a=1');
       expect([request.url, request.headers.has('Authorization'), request.withCredentials]).toEqual(['/x', false, false]);
+    });
+
+    it('sin sesión llevan también lo configurado en `http`, solo a tu API', async () => {
+      const before = appHttp.config;
+      appHttp.config = { baseUrl: API, headers: async () => ({ 'X-Tenant': 't1' }), credentials: 'include' };
+      const { client, mock } = widget();
+      client.post(`${API}/x`, {}).subscribe();
+      client.post('https://otro.test/x', {}).subscribe();
+      const sent = await arrival(mock, `${API}/x`);
+      expect([sent.request.headers.get('X-Tenant'), sent.request.withCredentials]).toEqual(['t1', true]);
+      const { request } = mock.expectOne('https://otro.test/x');
+      expect([request.headers.has('X-Tenant'), request.withCredentials]).toEqual([false, false]);
+      appHttp.config = before;
     });
 
     it('llevan la credencial solo a tu API, y se repiten una vez tras renovar', async () => {
