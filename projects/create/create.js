@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `npm create @uxdriven@latest mi-app`: copia una plantilla. No instala nada, no usa la red y no toca git.
+ * `npm create @uxdriven@beta mi-app`: copia una plantilla. No instala nada, no usa la red y no toca git.
  * `templates/comun` va en todas; `templates/tienda/app` es la carpeta `app/` del repositorio.
  */
 const fs = require('fs');
@@ -10,7 +10,7 @@ const { version } = require('./package.json');
 
 const TEMPLATES = path.join(__dirname, 'templates');
 const NAMES = ['minima', 'tienda'];
-const HELP = `Uso: npm create @uxdriven@latest <carpeta> [-- --template <plantilla>]
+const HELP = `Uso: npm create @uxdriven@beta <carpeta> [-- --template <plantilla>]
 
 La carpeta tiene que ser nueva o estar vacía. Con "." se usa la actual.
 
@@ -24,8 +24,8 @@ Opciones
   --version, -v`;
 
 function parse(args) {
-  // `npm create @uxdriven@latest mi-app --template=tienda`: npm se queda con la opción y no la pasa.
-  if (process.env.npm_config_template) throw new Error('Faltan dos guiones antes de las opciones: npm create @uxdriven@latest mi-app -- --template tienda');
+  // `npm create @uxdriven@beta mi-app --template=tienda`: npm se queda con la opción y no la pasa.
+  if (process.env.npm_config_template) throw new Error('Faltan dos guiones antes de las opciones: npm create @uxdriven@beta mi-app -- --template tienda');
   const options = { template: { type: 'string', short: 't' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } };
   // pnpm, yarn y bun pasan también el `--` que npm necesita. Con `strict`, los mensajes de error saldrían en inglés.
   const { values, positionals } = parseArgs({ args: args.filter((arg) => arg !== '--'), options, strict: false, allowPositionals: true });

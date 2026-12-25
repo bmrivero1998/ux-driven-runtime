@@ -3,7 +3,7 @@
 ## Un proyecto nuevo
 
 ```bash
-npm create @uxdriven@latest mi-app
+npm create @uxdriven@beta mi-app
 cd mi-app
 npm install
 npm start
@@ -11,7 +11,7 @@ npm start
 
 Se abre en http://localhost:4200 y se recarga al guardar. Requiere Node 20 o superior; también sirven `pnpm create`, `yarn create` y `bun create`.
 
-> Los paquetes `@uxdriven/*` todavía no están publicados en npm. Hasta entonces, clona el [repositorio](https://github.com/bmrivero1998/ux-driven-runtime), ejecuta `npm install` y `npm start`, y edita su carpeta `app/`, que es la tienda de ejemplo. Cuando estén, clonarlo solo hace falta para [contribuir](../CONTRIBUTING.md).
+> Es una beta: algo puede cambiar antes de la 2.0.0. Para que un proyecto no cambie solo, deja la versión exacta en su `package.json`.
 
 ```
 mi-app/
@@ -30,7 +30,7 @@ Abre la carpeta `mi-app` en tu editor. En VS Code, `UXDriven.` se completa solo 
 ¿Prefieres ver un ejemplo grande? Una tienda con varias pantallas, carrito, sesión y una API inventada, sin backend:
 
 ```bash
-npm create @uxdriven@latest mi-app -- --template tienda
+npm create @uxdriven@beta mi-app -- --template tienda
 ```
 
 Si lo que quieres es poner contenido dinámico en una página que ya existe, sigue aquí.
@@ -62,7 +62,7 @@ Si lo que quieres es poner contenido dinámico en una página que ya existe, sig
 </html>
 ```
 
-El script está en el paquete `@uxdriven/runtime`. Cuando esté publicado, los CDN de npm lo sirven en `https://cdn.jsdelivr.net/npm/@uxdriven/runtime@2.0.0` y `https://unpkg.com/@uxdriven/runtime@2.0.0`. También lo puedes copiar a tu servidor: es un solo archivo.
+El script está en el paquete `@uxdriven/runtime`. Los CDN de npm lo sirven en `https://cdn.jsdelivr.net/npm/@uxdriven/runtime@2.0.0-beta.0` y `https://unpkg.com/@uxdriven/runtime@2.0.0-beta.0`. También lo puedes copiar a tu servidor: es un solo archivo.
 
 ## Atributos del elemento
 

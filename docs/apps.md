@@ -1,7 +1,7 @@
 # Crear una app
 
 ```bash
-npm create @uxdriven@latest mi-app -- --template tienda
+npm create @uxdriven@beta mi-app -- --template tienda
 ```
 
 ¿Es tu primera vez? Empieza por [Lo básico](lo-basico.md).

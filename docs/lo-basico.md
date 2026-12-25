@@ -3,7 +3,7 @@
 Con esta página haces casi todo. Las demás guías son para cuando las necesites.
 
 ```bash
-npm create @uxdriven@latest mi-app
+npm create @uxdriven@beta mi-app
 cd mi-app
 npm install
 npm start

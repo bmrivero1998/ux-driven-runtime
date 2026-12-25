@@ -1,6 +1,6 @@
 # ux-driven-viewer
 
-**Motor de UI dinámica (Backend-Driven UI), sin framework.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. Un solo script de 95 kB con gzip, sin Angular, React ni zone.js.
+**Motor de UI dinámica (Backend-Driven UI), sin framework.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. Un solo script de 97 kB con gzip, sin Angular, React ni zone.js.
 
 [![CI](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?logo=typescript&logoColor=white)
@@ -9,13 +9,13 @@
 ## Crear una app
 
 ```bash
-npm create @uxdriven@latest mi-app
+npm create @uxdriven@beta mi-app
 cd mi-app
 npm install
 npm start
 ```
 
-Requiere Node 20 o superior; en el navegador, Chrome y Edge 105, Firefox 115 o Safari 16.4 en adelante. Los paquetes `@uxdriven/*` **todavía no están publicados en npm**: hasta entonces, clona este repositorio y usa su carpeta [`app/`](#desarrollo), que es la tienda de ejemplo. **Sigue con [Lo básico](docs/lo-basico.md): una página y ya puedes hacer una app.**
+Requiere Node 20 o superior; en el navegador, Chrome y Edge 105, Firefox 115 o Safari 16.4 en adelante. Es una **beta**: funciona y está probada, pero algo puede cambiar antes de la 2.0.0. **Sigue con [Lo básico](docs/lo-basico.md): una página y ya puedes hacer una app.**
 
 ## Uso rápido en una página
 
@@ -43,7 +43,7 @@ Requiere Node 20 o superior; en el navegador, Chrome y Edge 105, Firefox 115 o S
 </script>
 ```
 
-`ux-driven-viewer.js` está en el paquete `@uxdriven/runtime`: `https://cdn.jsdelivr.net/npm/@uxdriven/runtime@2`, cuando esté publicado, o compílalo con `npm run build:runtime`.
+`ux-driven-viewer.js` está en el paquete `@uxdriven/runtime`: `https://cdn.jsdelivr.net/npm/@uxdriven/runtime@beta`, o compílalo con `npm run build:runtime`.
 
 En lugar de `localSchema` puedes indicar `api-url="https://tu-api.com/pantalla"` y el widget pedirá el JSON por su cuenta. ¿Prefieres escribir la pantalla en un archivo `.js`, con plantilla y estilos? `<ux-driven-viewer screen="contacto.js">`: ver [Archivo de pantalla](docs/javascript.md#archivo-de-pantalla).
 
@@ -136,7 +136,7 @@ Las dependencias van en un solo sentido: `core ← engine ← runtime ← playgr
 
 ## Desarrollo
 
-Para contribuir, o para probarlo antes de que esté en npm. Requiere Node 20 o superior.
+Para contribuir, o para probar lo último. Requiere Node 20 o superior.
 
 ```bash
 npm install

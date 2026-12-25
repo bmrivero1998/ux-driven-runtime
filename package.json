@@ -1,6 +1,6 @@
 {
   "name": "ux-driven-viewer",
-  "version": "2.0.0",
+  "version": "2.0.0-beta.0",
   "description": "Motor de UI dinámica (Backend-Driven UI) empaquetado como custom element, sin dependencias de un framework.",
   "scripts": {
     "start": "node scripts/serve.js app",

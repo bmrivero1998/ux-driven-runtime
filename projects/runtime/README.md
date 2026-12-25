@@ -1,6 +1,6 @@
 # @uxdriven/runtime
 
-**UXDriven**, un framework de interfaz ligero: pantallas en JavaScript o en JSON, con rutas, formularios, estado compartido, peticiones, sesión, idiomas y ventanas. Un solo script de 95 kB con gzip, sin Angular, React ni Vue.
+**UXDriven**, un framework de interfaz ligero: pantallas en JavaScript o en JSON, con rutas, formularios, estado compartido, peticiones, sesión, idiomas y ventanas. Un solo script de 97 kB con gzip, sin Angular, React ni Vue.
 
 Este paquete trae:
 
@@ -16,7 +16,7 @@ Este paquete trae:
 ## Una app nueva
 
 ```bash
-npm create @uxdriven@latest mi-app
+npm create @uxdriven@beta mi-app
 ```
 
 ## En una página que ya tienes
@@ -24,7 +24,7 @@ npm create @uxdriven@latest mi-app
 ```html
 <ux-driven-viewer id="viewer"></ux-driven-viewer>
 
-<script src="https://cdn.jsdelivr.net/npm/@uxdriven/runtime@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@uxdriven/runtime@beta"></script>
 <script>
   document.getElementById('viewer').localSchema = [
     { id_DocumentHTMLCSS: 'hola', renderType: 'static', htmlComponent: '<h1>Hola</h1>' },
@@ -32,7 +32,7 @@ npm create @uxdriven@latest mi-app
 </script>
 ```
 
-También en `https://unpkg.com/@uxdriven/runtime@2`. En producción escribe la versión completa. Con un empaquetador, `import '@uxdriven/runtime'` registra `<ux-driven-viewer>` y publica el global `UXDriven`.
+También en `https://unpkg.com/@uxdriven/runtime@beta`. En producción escribe la versión completa. Con un empaquetador, `import '@uxdriven/runtime'` registra `<ux-driven-viewer>` y publica el global `UXDriven`.
 
 ## `uxdriven`
 

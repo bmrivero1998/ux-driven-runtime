@@ -3,13 +3,13 @@
 Los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [2.0.0-beta.0] - 2026-12-25
 
 El proyecto deja de depender de Angular, y una pantalla se puede describir sin escribir HTML. El JSON que ya tengas, los atributos, los eventos y los métodos de `<ux-driven-viewer>` siguen funcionando igual.
 
 ### Añadido
 
-- **`npm create @uxdriven@latest mi-app`** crea un proyecto de una pantalla, listo para `npm start`; con `--template tienda`, una tienda de ejemplo. Empieza por `docs/lo-basico.md`.
+- **`npm create @uxdriven@beta mi-app`** crea un proyecto de una pantalla, listo para `npm start`; con `--template tienda`, una tienda de ejemplo. Empieza por `docs/lo-basico.md`.
 - **Paquetes de npm**: `@uxdriven/core`, `@uxdriven/engine`, `@uxdriven/runtime` (el script, también para un CDN, y el comando `uxdriven dev | build | preview`) y `@uxdriven/create`. Se montan con `npm run build:packages` y tienen una sola versión, la del `package.json` de la raíz. Cómo se publican: `docs/publishing.md`.
 - `npm start`, `build:app` y `preview` aceptan `--port`, `--host` y `--base`.
 - **Componentes en el JSON**: una sección puede declarar `components` (`text`, `input`, `select`, `checkbox`, `button`, `container` y `html`) en lugar de `htmlComponent`. El motor genera el HTML, la validación, los mensajes y los estilos básicos. `validateSchema` y el JSON Schema los comprueban. Ver `docs/components.md`.
@@ -82,7 +82,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - La compilación adelanta la descarga de la pantalla abierta, que antes esperaba a que se ejecutara `index.js`, y no publica dos veces las fuentes de un CSS.
 - **`@uxdriven/core`**: inyección de dependencias, componentes, formularios reactivos, HTTP y custom element propios, con la misma API y el mismo comportamiento que las piezas de Angular que se usaban.
 - Los mensajes por defecto de longitud, mínimo y máximo dicen el límite: "Escribe al menos 8 caracteres.".
-- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 281 kB (95 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
+- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 288 kB (97 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
 - El script del widget ya no incluye RxJS, sino una versión propia con solo lo que usa, que se comporta igual: 5 kB menos con gzip. `@uxdriven/core` y `@uxdriven/engine` siguen dependiendo de `rxjs`.
 - El script del widget ya admite `type="module"`, y no modifica las funciones globales del navegador (era cosa de `zone.js`).
 - Desarrollo: esbuild y Playwright sustituyen a Angular CLI, ng-packagr, webpack y Karma. `npm run build:engine` pasa a ser `npm run build:libs`.

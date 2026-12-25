@@ -14,12 +14,12 @@ Para quien mantiene el proyecto. Los paquetes, en el orden en que se publican:
 Los cuatro comparten la del `package.json` de la raíz. Se cambia en ese único sitio, y no crea ninguna etiqueta de git:
 
 ```bash
-npm version 2.0.1 --no-git-tag-version
+npm version 2.0.0-beta.1 --no-git-tag-version
 ```
 
-La primera en npm es la **2.0.0**, que ya está puesta: hay cambios incompatibles desde la 1.0.0. Para probar antes con una beta, ponle `2.0.0-beta.0`, `2.0.0-beta.1`… y publícala con la etiqueta `beta`.
+La primera en npm es la **2.0.0-beta.0**, que ya está puesta. Las betas se publican con la etiqueta `beta`; la 2.0.0, sin ella.
 
-Antes de publicar, pasa lo de `[Sin publicar]` en `CHANGELOG.md` a su versión y, la primera vez, quita de `README.md` y `docs/getting-started.md` el aviso de que los paquetes aún no están en npm.
+Antes de publicar, pon la versión y la fecha en `CHANGELOG.md`. Con la 2.0.0, cambia además `@beta` por `@latest` en `README.md`, `docs/`, `projects/create` y `projects/runtime/README.md`, y quita el aviso de que es una beta.
 
 ## La primera vez, a mano
 
@@ -33,19 +33,19 @@ npm run test:ci
 npm run test:e2e
 
 npm login
-npm publish ./dist/core --access public
-npm publish ./dist/engine --access public
-npm publish ./dist/runtime --access public
-npm publish ./dist/create --access public
+npm publish ./dist/core --access public --tag beta
+npm publish ./dist/engine --access public --tag beta
+npm publish ./dist/runtime --access public --tag beta
+npm publish ./dist/create --access public --tag beta
 ```
 
 - El `./` es necesario: sin él, npm entiende `dist/core` como un repositorio de GitHub.
 - En cada uno, npm abre el navegador para confirmar con la llave de seguridad.
-- Con una beta, añade `--tag beta` a los cuatro. Aun así, npm puede poner también `latest` a la primera versión de un paquete, porque no hay otra.
+- `--tag beta` es para las betas; en la 2.0.0 se quita. Aun así, npm puede poner también `latest` a la primera versión de un paquete, porque no hay otra.
 - Para verlo antes sin publicar nada: `npm publish ./dist/core --access public --dry-run`.
 - Una versión publicada no se puede reemplazar. Si algo salió mal, sube la versión y publica de nuevo.
 
-Compruébalo en una carpeta vacía: `npm create @uxdriven@latest prueba`, o `@uxdriven@beta`.
+Compruébalo en una carpeta vacía: `npm create @uxdriven@beta prueba`.
 
 ## Las siguientes, desde GitHub Actions
 
