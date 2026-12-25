@@ -21,7 +21,7 @@ import {
 import { Observable, Subscription, filter, finalize, take, debounceTime } from 'rxjs';
 
 // Imports de tu librería
-import { DynamicViewerComponent, ControlChangeEvent, DYNAMIC_CONFIG, resolveTrustedUrl, UntrustedUrlError } from '@ux-driven-viewer/engine';
+import { DynamicViewerComponent, ControlChangeEvent, ViewerState, DYNAMIC_CONFIG, resolveTrustedUrl, UntrustedUrlError } from '@ux-driven-viewer/engine';
 import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
 import { ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction } from '@ux-driven-viewer/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
@@ -249,6 +249,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   private subs = new Subscription();
   private formStateSub?: Subscription;
   private activeScreen: ScreenInstance | null = null;
+  /** Mientras se vuelve a pintar la pantalla: su sección y lo que el componente nuevo debe conservar. */
+  private repainting: { id: string; state: ViewerState } | null = null;
   private scrollListenerTicking = false;
 
   private readonly components = inject(ComponentFactory);
@@ -395,10 +397,11 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       ref.destroy();
     }
 
-    const refs = keys.map((key) => {
+    const refs = keys.map((key, index) => {
       let ref = this.sectionRefs.get(key);
       if (!ref) {
         ref = this.createSection();
+        if (this.repainting?.id === this.sections[index].id_DocumentHTMLCSS) ref.instance.restoreState(this.repainting.state);
         this.sectionRefs.set(key, ref);
       }
       return ref;
@@ -724,7 +727,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     this.activeScreen = null;
   }
 
-  /** Vuelve a pintar la pantalla cuando cambian los datos que usa. Conserva lo escrito en el formulario y el foco. */
+  /** Vuelve a pintar la pantalla cuando cambian los datos que usa. Conserva lo escrito en el formulario, el paso, los archivos y el foco. */
   private updateScreen(screen: ScreenInstance): void {
     if (screen !== this.activeScreen || this.destroyed) return;
     try {
@@ -732,6 +735,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       if (!section) return;
       const form = this.formGroup.get(screen.id) as FormGroup | null;
       if (form) section.formInitialData = form.getRawValue();
+      const viewer = this.viewers.find((candidate) => candidate.contentId === screen.id);
+      this.repainting = viewer ? { id: screen.id, state: viewer.takeState() } : null;
       keepFocus(this.hostRef.nativeElement, () => {
         this.updateSections([section]);
         this.changeDetector.detectChanges(); // ya, sin esperar: el foco se devuelve al terminar
@@ -739,6 +744,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     } catch (error) {
       console.error('[UXWidget] Error:', error);
       this.errorOccurred.emit(`No se pudo actualizar la pantalla: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      this.repainting = null;
     }
   }
 

@@ -1,5 +1,6 @@
 import { AbstractControl } from '@ux-driven-viewer/core';
 import { UIComponent } from '../models/component.model';
+import { FileUploader } from '../models/form-field-mapping.model';
 
 /**
  * Registro de extensiones: componentes, validadores y acciones que el host
@@ -75,6 +76,7 @@ interface Registry {
   components: Map<string, ComponentDefinition>;
   validators: Map<string, CustomValidator>;
   actions: Map<string, ActionHandler>;
+  uploaders: Map<string, FileUploader>;
 }
 
 // En `globalThis` para que el script del widget y el paquete npm compartan
@@ -84,6 +86,7 @@ const registry: Registry = ((globalThis as Record<symbol, unknown>)[KEY] ??= {
   components: new Map(),
   validators: new Map(),
   actions: new Map(),
+  uploaders: new Map(),
 } satisfies Registry) as Registry;
 
 // El guion separa los nombres propios de los del motor, como en los custom
@@ -118,8 +121,16 @@ export function registerAction(name: string, handler: ActionHandler): void {
   registry.actions.set(name, handler);
 }
 
+/** Registra cómo subir un archivo, para usarlo por su nombre en la opción `upload` de un campo de archivo. */
+export function registerUploader(name: string, upload: FileUploader): void {
+  checkName('subida', name);
+  if (typeof upload !== 'function') throw new Error(`La subida "${name}" debe ser una función.`);
+  registry.uploaders.set(name, upload);
+}
+
 export const customComponent = (name: unknown): ComponentDefinition | undefined => registry.components.get(name as string);
 export const customValidator = (name: string): CustomValidator | undefined => registry.validators.get(name.toLowerCase());
+export const customUploader = (name: string): FileUploader | undefined => registry.uploaders.get(name);
 export const customAction = (name: string): ActionHandler | undefined => registry.actions.get(name);
 
 /** ¿El nombre de la acción incluye la palabra `submit`? Esas validan y envían el formulario. */

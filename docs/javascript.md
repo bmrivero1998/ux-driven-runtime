@@ -45,12 +45,12 @@ export const actions = {
 | `template` | **Obligatoria.** El HTML, como texto o como [función](#listas-y-condiciones). |
 | `data` | Los datos de la pantalla. En el HTML se escriben `{{ titulo }}` o `{{ cliente.nombre }}`, y se escapan. |
 | `styles` | CSS que solo afecta a esta pantalla. |
-| `fields` | Los campos del formulario, por su nombre. Se colocan con `{{ fields.correo }}`. Aceptan las opciones de los [componentes](components.md) `input`, `select` y `checkbox`; `type` es `input` si no se indica. |
+| `fields` | Los campos del formulario, por su nombre. Se colocan con `{{ fields.correo }}`. Aceptan las opciones de los [componentes](components.md) `input`, `select`, `checkbox`, `radio` y `file`; `type` es `input` si no se indica. |
 | `actions` | Qué hace cada botón, por el nombre de su `data-dynamic-action`. Reciben lo mismo que las [acciones registradas](#acciones). `load` se ejecuta al abrir la pantalla y `submit`, al enviar el formulario si es válido. Pueden ir en [su propio archivo](apps.md#dónde-va-la-lógica). |
 | `title` | Título de la pestaña, en una [app con rutas](apps.md). |
 | `id` | Identifica el formulario en `formSubmit`. Por defecto, `screen`. Dale uno distinto a cada pantalla. |
 
-**Cambia `data` y la pantalla se actualiza sola**, también desde un temporizador o a mitad de una acción `async`: puedes mostrar "Cargando…" mientras esperas. Se conserva lo escrito en el formulario y el foco. Para datos de varias pantallas, ver [Estado compartido](state.md).
+**Cambia `data` y la pantalla se actualiza sola**, también desde un temporizador o a mitad de una acción `async`: puedes mostrar "Cargando…" mientras esperas. Se conserva lo escrito en el formulario, el foco, el [paso](steppers.md) en el que iba el usuario y los archivos que esté subiendo. Para datos de varias pantallas, ver [Estado compartido](state.md).
 
 No pongas un `<form>` en la plantilla: si hay `fields`, el motor lo agrega. Un nombre mal escrito en `{{ }}` se informa con `errorOccurred`, y una constante con otro nombre, en la consola.
 
@@ -120,9 +120,11 @@ export default [
 |---|---|
 | `section(id, opciones?, ...contenido)` | Una sección. Por defecto es `dynamic`. En `opciones`: `css`, `values` (valores iniciales del formulario) y cualquier otro campo de la [sección](schema.md). |
 | `text(texto, opciones?)` | Un [componente](components.md) `text`. |
-| `input(name, opciones?)`, `select(name, opciones)`, `checkbox(name, opciones?)` | Un campo. |
+| `input(name, opciones?)`, `select(name, opciones)`, `checkbox(name, opciones?)`, `radio(name, opciones)`, `file(name, opciones?)` | Un campo. |
 | `button(texto, opciones?)` | Un botón. |
 | `row(opciones?, ...contenido)`, `column(opciones?, ...contenido)` | Un contenedor en fila o apilado. |
+| `steps(opciones?, ...pasos)`, `step(título, opciones?, ...contenido)` | Un [formulario por pasos](components.md#steps-y-step). |
+| `table(opciones)` | Una [tabla](components.md#table). Sus columnas aceptan `cell: (fila) => contenido`. |
 | `` html`...` `` | Una plantilla HTML. |
 | `` css`...` `` | CSS. |
 
@@ -161,7 +163,7 @@ Los componentes, validadores y acciones propios se registran en la página, no e
 
 Amplían lo que el JSON puede usar **por su nombre**. Regístralas antes de cargar la pantalla. El JSON nunca trae código: solo puede nombrar lo que tu página registró.
 
-Los nombres de componentes y validadores van en minúsculas y con al menos un guion (`mi-tarjeta`), para que nunca choquen con los del motor.
+Los nombres de componentes, validadores y subidas van en minúsculas y con al menos un guion (`mi-tarjeta`), para que nunca choquen con los del motor.
 
 ### Componentes
 
@@ -215,6 +217,10 @@ UXDriven.validator('codigo-postal', (valor, opcion, control) => /^\d{5}$/.test(v
 ```
 
 Devuelve `true` si es válido, y `false` o un texto con el motivo si no. No se llama con el campo vacío: de eso se encarga `required`. Con opciones: `{ "type": "codigo-postal", "value": "MX", "message": "..." }`; `value` llega como `opcion` y `message` sustituye al motivo. En un `formMapping` se usa igual, dentro de `validatorConfig`.
+
+### Subidas
+
+`UXDriven.uploader('mi-nube', async (file, { onProgress, signal }) => ...)` registra una forma de subir archivos, para usarla desde un JSON con `"upload": "mi-nube"`. Ver [Subida de archivos](file-upload.md#con-tu-propia-función).
 
 ### Acciones
 

@@ -60,7 +60,8 @@ export class FormDomValueSyncService {
           switch (validator.type.toLowerCase()) {
             case 'required':
               this.renderer.setAttribute(el, 'required', '');
-              this.renderer.setAttribute(el, 'aria-required', 'true');
+              // En un radio lo lleva el grupo: el rol `radio` no lo admite.
+              if (el.type !== 'radio') this.renderer.setAttribute(el, 'aria-required', 'true');
               break;
             case 'min':
               this.renderer.setAttribute(el, 'min', String(validator.value));
@@ -199,10 +200,12 @@ export class FormDomValueSyncService {
       this.applyValueToElement(el, value, mapping, externalInstances);
       this.renderer.setProperty(el, 'disabled', isDisabled);
       this.applyValidationClasses(el, isDisabled, isInvalid, isValid);
+      // En un radio lo lleva el grupo, si lo hay.
+      const described = ((el as HTMLInputElement).type === 'radio' && el.closest('[role="radiogroup"]')) || el;
       if (isInvalid) {
-        this.renderer.setAttribute(el, 'aria-invalid', 'true');
+        this.renderer.setAttribute(described, 'aria-invalid', 'true');
       } else {
-        this.renderer.removeAttribute(el, 'aria-invalid');
+        this.renderer.removeAttribute(described, 'aria-invalid');
       }
       this.specialControls.updateSpecialElements(el, value, mapping, container);
     });
@@ -402,7 +405,7 @@ export class FormDomValueSyncService {
         this.renderer.setProperty(input, 'checked', !!value);
         break;
       case 'radio':
-        this.renderer.setProperty(input, 'checked', input.value === value);
+        this.renderer.setProperty(input, 'checked', value !== null && value !== undefined && input.value === String(value));
         break;
       case 'file':
         // Un input de archivo no admite que se le asigne un valor (lanza

@@ -1,4 +1,4 @@
-import { AsyncValidatorConfig, AutoCompleteConfig } from './form-field-mapping.model';
+import { AsyncValidatorConfig, AutoCompleteConfig, FileUploadConfig } from './form-field-mapping.model';
 
 /**
  * Componentes que una sección puede declarar en `components`, en vez de
@@ -9,8 +9,13 @@ export type UIComponent =
   | InputComponent
   | SelectComponent
   | CheckboxComponent
+  | RadioComponent
+  | FileComponent
   | ButtonComponent
   | ContainerComponent
+  | StepsComponent
+  | StepComponent
+  | TableComponent
   | HtmlComponent
   | CustomComponent;
 
@@ -90,6 +95,32 @@ export interface CheckboxComponent extends FieldComponent {
   value?: boolean;
 }
 
+/** Una opción a elegir entre varias, todas a la vista. */
+export interface RadioComponent extends FieldComponent {
+  type: 'radio';
+  /** Como en `select`. */
+  options: Array<string | { value: string | number; label: string }>;
+  /** `column` (por defecto) o `row`. */
+  direction?: 'column' | 'row';
+  value?: string | number;
+}
+
+/**
+ * Uno o varios archivos. Sin `uploadUrl` ni `upload`, el valor del campo es el
+ * propio archivo. Las opciones de la subida son las de `fileUploadConfig`.
+ */
+export interface FileComponent
+  extends FieldComponent,
+    Omit<FileUploadConfig, 'maxSize' | 'progressSelector' | 'fileListSelector' | 'clearSelector'> {
+  type: 'file';
+  /** Tamaño máximo por archivo: en bytes, o `"500KB"`, `"5MB"`. */
+  maxSize?: number | string;
+  /** El archivo que ya estaba guardado: su URL, o lo que devolvió la subida. */
+  value?: unknown;
+  /** Texto del botón que quita lo elegido. Por defecto "Quitar". */
+  clearText?: string;
+}
+
 export interface ButtonComponent extends BaseComponent {
   type: 'button';
   text: string;
@@ -109,6 +140,73 @@ export interface ContainerComponent extends BaseComponent {
   /** `column` (por defecto) apila; `row` reparte en fila y baja de línea si no caben. */
   direction?: 'column' | 'row';
   id?: string;
+}
+
+/** Un formulario por pasos: uno a la vista, con indicador y botones. Uno por sección. */
+export interface StepsComponent extends BaseComponent {
+  type: 'steps';
+  /** Los `step`. Cualquier otro componente se ve en todos los pasos. */
+  children: UIComponent[];
+  /** Nombre del indicador para los lectores de pantalla. Por defecto "Pasos". */
+  label?: string;
+  /** Por defecto "Atrás". */
+  previousText?: string;
+  /** Por defecto "Siguiente". */
+  nextText?: string;
+  /** Por defecto "Enviar". */
+  submitText?: string;
+}
+
+/** Un paso de `steps`. Solo se puede avanzar si sus campos son válidos. */
+export interface StepComponent extends BaseComponent {
+  type: 'step';
+  /** Se ve en el indicador. */
+  title: string;
+  children: UIComponent[];
+  /** El `stepId` del evento `stepChanged`. Por defecto `step-1`, `step-2`... */
+  id?: string;
+}
+
+export interface TableComponent {
+  type: 'table';
+  columns: TableColumn[];
+  /** Un objeto por fila. */
+  rows: object[];
+  /** Botones de cada fila. */
+  actions?: TableAction[];
+  /** Encabezado de la columna de botones. Por defecto "Acciones". */
+  actionsLabel?: string;
+  /** Título de la tabla. */
+  caption?: string;
+  /** Lo que se ve si no hay filas. Por defecto "No hay datos.". */
+  empty?: string;
+  /** Idioma de los formatos (`es-MX`). Por defecto, el de la página. */
+  locale?: string;
+  /** Clases CSS de la `<table>`. */
+  class?: string;
+}
+
+export interface TableColumn {
+  label: string;
+  /** Qué dato de la fila se muestra: `nombre`, o `cliente.nombre` si está dentro de otro. */
+  key?: string;
+  /** Por defecto `left`; `right` si es un número o dinero. */
+  align?: 'left' | 'center' | 'right';
+  format?: 'number' | 'money' | 'date' | 'datetime';
+  /** Código de la moneda (`MXN`, `EUR`), con `format: "money"`. */
+  currency?: string;
+  /** El contenido de cada celda, en el orden de `rows`, en lugar del dato. Lo genera `cell` de `UXDriven.table`. */
+  cells?: UIComponent[][];
+}
+
+export interface TableAction {
+  text: string;
+  /** Nombre de la acción. */
+  action: string;
+  /** Datos de la fila que recibe la acción: `{ id: "_id" }` es `params.id`, con el `_id` de la fila. Por defecto `{ id: "id" }`. */
+  params?: Record<string, string>;
+  variant?: 'primary' | 'secondary';
+  class?: string;
 }
 
 /** Salida de emergencia: HTML a mano entre componentes. Se sanea igual que `htmlComponent`. */

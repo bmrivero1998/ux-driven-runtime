@@ -18,6 +18,13 @@ export interface StepChange {
   completed: string[];
 }
 
+/** Por dónde va el usuario: sirve para seguir ahí si el HTML se vuelve a pintar. */
+export interface StepperState {
+  stepId: string;
+  furthest: number;
+  completed: string[];
+}
+
 export interface FormStepperOptions {
   /** Elemento con `data-dynamic-stepper`. Sus `[data-dynamic-step]` son los pasos. */
   root: HTMLElement;
@@ -27,6 +34,8 @@ export interface FormStepperOptions {
   mappings: FormFieldMapping[];
   renderer: Renderer2;
   onChange: (change: Omit<StepChange, 'formId'>) => void;
+  /** Empieza donde estaba, sin avisar de un cambio de paso. Si ese paso ya no existe, desde el principio. */
+  restore?: StepperState | null;
 }
 
 interface Step {
@@ -49,7 +58,7 @@ export class FormStepper {
   private currentIndex = 0;
   /** El paso más lejano al que se ha llegado: se puede volver a cualquiera hasta él. */
   private furthestIndex = 0;
-  private readonly completed = new Set<string>();
+  private completed = new Set<string>();
   private readonly navItems: HTMLElement[] = [];
   private readonly unlisteners: Array<() => void> = [];
 
@@ -57,9 +66,17 @@ export class FormStepper {
     this.steps = this.discoverSteps();
     if (this.steps.length === 0) return;
 
+    const { restore } = options;
+    const restored = this.steps.findIndex((step) => step.id === restore?.stepId);
+    if (restore && restored >= 0) {
+      this.currentIndex = restored;
+      this.furthestIndex = Math.max(restored, Math.min(restore.furthest, this.steps.length - 1));
+      this.completed = new Set(restore.completed);
+    }
+
     this.renderNav();
     this.render();
-    this.options.onChange(this.snapshot('init'));
+    if (restored < 0) this.options.onChange(this.snapshot('init'));
   }
 
   // ---------------------------------------------------------------------------
@@ -72,6 +89,10 @@ export class FormStepper {
 
   public get current(): Step {
     return this.steps[this.currentIndex];
+  }
+
+  public get state(): StepperState {
+    return { stepId: this.current.id, furthest: this.furthestIndex, completed: [...this.completed] };
   }
 
   public isFirst(): boolean {
@@ -208,6 +229,8 @@ export class FormStepper {
     this.currentIndex = index;
     this.furthestIndex = Math.max(this.furthestIndex, index);
     this.render();
+    // Solo tiene efecto si el paso puede recibir el foco (`tabindex="-1"`), como los del componente `steps`.
+    this.current.element.focus();
     this.options.onChange(this.snapshot(direction));
   }
 

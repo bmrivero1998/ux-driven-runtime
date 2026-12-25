@@ -1,10 +1,11 @@
-import { FormGroup, Injector, Renderer2, RendererFactory2 } from '@ux-driven-viewer/core';
-import { Subscription } from 'rxjs';
+import { FormControl, FormGroup, Injector, Renderer2, RendererFactory2 } from '@ux-driven-viewer/core';
+import { ReplaySubject } from 'rxjs';
 import { DynamicClickPayload } from '../models/dynamic-content.model';
 import { FormFieldMapping, FilePayload, FileUploadChange, FileUploadConfig } from '../models/form-field-mapping.model';
 import { InputMaskingService } from '../forms/controls/input-masking.service';
 import { FileUploadService } from '../forms/controls/file-upload.service';
-import { FileUploadTransferService } from '../forms/controls/file-upload-transfer.service';
+import { FileUploadTransferService, UploadState } from '../forms/controls/file-upload-transfer.service';
+import { FileFieldState, bindFileField } from '../forms/controls/file-field';
 
 /**
  * Snapshot de lo que un DynamicViewerComponent necesita para cablear los
@@ -21,6 +22,8 @@ export interface DomInteractionsContext {
   contentId: string;
   /** Orígenes, además del de la página, a los que el contenido puede enviar datos (ver `resolveTrustedUrl`). */
   allowedOrigins?: string[];
+  /** El estado de cada campo de archivo, por su control. Lo guarda quien llama, para poder pasarlo a otro HTML. */
+  fileFields?: Map<string, FileFieldState>;
 }
 
 /**
@@ -226,178 +229,56 @@ export class DomInteractionsService {
     if (!ctx.formMappings) return [];
 
     const listeners: Array<() => void> = [];
+    const formId = ctx.formId || ctx.contentId;
+    const removed = new Map(ctx.fileFields);
 
-    const fileMappings = ctx.formMappings.filter((m) => {
-      const el = ctx.container.querySelector(m.domSelector);
-      return el && (el.getAttribute('type') === 'file' || m.fileUploadConfig);
-    });
+    ctx.formMappings.forEach((mapping) => {
+      const { controlName, fileUploadConfig: config } = mapping;
+      const element = ctx.container.querySelector<HTMLInputElement>(mapping.domSelector);
+      const control = ctx.dynamicForm.get(controlName) as FormControl | null;
+      if (!element || !control || (element.getAttribute('type') !== 'file' && !config)) return;
 
-    fileMappings.forEach((mapping) => {
-      const element = ctx.container.querySelector(mapping.domSelector) as HTMLInputElement;
-      if (!element) return;
-      const config = mapping.fileUploadConfig;
-
-      if (config?.accept) {
-        this.renderer.setAttribute(element, 'accept', config.accept);
-      }
-      if (config?.multiple) {
-        this.renderer.setAttribute(element, 'multiple', 'true');
-      }
-
-      // Subida en curso de este campo. Elegir otros archivos la cancela
-      // (aborta la petición), igual que destruir el formulario.
-      let activeUpload: Subscription | null = null;
-      const cancelUpload = () => {
-        activeUpload?.unsubscribe();
-        activeUpload = null;
-      };
-      listeners.push(cancelUpload);
-
-      const control = () => ctx.dynamicForm.get(mapping.controlName);
+      const state = ctx.fileFields?.get(controlName) ?? { files: [] };
+      ctx.fileFields?.set(controlName, state);
+      removed.delete(controlName);
 
       listeners.push(
-        this.renderer.listen(element, 'change', (event: any) => {
-          cancelUpload();
-
-          const files = event.target.files;
-          if (!files || files.length === 0) {
-            control()?.setValue(null);
-            this.renderFileList(ctx, config, []);
-            this.renderProgress(ctx, config, null);
-            return;
-          }
-
-          const fileArray = Array.from(files) as File[];
-          const fileToEmit = config?.multiple ? fileArray : fileArray[0];
-
-          const validationErrors = this.fileUpload.validateFiles(fileArray, config);
-          if (validationErrors.length > 0) {
-            // El archivo rechazado no debe quedar como valor del formulario.
-            // Va antes de reportar el error: cambiar el valor revalida el
-            // control y borraría el error recién puesto.
-            control()?.setValue(null, { emitEvent: false });
-            element.value = '';
-            this.renderFileList(ctx, config, []);
-            this.renderProgress(ctx, config, null);
-            onControlError(mapping.controlName, { fileValidation: validationErrors });
-            return;
-          }
-
-          control()?.setValue(fileToEmit);
-          control()?.markAsDirty();
-          control()?.markAsTouched();
-          this.renderFileList(ctx, config, fileArray);
-
-          onFileSelected({
-            controlName: mapping.controlName,
-            file: fileToEmit,
-            formId: ctx.formId || ctx.contentId,
-            isMultiple: config?.multiple || false,
-          });
-
-          if (config?.uploadUrl) {
-            activeUpload = this.startUpload(ctx, mapping, config, element, fileArray, onControlError, onUploadChange);
-          }
+        bindFileField({
+          element,
+          container: ctx.container,
+          config,
+          control,
+          state,
+          renderer: this.renderer,
+          service: this.fileUpload,
+          startUpload: (files) => this.startUpload(files, config!, ctx.allowedOrigins),
+          onSelected: (file) => onFileSelected({ controlName, file, formId, isMultiple: config?.multiple || false }),
+          onError: (error) => onControlError(controlName, error),
+          onUploadChange: (change) => onUploadChange?.({ controlName, formId, ...change }),
         }),
       );
+    });
+
+    // Campos que había antes de volver a pintar y ya no están.
+    removed.forEach((field, name) => {
+      field.upload?.cancel();
+      ctx.fileFields?.delete(name);
     });
 
     return listeners;
   }
 
-  /**
-   * Sube los archivos de un campo a su `uploadUrl`. Mientras dura, el control
-   * está `pending` (el formulario no es válido y `formIsPending` deshabilita
-   * los botones). Al terminar, el valor del control pasa a ser la respuesta del
-   * servidor; si falla, el control queda con el error `upload`.
-   */
-  private startUpload(
-    ctx: DomInteractionsContext,
-    mapping: FormFieldMapping,
-    config: FileUploadConfig,
-    element: HTMLInputElement,
-    files: File[],
-    onControlError: (controlName: string, error: any) => void,
-    onUploadChange?: (change: FileUploadChange) => void,
-  ): Subscription | null {
-    const control = ctx.dynamicForm.get(mapping.controlName);
-    const emit = (change: Omit<FileUploadChange, 'controlName' | 'formId'>) =>
-      onUploadChange?.({ controlName: mapping.controlName, formId: ctx.formId || ctx.contentId, ...change });
-
-    const fail = (message: string) => {
-      control?.setValue(null, { emitEvent: false });
-      element.value = ''; // para poder volver a elegir el mismo archivo
-      this.renderFileList(ctx, config, []);
-      this.renderProgress(ctx, config, null);
-      onControlError(mapping.controlName, { upload: message });
-      emit({ status: 'error', progress: 0, error: message });
-    };
-
+  /** La subida sigue aunque nadie la escuche, hasta que termine o se llame a `cancel`. */
+  private startUpload(files: File[], config: FileUploadConfig, allowedOrigins: string[] = []): FileFieldState['upload'] {
     let transfer: FileUploadTransferService;
     try {
       transfer = this.injector.get(FileUploadTransferService);
     } catch {
-      fail('La subida de archivos necesita que la aplicación provea HttpClient.');
-      return null;
+      throw new Error('La subida de archivos necesita que la aplicación provea HttpClient.');
     }
-
-    control?.markAsPending();
-    this.renderProgress(ctx, config, 0);
-
-    return transfer.upload(files, config, ctx.allowedOrigins ?? []).subscribe({
-      next: (state) => {
-        this.renderProgress(ctx, config, state.progress);
-
-        if (state.status === 'uploading') {
-          emit({ status: 'uploading', progress: state.progress });
-          return;
-        }
-
-        // Una respuesta vacía no deja el campo vacío: queda el nombre del archivo.
-        const result = Array.isArray(state.result)
-          ? state.result.map((item, index) => item ?? files[index]?.name ?? null)
-          : state.result ?? files[0].name;
-        control?.setValue(result);
-        control?.markAsDirty();
-        control?.markAsTouched();
-        emit({ status: 'done', progress: 100, result });
-      },
-      error: (error: unknown) => fail(error instanceof Error ? error.message : 'No se pudo subir el archivo.'),
-    });
-  }
-
-  /** Muestra el avance en `progressSelector`: un `<progress>` o el texto `45%`. `null` lo reinicia. */
-  private renderProgress(ctx: DomInteractionsContext, config: FileUploadConfig | undefined, percent: number | null): void {
-    if (!config?.progressSelector) return;
-    const el = ctx.container.querySelector(config.progressSelector);
-    if (!el) return;
-
-    if (el instanceof HTMLProgressElement) {
-      this.renderer.setProperty(el, 'max', 100);
-      this.renderer.setProperty(el, 'value', percent ?? 0);
-    } else {
-      this.renderer.setProperty(el, 'textContent', percent === null ? '' : `${percent}%`);
-    }
-  }
-
-  /** Lista los archivos elegidos en `fileListSelector`: un `<li>` por archivo en `<ul>`/`<ol>`, o texto separado por comas. */
-  private renderFileList(ctx: DomInteractionsContext, config: FileUploadConfig | undefined, files: File[]): void {
-    if (!config?.fileListSelector) return;
-    const el = ctx.container.querySelector(config.fileListSelector);
-    if (!el) return;
-
-    const labels = files.map((file) => `${file.name} (${this.fileUpload.formatBytes(file.size)})`);
-
-    if (el instanceof HTMLUListElement || el instanceof HTMLOListElement) {
-      el.replaceChildren();
-      labels.forEach((label) => {
-        const item = this.renderer.createElement('li');
-        this.renderer.setProperty(item, 'textContent', label);
-        this.renderer.appendChild(el, item);
-      });
-    } else {
-      this.renderer.setProperty(el, 'textContent', labels.join(', '));
-    }
+    const state$ = new ReplaySubject<UploadState>(1);
+    const subscription = transfer.upload(files, config, allowedOrigins).subscribe(state$);
+    return { state$, cancel: () => subscription.unsubscribe() };
   }
 
   public syncDomAttributes(ctx: DomInteractionsContext): void {

@@ -22,7 +22,7 @@ Al enviar, el host recibe `{ "contacto": { "correo": "ana@ejemplo.com" } }` en `
 - Si hay algún campo, los componentes van dentro de un `<form>`: no hace falta declararlo. `formId` y `formInitialData` funcionan igual que siempre.
 - También se admiten en los modales.
 
-Ejemplo completo: [`examples/schemas/componentes.json`](../examples/schemas/componentes.json).
+Ejemplos completos: [`componentes.json`](../examples/schemas/componentes.json) y, con pasos, archivos y una tabla, [`solicitud.json`](../examples/schemas/solicitud.json).
 
 ## Componentes disponibles
 
@@ -58,6 +58,35 @@ Ejemplo completo: [`examples/schemas/componentes.json`](../examples/schemas/comp
 
 `value: true` lo marca al inicio. Con `required` hay que marcarlo para enviar.
 
+### `radio`
+
+```json
+{ "type": "radio", "name": "envio", "label": "Envío", "required": true, "options": [{ "value": "casa", "label": "A domicilio" }, "Recoger"] }
+```
+
+| Opción | Qué hace |
+|---|---|
+| `options` | **Obligatorio.** Igual que en `select`. |
+| `direction` | `column` (por defecto) o `row`. |
+| `value` | Opción elegida al inicio. |
+
+### `file`
+
+```json
+{ "type": "file", "name": "foto", "label": "Foto", "accept": "image/*", "maxSize": "5MB", "uploadUrl": "/api/archivos", "resultPath": "url" }
+```
+
+Muestra los archivos elegidos, el avance, los errores y un botón para quitarlos.
+
+| Opción | Qué hace |
+|---|---|
+| `accept`, `multiple`, `maxCount` | Qué se puede elegir. |
+| `maxSize` | Tamaño máximo por archivo: `"500KB"`, `"5MB"` o un número de bytes. |
+| `uploadUrl` | A dónde se sube. Sin ella no se sube nada, y el valor del campo es el archivo (`File`), o una lista con `multiple`. |
+| `method`, `fieldName`, `bodyType`, `headers`, `data`, `resultPath`, `errorPath`, `upload` | Para adaptarlo a tu servidor. Ver [Subida de archivos](file-upload.md#adaptarla-a-tu-servidor). |
+| `value` | El archivo que ya estaba guardado: su URL, o un objeto con `name`. Se muestra su nombre y se puede quitar. |
+| `clearText` | Texto del botón. Por defecto, "Quitar". |
+
 ### `button`
 
 | Opción | Qué hace |
@@ -67,6 +96,85 @@ Ejemplo completo: [`examples/schemas/componentes.json`](../examples/schemas/comp
 | `variant` | `primary` o `secondary`. Por defecto, `primary` si envía. |
 | `params` | Datos para la acción: `{ "id": 7 }` se escribe como `data-id="7"`. |
 | `disableWhen` | Condición de [`buttonConfigs`](schema.md#buttonconfigs--habilitardeshabilitar-botones), por ejemplo `"formIsInvalid"`. |
+
+### `steps` y `step`
+
+Un formulario por pasos, con su indicador y sus botones. Cada paso se valida antes de avanzar.
+
+```json
+{
+  "type": "steps",
+  "submitText": "Pagar",
+  "children": [
+    { "type": "step", "title": "Datos", "children": [{ "type": "input", "name": "nombre", "label": "Nombre", "required": true }] },
+    { "type": "step", "title": "Pago", "children": [{ "type": "radio", "name": "pago", "label": "Pago", "options": ["Tarjeta", "Efectivo"] }] }
+  ]
+}
+```
+
+| Opción de `steps` | Qué hace |
+|---|---|
+| `children` | **Obligatorio.** Los `step`. Cualquier otro componente se ve en todos los pasos. |
+| `previousText`, `nextText`, `submitText` | Textos de los botones: "Atrás", "Siguiente" y "Enviar". |
+| `label` | Nombre del indicador para lectores de pantalla. Por defecto, "Pasos". |
+
+De cada `step`, `title` y `children` son obligatorios. Su `id` es el que llega en [`stepChanged`](steppers.md#evento-stepchanged). Solo puede haber un `steps` por sección. Cómo se comporta: [Formularios de varios pasos](steppers.md#cómo-se-comporta).
+
+### `table`
+
+```json
+{
+  "type": "table",
+  "caption": "Pedidos",
+  "columns": [
+    { "key": "cliente.nombre", "label": "Cliente" },
+    { "key": "fecha", "label": "Fecha", "format": "date" },
+    { "key": "total", "label": "Total", "format": "money", "currency": "MXN" }
+  ],
+  "rows": [{ "id": 7, "cliente": { "nombre": "Ana" }, "fecha": "2026-11-02", "total": 240 }],
+  "actions": [{ "text": "Ver", "action": "ver_pedido" }]
+}
+```
+
+| Opción | Qué hace |
+|---|---|
+| `columns` | **Obligatorio.** `label` y `key` (el dato de la fila; con puntos entra en objetos). Opcionales: `align` (`left`, `center`, `right`) y `format`. |
+| `rows` | **Obligatorio.** Los datos, una lista de objetos. |
+| `actions` | Botones de cada fila: `text`, `action`, `variant` y `params`. |
+| `caption`, `empty`, `actionsLabel` | Título de la tabla, texto cuando no hay filas ("No hay datos.") y título de la columna de botones ("Acciones"). |
+| `locale` | Idioma de los formatos, por ejemplo `es-MX`. Por defecto, el `lang` de la página. |
+
+- `format` puede ser `number`, `money` (con `currency`), `date` o `datetime`. Lo que no se pueda interpretar se muestra tal cual.
+- Una acción recibe en `params` el `id` de la fila. Para enviar otros datos: `"params": { "codigo": "sku" }` manda el `sku` de la fila como `codigo`.
+- La primera columna da nombre a la fila: un lector de pantalla lee "Ver Ana", no solo "Ver".
+- En una pantalla estrecha se desplaza la tabla, no la página.
+
+En JavaScript, una columna puede decidir su contenido con `cell`, y no necesita `key`:
+
+```js
+table({
+  columns: [
+    { key: 'nombre', label: 'Producto' },
+    { label: 'Estado', cell: (fila) => html`<span class="badge">${fila.activo ? 'Activo' : 'Pausado'}</span>` },
+  ],
+  rows: data.productos,
+});
+```
+
+La tabla no ordena ni pagina: muestra las filas que recibe, en su orden. Para eso, cambia los datos. En un [archivo de pantalla](javascript.md#archivo-de-pantalla):
+
+```js
+export const data = { productos: [], pagina: 0 };
+
+export const template = ({ productos, pagina }) => html`
+  ${table({ columns: [{ key: 'nombre', label: 'Producto' }], rows: productos.slice(pagina * 10, (pagina + 1) * 10) })}
+  <button type="button" data-dynamic-action="siguiente">Siguiente</button>
+`;
+
+export const actions = {
+  siguiente: ({ data }) => { data.pagina++; },
+};
+```
 
 ### `container`
 
@@ -89,8 +197,6 @@ Agrupa otros componentes en `children`. Con `direction: "row"` los reparte en fi
 | `alwaysDisabled`, `asyncValidator` | Igual que en `formMappings`. |
 | `inputClass` | Clases del campo en sí. |
 
-La subida de archivos, los radios y los formularios de varios pasos todavía no tienen componente: usa `htmlComponent` o un componente `html`.
-
 ## Estilos
 
 Los componentes traen un aspecto mínimo que **cualquier regla tuya sobrescribe**, sin `!important`. Además llevan las clases de Bootstrap (`form-control`, `btn btn-primary`…): si la página lo carga, se ven con Bootstrap.
@@ -98,7 +204,7 @@ Los componentes traen un aspecto mínimo que **cualquier regla tuya sobrescribe*
 Para personalizar:
 
 - `class` agrega clases al elemento exterior, e `inputClass` al campo. Sirven las de Tailwind.
-- En el `cssComponent` de la sección puedes usar `.ux-field`, `.ux-label`, `.ux-input`, `.ux-help`, `.ux-field-error`, `.ux-button`, `.ux-button-primary`, `.ux-container` y `.ux-row`.
+- En el `cssComponent` de la sección puedes usar `.ux-field`, `.ux-label`, `.ux-input`, `.ux-help`, `.ux-field-error`, `.ux-button`, `.ux-button-primary`, `.ux-container`, `.ux-row`, `.ux-options`, `.ux-files`, `.ux-progress`, `.ux-steps-nav`, `.ux-step` y `.ux-table`.
 
 El `id` de cada campo es `<id de la sección>-<name>`, por ejemplo `contacto-correo`.
 

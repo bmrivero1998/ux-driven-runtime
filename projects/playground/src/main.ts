@@ -13,6 +13,7 @@ const EXAMPLES: Record<string, string> = {
   'Contacto (archivo de pantalla)': 'screens/contacto.js',
   'Tienda (pantalla en JavaScript)': 'screens/tienda.js',
   'Componentes (sin escribir HTML)': 'schemas/componentes.json',
+  'Pasos, radios, archivo y tabla (necesita npm run mock-api)': 'schemas/solicitud.json',
   'Static y dynamic (actualizar secciones)': 'schemas/secciones.json',
   'Formulario de varios pasos': 'schemas/pasos.json',
   'Autocompletado (necesita npm run mock-api)': 'schemas/autocompletado.json',

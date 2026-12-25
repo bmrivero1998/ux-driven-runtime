@@ -1,5 +1,5 @@
 import { UIComponent } from '../models/component.model';
-import { expandComponents } from './expand-components';
+import { bytesOf, expandComponents } from './expand-components';
 
 function expand(components: unknown, extra: Record<string, unknown> = {}) {
   const section = expandComponents({ id_DocumentHTMLCSS: 's', components: components as UIComponent[], ...extra } as any) as any;
@@ -89,5 +89,134 @@ describe('expandComponents', () => {
       formMappings: [{ controlName: 'b', domSelector: '#b' }],
     });
     expect(section.formMappings.map((m: any) => m.controlName)).toEqual(['a', 'b']);
+  });
+
+  describe('radio', () => {
+    const RADIO = { type: 'radio', name: 'talla', label: 'Talla', help: 'La de siempre', required: true, options: ['S', { value: 2, label: 'Mediana' }] };
+
+    it('es un grupo con nombre, ayuda y error, y su mapeo encuentra todas las opciones', () => {
+      const { section, root, find } = expand([RADIO]);
+      const group = find('[role="radiogroup"]');
+      const [mapping] = section.formMappings;
+
+      expect(root.querySelectorAll(mapping.domSelector).length).toBe(2);
+      expect(find(`[id="${group.getAttribute('aria-labelledby')}"]`).textContent).toContain('Talla');
+      expect(group.getAttribute('aria-required')).toBe('true');
+      expect(group.getAttribute('aria-describedby')!.split(' ').map((id) => find(`[id="${id}"]`).textContent)).toEqual(['La de siempre', '']);
+      expect(group.classList).toContain('field-container');
+      expect(Array.from(root.querySelectorAll('label'), (label) => [label.textContent, label.querySelector('input')!.value])).toEqual([['S', 'S'], ['Mediana', '2']]);
+    });
+
+    it('el nombre nativo cambia con la sección: dos secciones no comparten grupo', () => {
+      const name = (id: string) => expand([RADIO], { id_DocumentHTMLCSS: id }).find<HTMLInputElement>('input').name;
+      expect(name('a')).not.toBe(name('b'));
+    });
+
+    it('direction: row pone las opciones en línea', () => {
+      expect(expand([RADIO]).find('.ux-options').classList).not.toContain('ux-row');
+      expect(expand([{ ...RADIO, direction: 'row' }]).find('.ux-options').classList).toContain('ux-row');
+    });
+  });
+
+  describe('file', () => {
+    it('pasa las opciones a fileUploadConfig, con selectores que existen y el tamaño en bytes', () => {
+      const headers = { 'X-Tienda': '1' };
+      const { section, find } = expand([
+        { type: 'file', name: 'foto', label: 'Foto', accept: 'image/*', multiple: true, maxSize: '1.5MB', uploadUrl: '/up', method: 'PUT', headers, resultPath: 'data.url' },
+      ]);
+      const { progressSelector, fileListSelector, clearSelector, ...config } = section.formMappings[0].fileUploadConfig;
+
+      expect(config).toEqual({ accept: 'image/*', multiple: true, maxSize: 1.5 * 1024 * 1024, uploadUrl: '/up', method: 'PUT', headers, resultPath: 'data.url' });
+      expect(find(progressSelector).getAttribute('aria-label')).toBe('Subiendo Foto');
+      expect(find(fileListSelector).tagName).toBe('UL');
+      expect(find<HTMLButtonElement>(clearSelector).hidden).toBeTrue();
+    });
+
+    it('sin subida no hay barra de avance', () => {
+      const { section, find } = expand([{ type: 'file', name: 'foto' }]);
+      expect(find('progress')).toBeNull();
+      expect(section.formMappings[0].fileUploadConfig.progressSelector).toBeUndefined();
+    });
+
+    it('bytesOf entiende números y textos', () => {
+      expect([10, '10', '10b', '2KB', '1 mb', '1GB', 'mucho', undefined].map(bytesOf)).toEqual([10, undefined, 10, 2048, 1024 ** 2, 1024 ** 3, undefined, undefined]);
+    });
+  });
+
+  it('steps genera el HTML del stepper, con sus botones y textos', () => {
+    const { root, find } = expand([
+      {
+        type: 'steps',
+        nextText: 'Seguir',
+        children: [
+          { type: 'step', title: 'Uno', id: 'uno', children: [{ type: 'input', name: 'a' }] },
+          { type: 'step', title: 'Dos', children: [{ type: 'text', text: 'Fin' }] },
+        ],
+      },
+    ]);
+    const steps = Array.from(root.querySelectorAll<HTMLElement>('[data-dynamic-stepper] > [data-dynamic-step]'));
+
+    expect(steps.map((step) => [step.dataset['dynamicStep'], step.dataset['stepTitle'], step.getAttribute('aria-label')])).toEqual([['uno', 'Uno', 'Uno'], ['', 'Dos', 'Dos']]);
+    expect(find('[data-dynamic-stepper-nav]').getAttribute('aria-label')).toBe('Pasos');
+    expect(Array.from(root.querySelectorAll('button'), (button) => [button.textContent, button.type, button.dataset['dynamicAction'], button.dataset['showOnStep']])).toEqual([
+      ['Atrás', 'button', 'previous_step', 'not-first'],
+      ['Seguir', 'button', 'next_step', 'not-last'],
+      ['Enviar', 'submit', 'submit_form', 'last'],
+    ]);
+  });
+
+  describe('table', () => {
+    const rows = [
+      { id: 7, nombre: 'Café', precio: 1234.5, dueno: { nombre: 'Ana' } },
+      { id: 8, nombre: '<img src=x>', precio: null, dueno: null },
+    ];
+    const TABLE = {
+      type: 'table',
+      caption: 'Productos',
+      locale: 'es-MX',
+      columns: [
+        { key: 'nombre', label: 'Nombre' },
+        { key: 'precio', label: 'Precio', format: 'money', currency: 'MXN' },
+        { key: 'dueno.nombre', label: 'Dueño', align: 'center' },
+      ],
+      rows,
+    };
+    const texts = (root: HTMLElement) => Array.from(root.querySelectorAll('tbody tr'), (row) => Array.from(row.children, (cell) => cell.textContent));
+
+    it('escribe los datos con formato y sin interpretarlos como HTML', () => {
+      const { root, find } = expand([TABLE]);
+      expect(texts(root)).toEqual([['Café', '$1,234.50', 'Ana'], ['<img src=x>', '', '']]);
+      expect(root.querySelector('img')).toBeNull();
+      expect(Array.from(root.querySelectorAll('thead th'), (th) => th.className.split(' ')[0])).toEqual(['ux-left', 'ux-right', 'ux-center']);
+      expect(root.querySelectorAll('tbody th[scope="row"]').length).toBe(2);
+
+      const scroll = find('.ux-table-scroll');
+      expect(scroll.tabIndex).toBe(0);
+      expect(find(`[id="${scroll.getAttribute('aria-labelledby')}"]`).textContent).toBe('Productos');
+    });
+
+    it('sin filas lo dice, ocupando todas las columnas', () => {
+      const { root, find } = expand([{ ...TABLE, rows: [], empty: 'Nada por aquí', actions: [{ text: 'Ver', action: 'ver' }] }]);
+      expect(texts(root)).toEqual([['Nada por aquí']]);
+      expect(find('td').getAttribute('colspan')).toBe('4');
+      expect(texts(expand([{ ...TABLE, rows: undefined }]).root)).toEqual([['No hay datos.']]);
+    });
+
+    it('cada fila tiene sus acciones, con sus datos y un nombre que las distingue', () => {
+      const { root } = expand([
+        { ...TABLE, actions: [{ text: 'Quitar', action: 'quitar' }, { text: 'Ver', action: 'ver', params: { codigo: 'id', dueno: 'dueno.nombre' } }] },
+      ]);
+      const [remove, view] = Array.from(root.querySelectorAll('button'));
+      expect([remove.dataset['dynamicAction'], remove.dataset['id'], remove.getAttribute('aria-label')]).toEqual(['quitar', '7', 'Quitar Café']);
+      expect([view.dataset['dynamicAction'], view.dataset['codigo'], view.dataset['dueno'], view.dataset['id']]).toEqual(['ver', '7', 'Ana', undefined]);
+    });
+
+    it('una columna puede traer sus celdas hechas de componentes', () => {
+      const { root, find } = expand([
+        { ...TABLE, columns: [{ key: 'nombre', label: 'Nombre' }, { label: 'Cantidad', cells: [[{ type: 'input', name: 'cantidad' }], []] }] },
+      ]);
+      expect(find('td input').getAttribute('name')).toBe('cantidad');
+      expect(root.querySelectorAll('td').length).toBe(2);
+    });
   });
 });

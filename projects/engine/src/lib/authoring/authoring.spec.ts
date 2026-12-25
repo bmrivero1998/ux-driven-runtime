@@ -1,5 +1,5 @@
 import { FormControl } from '@ux-driven-viewer/core';
-import { button, column, component, css, html, input, row, section, text } from './authoring';
+import { button, column, component, css, file, html, input, radio, row, section, step, steps, table, text } from './authoring';
 import { registerAction, registerValidator } from '../extensions/registry';
 import { expandComponents } from '../components/expand-components';
 import { resolveValidator } from '../forms/validation/validators.helper';
@@ -50,6 +50,37 @@ describe('pantallas en JavaScript', () => {
     const { root, find } = paint(html`<p title="${'<!--ux-slot-->'}">${'<!--ux-slot-->'}</p><i>${input('a')}</i>`);
     expect(find('i input')).not.toBeNull();
     expect(root.querySelectorAll('input').length).toBe(1);
+  });
+
+  it('steps y step aceptan opciones y contenido, como los demás contenedores', () => {
+    const made = steps({ submitText: 'Pagar' }, step('Datos', radio('talla', { options: ['S'] })), step('Foto', { id: 'foto' }, file('foto'), 'Hola'));
+    expect(made).toEqual({
+      type: 'steps',
+      submitText: 'Pagar',
+      children: [
+        { type: 'step', title: 'Datos', children: [{ type: 'radio', name: 'talla', options: ['S'] }] },
+        { type: 'step', title: 'Foto', id: 'foto', children: [{ type: 'file', name: 'foto' }, { type: 'text', as: 'span', text: 'Hola' }] },
+      ],
+    });
+  });
+
+  it('table resuelve las celdas escritas con una función: el resultado es JSON', () => {
+    const made = table({
+      columns: [
+        { key: 'nombre', label: 'Nombre' },
+        { label: 'Total', align: 'right', cell: ({ precio, cantidad }) => html`<b>${precio * cantidad}</b>` },
+      ],
+      rows: [{ nombre: 'Café', precio: 5, cantidad: 2 }, { nombre: '<i>Té</i>', precio: 1, cantidad: 1 }],
+    });
+    expect(JSON.parse(JSON.stringify(made))).toEqual(made as any);
+
+    const { root } = paint(made);
+    expect(Array.from(root.querySelectorAll('tbody tr'), (tr) => Array.from(tr.children, (cell) => cell.innerHTML))).toEqual([
+      ['Café', '<b>10</b>'],
+      ['&lt;i&gt;Té&lt;/i&gt;', '<b>1</b>'],
+    ]);
+    expect(issuesOf(made)).toEqual([]);
+    expect(table({ columns: [{ label: 'x', cell: () => 'x' }], rows: undefined as any }).columns[0].cells).toEqual([]);
   });
 });
 

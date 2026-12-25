@@ -12,8 +12,8 @@
  * Solo informa: nunca lanza ni modifica el contenido.
  */
 
-import { ComponentDefinition, customComponent, customValidator } from '../extensions/registry';
-import { INPUT_TYPES, TEXT_TAGS, expandComponents } from '../components/expand-components';
+import { ComponentDefinition, customComponent, customUploader, customValidator } from '../extensions/registry';
+import { INPUT_TYPES, TEXT_TAGS, bytesOf, expandComponents } from '../components/expand-components';
 
 export type SchemaIssueSeverity = 'error' | 'warning';
 
@@ -78,7 +78,8 @@ const CONTROL_CONDITIONS = [
 ];
 
 type Kind = 'string' | 'nonEmptyString' | 'number' | 'integer' | 'boolean' | 'object' | 'array' | 'any';
-type FieldSpec = Kind | { kind: Kind; enum?: string[]; min?: number; nullable?: boolean };
+/** `orFunction`: una pantalla escrita en JavaScript puede poner ahí una función. */
+type FieldSpec = Kind | { kind: Kind; enum?: string[]; min?: number; nullable?: boolean; orFunction?: boolean };
 type Spec = Record<string, FieldSpec>;
 
 const SECTION_SPEC: Spec = {
@@ -147,6 +148,22 @@ const FIELD_SPEC: Spec = {
   validators: 'array',
 };
 
+/** La subida de un archivo: lo que tienen en común `fileUploadConfig` y el componente `file`. */
+const UPLOAD_SPEC: Spec = {
+  accept: 'string',
+  multiple: 'boolean',
+  maxCount: { kind: 'integer', min: 1 },
+  uploadUrl: 'nonEmptyString',
+  method: { kind: 'string', enum: ['POST', 'PUT', 'PATCH'] },
+  fieldName: 'nonEmptyString',
+  bodyType: { kind: 'string', enum: ['multipart', 'binary'] },
+  headers: { kind: 'object', orFunction: true },
+  data: { kind: 'object', orFunction: true },
+  resultPath: 'nonEmptyString',
+  errorPath: 'nonEmptyString',
+  upload: { kind: 'nonEmptyString', orFunction: true },
+};
+
 /** Componentes de `components`: campos permitidos y obligatorios. */
 const COMPONENT_SPECS: Record<string, { spec: Spec; required: string[] }> = {
   text: {
@@ -179,6 +196,11 @@ const COMPONENT_SPECS: Record<string, { spec: Spec; required: string[] }> = {
     required: ['name', 'options'],
   },
   checkbox: { spec: { ...FIELD_SPEC, value: 'boolean' }, required: ['name'] },
+  radio: {
+    spec: { ...FIELD_SPEC, options: 'array', direction: { kind: 'string', enum: ['column', 'row'] }, value: 'any' },
+    required: ['name', 'options'],
+  },
+  file: { spec: { ...FIELD_SPEC, ...UPLOAD_SPEC, maxSize: 'any', clearText: 'string', value: 'any' }, required: ['name'] },
   button: {
     spec: {
       type: 'string',
@@ -202,6 +224,49 @@ const COMPONENT_SPECS: Record<string, { spec: Spec; required: string[] }> = {
     required: ['children'],
   },
   html: { spec: { type: 'string', html: 'string', children: 'array' }, required: ['html'] },
+  steps: {
+    spec: {
+      type: 'string',
+      children: 'array',
+      label: 'string',
+      previousText: 'string',
+      nextText: 'string',
+      submitText: 'string',
+      class: 'string',
+    },
+    required: ['children'],
+  },
+  step: { spec: { type: 'string', title: 'string', children: 'array', id: 'string', class: 'string' }, required: ['title', 'children'] },
+  table: {
+    spec: {
+      type: 'string',
+      columns: 'array',
+      rows: 'array',
+      actions: 'array',
+      actionsLabel: 'string',
+      caption: 'string',
+      empty: 'string',
+      locale: 'string',
+      class: 'string',
+    },
+    required: ['columns', 'rows'],
+  },
+};
+
+const TABLE_COLUMN_SPEC: Spec = {
+  label: 'string',
+  key: 'nonEmptyString',
+  align: { kind: 'string', enum: ['left', 'center', 'right'] },
+  format: { kind: 'string', enum: ['number', 'money', 'date', 'datetime'] },
+  currency: 'nonEmptyString',
+  cells: 'array',
+};
+const TABLE_ACTION_SPEC: Spec = {
+  text: 'string',
+  action: 'nonEmptyString',
+  params: 'object',
+  variant: { kind: 'string', enum: ['primary', 'secondary'] },
+  class: 'string',
 };
 
 /** Config por tipo de control: campos permitidos. Los selectores se comprueban aparte. */
@@ -250,7 +315,7 @@ const CONFIG_SPECS: Record<string, { spec: Spec; required?: string[] }> = {
   },
   autoCompleteConfig: {
     spec: {
-      source: 'array',
+      source: { kind: 'array', orFunction: true },
       sourceUrl: 'nonEmptyString',
       queryParam: 'nonEmptyString',
       minChars: { kind: 'integer', min: 0 },
@@ -259,15 +324,11 @@ const CONFIG_SPECS: Record<string, { spec: Spec; required?: string[] }> = {
   },
   fileUploadConfig: {
     spec: {
-      accept: 'string',
+      ...UPLOAD_SPEC,
       maxSize: { kind: 'number', min: 0 },
-      multiple: 'boolean',
-      maxCount: { kind: 'integer', min: 1 },
-      uploadUrl: 'nonEmptyString',
-      method: { kind: 'string', enum: ['POST', 'PUT'] },
-      fieldName: 'nonEmptyString',
       progressSelector: 'nonEmptyString',
       fileListSelector: 'nonEmptyString',
+      clearSelector: 'nonEmptyString',
     },
   },
   sliderConfig: {
@@ -285,7 +346,7 @@ const CONFIG_SELECTOR_FIELDS: Record<string, string[]> = {
   rangeConfig: ['displaySelector'],
   colorConfig: ['previewSelector'],
   multiSelectConfig: ['displaySelector'],
-  fileUploadConfig: ['progressSelector', 'fileListSelector'],
+  fileUploadConfig: ['progressSelector', 'fileListSelector', 'clearSelector'],
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -525,7 +586,14 @@ function validateComponent(
     checkDisableWhen(component['disableWhen'], `${path}.disableWhen`, ctx, add);
     return;
   }
-  if (type === 'text' || type === 'html' || type === 'container' || (custom && !custom.field)) return;
+  if (type === 'table') {
+    validateTable(component, path, ctx, seenControls, add);
+    return;
+  }
+  if (type === 'steps' && ctx.doc && ctx.doc.querySelectorAll('[data-dynamic-stepper]').length > 1) {
+    add(path, 'Solo puede haber un formulario por pasos en cada sección; se usa el primero.', 'invalid-value');
+  }
+  if (type === 'text' || type === 'html' || type === 'container' || type === 'steps' || type === 'step' || (custom && !custom.field)) return;
 
   // De aquí en adelante, campos de formulario.
   const name = component['name'];
@@ -554,6 +622,12 @@ function validateComponent(
   }
   // Las demás opciones son de los campos del motor; un componente propio les da el uso que quiera.
   if (custom) return;
+  if (type === 'file') {
+    checkUploader(component['upload'], `${path}.upload`, add);
+    if (component['maxSize'] !== undefined && bytesOf(component['maxSize']) === undefined) {
+      add(`${path}.maxSize`, 'Debe ser un número de bytes o un texto como "500KB" o "5MB".', 'invalid-value');
+    }
+  }
   if (typeof component['pattern'] === 'string') {
     try {
       new RegExp(component['pattern']);
@@ -582,6 +656,37 @@ function validateComponent(
   }
 }
 
+function validateTable(table: Record<string, unknown>, path: string, ctx: SectionContext, seenControls: Map<string, string>, add: Add): void {
+  const each = (name: string, check: (item: Record<string, unknown>, itemPath: string) => void) => {
+    if (!Array.isArray(table[name])) return;
+    (table[name] as unknown[]).forEach((item, i) => {
+      if (isObject(item)) check(item, `${path}.${name}[${i}]`);
+      else add(`${path}.${name}[${i}]`, 'Debe ser un objeto.', 'not-object');
+    });
+  };
+  each('rows', () => undefined);
+  each('actions', (action, itemPath) => checkFields(action, TABLE_ACTION_SPEC, itemPath, ['text', 'action'], add));
+  each('columns', (column, itemPath) => {
+    checkFields(column, TABLE_COLUMN_SPEC, itemPath, ['label'], add);
+    if (column['key'] === undefined && column['cells'] === undefined) {
+      add(`${itemPath}.key`, 'Falta el campo obligatorio "key".', 'missing-field');
+    }
+    if (column['format'] === 'money' && column['currency'] === undefined) {
+      add(`${itemPath}.currency`, 'Falta la moneda ("MXN", "EUR"...): se muestra el número sin ella.', 'missing-field', 'warning');
+    }
+    if (!Array.isArray(column['cells'])) return;
+    (column['cells'] as unknown[]).forEach((cell, row) => {
+      if (Array.isArray(cell)) validateComponents(cell, `${itemPath}.cells[${row}]`, ctx, seenControls, add);
+      else add(`${itemPath}.cells[${row}]`, 'Debe ser un arreglo de componentes.', 'invalid-type');
+    });
+  });
+}
+
+function checkUploader(upload: unknown, path: string, add: Add): void {
+  if (typeof upload !== 'string' || !upload.trim() || customUploader(upload)) return;
+  add(path, `La subida "${upload}" no está registrada. Regístrala con UXDriven.uploader antes de cargar la pantalla.`, 'invalid-value');
+}
+
 /** Lo que acepta un componente registrado por la página, según sus `props`. */
 function customSpec(definition: ComponentDefinition): { spec: Spec; required: string[] } {
   const props = Object.entries(definition.props ?? {});
@@ -608,6 +713,8 @@ function validateConfigs(mapping: Record<string, unknown>, path: string, ctx: Se
       }
     }
   }
+
+  if (isObject(mapping['fileUploadConfig'])) checkUploader(mapping['fileUploadConfig']['upload'], `${path}.fileUploadConfig.upload`, add);
 
   const auto = mapping['autoCompleteConfig'];
   if (isObject(auto) && Array.isArray(auto['source'])) {
@@ -814,9 +921,9 @@ function checkFields(
       add(fieldPath, `Campo desconocido "${key}"; el widget lo ignora.`, 'unknown-field', 'warning');
       continue;
     }
-    const { kind, enum: allowed, min, nullable } = typeof field === 'string' ? { kind: field } as Exclude<FieldSpec, string> : field;
+    const { kind, enum: allowed, min, nullable, orFunction } = typeof field === 'string' ? { kind: field } as Exclude<FieldSpec, string> : field;
     const value = obj[key];
-    if (value === undefined || (value === null && nullable)) continue;
+    if (value === undefined || (value === null && nullable) || (orFunction && typeof value === 'function')) continue;
 
     const bad = (expected: string) =>
       add(fieldPath, `Debe ser ${expected}.`, 'invalid-type');

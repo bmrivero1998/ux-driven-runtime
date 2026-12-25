@@ -50,7 +50,7 @@ describe('DomInteractionsService: subida de archivos', () => {
 
   const file = (name = 'a.pdf', size = 2048) => new File([new Uint8Array(size)], name, { type: 'application/pdf' });
 
-  function setup(mapping: FormFieldMapping = MAPPING, allowedOrigins: string[] = []): void {
+  function setup(mapping: FormFieldMapping = MAPPING, allowedOrigins: string[] = [], fileFields?: DomInteractionsContext['fileFields']): void {
     const ctx: DomInteractionsContext = {
       container,
       dynamicForm: form,
@@ -59,6 +59,7 @@ describe('DomInteractionsService: subida de archivos', () => {
       formId: 'f1',
       contentId: 'c1',
       allowedOrigins,
+      fileFields,
     };
     unlisten = service.setupFileInputs(
       ctx,
@@ -302,5 +303,109 @@ describe('DomInteractionsService: subida de archivos', () => {
     http.expectNone(() => true);
     expect(controlErrors[0][1].fileValidation[0]).toContain('grande.pdf');
     expect(changes).toEqual([]);
+  });
+
+  describe('quitar lo elegido', () => {
+    const CLEARABLE = { ...MAPPING, fileUploadConfig: { ...MAPPING.fileUploadConfig!, clearSelector: '#quitar' } };
+    const clearButton = () => container.querySelector('#quitar') as HTMLButtonElement;
+
+    beforeEach(() => container.insertAdjacentHTML('beforeend', '<button id="quitar" type="button" hidden>Quitar</button>'));
+
+    it('el botón solo se ve si hay algo; al pulsarlo cancela la subida y vacía el campo', () => {
+      setup(CLEARABLE);
+      expect(clearButton().hidden).toBeTrue();
+
+      choose(file());
+      expect(clearButton().hidden).toBeFalse();
+      clearButton().click();
+
+      expect(http.expectOne('/api/archivos').cancelled).toBeTrue();
+      expect([control().value, control().pending, input.files!.length, listItems(), clearButton().hidden]).toEqual([null, false, 0, [], true]);
+      expect(document.activeElement).toBe(input);
+    });
+
+    it('vaciar el campo desde fuera (reset) también borra lo que se veía', () => {
+      setup(CLEARABLE);
+      choose(file());
+      http.expectOne('/api/archivos').flush('{"id":1}');
+
+      form.reset();
+
+      expect([listItems(), input.files!.length, clearButton().hidden]).toEqual([[], 0, true]);
+    });
+
+    it('un valor que ya venía del servidor se muestra y se puede quitar', () => {
+      control().setValue('https://x.com/fotos/gato.png?v=2');
+      setup(CLEARABLE);
+      expect([listItems(), clearButton().hidden]).toEqual([['gato.png'], false]);
+
+      control().setValue({ id: 1, name: 'perro.png' });
+      expect(listItems()).toEqual(['perro.png']);
+    });
+  });
+
+  describe('si la pantalla se vuelve a pintar', () => {
+    /** Suelta el campo y lo conecta a un HTML nuevo, como hace el visor. */
+    function repaint(fields: NonNullable<DomInteractionsContext['fileFields']>): void {
+      fields.forEach((field) => (field.handedOver = true));
+      unlisten.forEach((fn) => fn());
+      container.innerHTML = '<input id="f" type="file"><progress id="avance"></progress><ul id="lista"></ul>';
+      input = container.querySelector('#f') as HTMLInputElement;
+      form = new FormGroup({ adjunto: new FormControl(control().value, Validators.required) });
+      setup(MAPPING, [], fields);
+    }
+
+    it('la subida en curso sigue en el campo nuevo', () => {
+      const fields: DomInteractionsContext['fileFields'] = new Map();
+      setup(MAPPING, [], fields);
+      choose(file('foto.png'));
+      const request = http.expectOne('/api/archivos');
+      request.event({ type: HttpEventType.UploadProgress, loaded: 1024, total: 2048 });
+
+      repaint(fields);
+
+      expect(request.cancelled).toBeFalse();
+      expect([control().pending, progress().value, listItems(), input.files![0].name]).toEqual([true, 50, ['foto.png (2 KB)'], 'foto.png']);
+      request.flush('{"url":"/foto.png"}');
+      expect([control().value, control().valid]).toEqual([{ url: '/foto.png' }, true]);
+      expect(changes.filter(({ status }) => status === 'done').length).toBe(1);
+    });
+
+    it('lo ya subido y el último error siguen a la vista', () => {
+      const fields: DomInteractionsContext['fileFields'] = new Map();
+      setup(MAPPING, [], fields);
+      choose(file('foto.png'));
+      http.expectOne('/api/archivos').flush('{"url":"/x"}');
+      repaint(fields);
+      expect(listItems()).toEqual(['foto.png (2 KB)']);
+      expect(control().value).toEqual({ url: '/x' });
+
+      choose(file('otra.png'));
+      http.expectOne('/api/archivos').flush('', { status: 413, statusText: 'x' });
+      repaint(fields);
+      expect(control().errors?.['upload']).toContain('demasiado grande');
+    });
+
+    it('si el campo ya no está, se cancela', () => {
+      const fields: DomInteractionsContext['fileFields'] = new Map();
+      setup(MAPPING, [], fields);
+      choose(file());
+      fields.forEach((field) => (field.handedOver = true));
+      unlisten.forEach((fn) => fn());
+      setup({ controlName: 'otro', domSelector: '#otro' }, [], fields);
+
+      expect(http.expectOne('/api/archivos').cancelled).toBeTrue();
+      expect(fields.size).toBe(0);
+    });
+
+    it('al cerrarse de verdad, se cancela', () => {
+      const fields: DomInteractionsContext['fileFields'] = new Map();
+      setup(MAPPING, [], fields);
+      choose(file());
+      repaint(fields);
+      unlisten.forEach((fn) => fn());
+
+      expect(http.expectOne('/api/archivos').cancelled).toBeTrue();
+    });
   });
 });

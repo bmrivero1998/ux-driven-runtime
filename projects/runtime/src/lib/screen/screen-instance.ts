@@ -6,6 +6,9 @@ export class ScreenInstance {
   readonly data: Record<string, any>;
   private painted = '';
   private readonly observer: Observer;
+  /** Las funciones de lo último que se pintó (`upload`, por ejemplo), que no caben en un JSON. */
+  private functions: Function[] = [];
+  private readonly functionKey = `function-${Math.random()}`;
 
   constructor(
     private readonly module: ScreenModule,
@@ -29,15 +32,23 @@ export class ScreenInstance {
   /** La sección con los datos actuales, o `null` si se vería igual que ahora. */
   render(onError: (message: string) => void): ApiDrivenContent | null {
     const { route, shared, stores, setTitle } = this.context;
+    const functions: Function[] = [];
     const [painted, title] = this.observer.track(() => {
       const scope = { ...stores, ...this.data, route, shared };
-      return [JSON.stringify(screen(this.module, scope, onError)), screenTitle(this.module, scope)];
+      const replaceFunctions = (_: string, value: unknown) =>
+        typeof value === 'function' ? { [this.functionKey]: functions.push(value) - 1 } : value;
+      return [JSON.stringify(screen(this.module, scope, onError), replaceFunctions), screenTitle(this.module, scope)];
     });
+    this.functions = functions;
     setTitle?.(title);
     if (painted === this.painted) return null;
     this.painted = painted;
     // Una copia: lo pintado no debe cambiar cuando cambien los datos.
-    return JSON.parse(painted);
+    return JSON.parse(painted, (_, value) => {
+      const index = value?.[this.functionKey];
+      // Siempre la última versión: la plantilla puede crear la función en cada pintado, con otros datos.
+      return index === undefined ? value : (...args: unknown[]) => this.functions[index](...args);
+    });
   }
 
   /** Deja de observar sus datos. */

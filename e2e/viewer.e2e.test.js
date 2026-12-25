@@ -467,3 +467,135 @@ test('archivo de pantalla: cada visor tiene sus datos, y los errores se informan
   const details = (await events('errorOccurred')).map((e) => e.detail).join('\n');
   for (const part of ['nada', 'a + b', '"template"', 'otro origen']) assert.ok(details.includes(part), details);
 });
+
+test('radio, archivo, pasos y tabla: un formulario completo con el teclado', async () => {
+  await open();
+  await page.evaluate(() => UXDriven.action('ver_pedido', ({ params }) => { window.pedido = params; }));
+  await load(schema('solicitud'));
+  const step = (name) => viewer().getByRole('group', { name });
+  const next = viewer().getByRole('button', { name: 'Siguiente' });
+
+  // Cada paso valida lo suyo. Enter avanza, no envía.
+  await viewer().getByLabel('Nombre *').press('Enter');
+  const motivo = viewer().getByRole('radiogroup', { name: 'Motivo' });
+  await motivo.getByText('Este campo es obligatorio.').waitFor();
+  assert.equal(await motivo.getAttribute('aria-invalid'), 'true');
+  assert.equal(await step('Pruebas').isVisible(), false);
+
+  await viewer().getByLabel('Nombre *').fill('Ana');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Space');
+  assert.equal(await motivo.getByLabel('Llegó roto').isChecked(), true);
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await motivo.getByLabel('No es lo que pedí').isChecked(), true);
+  await viewer().getByLabel('Nombre *').press('Enter');
+  await step('Pruebas').waitFor();
+  assert.equal(await step('Pruebas').evaluate((el) => el === document.activeElement), true);
+  assert.equal(await viewer().locator('[aria-current="step"]').textContent(), '2 Pruebas');
+
+  // El archivo se sube, y su valor es la parte de la respuesta que se pidió.
+  await next.click();
+  await viewer().getByText('Adjunta una foto o la factura').waitFor();
+  const input = viewer().locator('input[type="file"]');
+  const pick = (name) => input.setInputFiles({ name, mimeType: 'image/png', buffer: Buffer.alloc(200 * 1024, 1) });
+  await pick('foto.png');
+  await viewer().getByRole('progressbar', { name: 'Subiendo Foto o factura' }).waitFor();
+  await page.waitForFunction(() => window.__events.some((e) => e.detail?.status === 'done'));
+  await viewer().getByRole('progressbar').waitFor({ state: 'hidden' });
+  await viewer().getByText('foto.png (200 KB)').waitFor();
+  await viewer().getByRole('button', { name: 'Quitar' }).click();
+  assert.equal(await viewer().getByText('foto.png').count(), 0);
+  await pick('otra.png');
+  await page.waitForFunction(() => window.__events.filter((e) => e.detail?.status === 'done').length === 2);
+
+  await next.click();
+  await viewer().getByLabel('Saldo en la tienda').check();
+  await viewer().getByRole('button', { name: 'Enviar solicitud' }).click();
+  await waitEvents('formSubmit', 1);
+  const { foto, ...values } = (await events('formSubmit'))[0].detail.solicitud;
+  assert.match(foto, /^\/archivos\//);
+  assert.deepEqual(values, { nombre: 'Ana', motivo: 'distinto', metodo: 'saldo' });
+
+  // La tabla: formatos y acciones con los datos de su fila.
+  const pedidos = viewer().getByRole('table', { name: 'Tus pedidos' });
+  await pedidos.getByRole('row', { name: 'Taza 18 nov 2026 Mérida $1,090.50' }).waitFor();
+  await pedidos.getByRole('button', { name: 'Ver Taza' }).click();
+  assert.deepEqual(await page.evaluate(() => window.pedido), { id: 'b2' });
+});
+
+test('tabla en una pantalla estrecha: se desplaza ella, también con el teclado, y no la página', async () => {
+  await page.setViewportSize({ width: 380, height: 700 });
+  await open();
+  await load(schema('solicitud'));
+  assert.equal(await viewer().evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  const region = viewer().getByRole('region', { name: 'Tus pedidos' });
+  await region.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction((el) => el.scrollLeft > 0, await region.elementHandle());
+});
+
+test('volver a pintar por un cambio de datos conserva el paso, los radios y la subida en curso', async () => {
+  await open();
+  await page.evaluate(() => {
+    const { html, steps, step, store, button } = UXDriven;
+    const reloj = (window.reloj = store({ hora: 1 }));
+    window.uploads = [];
+    document.getElementById('viewer').screen = {
+      data: { reloj },
+      template: ({ reloj, fields }) => html`
+        <p class="hora">Son las ${reloj.hora}</p>
+        ${steps(step('Talla', fields.talla, fields.nota), step('Foto', fields.foto), step('Fin', html`<p>Listo</p>`))}
+      `,
+      fields: {
+        talla: { type: 'radio', label: 'Talla', options: ['S', 'M'], required: true },
+        nota: { label: 'Nota', required: true },
+        foto: {
+          type: 'file',
+          label: 'Foto',
+          required: true,
+          upload: (file, { onProgress, signal }) =>
+            new Promise((resolve) => window.uploads.push({ name: file.name, signal, onProgress, finish: () => resolve({ clave: file.name }) })),
+        },
+      },
+      actions: { submit: ({ values }) => { window.sent = values; } },
+    };
+  });
+  const tick = async (hora) => {
+    await page.evaluate((value) => { window.reloj.hora = value; }, hora);
+    await viewer().getByText(`Son las ${hora}`).waitFor();
+  };
+
+  // Radios: la opción elegida, el foco y los errores que ya se veían.
+  await viewer().getByRole('button', { name: 'Siguiente' }).click();
+  await viewer().getByLabel('M', { exact: true }).check();
+  assert.equal(await viewer().getByText('Este campo es obligatorio.').count(), 1);
+  await tick(2);
+  assert.equal(await viewer().getByLabel('M', { exact: true }).isChecked(), true);
+  assert.equal(await viewer().getByLabel('M', { exact: true }).evaluate((el) => el === document.activeElement), true);
+  assert.equal(await viewer().getByText('Este campo es obligatorio.').count(), 1);
+  await viewer().getByLabel('Nota').fill('ok');
+  await viewer().getByRole('button', { name: 'Siguiente' }).click();
+
+  // Subida: sigue su curso en la pantalla nueva, y no se vuelve al primer paso.
+  await viewer().locator('input[type="file"]').setInputFiles({ name: 'gato.png', mimeType: 'image/png', buffer: Buffer.alloc(2048) });
+  await page.waitForFunction(() => window.uploads.length === 1);
+  await page.evaluate(() => window.uploads[0].onProgress(30));
+  const changes = await countEvents('stepChanged');
+  await tick(3);
+  await viewer().getByRole('group', { name: 'Foto' }).waitFor();
+  assert.equal(await countEvents('stepChanged'), changes);
+  assert.equal(await viewer().getByRole('progressbar').getAttribute('value'), '30');
+  await viewer().getByText('gato.png (2 KB)').waitFor();
+  assert.equal(await viewer().locator('input[type="file"]').evaluate((el) => el.files[0].name), 'gato.png');
+  assert.equal(await page.evaluate(() => window.uploads[0].signal.aborted), false);
+  await page.evaluate(() => window.uploads[0].finish());
+  await viewer().getByRole('progressbar').waitFor({ state: 'hidden' });
+  await tick(4);
+  await viewer().getByText('gato.png (2 KB)').waitFor();
+
+  await viewer().getByRole('button', { name: 'Siguiente' }).click();
+  await viewer().getByRole('button', { name: 'Enviar' }).click();
+  await page.waitForFunction(() => window.sent);
+  assert.deepEqual(await page.evaluate(() => window.sent), { talla: 'M', nota: 'ok', foto: { clave: 'gato.png' } });
+  assert.deepEqual((await events('errorOccurred')).map((e) => e.detail), []);
+});

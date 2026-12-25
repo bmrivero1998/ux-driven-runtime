@@ -7,6 +7,7 @@ import formularioBasico from '../../../../../examples/schemas/formulario-basico.
 import formularioCompleto from '../../../../../examples/schemas/formulario-completo.json';
 import landing from '../../../../../examples/schemas/landing.json';
 import pasos from '../../../../../examples/schemas/pasos.json';
+import solicitud from '../../../../../examples/schemas/solicitud.json';
 import tailwind from '../../../../../examples/schemas/tailwind.json';
 import secciones from '../../../../../examples/schemas/secciones.json';
 
@@ -36,6 +37,7 @@ describe('validateSchema', () => {
       'formulario-completo.json': formularioCompleto,
       'landing.json': landing,
       'pasos.json': pasos,
+      'solicitud.json': solicitud,
       'tailwind.json': tailwind,
       'secciones.json': secciones,
     };
@@ -221,7 +223,7 @@ describe('validateSchema', () => {
         section({
           formMappings: [
             mapping({
-              fileUploadConfig: { method: 'PATCH', maxSize: 'grande', maxCount: 1.5 },
+              fileUploadConfig: { method: 'GET', maxSize: 'grande', maxCount: 1.5 },
               asyncValidator: { endpoint: '/x', method: 'GET' },
               autoCompleteConfig: {},
             }),
@@ -395,5 +397,50 @@ describe('validateSchema', () => {
       '[0].x: mal',
     );
     expect(formatSchemaIssue({ path: '', message: 'mal', code: 'not-array', severity: 'error' })).toBe('mal');
+  });
+
+  describe('radio, file, steps y table', () => {
+    const check = (...components: unknown[]) =>
+      validateSchema([{ id_DocumentHTMLCSS: 's', renderType: 'static', components }]).map((i) => `${i.path.replace('[0].components', '')} ${i.code} ${i.severity}`);
+
+    it('acepta lo correcto, también con funciones', () => {
+      expect(
+        check(
+          { type: 'radio', name: 'a', options: ['x', { value: 1, label: 'Uno' }], direction: 'row' },
+          { type: 'file', name: 'b', maxSize: '5MB', headers: () => ({}), data: { a: 1 }, upload: async () => 'ok' },
+          { type: 'steps', children: [{ type: 'step', title: 'Uno', children: [{ type: 'input', name: 'c' }] }] },
+          { type: 'table', columns: [{ key: 'x', label: 'X' }, { label: 'Y', cells: [[{ type: 'text', text: 'y' }]] }], rows: [{ x: 1 }], actions: [{ text: 'Ver', action: 'ver' }] },
+        ),
+      ).toEqual([]);
+    });
+
+    it('avisa de lo que falta o está mal, con su ruta', () => {
+      expect(
+        check(
+          { type: 'radio', name: 'a', options: [{ label: 'Uno' }], direction: 'diagonal' },
+          { type: 'file', name: 'b', maxSize: 'mucho', method: 'GET', upload: 'mi-inexistente' },
+          { type: 'steps', children: [{ type: 'step', children: [{ type: 'input' }] }] },
+          { type: 'table', columns: [{ label: 'X' }, { key: 'p', label: 'P', format: 'money' }, { label: 'Y', cells: [[{ type: 'nada' }]] }], rows: [1], actions: [{ text: 'Ver' }] },
+        ).sort(),
+      ).toEqual([
+        '[0].direction invalid-value error',
+        '[0].options[0].value missing-field error',
+        '[1].maxSize invalid-value error',
+        '[1].method invalid-value error',
+        '[1].upload invalid-value error',
+        '[2].children[0].children[0].name missing-field error',
+        '[2].children[0].title missing-field error',
+        '[3].actions[0].action missing-field error',
+        '[3].columns[0].key missing-field error',
+        '[3].columns[1].currency missing-field warning',
+        '[3].columns[2].cells[0][0].type invalid-value error',
+        '[3].rows[0] not-object error',
+      ]);
+    });
+
+    it('solo admite un formulario por pasos en cada sección', () => {
+      const steps = (name: string) => ({ type: 'steps', children: [{ type: 'step', title: 'x', children: [{ type: 'input', name }] }] });
+      expect(check(steps('a'), steps('b')).length).toBeGreaterThan(0);
+    });
   });
 });

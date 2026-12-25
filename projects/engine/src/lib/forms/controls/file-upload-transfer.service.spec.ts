@@ -1,5 +1,7 @@
 import { HttpEventType } from '@ux-driven-viewer/core';
 import { HttpTestingController, TestBed, provideHttpClientTesting } from '@ux-driven-viewer/core/testing';
+import { registerUploader } from '../../extensions/registry';
+import { FileUploader } from '../../models/form-field-mapping.model';
 import { DYNAMIC_CONFIG, DynamicLibraryConfig } from '../../config/dynamic-config.token';
 import { FileUploadError, FileUploadTransferService, UploadState } from './file-upload-transfer.service';
 
@@ -265,6 +267,114 @@ describe('FileUploadTransferService', () => {
       run([file()], { uploadUrl: 'https://files.otro.com/up' }, ['https://files.otro.com']);
 
       http.expectOne('https://files.otro.com/up').flush('{}');
+    });
+  });
+
+  describe('para cualquier backend', () => {
+    /** Deja que terminen las promesas de las funciones de la página. */
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+    it('cabeceras, datos extra y nombre del campo; los datos van antes que el archivo', () => {
+      run([file()], { uploadUrl: '/up', method: 'PATCH', fieldName: 'documento', headers: { 'X-Clave': 'k' }, data: { carpeta: 3 } });
+
+      const { request } = http.expectOne('/up');
+      expect(request.method).toBe('PATCH');
+      expect(request.headers.get('X-Clave')).toBe('k');
+      expect([...(request.body as FormData).keys()]).toEqual(['carpeta', 'documento']);
+      expect((request.body as FormData).get('carpeta')).toBe('3');
+    });
+
+    it('cabeceras y datos pueden calcularse para cada archivo, también de forma asíncrona', async () => {
+      run([file('a.pdf'), file('b.pdf')], { uploadUrl: '/up', headers: async (f) => ({ 'X-Nombre': f.name }), data: (f) => ({ bytes: f.size }) });
+      await settle();
+
+      const requests = http.match('/up').map(({ request }) => request);
+      expect(requests.map((request) => request.headers.get('X-Nombre'))).toEqual(['a.pdf', 'b.pdf']);
+      expect((requests[0].body as FormData).get('bytes')).toBe('1000');
+    });
+
+    it('si fallan al calcularse, el motivo llega al campo y no se sube nada', async () => {
+      const { getError } = run([file()], { uploadUrl: '/up', headers: () => Promise.reject(new Error('La sesión terminó.')) });
+      await settle();
+
+      expect((getError() as Error).message).toBe('La sesión terminó.');
+      http.expectNone('/up');
+    });
+
+    it('bodyType: binary envía el archivo como cuerpo', () => {
+      const pdf = file();
+      run([pdf], { uploadUrl: '/up', method: 'PUT', bodyType: 'binary' });
+
+      expect(http.expectOne('/up').request.body).toBe(pdf);
+    });
+
+    it('resultPath elige qué parte de la respuesta es el valor', () => {
+      const { states } = run([file()], { uploadUrl: '/up', resultPath: 'data.archivos.0.url' });
+      http.expectOne('/up').flush('{"data":{"archivos":[{"url":"/a.pdf"}]}}');
+
+      expect(states.at(-1)!.result).toBe('/a.pdf');
+    });
+
+    it('si la respuesta no trae ese dato, es un error: guardar otra cosa sería peor', () => {
+      const { getError } = run([file()], { uploadUrl: '/up', resultPath: 'url' });
+      http.expectOne('/up').flush('{"ok":true}');
+
+      expect((getError() as Error).message).toContain('no trae "url"');
+    });
+
+    it('errorPath muestra el motivo que da el servidor; si no viene, el mensaje de siempre', () => {
+      const fail = (body: string) => {
+        const { getError } = run([file()], { uploadUrl: '/up', errorPath: 'error.message' });
+        http.expectOne('/up').flush(body, { status: 422, statusText: 'x' });
+        return (getError() as Error).message;
+      };
+      expect(fail('{"error":{"message":"Está dañado."}}')).toBe('Está dañado.');
+      expect(fail('<html>')).toContain('HTTP 422');
+    });
+
+    it('una función propia sustituye a la petición: avance, resultado y cancelación', async () => {
+      const signals: AbortSignal[] = [];
+      let finish!: (value: unknown) => void;
+      const upload: FileUploader = (_, { onProgress, signal }) => {
+        signals.push(signal);
+        onProgress(40);
+        return new Promise((resolve) => (finish = resolve));
+      };
+
+      const { states } = run([file()], { upload });
+      await settle();
+      expect(states.at(-1)).toEqual(jasmine.objectContaining({ status: 'uploading', progress: 40 }));
+      finish({ clave: 'abc' });
+      await settle();
+      expect(states.at(-1)).toEqual(jasmine.objectContaining({ status: 'done', progress: 100, result: { clave: 'abc' } }));
+
+      run([file()], { upload }).subscription.unsubscribe();
+      await settle();
+      const { subscription } = run([file()], { upload });
+      await settle();
+      subscription.unsubscribe();
+      expect(signals.at(-1)!.aborted).toBeTrue();
+      http.expectNone(() => true);
+    });
+
+    it('el error de la función se muestra, salvo que sea uno del navegador', async () => {
+      const messageOf = async (error: unknown) => {
+        const { getError } = run([file()], { upload: () => Promise.reject(error) });
+        await settle();
+        return (getError() as Error).message;
+      };
+      expect(await messageOf(new Error('Sin espacio.'))).toBe('Sin espacio.');
+      expect(await messageOf(new TypeError('Failed to fetch'))).toBe('No se pudo subir "a.pdf".');
+      expect(await messageOf('x')).toBe('No se pudo subir "a.pdf".');
+    });
+
+    it('desde un JSON se usa por su nombre', async () => {
+      registerUploader('prueba-nube', (f) => `nube/${f.name}`);
+      const { states } = run([file()], { upload: 'prueba-nube' });
+      await settle();
+
+      expect(states.at(-1)!.result).toBe('nube/a.pdf');
+      expect((run([file()], { upload: 'prueba-nadie' }).getError() as Error).message).toContain('"prueba-nadie" no está registrada');
     });
   });
 });

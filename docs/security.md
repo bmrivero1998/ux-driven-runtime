@@ -9,7 +9,7 @@ Todo `htmlComponent` pasa por `DOMPurify.sanitize()` antes de renderizarse (con 
 
 ## A dónde se pueden enviar datos
 
-Hay dos cosas que el JSON puede pedir que se manden a una URL suya: los **archivos** de un campo (`fileUploadConfig.uploadUrl`) y lo que el usuario **escribe** en un campo con autocompletado (`autoCompleteConfig.sourceUrl`). No se confía en esa URL para mandar datos del usuario a cualquier sitio:
+Hay dos cosas que el JSON puede pedir que se manden a una URL suya: los **archivos** de un campo (`fileUploadConfig.uploadUrl`, o el `uploadUrl` de un componente `file`) y lo que el usuario **escribe** en un campo con autocompletado (`autoCompleteConfig.sourceUrl`). No se confía en esa URL para mandar datos del usuario a cualquier sitio:
 
 - Una URL **relativa** se resuelve contra `DYNAMIC_CONFIG.apiUrl` (motor como librería) o contra la página.
 - Una URL **absoluta** solo se acepta si su origen es el de la página, el de `api-url` del widget, el de `DYNAMIC_CONFIG.apiUrl` o uno declarado en `allowed-origins` / `DYNAMIC_CONFIG.allowedOrigins`.
