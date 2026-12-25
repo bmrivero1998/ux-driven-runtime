@@ -45,6 +45,8 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Cambiado
 
+- **Al actualizar una pantalla o una sección `dynamic` solo se toca lo que cambió**, no la sección entera: los demás elementos son los mismos, con lo escrito, el foco y lo que haya cambiado otro script. El formulario de una `dynamic` ya no se reinicia. En las listas, `data-key` identifica cada fila. Ver `docs/updating-content.md`.
+- Un botón de `components` solo lleva `id` generado si tiene `disableWhen`.
 - `npm start` levanta la app de `app/`; el playground pasa a `npm run playground`. Solo escuchan en este equipo; con `HOST=0.0.0.0`, también en la red.
 - **`@uxdriven/core`**: inyección de dependencias, componentes, formularios reactivos, HTTP y custom element propios, con la misma API y el mismo comportamiento que las piezas de Angular que se usaban.
 - `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 267 kB (89 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
@@ -83,6 +85,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - `htmlComponent` pasa a ser opcional en el tipo `ApiDrivenContent`.
 - `@uxdriven/engine` **ya no es una librería Angular**: `<app-dynamic-viewer>` no se puede poner en una plantilla. En una aplicación Angular usa el custom element `<ux-driven-viewer>`, que sigue admitiendo un `FormGroup` de Angular en `externalForm`; o crea el componente a mano, ver `projects/engine/README.md`.
 - Los interceptores de Angular no se aplican a las peticiones del motor. El equivalente es `HTTP_INTERCEPTORS` de `@uxdriven/core`.
+- `DynamicViewerComponent` ya no tiene `takeState` ni `restoreState`, ni existe `ViewerState`: el mismo visor se actualiza.
 
 ## [1.0.0] - 2026-11-16
 

@@ -70,6 +70,8 @@ export const template = ({ productos, fields }) => html`
 `;
 ```
 
+En una lista que cambia, pon `data-key="${id}"` a cada elemento: así cada uno sigue siendo el mismo al insertar, quitar u ordenar. Ver [qué se conserva](updating-content.md#qué-se-conserva-y-qué-se-pierde).
+
 ### Validar el formulario entero
 
 Las reglas de un campo van en `fields`. Las que dependen de otro campo o de los datos, en `validate`, que devuelve los errores por el nombre del campo:

@@ -110,7 +110,7 @@ precios$.subscribe((precio) => { tienda.precio = precio; });
 ## Detalles
 
 - Se observan objetos y listas normales, a cualquier profundidad. Con `Date`, `Map`, `Set` o instancias de clases, asigna uno nuevo en vez de modificarlo.
-- Al cambiar un dato se repinta la pantalla que lo usa, no solo el texto exacto. Se conservan lo escrito y el foco. En pantallas con miles de elementos, pagina la lista.
+- Al cambiar un dato se vuelve a ejecutar la plantilla que lo usa, pero en la página solo se toca lo que cambió: lo demás son los mismos elementos. En las listas, pon [`data-key`](updating-content.md#qué-se-conserva-y-qué-se-pierde) a cada fila. Con miles de elementos, pagina.
 - Una plantilla no debe cambiar datos: ordena una copia, `[...items].sort()`.
 - Un [componente propio](javascript.md#componentes) debe recibir los datos por sus props, no leer el `store` por su cuenta.
 
