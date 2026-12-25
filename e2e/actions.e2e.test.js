@@ -186,7 +186,7 @@ test('el servidor manda: borrar filas a la vez, y pedir los datos otra vez si ha
           data.productos = data.productos.filter((producto) => producto.id !== params.id);
         } catch (error) {
           if (error.status !== 409) throw error;
-          UXDriven.toast('Otra persona lo cambió. Estos son los datos de ahora.', { type: 'warning' });
+          UXDriven.toast('Otra persona lo cambió. Estos son los datos de ahora.');
           data.productos = await http.get('/productos', { signal });
         }
       },
@@ -314,6 +314,32 @@ test('`validate`: una regla entre campos y datos, que se ve al tocar el campo y 
   await button('Enviar').click();
   await until(async () => (await read('log')).length === 1);
   assert.deepEqual(await read('log'), ['240']);
+});
+
+test('`validate`: el ejemplo de docs/javascript.md, con un campo opcional vacío, y un error que no es de un campo', async () => {
+  await open(`'/': {
+    data: { presupuesto: 100 },
+    fields: { monto: { label: 'Monto', inputType: 'number' }, inicio: { label: 'Inicio', inputType: 'date' }, fin: { label: 'Fin', inputType: 'date' } },
+    template: ({ fields }) => html\`\${fields.monto}\${fields.inicio}\${fields.fin}<button type="submit">Enviar</button>\`,
+    validate: ({ values, data }) => ({
+      monto: values.monto > data.presupuesto && 'Supera tu presupuesto',
+      fin: values.fin && values.fin < values.inicio && 'Va antes del inicio',
+      total: !values.monto && 'Escribe un monto',
+    }),
+    actions: { submit: ({ values }) => window.log.push(values.monto) },
+  }`);
+  await page.getByLabel('Inicio').fill('2030-05-02');
+  await button('Enviar').click();
+  await toast('Escribe un monto').waitFor();
+  await page.getByLabel('Monto').fill('90');
+  await button('Enviar').click(); // sin fecha de fin
+  await until(async () => (await read('log')).length === 1);
+  await page.getByLabel('Fin').fill('2030-05-01');
+  await page.getByLabel('Monto').fill('101');
+  await button('Enviar').click();
+  await page.getByText('Va antes del inicio').waitFor();
+  await page.getByText('Supera tu presupuesto').waitFor();
+  assert.deepEqual(await read('log'), [90]);
 });
 
 test('volver a pintar, navegar o cerrar una ventana al enviar no deja avisos del navegador', async () => {

@@ -423,7 +423,11 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     const ref = this.components.create(DynamicViewerComponent, { injector: this.injector });
     const viewer = ref.instance;
     viewer.actionClicked.subscribe((event) => this.handleViewerActionClick(event));
-    viewer.componentError.subscribe((event) => this.errorOccurred.emitWithCode(event, viewer.componentError.code));
+    viewer.componentError.subscribe((event) => {
+      const { code } = viewer.componentError;
+      this.errorOccurred.emitWithCode(event, code);
+      if (code === 'form-invalid') showLooseErrors(viewer.generalErrors); // el envío nativo no llega a `submitAllForms`
+    });
     viewer.formSubmitted.subscribe((event) => this.onFormSubmitted(event));
     viewer.fileSelected.subscribe((event) => this.fileSelected.emit(event));
     viewer.fileUploadChanged.subscribe((event) => this.fileUploadChanged.emit(event));

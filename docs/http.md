@@ -167,7 +167,7 @@ export async function borrar({ data, params, signal }) {
     data.productos = data.productos.filter((producto) => producto.id !== params.id);
   } catch (error) {
     if (error.status !== 409) throw error;
-    toast('Otra persona lo cambió. Estos son los datos de ahora.', { type: 'warning' });
+    toast('Otra persona lo cambió. Estos son los datos de ahora.');
     data.productos = await http.get('/productos', { signal });
   }
 }

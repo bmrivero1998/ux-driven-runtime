@@ -190,6 +190,7 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
             this.modalForm.markAllAsTouched();
             return; // Si hay error, no emitimos nada
         }
+        this.viewer?.instance.setServerErrors({}); // eran de lo que se envió antes
     }
 
     // 3. EMITIR ACCIÓN (Persistencia: El modal sigue abierto)

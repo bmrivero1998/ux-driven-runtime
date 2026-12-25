@@ -284,6 +284,23 @@ describe('pantallas: acciones y formularios', () => {
     TestBed.inject(HttpTestingController).verify();
   });
 
+  it('volver a guardar en el modal del visor quita los errores que dijo el servidor', async () => {
+    action('save-modal', keep);
+    await open({ template: 'Hola' });
+    fixture.componentRef.setInput('modalSchema', [
+      { id_DocumentHTMLCSS: 'm', renderType: 'dynamic', components: [{ type: 'input', name: 'correo', label: 'Correo' }, { type: 'button', text: 'Guardar', action: 'save-modal' }] },
+    ]);
+    fixture.detectChanges();
+    const modal = document.querySelector('app-modal-frame')!;
+    const save = modal.querySelector<HTMLButtonElement>('[data-dynamic-action="save-modal"]')!;
+    save.click();
+    context.setErrors({ correo: 'Ya está.' });
+    expect(modal.textContent).toContain('Ya está.');
+    save.click();
+    expect(modal.textContent).not.toContain('Ya está.');
+    modal.querySelector<HTMLElement>('.btn-close')!.click();
+  });
+
   it('sin pantalla, reset vuelve a `initial-data`', async () => {
     action('vaciar-todo', keep);
     fixture = TestBed.createComponent(UXDrivenViewerWidgetComponent);

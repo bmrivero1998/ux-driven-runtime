@@ -79,7 +79,7 @@ export const data = { presupuesto: 100 };
 
 export const validate = ({ values, data }) => ({
   monto: values.monto > data.presupuesto && 'Supera tu presupuesto',
-  fin: values.fin < values.inicio && 'Va antes del inicio',
+  fin: values.fin && values.fin < values.inicio && 'Va antes del inicio',
 });
 ```
 
