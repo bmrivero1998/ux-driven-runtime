@@ -23,10 +23,12 @@ import { Observable, Subscription, filter, finalize, take, debounceTime } from '
 // Imports de tu librería
 import { DynamicViewerComponent, ControlChangeEvent, DYNAMIC_CONFIG, Observer, frameworkText, languageVersion, localize, moveBefore, resolveTrustedUrl, smoothScroll, UntrustedUrlError } from '@uxdriven/engine';
 import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
-import { ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@uxdriven/engine';
+import { ActionHandler, ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@uxdriven/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
 import { isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD_ACTION } from '../actions/action-names';
 import { ActionScope } from '../actions/action-scope';
+import { trackLoad } from '../app/loads';
+import { state as dialogState } from '../dialogs/state';
 import { fillFields, showFieldErrors, showLooseErrors } from '../actions/field-errors';
 import { runAction } from '../actions/run-action';
 import { warnUnknownAction } from '../actions/unknown-action';
@@ -865,7 +867,17 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       if (screen) this.updateScreen(screen);
       return run(modal ? modal.form() : this.viewerOf(payload.formId ?? payload.sourceId ?? screen?.formId));
     };
-    const pending = runAction(handler, payload, {
+    const task = scope.newTask();
+    const tracked: ActionHandler = (...args) => {
+      const outer = dialogState.task;
+      dialogState.task = task;
+      try {
+        return handler(...args);
+      } finally {
+        dialogState.task = outer;
+      }
+    };
+    const pending = runAction(tracked, payload, {
       viewer: this.hostRef.nativeElement,
       data: screen?.data ?? {},
       route: context.route,
@@ -888,7 +900,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       tellUser: context.onError,
     });
     const isOpening = payload.action === 'load' && !payload.clickedElement;
-    if (pending && !isOpening && !isTyping(payload)) scope.run(payload, pending);
+    if (pending && isOpening) trackLoad(pending, scope.signal);
+    if (pending && !isOpening && !isTyping(payload)) scope.run(payload, pending, task);
   };
 
   /** Suelta y sin `actions`, puede que la página escuche los eventos. En una app o con `actions`, es un error. */

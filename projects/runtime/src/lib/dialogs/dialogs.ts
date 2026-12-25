@@ -139,6 +139,14 @@ function createDialog<T>(className: string, cancelled: T) {
   const dialog = element('dialog', `ux-dialog ${className}`);
   let resolve!: (value: T | Promise<T>) => void;
   const result = new Promise<T>((done) => (resolve = done));
+  // Después de un `await` no se sabe cuál la abre: cuentan todas las que están en marcha.
+  const openers = state.task ? [state.task] : [...state.tasks];
+  let isShown = false;
+  const countWindow = (change: number) =>
+    openers.forEach((task) => {
+      task.windows += change;
+      task.paint();
+    });
 
   const cancel = (after?: Promise<unknown>) => finish(after ? after.then(() => cancelled) : cancelled);
   const finish = (value: T | Promise<T>) => {
@@ -146,6 +154,7 @@ function createDialog<T>(className: string, cancelled: T) {
     dialog.close();
     if (state.region) placeToasts(); // los avisos no se van con la ventana
     dialog.remove();
+    if (isShown) countWindow(-1);
     opener()?.focus({ preventScroll: true });
     resolve(value);
   };
@@ -184,6 +193,8 @@ function createDialog<T>(className: string, cancelled: T) {
       if (!state.open.has(cancel)) return; // `load` ya la cerró
       document.body.append(dialog);
       dialog.showModal();
+      isShown = true;
+      countWindow(1);
       for (const control of focus) {
         control.focus();
         if (control === document.activeElement) break;

@@ -1,4 +1,5 @@
 import { DynamicClickPayload } from '@uxdriven/engine';
+import { state, Task } from '../dialogs/state';
 import { isSubmitAction } from './action-names';
 
 const SUBMIT = 'submit';
@@ -12,7 +13,7 @@ export class ActionScope {
   private readonly controller = new AbortController();
   /** Lo último de cada campo con `@input`. */
   private readonly latest = new Map<Element, AbortController>();
-  private readonly running = new Set<string>();
+  private readonly running = new Map<string, Task>();
   /** Los botones que se ven ocupados. */
   private readonly busy = new Set<Element>();
 
@@ -40,23 +41,30 @@ export class ActionScope {
     return this.running.has(this.keyOf(action, clickedElement));
   }
 
+  /** Para saber qué ventanas abre una acción. */
+  newTask(): Task {
+    return { windows: 0, paint: () => this.paint() };
+  }
+
   /** La acción está en marcha hasta que termine `pending`, que nunca falla. */
-  run({ action, clickedElement }: DynamicClickPayload, pending: Promise<void>): void {
+  run({ action, clickedElement }: DynamicClickPayload, pending: Promise<void>, task = this.newTask()): void {
     const key = this.keyOf(action, clickedElement);
-    this.running.add(key);
+    this.running.set(key, task);
+    state.tasks.add(task);
     this.paint();
     void pending.then(() => {
       this.running.delete(key);
+      state.tasks.delete(task);
       this.paint();
     });
   }
 
-  /** Marca los botones de lo que está en marcha. Hay que repetirlo cuando cambia la pantalla: puede haber botones nuevos. */
+  /** Marca los botones de lo que está en marcha, salvo si espera a una ventana. Hay que repetirlo cuando cambia la pantalla: puede haber botones nuevos. */
   paint(): void {
     if (this.signal.aborted || this.running.size + this.busy.size === 0) return;
     const isRunning = (element: HTMLElement) => {
       const action = element.dataset['dynamicAction'] ?? ((element as HTMLButtonElement).type === 'submit' ? SUBMIT : '');
-      return this.running.has(this.keyOf(action, element));
+      return this.running.get(this.keyOf(action, element))?.windows === 0;
     };
     const found = this.root().querySelectorAll<HTMLElement>('[data-dynamic-action], button, input[type="submit"]');
     const now = new Set<Element>([...found].filter(isRunning));
@@ -72,6 +80,7 @@ export class ActionScope {
   close(): void {
     this.controller.abort();
     this.latest.forEach((latest) => latest.abort());
+    this.running.forEach((task) => state.tasks.delete(task));
   }
 
   private keyOf(action: string, element?: HTMLElement): string {

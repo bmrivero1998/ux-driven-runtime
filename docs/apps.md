@@ -189,6 +189,7 @@ Si una acción devuelve una promesa (`async`), **no se repite mientras está en 
 - Con otros `params` es otra acción: se pueden borrar dos filas a la vez.
 - Un formulario se envía de uno en uno.
 - Una acción que no es `async` cuenta siempre: pulsar dos veces "Agregar" agrega dos.
+- Mientras tiene abierta una [ventana](dialogs.md), su botón no se ve ocupado, y sigue sin repetirse. Si continúa al cerrarla, vuelve a verse ocupado.
 - Para lanzar algo sin esperar a que termine, no devuelvas su promesa.
 
 El botón ocupado se ve más claro. Para cambiarlo: `[aria-busy='true'] { opacity: 1; }`.
@@ -215,7 +216,7 @@ No lo pases a las peticiones que cambian algo en el servidor: cancelar la espera
 - Con un enlace normal: `<a href="/contacto">`. Funciona en las plantillas y en `index.html`. Los del menú que llevan a la pantalla abierta reciben `aria-current="page"`, para poder resaltarlos.
 - Desde la lógica: `go('/gracias')`.
 
-Los botones Atrás y Adelante funcionan, y recuperan la posición del scroll. Si el usuario cambia de pantalla antes de que termine una acción, su `go` ya no tiene efecto, ni `setErrors`, `setValues`, `reset` y `updateSections`. En cambio, `viewer.updateSections` actúa sobre el visor, que es el mismo para todas: si la respuesta llega tarde, pondría la sección en la pantalla siguiente.
+Los botones Atrás y Adelante funcionan, y recuperan la posición del scroll, también al recargar: se mantiene hasta que termina `load`, salvo que el usuario se mueva antes. Si el usuario cambia de pantalla antes de que termine una acción, su `go` ya no tiene efecto, ni `setErrors`, `setValues`, `reset` y `updateSections`. En cambio, `viewer.updateSections` actúa sobre el visor, que es el mismo para todas: si la respuesta llega tarde, pondría la sección en la pantalla siguiente.
 
 - Un enlace a la pantalla que ya se ve no la vuelve a abrir: sube al principio y conserva lo escrito. `go` con su misma ruta sí la abre de nuevo.
 - Lo demás lo hace el navegador, como en cualquier página: otro sitio, `mailto:`, `tel:`, `download`, `target="_blank"` y abrir en otra pestaña con Ctrl o el botón central.
@@ -227,7 +228,7 @@ La plantilla también recibe `route`: `${route.params.id}`.
 
 `<a href="#preguntas">` y `<a href="/ayuda#preguntas">` van al elemento con ese `id`, también desde otra pantalla, al abrir la página con esa URL y con `go('/ayuda#preguntas')`. Si el contenido llega más tarde, la página se coloca al llegar, salvo que el usuario ya se haya movido.
 
-En la misma pantalla el enlace es uno normal del navegador: no la vuelve a abrir, queda en el historial y el foco del teclado sigue desde ahí, así que un `<a href="#contenido">Saltar al contenido</a>` funciona. El aspecto se decide con CSS:
+En la misma pantalla el enlace es uno normal del navegador: no la vuelve a abrir, queda en el historial y el foco del teclado sigue desde ahí, así que un `<a href="#contenido">Saltar al contenido</a>` funciona. Si el destino no admite el foco por sí mismo (una sección, un título), no se le dibuja la marca del foco. El aspecto se decide con CSS:
 
 ```css
 html { scroll-padding-top: 72px; } /* lo que tapa un menú fijo */

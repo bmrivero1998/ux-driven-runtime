@@ -131,6 +131,9 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - Un campo o un `formId` se pueden llamar `constructor` o `toString`: antes fallaba la sección, o no se validaba.
 - `{{ cliente.nombre }}` con `cliente` en `null` queda vacío en lugar de avisar de un error.
 - Con un `FormGroup` de una aplicación Angular en `externalForm`, `formStateChanged` ya informa de los cambios de `touched` y `dirty`.
+- El botón de una acción que abre una ventana con `UXDriven.modal` o `confirm` ya no se ve ocupado mientras está abierta.
+- Ir a un ancla con el teclado ya no dibuja la marca del foco alrededor de toda la sección de destino.
+- En una app, Atrás, Adelante y recargar vuelven a la posición exacta aunque `load` traiga después datos que van por encima.
 
 ### Incompatible (solo si usas el motor como librería)
 
