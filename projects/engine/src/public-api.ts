@@ -13,7 +13,7 @@ export * from './lib/config/dynamic-viewer.constants';
 // Modelos del esquema JSON
 export * from './lib/models/form-field-mapping.model';
 export * from './lib/models/dynamic-content.model';
-export { OWN_FORM, expandComponents } from './lib/components/expand-components';
+export { OWN_FORM, controls, expandComponents } from './lib/components/expand-components';
 export { COMPONENT_STYLES } from './lib/components/component-styles';
 
 // Pantallas en JavaScript y extensiones

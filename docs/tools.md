@@ -30,6 +30,7 @@ export default {
 | `port` | `4200` | Puerto de `npm start`. |
 | `host` | `127.0.0.1` | Quién puede entrar: solo este equipo. `0.0.0.0`, toda la red, con la IP. Para entrar con otro nombre que no sea `localhost`, ponlo aquí: los demás se rechazan. |
 | `base` | — | [Carpeta del sitio](#en-una-carpeta-del-sitio) donde se publica. |
+| `prerender` | `true` | Escribe en el HTML las [pantallas ya pintadas](#pantallas-ya-pintadas). |
 | `sourcemap` | `false` | Genera los [mapas de código](#mapas-de-código). |
 | `proxy` | `/api` a `http://localhost:3001` | A dónde van las peticiones a [tu API](#proxy). |
 
@@ -100,6 +101,24 @@ Ese script reconoce las rutas escritas como `'/ruta': () => import('./pantalla.j
 Las URL externas (un CDN), los comentarios y los scripts en línea sin `import` no se tocan. Un script o una hoja de estilos del HTML que no esté en la carpeta se deja igual, por si lo genera tu servidor, y se avisa. Los archivos ocultos no se publican, salvo `.well-known`, y un `.js` que nadie usa tampoco: se avisa.
 
 Si falta un `<script type="module">`, un `import` o un archivo de un `url()`, o hay un error de sintaxis, la compilación falla, dice dónde y conserva la anterior.
+
+### Pantallas ya pintadas
+
+`npm run build` escribe cada pantalla pública en su HTML, con sus datos iniciales y su título: `/` en `index.html`, `/contacto` en `contacto.html`. Se ve antes de que llegue el JavaScript, y también sin él. Al arrancar, la app sigue con lo que ya está en la página: no parpadea, y se conserva lo escrito. Lo que cambie (un store guardado en el navegador, lo que traiga `load`) se actualiza entonces.
+
+No hay que hacer nada. Hasta que arranca, los enlaces funcionan, un `@click` aún no responde y un formulario no se envía.
+
+La compilación ejecuta tu código en Node, donde no hay `document`, `window` ni `localStorage`. Úsalos en las acciones, no al cargar un archivo ni en una plantilla. `load` no se ejecuta.
+
+Estas pantallas no se escriben, y funcionan como siempre:
+
+- Las que tienen parámetros (`/producto/:id`), `auth`, `roles` o `guard`, y las de `*` y `403`.
+- Con un aviso que dice por qué: las que usan el navegador al pintarse, las que tienen pasos, `showIf` o `hideIf`, las que llevan algo que quita el [saneado](security.md) o una etiqueta sin cerrar, y las que se llamarían como un archivo tuyo, que gana.
+- Ninguna, también con un aviso, si la app tiene varios idiomas, si la página lleva su `Content-Security-Policy` en un `<meta>` o si `root` no es un `#id`, una `.clase` o una etiqueta de `index.html`.
+
+El CSS que nombre `ux-driven-viewer` también vale antes de arrancar. Un botón con `disableWhen` se desactiva al arrancar.
+
+Para quitarlo: `prerender: false` en `ux.config.mjs`.
 
 ### Rutas dentro del JavaScript
 

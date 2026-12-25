@@ -426,6 +426,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   private createSection(): ComponentRef<DynamicViewerComponent> {
     const ref = this.components.create(DynamicViewerComponent, { injector: this.injector });
     const viewer = ref.instance;
+    const painted = this.screenContext?.prerendered;
+    if (painted?.isConnected) viewer.prerendered = painted.querySelector('app-dynamic-viewer > div');
     viewer.actionClicked.subscribe((event) => this.handleViewerActionClick(event));
     viewer.componentError.subscribe((event) => {
       const { code } = viewer.componentError;
@@ -721,9 +723,9 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
 
   /** Carga un archivo de pantalla. También admite uno que exporte por defecto un arreglo de secciones. */
   private async openScreen(source: string | ScreenModule): Promise<void> {
+    const context = this.screenContext ?? this.ownContext;
     try {
       const request = ++this.screenRequest;
-      const context = this.screenContext ?? this.ownContext;
       const module = await (typeof source === 'string' ? importScreen(source) : { ...source });
       if (request !== this.screenRequest || this.destroyed) return;
       if ('default' in module) {
@@ -743,10 +745,13 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       this.changeDetector.detectChanges(); // `load` ya encuentra el formulario de esta pantalla
       if (screen.action('load')) this.runCustomAction({ action: 'load' });
       if (screen.action('scroll') && !this.host.closest('dialog, [role="dialog"]')) this.watchScroll(this.scope.signal);
+      this.viewers.forEach((viewer) => viewer.replayTyped());
     } catch (error) {
       console.error('[UXWidget] Error:', error);
       const name = typeof source === 'string' ? ` "${source}"` : '';
       this.reportError(`No se pudo abrir la pantalla${name}: ${error instanceof Error ? error.message : String(error)}`, 'screen-failed');
+    } finally {
+      context.prerendered?.remove(); // sus nodos ya están en la sección, o no sirven
     }
   }
 

@@ -17,6 +17,8 @@ const DEFAULTS = {
   host: '127.0.0.1',
   base: '',
   sourcemap: false,
+  // Escribe en el HTML las pantallas ya pintadas.
+  prerender: true,
   proxy: { '/api': 'http://localhost:3001' },
 };
 

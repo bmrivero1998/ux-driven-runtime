@@ -59,6 +59,8 @@ export interface ScreenContext {
   close?: (result?: unknown) => void;
   /** Una acción falló y nadie capturó el error: cómo enterar al usuario. Lo pone `createApp`. Si devuelve una función, se llama cuando la misma acción vuelve a ejecutarse y termina bien. */
   onError?: (error: unknown, context: ActionContext) => unknown;
+  /** Esta misma pantalla, que la compilación dejó pintada en el HTML: se sigue con sus nodos. Lo pone `createApp`. */
+  prerendered?: Element;
 }
 
 /** Los valores de un formulario, con los nombres de sus campos si se conocen. */
@@ -72,7 +74,7 @@ export type FieldErrors<F> = { [Name in keyof F]?: string | string[] | null };
  * datos y sus campos: `ActionContext<typeof data, typeof fields>`.
  */
 export interface ActionContext<D extends object = Record<string, any>, F extends object = Record<string, any>>
-  extends Omit<ScreenContext, 'setTitle' | 'stores' | 'onError'> {
+  extends Omit<ScreenContext, 'setTitle' | 'stores' | 'onError' | 'prerendered'> {
   /** El nombre de la acción: el del `@click` del botón. */
   action: string;
   /** Con `@input` o `@change`, lo que vale ahora el campo: un texto, o `true` / `false` en una casilla. */

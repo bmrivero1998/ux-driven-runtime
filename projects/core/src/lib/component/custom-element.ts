@@ -32,6 +32,8 @@ export function createCustomElement<T extends object>(type: ComponentType<T>, in
     }
 
     connectedCallback(): void {
+      // Escrito ya pintado en el HTML por la compilación: no se toca hasta que arranque la app.
+      if (this.hasAttribute('data-ux-prerender')) return;
       this.#adoptEarlyProperties();
 
       if (this.#destroyTimer !== null) {

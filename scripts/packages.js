@@ -101,7 +101,7 @@ async function buildRuntimeTools(out) {
 async function buildRuntimePackage(bundled) {
   const out = from('dist/runtime');
   await buildRuntimeTools(out);
-  for (const file of ['ux-driven-viewer.js', 'ux-driven-viewer.dev.js', 'ux-driven-viewer.en.js']) fs.copyFileSync(from('dist/elements', file), path.join(out, file));
+  for (const file of ['ux-driven-viewer.js', 'ux-driven-viewer.dev.js', 'ux-driven-viewer.en.js', 'prerender.mjs']) fs.copyFileSync(from('dist/elements', file), path.join(out, file));
   fs.cpSync(from('projects/runtime/bin'), path.join(out, 'bin'), { recursive: true });
   fs.cpSync(from('scripts/lib'), path.join(out, 'lib'), { recursive: true });
   fs.writeFileSync(path.join(out, 'LICENCIAS-DE-TERCEROS.txt'), licensesOf(bundled));
