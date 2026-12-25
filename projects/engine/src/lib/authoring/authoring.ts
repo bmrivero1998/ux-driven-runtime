@@ -27,7 +27,7 @@ import {
   registerComponent,
   toComponents,
 } from '../extensions/registry';
-import { attribute, templateOf, warnMissingHtml } from './template-holes';
+import { attribute, inTag, templateOf, warnMissingHtml } from './template-holes';
 
 /**
  * Funciones para escribir pantallas en JavaScript. Cada una devuelve un objeto
@@ -149,7 +149,7 @@ export function html(strings: TemplateStringsArray, ...values: Content[]): HtmlC
   const { texts, holes } = templateOf(strings);
   const markup = texts.reduce((result, part, i) => {
     const hole = holes[i - 1];
-    return result + (hole ? attribute(hole, values[i - 1]) : insert(values[i - 1])) + part;
+    return result + (hole ? (hole.inTag ? inTag(hole, values[i - 1]) : attribute(hole, values[i - 1])) : insert(values[i - 1])) + part;
   });
   return made({ type: 'html', html: markup.trim(), ...(children.length > 0 ? { children } : {}) });
 }
