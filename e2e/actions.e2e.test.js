@@ -298,6 +298,59 @@ test('una acción síncrona cuenta todas las veces, y una que espera a una venta
   assert.deepEqual(await read('log'), [false, true]);
 });
 
+test('con su ventana abierta, el botón de una acción no se ve ocupado; si sigue al cerrarla, sí', async () => {
+  await open(`'/': {
+    template: '<h1>Inicio</h1><button type="button" data-dynamic-action="ver">Ver</button> <button type="button" data-dynamic-action="borrar">Borrar</button> <button type="button" data-dynamic-action="otra">Otra</button>',
+    actions: {
+      ver: () => { window.log.push('ver'); return modal({
+        template: '<p>Detalle</p><button type="button" data-dynamic-action="quitar">Quitar</button>',
+        actions: { quitar: async ({ close }) => { if (await confirm('¿Quitar?')) { await http.delete('/quitar'); close(); } } },
+      }); },
+      borrar: async () => { await http.get('/antes'); if (await confirm('¿Borrar?')) await http.delete('/uno'); },
+      otra: () => http.get('/otra'),
+    },
+  }`);
+  const answerWindow = (name) => page.getByRole('alertdialog').getByRole('button', { name }).click();
+  const state = (name) => page.locator('button', { hasText: name }).first().evaluate((el) => [el.getAttribute('aria-busy'), el.getAttribute('aria-disabled')].join());
+
+  await button('Ver').click();
+  await page.getByText('Detalle').waitFor();
+  assert.equal(await state('Ver'), ',');
+  await page.evaluate(() => [...document.querySelectorAll('#app button')][0].click());
+  assert.deepEqual(await read('log'), ['ver'], 'sigue sin repetirse');
+  // Una ventana abierta desde otra: cada botón, el suyo.
+  await button('Quitar').click();
+  await page.getByText('¿Quitar?').waitFor();
+  assert.deepEqual([await state('Ver'), await state('Quitar')], [',', ',']);
+  await answerWindow('Aceptar');
+  await until(() => waiting.length);
+  assert.deepEqual([await state('Ver'), await state('Quitar')], [',', 'true,true']);
+  await answer(200);
+  await page.getByText('Detalle').waitFor({ state: 'detached' });
+  await until(async () => (await state('Ver')) === ',');
+
+  // Antes de la ventana y después de cerrarla, trabaja.
+  await button('Borrar').click();
+  await until(() => waiting.length);
+  assert.equal(await state('Borrar'), 'true,true');
+  await answer(200);
+  await page.getByText('¿Borrar?').waitFor();
+  assert.equal(await state('Borrar'), ',');
+  await answerWindow('Aceptar');
+  await until(() => waiting.length);
+  assert.equal(await state('Borrar'), 'true,true');
+  await answer(200);
+  await until(async () => (await state('Borrar')) === ',');
+
+  // Lo que ya estaba en marcha no abrió la ventana: sigue ocupado.
+  await button('Otra').click();
+  await until(() => waiting.length);
+  await button('Ver').click();
+  await page.getByText('Detalle').waitFor();
+  assert.deepEqual([await state('Ver'), await state('Otra')], [',', 'true,true']);
+  await answer(200);
+});
+
 test('`signal`: salir de la pantalla o cerrar la ventana cancela la petición, sin avisar de un error', async () => {
   const lenta = "{ template: '<h1>Lenta</h1>', actions: { load: ({ signal }) => http.get('/lento', { signal }) } }";
   await open(`

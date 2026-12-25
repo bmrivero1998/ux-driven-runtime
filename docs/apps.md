@@ -188,6 +188,7 @@ Si una acción devuelve una promesa (`async`), **no se repite mientras está en 
 - Con otros `params` es otra acción: se pueden borrar dos filas a la vez.
 - Un formulario se envía de uno en uno.
 - Una acción que no es `async` cuenta siempre: pulsar dos veces "Agregar" agrega dos.
+- Mientras tiene abierta una [ventana](dialogs.md), su botón no se ve ocupado, y sigue sin repetirse. Si continúa al cerrarla, vuelve a verse ocupado.
 - Para lanzar algo sin esperar a que termine, no devuelvas su promesa.
 
 El botón ocupado se ve más claro. Para cambiarlo: `[aria-busy='true'] { opacity: 1; }`.
