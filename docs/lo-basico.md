@@ -32,7 +32,7 @@ export const actions = {                        // lo que pasa
 - Cambia `data` y se actualiza solo lo que lo usa.
 - Una acción recibe sus herramientas entre llaves: pide solo las que uses.
 
-Hay textos, campos, botones, radios, archivos, pasos, tablas y contenedores: míralos en [Componentes](components.md).
+Hay textos, enlaces, imágenes, campos, botones, radios, archivos, pasos, tablas, contenedores y piezas: míralos en [Componentes](components.md).
 
 ## 2. Listas y condiciones
 

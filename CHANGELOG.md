@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ### Añadido
 
 - **Describe la pantalla**: un archivo de pantalla puede exportar `components`, la lista de lo que se ve, en lugar de `template`: `[{ type: 'text', text: 'Hola, {{ nombre }}' }]`, o una función de los datos. También en `createApp`, en `UXDriven.modal` y ya pintada al compilar. Tipo `Components`. Ver `docs/components.md`.
+- **Componentes nuevos**: `link`, `image` y `piece`; `disabled` en `button`, `as` en `container` (`section`, `ul`, `li`…) y `role` en `text`. Ver `docs/components.md`.
 - **Pantallas que describe tu servidor**: `'/producto/:id': { from: '/screens/producto/:id', actions, auth }`. Se pide en cada visita y responde `{ title, data, components }`; solo datos, nunca código. Ver `docs/apps.md`.
 - `api-url` y `localSchema` de `<ux-driven-viewer>`, `validateSchema` y el JSON Schema admiten esa misma descripción, además del arreglo de secciones.
 - Avisos durante el desarrollo: un formulario que no se envía por un campo cuyo error no se ve (oculto, de tamaño cero, sin sitio para el mensaje o con `pattern=""`), y qué hacer con un `contenteditable`, un `<iframe>` o la etiqueta de otra librería que quitó el saneado.

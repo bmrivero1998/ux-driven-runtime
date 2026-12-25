@@ -39,7 +39,7 @@ Cambias `data` y la pantalla se actualiza sola.
 
 ¿Quieres decidir tú el HTML? Escríbelo en `template`, en lugar de `components`, o solo en un trozo con `{ type: 'html' }`. ¿Un mapa, un vídeo o una librería? Eso es una [pieza](docs/piezas.md), con tu propio código.
 
-Con eso haces una app entera: rutas, formularios, datos compartidos, sesión y ventanas, en un solo script de 106 kB con gzip.
+Con eso haces una app entera: rutas, formularios, datos compartidos, sesión y ventanas, en un solo script de 107 kB con gzip.
 
 [![CI](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?logo=typescript&logoColor=white)
@@ -124,7 +124,7 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 | Tema | Contenido |
 |---|---|
 | [**Lo básico**](docs/lo-basico.md) | **Empieza aquí.** Describir pantallas, listas, formularios, tu servidor, rutas y datos compartidos, en una página. |
-| [Componentes](docs/components.md) | Con qué se describe una pantalla: textos, campos, botones, radios, archivos, pasos, tablas y contenedores. |
+| [Componentes](docs/components.md) | Con qué se describe una pantalla: textos, enlaces, imágenes, campos, botones, radios, archivos, pasos, tablas y contenedores. |
 | [Primeros pasos](docs/getting-started.md) | Crear un proyecto, instalación en un host, atributos del elemento, requisitos. |
 | [Formato del JSON](docs/schema.md) | Secciones, convención de HTML, `buttonConfigs`, `dataBindings`, navegación, JSON Schema y `validateSchema`. |
 | [Crear una app](docs/apps.md) | `index.js`, rutas, pantallas que describe tu servidor, controladores y publicación. |

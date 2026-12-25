@@ -102,7 +102,7 @@ Responde lo mismo que escribirías en un archivo, en JSON:
 - Mientras llega se ve la pantalla anterior. Si falla, sale la página de error, con "Reintentar". Si responde 404, la pantalla `*`.
 - Un botón llama a la acción de `actions` con ese nombre o, si no está, a una [registrada](javascript.md#acciones). También valen `load`, `submit` y `scroll`. Con varios formularios en `sections`, `submit` recibe el que se envió.
 - **Solo manda datos.** No puede traer funciones, ni decidir `auth` o `actions`. Todo pasa por el [saneado](security.md). Sus `{{ }}` ven sus propios `data`, `route.params` y los textos `t`; no `values`, los stores ni la sesión.
-- Tus [piezas](piezas.md) funcionan dentro, con `template` o un componente `html`.
+- Tus [piezas](piezas.md) funcionan dentro, con el componente [`piece`](components.md#piece).
 - No va [ya pintada](tools.md#pantallas-ya-pintadas) al compilar.
 
 Para comprobar en tu servidor lo que mandas: [`validateSchema`](schema.md#contrato-y-validación).

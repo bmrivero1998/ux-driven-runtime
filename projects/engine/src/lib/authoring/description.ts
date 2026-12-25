@@ -48,8 +48,10 @@ export function describedScreen(answer: unknown): DescribedScreen {
 const WHOLE = /^\s*\{\{([^{}]*)\}\}\s*$/;
 /** Ahí un `{{ dato }}` es una lista, y sin dato, una vacía. */
 const LISTS = /^(rows|options|children|columns|actions)$/;
-/** Ahí un sí o no es un valor. En los demás es un texto. */
-const FLAGS = /^(value|required|alwaysDisabled)$/;
+/** Ahí un sí o no, o un número, es un valor. En los demás es un texto. */
+const VALUES = /^(value|required|alwaysDisabled|disabled|newTab|lazy|width|height)$/;
+/** Sin dato, como si no estuvieran. */
+const OPTIONAL = /^(disabled|newTab|lazy|width|height|props)$/;
 
 export interface Fill {
   /** El dato en esa ruta. */
@@ -66,12 +68,12 @@ export function fillComponents(value: unknown, fill: Fill, key = ''): unknown {
     const [, whole] = WHOLE.exec(value) ?? [];
     if (whole === undefined) return value.replace(/\{\{(.*?)\}\}/gs, (_, path) => textOf(fill.read(path.trim())));
     const found: unknown = fill.read(whole.trim());
-    if (found === null || found === undefined || found === '') return LISTS.test(key) ? [] : '';
-    return typeof found === 'object' || (typeof found === 'boolean' && FLAGS.test(key)) ? found : textOf(found);
+    if (found === null || found === undefined || found === '') return LISTS.test(key) ? [] : OPTIONAL.test(key) ? undefined : '';
+    return typeof found === 'object' || (typeof found !== 'string' && VALUES.test(key)) ? found : textOf(found);
   }
   if (Array.isArray(value)) return value.map((item) => fillComponents(item, fill, key));
   if (!isObject(value) || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) return value;
-  const filled: Record<string, unknown> = Object.fromEntries(Object.entries(value).map(([name, item]) => [name, name === 'html' ? item : fillComponents(item, fill, name)]));
+  const filled: Record<string, unknown> = Object.fromEntries(Object.entries(value).map(([name, item]) => [name, name === 'html' && value['type'] === 'html' ? item : fillComponents(item, fill, name)]));
   if (value['type'] !== 'html' || typeof value['html'] !== 'string' || !value['html'].includes('{{')) return filled;
   // Cada hijo tiene su hueco: los que salgan de los datos van entre ellos.
   const parts = value['html'].split(SLOT).map((part) => fill.html(part) as { html: string; children?: UIComponent[] });

@@ -55,7 +55,7 @@
       "properties": {
         "type": {
           "anyOf": [
-            { "enum": ["text", "input", "select", "checkbox", "radio", "file", "button", "container", "html", "steps", "step", "table"] },
+            { "enum": ["text", "input", "select", "checkbox", "radio", "file", "button", "link", "image", "piece", "container", "html", "steps", "step", "table"] },
             { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)+$", "description": "Componente registrado con UXDriven.component." }
           ]
         }
@@ -66,6 +66,9 @@
         { "if": { "properties": { "type": { "const": "select" } } }, "then": { "$ref": "#/definitions/selectComponent" } },
         { "if": { "properties": { "type": { "const": "checkbox" } } }, "then": { "$ref": "#/definitions/checkboxComponent" } },
         { "if": { "properties": { "type": { "const": "button" } } }, "then": { "$ref": "#/definitions/buttonComponent" } },
+        { "if": { "properties": { "type": { "const": "link" } } }, "then": { "$ref": "#/definitions/linkComponent" } },
+        { "if": { "properties": { "type": { "const": "image" } } }, "then": { "$ref": "#/definitions/imageComponent" } },
+        { "if": { "properties": { "type": { "const": "piece" } } }, "then": { "$ref": "#/definitions/pieceComponent" } },
         { "if": { "properties": { "type": { "const": "container" } } }, "then": { "$ref": "#/definitions/containerComponent" } },
         { "if": { "properties": { "type": { "const": "html" } } }, "then": { "$ref": "#/definitions/htmlFragment" } },
         { "if": { "properties": { "type": { "const": "radio" } } }, "then": { "$ref": "#/definitions/radioComponent" } },
@@ -101,6 +104,7 @@
         "text": {"type": "string"},
         "as": {"enum": ["p", "span", "small", "strong", "h1", "h2", "h3", "h4", "h5", "h6"]},
         "id": {"type": "string"},
+        "role": {"enum": ["alert", "status"]},
         "class": {"type": "string"}
       }
     },
@@ -329,8 +333,53 @@
         "text": {"type": "string"},
         "action": {"type": "string", "minLength": 1, "description": "Por defecto submit_form."},
         "variant": {"enum": ["primary", "secondary"]},
+        "disabled": {"$ref": "#/definitions/booleanOrData"},
         "disableWhen": {"type": "string"},
         "params": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] }, "description": "Atributos data-* que recibe la acción." },
+        "class": {"type": "string"}
+      }
+    },
+    "booleanOrData": {"anyOf": [{"$ref": "#/definitions/fromData"}, {"type": "boolean"}]},
+    "numberOrData": {"anyOf": [{"$ref": "#/definitions/fromData"}, {"type": "number"}]},
+    "linkComponent": {
+      "type": "object",
+      "required": ["href"],
+      "oneOf": [{"required": ["text"]}, {"required": ["children"]}],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "link"},
+        "href": {"type": "string"},
+        "text": {"type": "string"},
+        "children": {"type": "array", "items": {"$ref": "#/definitions/component"}},
+        "variant": {"enum": ["primary", "secondary"], "description": "Con el aspecto de un botón."},
+        "newTab": {"$ref": "#/definitions/booleanOrData"},
+        "class": {"type": "string"}
+      }
+    },
+    "imageComponent": {
+      "type": "object",
+      "required": ["src", "alt"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "image"},
+        "src": {"type": "string"},
+        "alt": {"type": "string", "description": "Vacío si es de adorno."},
+        "width": {"$ref": "#/definitions/numberOrData"},
+        "height": {"$ref": "#/definitions/numberOrData"},
+        "lazy": {"$ref": "#/definitions/booleanOrData"},
+        "class": {"type": "string"}
+      }
+    },
+    "pieceComponent": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "piece"},
+        "name": {"type": "string", "minLength": 1, "description": "Registrada con UXDriven.piece."},
+        "options": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean", "null"]}, "description": "Sus atributos data-*."},
+        "props": {"anyOf": [{"$ref": "#/definitions/fromData"}, {"type": "object"}]},
+        "action": {"type": "string", "minLength": 1, "description": "La acción que ejecuta su send."},
         "class": {"type": "string"}
       }
     },
@@ -340,6 +389,7 @@
       "additionalProperties": false,
       "properties": {
         "type": {"const": "container"},
+        "as": {"enum": ["div", "section", "article", "header", "footer", "nav", "main", "aside", "ul", "ol", "li"]},
         "children": {"type": "array", "items": {"$ref": "#/definitions/component"}},
         "direction": {"enum": ["column", "row"]},
         "id": {"type": "string"},

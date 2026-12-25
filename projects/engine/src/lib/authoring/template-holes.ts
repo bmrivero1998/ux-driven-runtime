@@ -153,7 +153,7 @@ export function attribute({ name, whole, call }: Hole, value: Content): string {
 }
 
 /** Los datos de una pieza (`data-props`). El saneado quita un atributo con `-->` o `</style`: `<` y `>` van con su código. */
-function jsonOf(value: object): string {
+export function jsonOf(value: object): string {
   if (globalThis.UX_DEV !== false) {
     JSON.stringify(value, (key, item) => {
       if (typeof item === 'function') warnOnce(`[html] data-props: "${key}" es una función, y no llega a la pieza. Para avisar a la pantalla, la pieza usa "send", que ejecuta su @change.`);

@@ -55,6 +55,33 @@ Ejemplos completos: [`componentes.json`](../examples/schemas/componentes.json) y
 | `text` | **Obligatorio.** Texto plano: el HTML que contenga se muestra tal cual, no se interpreta. |
 | `as` | Etiqueta: `p` (por defecto), `h1`…`h6`, `span`, `small`, `strong`. |
 | `id` | Para enlazarlo (`#id`) o cambiarlo con `dataBindings`. |
+| `role` | Que un lector de pantalla lo lea al aparecer: `alert` para un error, `status` para un aviso normal. |
+
+### `link`
+
+```json
+{ "type": "link", "text": "Ver los eventos", "href": "/eventos" }
+```
+
+| Opción | Qué hace |
+|---|---|
+| `href` | **Obligatorio.** A otra pantalla de tu app va sin recargar. |
+| `text` | El texto. O, en su lugar, `children`: una imagen, por ejemplo. |
+| `variant` | `primary` o `secondary`: con el aspecto de un botón. |
+| `newTab` | `true` lo abre en otra pestaña. |
+
+### `image`
+
+```json
+{ "type": "image", "src": "/foro.jpg", "alt": "El foro lleno", "width": 640, "height": 360, "lazy": true }
+```
+
+| Opción | Qué hace |
+|---|---|
+| `src` | **Obligatorio.** |
+| `alt` | **Obligatorio.** Lo que se lee a quien no la ve. Vacío (`""`) si es de adorno. |
+| `width`, `height` | En píxeles. Con los dos, la página no salta al cargarla. Nunca se sale de su sitio. |
+| `lazy` | `true`: se descarga al acercarse a ella. |
 
 ### `input`
 
@@ -118,6 +145,7 @@ Muestra los archivos elegidos, el avance, los errores y un botón para quitarlos
 | `action` | Nombre de la acción que recibe el host en `actionTriggered`. Por defecto `submit_form`, que valida y envía. |
 | `variant` | `primary` o `secondary`. Por defecto, `primary` si envía. |
 | `params` | Datos para la acción: con `{ "id": 7 }`, la acción recibe `params.id`, un texto. En HTML se usan los [argumentos de `@click`](javascript.md#click-input-y-change). |
+| `disabled` | `true` lo apaga. Con tus datos, en la función: `disabled: !token`. Con `disableWhen`, basta que se cumpla uno de los dos. |
 | `disableWhen` | Condición de [`buttonConfigs`](schema.md#buttonconfigs--habilitardeshabilitar-botones), por ejemplo `"formIsInvalid"`. En un botón escrito en HTML, `data-disable-when="formIsInvalid"`. |
 
 ### `steps` y `step`
@@ -203,6 +231,27 @@ export const actions = {
 
 Agrupa otros componentes en `children`. Con `direction: "row"` los reparte en fila, y bajan de línea cuando no caben (en un móvil, por ejemplo). Admite `id` para enlazarlo.
 
+`as` es su etiqueta: `div` (por defecto), `section`, `article`, `header`, `footer`, `nav`, `main`, `aside`, `ul`, `ol` o `li`. Una lista:
+
+```js
+{ type: 'container', as: 'ul', children: fechas.map((f) => ({ type: 'container', as: 'li', children: [{ type: 'text', text: f.lugar }] })) }
+```
+
+### `piece`
+
+Una [pieza](piezas.md) tuya, registrada con `UXDriven.piece`:
+
+```js
+{ type: 'piece', name: 'mapa', options: { zoom: 12 }, props: { lugares }, action: 'elegir' }
+```
+
+| Opción | Qué hace |
+|---|---|
+| `name` | **Obligatorio.** Su nombre. |
+| `options` | Sus `data-*`: `options.zoom` llega como texto. |
+| `props` | Un objeto: llega en `options.props`, con sus listas y números. |
+| `action` | La acción que ejecuta su `send`. Recibe en `value` lo que mandó. |
+
 ### `html`
 
 `{ "type": "html", "html": "<hr>" }` inserta HTML a mano entre componentes, con el mismo saneado que `htmlComponent`. Sus campos se conectan con `formMappings`. No puede incluir un `<form>`. Con `children`, cada `<!--ux-slot-->` del HTML se sustituye por el siguiente componente de la lista.
@@ -228,7 +277,7 @@ Los componentes traen un aspecto mínimo que **cualquier regla tuya sobrescribe*
 Para personalizar:
 
 - `class` agrega clases al elemento exterior, e `inputClass` al campo. Sirven las de Tailwind.
-- En el `cssComponent` de la sección puedes usar `.ux-field`, `.ux-label`, `.ux-input`, `.ux-help`, `.ux-field-error`, `.ux-button`, `.ux-button-primary`, `.ux-container`, `.ux-row`, `.ux-options`, `.ux-files`, `.ux-progress`, `.ux-steps-nav`, `.ux-step` y `.ux-table`.
+- En el `cssComponent` de la sección puedes usar `.ux-field`, `.ux-label`, `.ux-input`, `.ux-help`, `.ux-field-error`, `.ux-button`, `.ux-button-primary`, `.ux-link`, `.ux-image`, `.ux-container`, `.ux-row`, `.ux-options`, `.ux-files`, `.ux-progress`, `.ux-steps-nav`, `.ux-step` y `.ux-table`.
 
 Una lista de componentes se separa 16 px. Una plantilla (un solo `html`, o el `template` de una [pantalla](javascript.md#archivo-de-pantalla)) se pinta como la escribiste: solo llevan separación los campos que estén sueltos en ella.
 

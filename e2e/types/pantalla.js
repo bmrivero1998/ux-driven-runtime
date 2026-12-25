@@ -32,7 +32,12 @@ export const components = ({ estado, intentos, fields, tienda, route }) => [
   tienda.items.map(({ precio }) => ({ type: 'text', text: precio.toFixed() })),
 ];
 /** @type {UXDriven.UIComponent[]} */
-export const fija = [{ type: 'text', text: '{{ estado }}' }, { type: 'select', name: 'pais', options: ['México'] }];
+export const fija = [{ type: 'text', text: '{{ estado }}' }, { type: 'select', name: 'pais', options: ['México'] },
+  { type: 'link', text: 'Ver', href: '/a', variant: 'primary', newTab: true }, { type: 'image', src: '/a.png', alt: '', width: 30, lazy: true },
+  { type: 'piece', name: 'mapa', options: { zoom: 12 }, props: { lugares: [] }, action: 'elegir' }, { type: 'button', text: 'A', disabled: true },
+  { type: 'container', as: 'ul', children: [] }, { type: 'text', text: 'Listo', role: 'status' }];
+// @ts-expect-error falta `alt`
+export const mal13 = /** @satisfies {UXDriven.UIComponent[]} */ ([{ type: 'image', src: '/a.png' }]);
 // @ts-expect-error `inputTipe` no existe
 export const mal11 = /** @satisfies {UXDriven.UIComponent[]} */ ([{ type: 'input', name: 'a', inputTipe: 'email' }]);
 // @ts-expect-error el dato no existe

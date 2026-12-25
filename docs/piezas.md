@@ -32,6 +32,8 @@ export const actions = {
 };
 ```
 
+En una pantalla [descrita](components.md#piece) es `{ type: 'piece', name: 'mapa', options: { zoom }, action: 'elegir', class: 'mapa' }`.
+
 `L` es [Leaflet](https://leafletjs.com/), cargado con un `<script>` en `index.html`.
 
 La función recibe su elemento, ya en la página, y:

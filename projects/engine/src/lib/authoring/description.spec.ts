@@ -144,3 +144,80 @@ describe('una descripción', () => {
     expect(list({ foo: 1 })).toEqual(['error ']);
   });
 });
+
+describe('enlaces, imágenes, piezas y etiquetas', () => {
+  it('link: con texto o con hijos, y con aspecto de botón', () => {
+    const { root, issues } = paint({
+      data: { id: 7, malo: '"><b>x</b>' },
+      components: [
+        { type: 'link', text: 'Ver {{ malo }}', href: '/producto/{{ id }}?a={{ malo }}' },
+        { type: 'link', text: 'Boletos', href: 'https://x.test/', newTab: true, variant: 'primary', class: 'mio' },
+        { type: 'link', href: '/', children: [{ type: 'image', src: '/logo.png', alt: 'Inicio' }] },
+        { type: 'link', text: 'Aún sin dato', href: '{{ nada }}' },
+      ],
+    }, { id: 7, malo: '"><b>x</b>', nada: null });
+    expect(issues).toEqual([]);
+    const [see, tickets, home, empty] = [...root.querySelectorAll('a')];
+    expect(root.querySelector('b')).toBeNull();
+    expect([see.textContent, see.getAttribute('href'), see.className, see.target]).toEqual(['Ver "><b>x</b>', '/producto/7?a="><b>x</b>', 'ux-link', '']);
+    expect([tickets.target, tickets.rel]).toEqual(['_blank', 'noopener']);
+    expect([...tickets.classList]).toEqual(['ux-link', 'ux-button', 'ux-button-primary', 'btn', 'btn-primary', 'mio']);
+    expect(home.querySelector('img')!.alt).toBe('Inicio');
+    expect(empty.hasAttribute('href')).toBeFalse();
+  });
+
+  it('image: alt vacío si es de adorno, tamaño y carga diferida', () => {
+    const { root, issues } = paint({ components: [{ type: 'image', src: '{{ foto }}', alt: '', width: '{{ ancho }}', height: 20, lazy: true }, { type: 'image', src: '{{ nada }}', alt: 'x', width: '{{ nada }}' }] }, { foto: '/a.png', ancho: 30, nada: null });
+    expect(issues).toEqual([]);
+    expect(root.querySelector('img')!.outerHTML).toBe('<img class="ux-image" src="/a.png" alt="" width="30" height="20" loading="lazy">');
+    expect(root.querySelectorAll('img')[1].outerHTML).toBe('<img class="ux-image" alt="x">');
+  });
+
+  it('button: disabled, solo o con disableWhen', () => {
+    const module = { components: [{ type: 'button', text: 'A', disabled: '{{ no }}' }, { type: 'button', text: 'B', id: 'b', disabled: '{{ no }}', disableWhen: 'formIsInvalid' }] };
+    const [on, off] = [paint(module, { no: true }), paint(module, { no: false })];
+    expect([on.issues, off.issues]).toEqual([[], []]);
+    expect([on, off].map(({ root }) => root.querySelector('button')!.disabled)).toEqual([true, false]);
+    expect([on, off].map(({ section }) => expandComponents(section).buttonConfigs![0].disableWhen)).toEqual(['alwaysDisable', 'formIsInvalid']);
+  });
+
+  it('container y text: la etiqueta y el role', () => {
+    const { root, issues } = paint({ components: [
+      { type: 'container', as: 'ul', children: [{ type: 'container', as: 'li', children: [{ type: 'text', text: 'Uno', role: 'alert' }] }] },
+      { type: 'container', as: 'article', direction: 'row', children: [] },
+    ] });
+    expect(issues).toEqual([]);
+    expect(root.querySelector('ul.ux-container > li.ux-container > p')!.getAttribute('role')).toBe('alert');
+    expect(root.querySelector('article')!.className).toBe('ux-container ux-row');
+    expect(paint({ components: [{ type: 'container', as: 'script', children: [] }] }).root.querySelector('script')).toBeNull();
+  });
+
+  it('piece: sus opciones, sus props y su acción', () => {
+    const { root, issues } = paint({
+      components: [{ type: 'piece', name: 'mapa', options: { zoom: 12, conCalles: true, sitio: '{{ sitio }}', piece: 'otra' }, props: { lugares: '{{ lugares }}', html: '{{ sitio }}' }, action: 'elegir', class: 'alto' }],
+    }, { sitio: '<b>', lugares: [{ id: 1 }] });
+    expect(issues).toEqual([]);
+    const { dataset, className } = root.querySelector<HTMLElement>('div[data-piece]')!;
+    expect({ ...dataset }).toEqual({ piece: 'mapa', zoom: '12', conCalles: 'true', sitio: '<b>', props: '{"lugares":[{"id":1}],"html":"\\u003cb\\u003e"}', dynamicChange: 'elegir' });
+    expect(className).toBe('alto');
+    expect(paint({ components: [{ type: 'piece', name: 'mapa', props: '{{ nada }}' }] }, { nada: null }).root.querySelector('[data-props]')).toBeNull();
+  });
+
+  it('lo mal escrito dice qué es', () => {
+    const { issues } = paint({ components: [
+      { type: 'link', href: '/' }, { type: 'image', src: '/a.png' }, { type: 'piece' }, { type: 'text', text: '', role: 'button' },
+      { type: 'container', as: 'span', children: [] }, { type: 'button', text: '', disabled: 'si' }, { type: 'link', text: 'a', href: '/', children: [] },
+      { type: 'link', text: 'a' },
+    ] });
+    expect(issues.map((issue) => issue.replace('[0].components', ''))).toEqual([
+      '[0].text Falta "text", o "children".',
+      '[1].alt Falta el campo obligatorio "alt".',
+      '[2].name Falta el campo obligatorio "name".',
+      '[3].role Valor no permitido "button". Opciones: alert, status.',
+      '[4].as Valor no permitido "span". Opciones: div, section, article, header, footer, nav, main, aside, ul, ol, li.',
+      '[5].disabled Debe ser verdadero o falso.',
+      '[6].text Lleva "text" o "children": deja solo uno.',
+      '[7].href Falta el campo obligatorio "href".',
+    ]);
+  });
+});

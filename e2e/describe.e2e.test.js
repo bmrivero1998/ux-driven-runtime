@@ -354,6 +354,58 @@ test('una app de una sola pantalla, como en docs/apps.md: con npm start y ya pin
   assert.match(fs.readFileSync(path.join(options.out, 'index.html'), 'utf8'), /<p[^>]*>0<\/p>[\s\S]*Sumar/);
 });
 
+test('enlaces, imagen, pieza y botón apagado: sin recargar, saneados y al día', async () => {
+  api['/screens/promo'] = { components: [
+    { type: 'text', as: 'h1', text: 'Promo' }, { type: 'link', text: 'Malo', href: 'javascript:window.bad=1' },
+    { type: 'link', text: 'Volver', href: '/', variant: 'secondary' }, { type: 'piece', name: 'mapa', options: { zoom: 3 }, action: 'elegir' },
+  ] };
+  await open({ 'inicio.js': `
+    export const data = { sitio: '', listo: false, enviados: 0 };
+    export const components = ({ sitio, listo, enviados }) => [
+      { type: 'text', as: 'h1', text: 'Inicio' },
+      { type: 'container', as: 'ul', children: ['Uno', 'Dos'].map((text) => ({ type: 'container', as: 'li', children: [{ type: 'text', text }] })) },
+      { type: 'link', href: '/promo', children: [{ type: 'image', src: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', alt: 'Ir a la promo', width: 20, height: 20 }] },
+      { type: 'piece', name: 'mapa', options: { zoom: 12 }, props: { lugares: [sitio] }, action: 'elegir' },
+      { type: 'input', name: 'correo', label: 'Correo', required: true },
+      { type: 'button', text: 'Enviar', disabled: !sitio },
+      { type: 'button', text: 'Con regla', disabled: !listo, disableWhen: 'formIsInvalid', action: 'nada' },
+      sitio && { type: 'text', role: 'status', text: 'Elegiste ' + sitio + ' ' + enviados },
+    ];
+    export const actions = { elegir({ data, value }) { data.sitio = value; }, submit({ data }) { data.enviados++; data.listo = true; }, nada({ data }) { data.listo = false; } };`,
+  'index.js': `window.visit = Math.random(); UXDriven.piece('mapa', (element, { options, send }) => { const show = (o) => { element.textContent = o.zoom + JSON.stringify(o.props ?? null); }; show(options); element.onclick = () => send('norte'); return { update: show }; });
+    ${screens(`'/promo': { from: '/screens/promo', actions: { elegir({ value }) { window.chosen = value; } } }`)}` });
+  const visit = await page.evaluate(() => window.visit);
+  await heading('Inicio');
+  assert.equal(await page.getByRole('listitem').count(), 2);
+  const [send, ruled] = [button('Enviar'), button('Con regla')];
+  assert.deepEqual([await send.isDisabled(), await ruled.isDisabled()], [true, true]);
+  await page.getByLabel('Correo').fill('a');
+  await page.getByLabel('Correo').press('Enter');
+  assert.equal(await page.getByRole('status').count(), 0);
+  await page.getByText('12{"lugares":[""]}').click();
+  await page.getByRole('status').getByText('Elegiste norte 0').waitFor();
+  await page.getByText('12{"lugares":["norte"]}').waitFor();
+  assert.deepEqual([await send.isDisabled(), await ruled.isDisabled()], [false, true]);
+  await send.click();
+  await page.getByText('Elegiste norte 1').waitFor();
+  assert.equal(await ruled.isDisabled(), false);
+  await page.getByLabel('Correo').fill('');
+  assert.equal(await ruled.isDisabled(), true); // sigue su regla
+  await page.getByLabel('Correo').fill('b');
+  await ruled.click();
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].at(-1).disabled);
+
+  await link('Ir a la promo').click();
+  await heading('Promo');
+  assert.equal(await page.getByText('Malo').getAttribute('href'), null);
+  await page.getByText('3null').click();
+  assert.equal(await page.evaluate(() => window.chosen), 'norte');
+  await link('Volver').click();
+  await heading('Inicio');
+  assert.equal(await page.evaluate(() => window.visit), visit);
+  assert.deepEqual(logs.filter((text) => !/javascript:|Por seguridad/.test(text)), []);
+});
+
 test('una ventana descrita', async () => {
   await open({ 'index.js': screens(), 'inicio.js': `
     export const data = { nombre: '' };

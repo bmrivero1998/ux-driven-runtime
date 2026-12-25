@@ -12,6 +12,9 @@ export type UIComponent =
   | RadioComponent
   | FileComponent
   | ButtonComponent
+  | LinkComponent
+  | ImageComponent
+  | PieceComponent
   | ContainerComponent
   | StepsComponent
   | StepComponent
@@ -32,6 +35,8 @@ export interface TextComponent extends BaseComponent {
   as?: 'p' | 'span' | 'small' | 'strong' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
   /** Para enlazarlo (`#id`) o cambiarlo con `dataBindings`. */
   id?: string;
+  /** Que un lector de pantalla lo lea al aparecer: `alert`, enseguida (un error); `status`, cuando termine lo que dice. */
+  role?: 'alert' | 'status';
 }
 
 interface FieldComponent extends BaseComponent {
@@ -142,14 +147,55 @@ export interface ButtonComponent extends BaseComponent {
   action?: string;
   /** Por defecto `primary` si envía el formulario y `secondary` si no. */
   variant?: 'primary' | 'secondary';
+  /** Apagado, según tus datos: `disabled: !token`. Con `disableWhen`, basta que se cumpla uno de los dos. */
+  disabled?: boolean;
   /** Como en `buttonConfigs`. */
   disableWhen?: string;
   /** Se escribe como atributos `data-*`: `{ id: 5 }` llega a la acción como `params.id`. */
   params?: Record<string, string | number | boolean>;
 }
 
+/** Un enlace. Lleva `text` o `children`. En una app, a otra de sus pantallas va sin recargar. */
+export interface LinkComponent extends BaseComponent {
+  type: 'link';
+  href: string;
+  text?: string;
+  /** En lugar de `text`: una imagen, por ejemplo. */
+  children?: UIComponent[];
+  /** Con el aspecto de un botón. */
+  variant?: 'primary' | 'secondary';
+  /** En otra pestaña. */
+  newTab?: boolean;
+}
+
+export interface ImageComponent extends BaseComponent {
+  type: 'image';
+  src: string;
+  /** Lo que se lee a quien no la ve. Vacío (`''`) si es de adorno. */
+  alt: string;
+  /** En píxeles. Con los dos, la página no salta al cargarla. */
+  width?: number;
+  height?: number;
+  /** Se descarga al acercarse a ella. */
+  lazy?: boolean;
+}
+
+/** Una pieza registrada con `UXDriven.piece`. Ver `docs/piezas.md`. */
+export interface PieceComponent extends BaseComponent {
+  type: 'piece';
+  name: string;
+  /** Sus `data-*`: `{ zoom: 12 }` llega como `options.zoom`, un texto. */
+  options?: Record<string, string | number | boolean | null | undefined>;
+  /** Objetos y listas: llegan en `options.props`. */
+  props?: object;
+  /** La acción que ejecuta su `send`. */
+  action?: string;
+}
+
 export interface ContainerComponent extends BaseComponent {
   type: 'container';
+  /** Su etiqueta. Por defecto `div`. */
+  as?: 'div' | 'section' | 'article' | 'header' | 'footer' | 'nav' | 'main' | 'aside' | 'ul' | 'ol' | 'li';
   children: UIComponent[];
   /** `column` (por defecto) apila; `row` reparte en fila y baja de línea si no caben. */
   direction?: 'column' | 'row';

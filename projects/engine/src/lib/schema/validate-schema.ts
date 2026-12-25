@@ -16,7 +16,7 @@ import { ComponentDefinition, customComponent, customUploader, customValidator }
 import { describedScreen } from '../authoring/description';
 import { screen } from '../authoring/screen';
 import { isSafeName } from '../dom/safe-names';
-import { INPUT_TYPES, TEXT_TAGS, bytesOf, expandComponents } from '../components/expand-components';
+import { CONTAINER_TAGS, INPUT_TYPES, TEXT_TAGS, bytesOf, expandComponents } from '../components/expand-components';
 
 export type SchemaIssueSeverity = 'error' | 'warning';
 
@@ -180,7 +180,7 @@ const UPLOAD_SPEC: Spec = {
 /** Componentes de `components`: campos permitidos y obligatorios. */
 const COMPONENT_SPECS: Record<string, { spec: Spec; required: string[] }> = {
   text: {
-    spec: { type: 'string', text: 'string', as: { kind: 'string', enum: TEXT_TAGS }, id: 'string', class: 'string' },
+    spec: { type: 'string', text: 'string', as: { kind: 'string', enum: TEXT_TAGS }, id: 'string', role: { kind: 'string', enum: ['alert', 'status'] }, class: 'string' },
     required: ['text'],
   },
   input: {
@@ -221,15 +221,31 @@ const COMPONENT_SPECS: Record<string, { spec: Spec; required: string[] }> = {
       id: 'nonEmptyString',
       action: 'nonEmptyString',
       variant: { kind: 'string', enum: ['primary', 'secondary'] },
+      disabled: 'boolean',
       disableWhen: 'string',
       params: 'object',
       class: 'string',
     },
     required: ['text'],
   },
+  link: {
+    spec: {
+      type: 'string',
+      href: 'string',
+      text: 'string',
+      children: 'array',
+      variant: { kind: 'string', enum: ['primary', 'secondary'] },
+      newTab: 'boolean',
+      class: 'string',
+    },
+    required: ['href'],
+  },
+  image: { spec: { type: 'string', src: 'string', alt: 'string', width: 'number', height: 'number', lazy: 'boolean', class: 'string' }, required: ['src', 'alt'] },
+  piece: { spec: { type: 'string', name: 'nonEmptyString', options: 'object', props: 'object', action: 'nonEmptyString', class: 'string' }, required: ['name'] },
   container: {
     spec: {
       type: 'string',
+      as: { kind: 'string', enum: CONTAINER_TAGS },
       children: 'array',
       direction: { kind: 'string', enum: ['column', 'row'] },
       id: 'string',
@@ -628,6 +644,10 @@ function validateComponent(
     checkDisableWhen(component['disableWhen'], `${path}.disableWhen`, ctx, add);
     return;
   }
+  if (type === 'link' && (component['text'] === undefined) === (component['children'] === undefined)) {
+    const isEmpty = component['text'] === undefined;
+    add(`${path}.text`, isEmpty ? 'Falta "text", o "children".' : 'Lleva "text" o "children": deja solo uno.', isEmpty ? 'missing-field' : 'invalid-value');
+  }
   if (type === 'table') {
     validateTable(component, path, ctx, seenControls, add);
     return;
@@ -635,7 +655,7 @@ function validateComponent(
   if (type === 'steps' && ctx.doc && ctx.doc.querySelectorAll('[data-dynamic-stepper]').length > 1) {
     add(path, 'Solo puede haber un formulario por pasos en cada sección; se usa el primero.', 'invalid-value');
   }
-  if (type === 'text' || type === 'html' || type === 'container' || type === 'steps' || type === 'step' || (custom && !custom.field)) return;
+  if (['text', 'html', 'container', 'steps', 'step', 'link', 'image', 'piece'].includes(type as string) || (custom && !custom.field)) return;
 
   // De aquí en adelante, campos de formulario.
   checkId(component['id'], type === 'radio' ? 'div' : 'input', `${path}.id`, add);

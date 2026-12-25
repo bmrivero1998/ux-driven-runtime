@@ -4,7 +4,10 @@ import {
   CustomComponent,
   FieldRule,
   FileComponent,
+  ImageComponent,
   InputComponent,
+  LinkComponent,
+  PieceComponent,
   RadioComponent,
   SelectComponent,
   StepComponent,
@@ -28,7 +31,7 @@ import { ButtonConfig, FileUploadConfig, FormFieldMapping } from '../models/form
 import { text } from '../i18n/i18n';
 import { isSafeName } from '../dom/safe-names';
 import { valueAt } from '../util/value-at';
-import { warnMissingHtml } from '../authoring/template-holes';
+import { jsonOf, warnMissingHtml } from '../authoring/template-holes';
 import { formatterFor } from './format-value';
 
 /**
@@ -75,6 +78,7 @@ export const INPUT_TYPES = [
   'text', 'email', 'password', 'number', 'tel', 'url', 'search', 'date', 'time', 'datetime-local',
 ];
 export const TEXT_TAGS = ['p', 'span', 'small', 'strong', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
+export const CONTAINER_TAGS = ['div', 'section', 'article', 'header', 'footer', 'nav', 'main', 'aside', 'ul', 'ol', 'li'];
 
 /** Opciones de un campo que se copian tal cual a su `formMapping`. */
 const MAPPING_OPTIONS = [
@@ -164,11 +168,12 @@ function render(component: UIComponent, context: Context): string {
   switch (component?.type) {
     case 'text': {
       const tag = component.as && TEXT_TAGS.includes(component.as) ? component.as : 'p';
-      return `<${tag}${attributes({ id: component.id, class: classes('ux-text', component.class) })}>${escape(component.text)}</${tag}>`;
+      return `<${tag}${attributes({ id: component.id, class: classes('ux-text', component.class), role: component.role })}>${escape(component.text)}</${tag}>`;
     }
     case 'container': {
       const direction = component.direction === 'row' ? 'ux-container ux-row' : 'ux-container';
-      return `<div${attributes({ id: component.id, class: classes(direction, component.class) })}>${renderAll(component.children, context)}</div>`;
+      const tag = component.as && CONTAINER_TAGS.includes(component.as) ? component.as : 'div';
+      return `<${tag}${attributes({ id: component.id, class: classes(direction, component.class) })}>${renderAll(component.children, context)}</${tag}>`;
     }
     case 'input':
     case 'select':
@@ -178,6 +183,12 @@ function render(component: UIComponent, context: Context): string {
       return component.name ? renderField(component, context) : '';
     case 'button':
       return renderButton(component, context);
+    case 'link':
+      return renderLink(component, context);
+    case 'image':
+      return renderImage(component);
+    case 'piece':
+      return renderPiece(component);
     case 'html':
       return renderHtml(component.html, component.children, context);
     case 'steps':
@@ -471,6 +482,8 @@ function renderTable(table: TableComponent, context: Context): string {
   );
 }
 
+const BUTTON_STYLES = { primary: 'ux-button ux-button-primary btn btn-primary', secondary: 'ux-button btn btn-outline-secondary' };
+
 /** `extra` son atributos que solo ponen los componentes del motor. */
 function renderButton(button: ButtonComponent, context: Context, extra: Record<string, unknown> = {}): string {
   const action = button.action || 'submit_form';
@@ -478,17 +491,38 @@ function renderButton(button: ButtonComponent, context: Context, extra: Record<s
   const variant = button.variant ?? (submits ? 'primary' : 'secondary');
   // El numerado, solo si hace falta: al quitar una fila cambiaría el de todas las siguientes.
   const id = usableId(button.id, 'button') ?? ((button.id || button.disableWhen) && `${context.prefix}-button-${++context.buttonCount}`);
-  if (id && button.disableWhen) context.buttons.push({ selector: byId(id), disableWhen: button.disableWhen });
+  if (id && button.disableWhen) context.buttons.push({ selector: byId(id), disableWhen: button.disabled === true ? 'alwaysDisable' : button.disableWhen });
 
-  const style = variant === 'primary' ? 'ux-button ux-button-primary btn btn-primary' : 'ux-button btn btn-outline-secondary';
   return `<button${attributes({
     id: id || undefined,
     type: submits ? 'submit' : 'button',
-    class: classes(style, button.class),
+    class: classes(BUTTON_STYLES[variant] ?? BUTTON_STYLES.secondary, button.class),
     ...dataAttributes(button.params),
     'data-dynamic-action': action,
+    disabled: button.disabled === true ? '' : undefined,
     ...extra,
   })}>${escape(button.text)}</button>`;
+}
+
+function renderLink({ href, text, children, variant, newTab, class: className }: LinkComponent, context: Context): string {
+  // Sin dato todavía, sin `href`: vacío llevaría a esta misma página.
+  const target = newTab === true ? { target: '_blank', rel: 'noopener' } : {};
+  const values = { class: classes('ux-link', variant && BUTTON_STYLES[variant], className), href: href || undefined, ...target };
+  return `<a${attributes(values)}>${children ? renderAll(children, context) : escape(text)}</a>`;
+}
+
+const renderImage = ({ src, alt, width, height, lazy, class: className }: ImageComponent): string =>
+  `<img${attributes({ class: classes('ux-image', className), src: src || undefined, alt, width, height, loading: lazy === true ? 'lazy' : undefined })}>`;
+
+function renderPiece({ name, options, props, action, class: className }: PieceComponent): string {
+  if (!name) return '';
+  return `<div${attributes({
+    ...dataAttributes(options),
+    class: className,
+    'data-piece': name,
+    'data-props': props && typeof props === 'object' ? jsonOf(props) : undefined,
+    'data-dynamic-change': action,
+  })}></div>`;
 }
 
 function validatorsOf(field: Field): NonNullable<FormFieldMapping['validatorConfig']> {
@@ -545,7 +579,7 @@ function attributes(values: Record<string, unknown>): string {
     .join('');
 }
 
-function dataAttributes(params: ButtonComponent['params']): Record<string, unknown> {
+function dataAttributes(params: PieceComponent['options']): Record<string, unknown> {
   const entries = Object.entries(params && typeof params === 'object' ? params : {}).filter(([name]) => /^[a-zA-Z][\w-]*$/.test(name));
   // `idProducto` se escribe `data-id-producto`, y `dataset` lo devuelve como `idProducto`.
   return Object.fromEntries(entries.map(([name, value]) => [`data-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, value]));

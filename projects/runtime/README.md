@@ -11,7 +11,7 @@ export const components = [
 ];
 ```
 
-La describes tú en un archivo, o tu servidor en JSON. Con rutas, formularios, estado compartido, peticiones, sesión, idiomas y ventanas, en un solo script de 106 kB con gzip.
+La describes tú en un archivo, o tu servidor en JSON. Con rutas, formularios, estado compartido, peticiones, sesión, idiomas y ventanas, en un solo script de 107 kB con gzip.
 
 Este paquete trae:
 
