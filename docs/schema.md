@@ -45,7 +45,7 @@ Solo para el HTML escrito a mano: los [componentes](components.md) ya la cumplen
 
 - El elemento raíz del `<form>` inyectado debe llevar `data-dynamic-form="<formId>"`.
 - Cada `<div class="invalid-feedback">` de error debe llevar `data-error-for="<idDelInput>"` y coincidir con `errorDisplaySelector` del mapping.
-- Cualquier botón con acción debe llevar `data-dynamic-action="nombre_de_la_accion"` — dispara `actionTriggered`/`actionClicked` con ese nombre. Puedes agregar `data-*` extra (ej. `data-plan-name="VIP"`) y te llega dentro de `clickedElement`.
+- Un botón, o cualquier otro elemento, con acción lleva [`@click="nombre_de_la_accion"`](javascript.md#click-input-y-change) — dispara `actionTriggered`/`actionClicked` con ese nombre. Lo que pongas entre paréntesis (`@click="elegir('VIP', 2)"`) llega en `args`. Con `@input` y `@change`, `value` es lo que vale el campo.
 
 ## `buttonConfigs` — habilitar/deshabilitar botones
 

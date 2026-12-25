@@ -94,7 +94,7 @@ Muestra los archivos elegidos, el avance, los errores y un botón para quitarlos
 | `text` | **Obligatorio.** |
 | `action` | Nombre de la acción que recibe el host en `actionTriggered`. Por defecto `submit_form`, que valida y envía. |
 | `variant` | `primary` o `secondary`. Por defecto, `primary` si envía. |
-| `params` | Datos para la acción: `{ "id": 7 }` se escribe como `data-id="7"`. |
+| `params` | Datos para la acción: con `{ "id": 7 }`, la acción recibe `params.id`, un texto. En HTML se usan los [argumentos de `@click`](javascript.md#click-input-y-change). |
 | `disableWhen` | Condición de [`buttonConfigs`](schema.md#buttonconfigs--habilitardeshabilitar-botones), por ejemplo `"formIsInvalid"`. |
 
 ### `steps` y `step`
@@ -168,7 +168,7 @@ export const data = { productos: [], pagina: 0 };
 
 export const template = ({ productos, pagina }) => html`
   ${table({ columns: [{ key: 'nombre', label: 'Producto' }], rows: productos.slice(pagina * 10, (pagina + 1) * 10) })}
-  <button type="button" data-dynamic-action="siguiente">Siguiente</button>
+  <button type="button" @click="siguiente">Siguiente</button>
 `;
 
 export const actions = {

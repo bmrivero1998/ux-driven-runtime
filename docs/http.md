@@ -155,10 +155,10 @@ export async function load({ data, signal }) {
   data.productos = await http.get('/productos', { signal });
 }
 
-export async function borrar({ data, params, signal }) {
+export async function borrar({ data, signal }, id) {
   try {
-    await http.delete(`/productos/${params.id}`);
-    data.productos = data.productos.filter((producto) => String(producto.id) !== params.id);
+    await http.delete(`/productos/${id}`);
+    data.productos = data.productos.filter((producto) => producto.id !== id);
   } catch (error) {
     if (error.status !== 409) throw error;
     toast('Otra persona lo cambió. Estos son los datos de ahora.');

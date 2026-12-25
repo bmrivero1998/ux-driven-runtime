@@ -40,6 +40,11 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - `ux.config.mjs`: carpetas, puerto, `base` y `proxy`, para enviar las peticiones a cualquier API durante el desarrollo.
 - **Extensiones**: `UXDriven.component` (plantilla, props, CSS y campos propios), `UXDriven.validator` y `UXDriven.action`.
 - **Archivos de pantalla**: un `.js` con las constantes `data`, `styles`, `template`, `fields` y `actions`, que se abre con `<ux-driven-viewer screen="contacto.js">`. Al cambiar `data`, la pantalla se actualiza sola.
+- **`@click`, `@input` y `@change`** en las plantillas, el `htmlComponent` y los modales, en cualquier elemento: `@click="borrar(${p.id})"` llama a `borrar(contexto, id)`. Los argumentos conservan su tipo, y un dato no puede cambiar la llamada. Con `@input` y `@change`, el contexto trae `value`. `data-dynamic-action` sigue funcionando, y ahora tampoco se limita a los `<button>`. Ver `docs/javascript.md`.
+- **`type: 'email'`** (y los demás de un `<input>`, o `'textarea'`) y **`pattern: /\d{5}/`** en `fields`. `inputType` y `multiline` siguen valiendo.
+- **La acción de la pantalla gana** a las palabras integradas: con `submitOrder`, `cancel_order` o `resetAll` en `actions`, solo se ejecuta ella.
+- **Booleanos en los atributos** de `` html`...` `` y de `{{ }}`: `disabled="${false}"` lo quita, y `aria-*` y `data-*` escriben `true` o `false`. También vale `?disabled=${x}`.
+- **Avisos que dicen qué escribir**, una sola vez y también en el panel de `npm start`: una acción que no existe (con la más parecida), `onclick`, `(click)`, `v-if` y similares, un componente escrito como etiqueta, un tipo de campo que no existe, un formulario sin acción `submit`, un objeto o una función en un atributo, `{{ dato }}` dentro de `` html`...` `` y una plantilla a la que le falta `html`.
 - Los botones aceptan `params`, y el componente `html` acepta `children`.
 - `expandComponents(section)` en el motor, para quien lo use como librería.
 
@@ -64,6 +69,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Corregido
 
+- Un valor sin comillas en un atributo de `` html`...` `` (`value=${texto}`) ya no se corta en el primer espacio, ni puede añadir otros atributos.
 - **Editar algo que ya existe**: un campo con `value` toma los datos que llegan en `load`. Antes se quedaba vacío, y al guardar se mandaba en blanco. Ver `docs/apps.md`.
 - Escribir un número con decimales, una fecha o una tilde mientras la pantalla se actualiza ya no pierde lo que está a medias.
 - El error que aparece al salir de un campo ya no mueve el botón que se está pulsando, que perdía el clic.

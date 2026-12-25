@@ -29,7 +29,7 @@ export const data = { estado: '' };
 
 /** @satisfies {UXDriven.Fields} */
 export const fields = {
-  correo: { label: 'Correo', inputType: 'email', required: true },
+  correo: { label: 'Correo', type: 'email', required: true },
 };
 
 /** @type {UXDriven.Template<typeof data, typeof import('../stores/carrito.js'), typeof fields>} */

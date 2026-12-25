@@ -11,7 +11,7 @@ export const template = ({ session, cargando, error, pedidos }) => html`
   ${cargando && html`<p role="status">Cargando…</p>`}
   ${error && html`<p role="alert">${error}</p>`}
   <ul>${pedidos.map((p) => html`<li>${p.id}, ${p.fecha}: $${p.total}</li>`)}</ul>
-  <p><button type="button" data-dynamic-action="salir">Salir</button></p>
+  <p><button type="button" @click="salir">Salir</button></p>
 `;
 
 export * as actions from '../controllers/cuenta.js';
