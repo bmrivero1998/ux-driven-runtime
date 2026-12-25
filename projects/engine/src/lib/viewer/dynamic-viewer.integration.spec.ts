@@ -299,7 +299,7 @@ describe('DynamicViewerComponent (integración de formularios)', () => {
 
       type('#n', 'abcd');
 
-      expect(el("[data-error-for='n']").textContent).toBe('El texto es muy largo.');
+      expect(el("[data-error-for='n']").textContent).toBe('Escribe como máximo 2 caracteres.');
     });
 
     it('muestra el mensaje del validador asíncrono', fakeAsync(() => {

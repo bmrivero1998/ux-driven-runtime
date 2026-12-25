@@ -47,7 +47,8 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 - `npm start` levanta la app de `app/`; el playground pasa a `npm run playground`. Solo escuchan en este equipo; con `HOST=0.0.0.0`, también en la red.
 - **`@uxdriven/core`**: inyección de dependencias, componentes, formularios reactivos, HTTP y custom element propios, con la misma API y el mismo comportamiento que las piezas de Angular que se usaban.
-- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 267 kB (89 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
+- Los mensajes por defecto de longitud, mínimo y máximo dicen el límite: "Escribe al menos 8 caracteres.".
+- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 272 kB (91 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
 - El script del widget ya admite `type="module"`, y no modifica las funciones globales del navegador (era cosa de `zone.js`).
 - Desarrollo: esbuild y Playwright sustituyen a Angular CLI, ng-packagr, webpack y Karma. `npm run build:engine` pasa a ser `npm run build:libs`.
 
@@ -63,6 +64,13 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Corregido
 
+- **Editar algo que ya existe**: un campo con `value` toma los datos que llegan en `load`. Antes se quedaba vacío, y al guardar se mandaba en blanco. Ver `docs/apps.md`.
+- Escribir un número con decimales, una fecha o una tilde mientras la pantalla se actualiza ya no pierde lo que está a medias.
+- El error que aparece al salir de un campo ya no mueve el botón que se está pulsando, que perdía el clic.
+- **Accesibilidad**: los modales del JSON se manejan con el teclado y se anuncian con su título; enviar con errores lleva al primer campo mal, también sin pasos; un enlace a un `#id` lleva el foco; los errores se leen en modo oscuro, y el desplazamiento respeta la preferencia de menos movimiento.
+- Enviar mientras se sube un archivo avisa al usuario en las apps de `createApp`.
+- Iniciar sesión se refleja siempre en las demás pestañas, también en Firefox.
+- La tienda de la plantilla ya no se queda en "Cargando…" si los datos no llegan.
 - Cambiar de pantalla, cerrar una ventana o volver a pintar al pulsar un botón de envío con acción ya no deja en la consola "Form submission canceled because the form is not connected".
 - Llamar otra vez a `i18n.configure()` con un idioma que se descarga ya no muestra las claves de los textos mientras llega, ni si no se puede descargar.
 - Con `session` en modo `cookie`, un cliente de `createHttp` a otro servidor ya no pide enviar cookies.

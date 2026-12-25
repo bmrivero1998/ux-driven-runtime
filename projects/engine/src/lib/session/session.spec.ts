@@ -651,4 +651,20 @@ describe('session', () => {
     expect(messages).toEqual(['login', 'logout']);
     spy.close();
   });
+
+  it('el aviso de la otra pestaña llega antes que su credencial: se vuelve a mirar', async () => {
+    let visible: string | null = null;
+    const storage = {
+      get: () => visible,
+      set: (value: string) => void setTimeout(() => (visible = value), 25),
+      remove: () => void (visible = null),
+    };
+    const config: SessionConfig = { login: '/login', storage, key: 'lenta' };
+    const answer = () => json({ token: 'secreto', user: { nombre: 'Ana' } });
+    const other = (await boot(config, answer)).session as Session;
+    const mine = (await boot(config, answer)).session;
+    await mine.login({});
+    await until(() => other.isLoggedIn);
+    expect(other.user).toEqual({ nombre: 'Ana' });
+  });
 });

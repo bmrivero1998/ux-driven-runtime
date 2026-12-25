@@ -158,7 +158,7 @@ export async function load({ data, signal }) {
 export async function borrar({ data, params, signal }) {
   try {
     await http.delete(`/productos/${params.id}`);
-    data.productos = data.productos.filter((producto) => producto.id !== params.id);
+    data.productos = data.productos.filter((producto) => String(producto.id) !== params.id);
   } catch (error) {
     if (error.status !== 409) throw error;
     toast('Otra persona lo cambió. Estos son los datos de ahora.');

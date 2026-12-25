@@ -27,6 +27,9 @@ export interface DomInteractionsContext {
   fileFields?: Map<string, FileFieldState>;
 }
 
+/** Quien pidió menos animaciones no ve el desplazamiento. */
+const scrollBehavior = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+
 /**
  * Cablea los listeners de interacción sobre el HTML inyectado dinámicamente
  * por DynamicViewerComponent: submit de formularios, clicks de acción,
@@ -179,7 +182,7 @@ export class DomInteractionsService {
             // Convención estándar de HTML: href="#" (sin id) = volver al top
             // absoluto de la página. Ignora `scrollOffset` a propósito, porque
             // "top" significa top de verdad, no "top menos el navbar".
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            window.scrollTo({ top: 0, behavior: scrollBehavior() });
             scrolled = true;
           } else if (href.startsWith('#') && href.length > 1) {
             scrolled = this.scrollToSection(href.slice(1), scrollOffset, onError);
@@ -202,8 +205,8 @@ export class DomInteractionsService {
   }
 
   /**
-   * Hace scroll suave al elemento con el id dado, respetando `scrollOffset`
-   * (para headers sticky). Regresa `false` si no encontró el elemento, para
+   * Lleva la vista y el foco al elemento con el id dado, respetando
+   * `scrollOffset` (para headers sticky). Regresa `false` si no encontró el elemento, para
    * que el caller pueda decidir (ej. loguear un warning si el id no existe).
    */
   private scrollToSection(sectionId: string, scrollOffset: number, onError: (message: string) => void): boolean {
@@ -213,13 +216,20 @@ export class DomInteractionsService {
       return false;
     }
 
+    // Como un enlace normal del navegador: el tabulador sigue desde ahí.
+    target.focus({ preventScroll: true });
+    if (document.activeElement !== target) {
+      target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+    }
+
     if (scrollOffset === 0) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      target.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
       return true;
     }
 
     const top = target.getBoundingClientRect().top + window.scrollY - scrollOffset;
-    window.scrollTo({ top, behavior: 'smooth' });
+    window.scrollTo({ top, behavior: scrollBehavior() });
     return true;
   }
 

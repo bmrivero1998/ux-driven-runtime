@@ -124,7 +124,7 @@ El nombre de un archivo de `immutable/` cambia cuando cambia su contenido, así 
 | `immutable/*` | `public, max-age=31536000, immutable` |
 | Los demás, sobre todo `index.html` | `no-cache` |
 
-Es lo que hace `npm run preview`. Al publicar una versión nueva, deja un tiempo los `immutable/` de la anterior: quien tenga la app abierta los pedirá al cambiar de pantalla.
+Es lo que hace `npm run preview`. Activa también la compresión del servidor, mejor con brotli que con gzip: el script del framework pasa de 91 a 79 kB. Al publicar una versión nueva, deja un tiempo los `immutable/` de la anterior: quien tenga la app abierta los pedirá al cambiar de pantalla.
 
 ### Mapas de código
 

@@ -3,10 +3,15 @@ import { carrito } from '../stores/carrito.js';
 
 /** @param {UXDriven.ContextOf<typeof import('../screens/producto.js')>} context */
 export async function load({ data, route, go }) {
-  const producto = await buscar(route.params.id);
-  if (!producto) return go('/no-existe', { replace: true });
-  data.producto = producto;
-  data.cargando = false;
+  try {
+    const producto = await buscar(route.params.id);
+    if (!producto) return go('/no-existe', { replace: true });
+    data.producto = producto;
+    data.cargando = false;
+  } catch (error) {
+    data.producto.nombre = 'Producto';
+    data.error = error.message;
+  }
 }
 
 /** @param {UXDriven.ContextOf<typeof import('../screens/producto.js')>} context */

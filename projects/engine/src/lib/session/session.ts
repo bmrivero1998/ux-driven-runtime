@@ -531,7 +531,12 @@ export function createSession(client: Http, register: (control: SessionControl) 
   async function follow(): Promise<void> {
     const mine = epoch;
     const before = active ? JSON.stringify(view.user) : null;
-    const found = await load();
+    let found = await load();
+    // El aviso puede llegar antes que lo que la otra pestaña guardó en localStorage (Firefox).
+    if (store && (!found || found.access === saved.access)) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      found = await load();
+    }
     if (mine !== epoch) return;
     if (found) {
       saved = found;

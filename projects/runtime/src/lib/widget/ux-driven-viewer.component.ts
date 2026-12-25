@@ -21,7 +21,7 @@ import {
 import { Observable, Subscription, filter, finalize, take, debounceTime } from 'rxjs';
 
 // Imports de tu librería
-import { DynamicViewerComponent, ControlChangeEvent, ViewerState, DYNAMIC_CONFIG, Observer, frameworkText, languageVersion, localize, resolveTrustedUrl, UntrustedUrlError } from '@uxdriven/engine';
+import { DynamicViewerComponent, ControlChangeEvent, ViewerState, DYNAMIC_CONFIG, Observer, afterPress, frameworkText, languageVersion, localize, resolveTrustedUrl, UntrustedUrlError } from '@uxdriven/engine';
 import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
 import { ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@uxdriven/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
@@ -32,6 +32,7 @@ import { runAction } from '../actions/run-action';
 import { ScreenInstance, importScreen, standaloneContext } from '../screen/screen-instance';
 import { ErrorCode } from './log-errors';
 import { keepFocus } from '../screen/keep-focus';
+import { toast } from '../dialogs/toast';
 import { ModalAction } from '../modal/modal-frame.component';
 import { ModalService } from '../modal/modal.service';
 import { FilePayload, FileUploadChange, StepChange } from '@uxdriven/engine';
@@ -282,7 +283,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   }
 
   public scrollToTop(): void {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
   }
 
   constructor(
@@ -355,8 +357,24 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   // Vista
   // --------------------------------------------------------
 
+  /** Hay una tilde a medio componer. */
+  private composing = false;
+  /** La última tecla en el campo donde se está escribiendo; '' si se usó el ratón. */
+  private lastKey = '';
+  /** Hay que volver a pintar cuando termine lo que está a medio escribir. */
+  private postponed = false;
+
   createView(host: HTMLElement): void {
     this.host = host;
+    for (const type of ['keydown', 'pointerdown', 'input', 'compositionstart', 'compositionend', 'focusout']) {
+      host.addEventListener(type, (event) => {
+        const { key, data } = event as KeyboardEvent & InputEvent;
+        if (type.startsWith('composition') || type === 'focusout') this.composing = type === 'compositionstart';
+        this.lastKey = key ?? data ?? (type === 'input' ? this.lastKey : '');
+        const update = () => this.postponed && this.activeScreen && this.updateScreen(this.activeScreen);
+        if (this.postponed && !key) setTimeout(() => afterPress(update));
+      });
+    }
     this.grid = document.createElement('div');
     host.appendChild(this.grid);
     window.addEventListener('scroll', this.scrollListener, { passive: true });
@@ -426,6 +444,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     viewer.componentError.subscribe((event) => {
       const { code } = viewer.componentError;
       this.errorOccurred.emitWithCode(event, code);
+      if (code === 'form-pending') this.tellPending();
       if (code === 'form-invalid') showLooseErrors(viewer.generalErrors); // el envío nativo no llega a `submitAllForms`
     });
     viewer.formSubmitted.subscribe((event) => this.onFormSubmitted(event));
@@ -755,9 +774,22 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     return this.viewers.find((viewer) => (viewer.formId || viewer.contentId) === formId);
   }
 
+  /** Lo que se escribe y todavía no está en el valor del campo, o no se escribe igual: volver a pintarlo lo perdería. */
+  private isHalfTyped(): boolean {
+    const field = document.activeElement;
+    if (!this.host.contains(field)) return false;
+    if (this.composing) return true;
+    if (!(field instanceof HTMLInputElement)) return false;
+    if (field.type === 'number') return field.validity.badInput || /^[.,]$/.test(this.lastKey) || (field.value !== '' && field.value !== String(Number(field.value)));
+    // El día, el mes y el año se escriben por separado, y el foco volvería al primero.
+    return /^(date|time|month|week)/.test(field.type) && (field.validity.badInput || this.lastKey !== '');
+  }
+
   /** Vuelve a pintar la pantalla cuando cambian los datos que usa. Conserva lo escrito en el formulario, el paso, los archivos y el foco. */
   private updateScreen(screen: ScreenInstance): void {
     if (screen !== this.activeScreen || this.destroyed) return;
+    this.postponed = this.isHalfTyped();
+    if (this.postponed) return;
     try {
       const section = screen.render((message) => this.errorOccurred.emit(message));
       if (!section) return;
@@ -938,6 +970,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       if (this.formGroup.pending) {
         // Una subida de archivos (o un validador asíncrono) sigue en curso.
         this.reportError(frameworkText('form.pending'), 'form-pending');
+        this.tellPending();
         return;
       }
       if (this.formGroup.valid) {
@@ -953,8 +986,14 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
           viewer.revealFirstInvalidStep();
           showLooseErrors(viewer.generalErrors);
         });
+        this.viewers.some((viewer) => viewer.focusFirstInvalid());
         this.reportError(frameworkText('form.invalid'), 'form-invalid');
       }
+  }
+
+  /** En una app nadie escucha `errorOccurred`: sin aviso, el botón parecería roto. */
+  private tellPending(): void {
+    if (this.screenContext?.onError) toast(frameworkText('form.pending'));
   }
 
   private findControlDeep(form: FormGroup, controlName: string, depth = 0): AbstractControl | null {

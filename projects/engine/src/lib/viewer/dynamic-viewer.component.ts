@@ -75,6 +75,8 @@ interface InitialValue {
   declared: unknown;
 }
 
+const isSame = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+
 /**
  * @description
  * Componente de alto nivel para renderizar HTML/CSS dinámico y sincronizarlo
@@ -314,7 +316,7 @@ export class DynamicViewerComponent<T = any>
       });
     } else {
       // Con varios pasos, el error puede estar en uno que ya no se ve: se vuelve a él.
-      this.stepper?.revealFirstInvalid();
+      this.focusFirstInvalid();
       this.emitError(`Intento de submit con formulario inválido.`, 'form-invalid');
     }
   }
@@ -415,6 +417,30 @@ export class DynamicViewerComponent<T = any>
       first.focus();
     }
     return [...pending.keys()];
+  }
+
+  /**
+   * Lleva el foco al primer campo con un error y, si hay varios pasos, va al
+   * suyo. Devuelve `false` si no hay ninguno que lo admita.
+   */
+  public focusFirstInvalid(): boolean {
+    if (this.stepper) return this.stepper.revealFirstInvalid() >= 0;
+    const container = this.htmlContainerRef.nativeElement;
+    const invalid = (this.formMappings ?? []).filter(({ controlName }) => this.dynamicForm.get(controlName)?.invalid);
+    const fields = new Set(invalid.flatMap(({ domSelector }) => {
+      try {
+        return [...container.querySelectorAll<HTMLElement>(domSelector)];
+      } catch {
+        return []; // el selector está mal escrito: ya se informó
+      }
+    }));
+    // En el orden de la pantalla, que puede no ser el del JSON.
+    for (const field of container.querySelectorAll<HTMLElement>('*')) {
+      if (!fields.has(field)) continue;
+      field.focus();
+      if (field === document.activeElement) return true;
+    }
+    return false;
   }
 
   /**
@@ -570,6 +596,7 @@ export class DynamicViewerComponent<T = any>
     if (this.formInitialData) {
       this.dynamicForm.patchValue(this.formInitialData, { emitEvent: false });
     }
+    this.takeNewDefaults();
     if (this.parentForm && this.isForm) {
       const controlName = this.formId || this.contentId;
       this.parentForm.removeControl(controlName);
@@ -583,6 +610,21 @@ export class DynamicViewerComponent<T = any>
     });
 
     this.setupFormSubscriptions();
+  }
+
+  /**
+   * Al volver a pintar, lo escrito manda. Un campo que nadie ha tocado toma en
+   * cambio su nuevo valor declarado: llegaron los datos de lo que se edita.
+   */
+  private takeNewDefaults(): void {
+    const { initial, dirty } = this.restored ?? {};
+    this.formMappings?.forEach(({ controlName, defaultValue }) => {
+      const known = initial?.get(controlName);
+      const control = this.dynamicForm.get(controlName);
+      if (!known || !control || dirty!.includes(controlName)) return;
+      if (isSame(known.declared, defaultValue) || !isSame(known.value, control.value)) return;
+      control.setValue(defaultValue ?? '', { emitEvent: false });
+    });
   }
 
   private buildFormGroup(): void {
@@ -791,7 +833,7 @@ export class DynamicViewerComponent<T = any>
     this.initial = new Map(
       this.formMappings!.map(({ controlName, defaultValue: declared }) => {
         const known = previous?.get(controlName);
-        if (known && JSON.stringify(known.declared) === JSON.stringify(declared)) return [controlName, known];
+        if (known && isSame(known.declared, declared)) return [controlName, known];
         return [controlName, { value: known ? (declared ?? '') : this.dynamicForm.get(controlName)?.value, declared }];
       }),
     );

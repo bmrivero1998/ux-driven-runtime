@@ -48,8 +48,8 @@ El texto de `errorOccurred` es para leerlo: cambia con el [idioma](i18n.md) y pu
 
 | `code` | Qué pasó |
 |---|---|
-| `form-invalid` | Se intentó enviar un formulario con errores. El usuario ya los ve. |
-| `form-pending` | Se intentó enviar mientras algo seguía en curso, como una subida. |
+| `form-invalid` | Se intentó enviar un formulario con errores. El usuario ya los ve, y el foco va al primero. |
+| `form-pending` | Se intentó enviar mientras algo seguía en curso, como una subida. En una app, el usuario ve un aviso. |
 | `load-failed` | Falló la petición del contenido. |
 | `screen-failed` | Una [pantalla en JavaScript](javascript.md) no se pudo abrir: falta el archivo o su plantilla lanzó un error. |
 

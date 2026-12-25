@@ -112,6 +112,15 @@ test('si el usuario se va antes, una acción que termina tarde no lo mueve de pa
   assert.equal(pathname(), '/');
 });
 
+test('si los datos no llegan, se dice en lugar de seguir cargando', async () => {
+  await page.route('**/datos/productos.json', (route) => route.fulfill({ status: 404, body: '' }));
+  for (const url of ['/', '/producto/1']) {
+    await page.goto(baseUrl + url);
+    await page.getByRole('alert').filter({ hasText: 'No encontramos' }).waitFor();
+    assert.equal(await page.getByText('Cargando').count(), 0);
+  }
+});
+
 test('abrir una URL directa, y las que no existen', async () => {
   await page.goto(`${baseUrl}/producto/2`);
   await heading('Taza');
@@ -219,4 +228,179 @@ test('un dato que cambia fuera de una acción actualiza la pantalla sin perder l
   await page.evaluate(() => { window.clock.now = 6; });
   await page.waitForTimeout(50);
   assert.equal(await page.evaluate(() => window.paints), 1);
+});
+
+/** Una app con estas rutas, escrita dentro de la página, en lugar de la plantilla. */
+async function mount(routes) {
+  await page.goto(baseUrl);
+  await heading('Productos');
+  await page.evaluate(routes);
+}
+const isFocused = (locator) => locator.evaluate((element) => element === document.activeElement);
+
+test('editar: los datos que llegan en `load` aparecen en los campos y se guardan', async () => {
+  await mount(() => {
+    const cliente = { nombre: 'Ana', plan: 'pro', activo: true };
+    const later = (value) => new Promise((resolve) => setTimeout(() => resolve(value), 150));
+    const fields = ({ cliente }) => ({
+      nombre: { label: 'Nombre', value: cliente?.nombre },
+      plan: { label: 'Plan', type: 'select', options: ['basico', 'pro'], value: cliente?.plan },
+      activo: { label: 'Activo', type: 'checkbox', value: cliente?.activo },
+      nota: { label: 'Nota', value: cliente?.nombre },
+    });
+    const template = '<h1>Editar</h1>{{ fields.nombre }}{{ fields.plan }}{{ fields.activo }}{{ fields.nota }}<button type="submit">Guardar</button>';
+    const screen = {
+      data: { cliente: null },
+      fields,
+      template,
+      actions: {
+        load: async ({ data }) => { data.cliente = await later(cliente); },
+        submit: ({ values }) => { window.saved = values; },
+      },
+    };
+    UXDriven.createApp({ root: document.querySelector('#app'), routes: { '/': screen } });
+  });
+  await heading('Editar');
+  await page.getByLabel('Nota').fill('mía'); // escrita antes de que lleguen los datos: no se pierde
+  await page.waitForFunction(() => document.querySelector('[name=nombre]')?.value === 'Ana');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await page.waitForFunction(() => window.saved);
+  assert.deepEqual(await page.evaluate(() => window.saved), { nombre: 'Ana', plan: 'pro', activo: true, nota: 'mía' });
+});
+
+test('enviar con un error lleva al primer campo mal; con una subida en curso, lo dice', async () => {
+  await mount(() => {
+    UXDriven.createApp({
+      root: document.querySelector('#app'),
+      routes: {
+        '/': {
+          fields: {
+            correo: { label: 'Correo', required: true },
+            nombre: { label: 'Nombre', required: true },
+            foto: { type: 'file', label: 'Foto', upload: () => new Promise((resolve) => { window.finish = () => resolve('ok'); }) },
+          },
+          template: '<h1>Alta</h1>{{ fields.nombre }}{{ fields.correo }}{{ fields.foto }}<button type="submit">Enviar</button>',
+          actions: { submit: () => { window.sent = true; } },
+        },
+      },
+    });
+  });
+  await heading('Alta');
+  const send = page.getByRole('button', { name: 'Enviar' });
+  await send.click();
+  assert.equal(await isFocused(page.getByLabel('Nombre')), true); // el primero de la pantalla, no de `fields`
+  await page.getByLabel('Nombre').fill('Ana');
+  await page.keyboard.press('Enter');
+  assert.equal(await isFocused(page.getByLabel('Correo')), true);
+  await page.getByLabel('Correo').fill('a@b.co');
+
+  await page.locator('input[type="file"]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.alloc(10) });
+  await send.click();
+  await page.locator('.ux-toast', { hasText: 'Espera' }).waitFor();
+  assert.equal(await page.evaluate(() => window.sent), undefined);
+  await page.evaluate(() => window.finish());
+  await page.waitForFunction(() => !document.querySelector('progress') || document.querySelector('progress').hidden);
+  await send.click();
+  await page.waitForFunction(() => window.sent);
+});
+
+test('volver a pintar no estropea un número, una fecha ni una tilde a medio escribir', async () => {
+  await mount(() => {
+    const datos = (window.datos = UXDriven.store({ n: 0 }));
+    UXDriven.createApp({
+      root: document.querySelector('#app'),
+      stores: { datos },
+      routes: {
+        '/': {
+          fields: { precio: { label: 'Precio', inputType: 'number' }, fecha: { label: 'Fecha', inputType: 'date' }, nota: { label: 'Nota' } },
+          template: '<h1>Van {{ datos.n }}</h1>{{ fields.precio }}{{ fields.fecha }}{{ fields.nota }}',
+        },
+      },
+    });
+    document.addEventListener('input', () => window.datos.n++); // cualquier tecla vuelve a pintar
+  });
+  await heading('Van 0');
+  await page.getByLabel('Precio').click();
+  for (const [text, value] of [['12.5', '12.5'], ['1.05', '1.05'], ['-3', '-3']]) {
+    await page.getByLabel('Precio').fill('');
+    await page.keyboard.type(text, { delay: 30 });
+    assert.equal(await page.getByLabel('Precio').inputValue(), value);
+  }
+
+  // El navegador lee cada parte por separado, en el orden de su idioma.
+  await page.getByLabel('Fecha').click({ position: { x: 20, y: 15 } });
+  await page.keyboard.type('10112025', { delay: 30 });
+  const iso = await page.getByLabel('Fecha').inputValue();
+  assert.match(iso, /^2025-1[01]-1[01]$/);
+
+  await page.getByLabel('Nota').click();
+  await page.waitForTimeout(50);
+  assert.equal(await page.getByLabel('Fecha').inputValue(), iso);
+  const total = () => page.evaluate(() => window.datos.n);
+  const shown = async () => Number((await page.getByRole('heading', { level: 1 }).textContent()).slice(4));
+  const field = await page.getByLabel('Nota').elementHandle();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 });
+  await page.waitForTimeout(50);
+  assert.equal(await field.evaluate((element) => element.isConnected), true);
+  assert.ok((await shown()) < (await total()));
+  await cdp.send('Input.insertText', { text: 'á' });
+  await heading(`Van ${await total()}`);
+  assert.equal(await page.getByLabel('Nota').inputValue(), 'á');
+});
+
+test('el error que aparece al salir de un campo no se lleva el clic del botón que se pulsa', async () => {
+  await mount(() => {
+    window.done = [];
+    UXDriven.createApp({
+      root: document.querySelector('#app'),
+      routes: {
+        '/': {
+          fields: { clave: { label: 'Clave', required: true } },
+          template: '<h1>Uno</h1>{{ fields.clave }}<p><button type="button" data-dynamic-action="cancelar">Cancelar</button></p>',
+          actions: { cancelar: () => { window.done.push('cancelar'); } },
+        },
+      },
+    });
+  });
+  await heading('Uno');
+  await page.getByLabel('Clave').focus();
+  const { x, y, width } = await page.getByRole('button', { name: 'Cancelar' }).boundingBox();
+  await page.mouse.move(x + width / 2, y + 2);
+  await page.mouse.down();
+  await page.waitForTimeout(80);
+  await page.mouse.up();
+  await page.waitForFunction(() => window.done.length === 1);
+  await page.getByText('Este campo es obligatorio.').waitFor();
+});
+
+test('un enlace interno lleva también el foco', async () => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mount(() => {
+    const template = '<h1>Ayuda</h1><a href="#envios">Envíos</a><div style="height:2000px"></div><h2 id="envios">Envíos</h2><a href="/x">Tarifas</a>';
+    UXDriven.createApp({ root: document.querySelector('#app'), routes: { '/': { template } } });
+  });
+  await heading('Ayuda');
+  await page.getByRole('link', { name: 'Envíos' }).focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await isFocused(page.locator('#envios')), true);
+  assert.ok((await page.locator('#envios').boundingBox()).y < 720); // ya, sin animación
+  await page.keyboard.press('Tab');
+  assert.equal(await isFocused(page.getByRole('link', { name: 'Tarifas' })), true);
+});
+
+test('en modo oscuro, los errores y las ayudas contrastan con el fondo', async () => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await mount(() => {
+    document.documentElement.style.colorScheme = 'light dark';
+    const fields = { x: { label: 'X', required: true, help: 'Una ayuda' } };
+    UXDriven.createApp({ root: document.querySelector('#app'), routes: { '/': { fields, template: '<h1>Oscuro</h1>{{ fields.x }}' } } });
+  });
+  await heading('Oscuro');
+  await page.getByLabel('X').focus();
+  await page.getByLabel('X').blur();
+  const style = (selector, name) => page.locator(selector).evaluate((element, property) => getComputedStyle(element)[property], name);
+  assert.equal(await style('.ux-field-error', 'color'), 'rgb(255, 138, 148)');
+  assert.equal(await style('.ux-input', 'borderTopColor'), 'rgb(255, 138, 148)');
+  assert.equal(await style('.ux-help', 'opacity'), '1'); // con la clase de Bootstrap no se aclara dos veces
 });

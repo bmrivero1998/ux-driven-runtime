@@ -167,7 +167,7 @@ test('cambiar de idioma mientras se escribe: conserva lo escrito, el foco y el c
 
   await speak('es');
   await heading('Hola <b>Ana</b>');
-  assert.equal(await errorOf('nombre').textContent(), 'El texto es muy corto.');
+  assert.equal(await errorOf('nombre').textContent(), 'Escribe al menos 3 caracteres.');
   assert.equal(await page.getByLabel('Nombre').inputValue(), 'Lu');
 });
 

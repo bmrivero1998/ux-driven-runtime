@@ -42,6 +42,7 @@ export * from './lib/forms/stepper/form-stepper';
 export * from './lib/forms/stepper/form-stepper.service';
 
 // DOM
+export { afterPress } from './lib/dom/after-press';
 export * from './lib/dom/dom-interactions.service';
 export * from './lib/dom/dynamic-inyect-css.service';
 export { scopeCss, scopeClassFor } from './lib/dom/css-scoper';

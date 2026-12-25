@@ -11,15 +11,15 @@ export const COMPONENT_STYLES = `
 :where(.ux-container > button) { align-self: flex-start; }
 :where(.ux-text) { margin: 0; }
 :where(.ux-label) { display: block; margin-bottom: 4px; font-weight: 500; }
-:where(.ux-required, .ux-field-error) { color: #b02a37; }
+:where(.ux-required, .ux-field-error) { color: #b02a37; color: light-dark(#b02a37, #ff8a94); }
 :where(.ux-input) {
   display: block; box-sizing: border-box; width: 100%; padding: 8px 12px; font: inherit; color: inherit;
   background-color: transparent; border: 1px solid #868e96; border-radius: 6px;
 }
-:where(.ux-input[aria-invalid="true"]) { border-color: #b02a37; }
+:where(.ux-input[aria-invalid="true"]) { border-color: #b02a37; border-color: light-dark(#b02a37, #ff8a94); }
 :where(.ux-check-input) { margin: 0; margin-inline-end: 8px; }
 :where(.ux-help, .ux-field-error) { display: block; margin-top: 4px; font-size: 0.875em; }
-:where(.ux-help) { opacity: 0.75; }
+:where(.ux-help) { color: color-mix(in srgb, currentColor 75%, transparent); }
 :where(.ux-field-error:empty) { display: none; }
 :where(.ux-options) { display: flex; flex-direction: column; gap: 8px; }
 :where(.ux-options.ux-row) { flex-direction: row; gap: 8px 20px; }

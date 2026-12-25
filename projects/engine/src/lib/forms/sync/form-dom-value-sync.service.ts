@@ -6,6 +6,7 @@ import { FormSpecialControlsService } from '../controls/form-special-controls.se
 import { InputMaskingService } from '../controls/input-masking.service';
 import { es } from '../../i18n/es';
 import { text } from '../../i18n/i18n';
+import { afterPress } from '../../dom/after-press';
 import { isValueProperty, sanitizeHtml } from '../../dom/sanitize-html';
 import { serverErrorOf } from '../validation/field-errors';
 
@@ -145,7 +146,8 @@ export class FormDomValueSyncService {
       // error de un campo obligatorio que el usuario dejó vacío.
       listeners.push(
         this.renderer.listen(el, 'blur', () => {
-          if (!control.touched) control.markAsTouched();
+          // El mensaje de error mueve lo que hay debajo: quizá, el botón que se está pulsando.
+          if (!control.touched) afterPress(() => control.markAsTouched());
         }),
       );
     });

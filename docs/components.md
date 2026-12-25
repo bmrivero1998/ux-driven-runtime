@@ -145,7 +145,7 @@ De cada `step`, `title` y `children` son obligatorios. Su `id` es el que llega e
 | `locale` | Idioma de los formatos, por ejemplo `es-MX`. Por defecto, el [idioma](i18n.md) de la app o, si no se configura, el `lang` de la página. |
 
 - `format` puede ser `number`, `money` (con `currency`), `date` o `datetime`. Lo que no se pueda interpretar se muestra tal cual.
-- Una acción recibe en `params` el `id` de la fila. Para enviar otros datos: `"params": { "codigo": "sku" }` manda el `sku` de la fila como `codigo`.
+- Una acción recibe en `params` el `id` de la fila, siempre como texto: compáralo con `String(fila.id)`. Para enviar otros datos: `"params": { "codigo": "sku" }` manda el `sku` de la fila como `codigo`.
 - La primera columna da nombre a la fila: un lector de pantalla lee "Ver Ana", no solo "Ver".
 - En una pantalla estrecha se desplaza la tabla, no la página.
 

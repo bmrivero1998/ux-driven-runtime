@@ -15,8 +15,6 @@ app/
 ├── controllers/    La lógica de cada pantalla.
 ├── stores/         Datos que usan varias pantallas.
 ├── services/       De dónde salen los datos (tu API).
-├── tests/          Pruebas de la lógica. Ver testing.md.
-├── jsconfig.json   Para que el editor complete. Ver types.md.
 ├── datos/          Datos de ejemplo, mientras no tengas una API.
 ├── tests/          Pruebas de la lógica: `npm test`. Ver "Probar tu app". No se publican.
 └── jsconfig.json   Hace que el editor complete `UXDriven`.
@@ -90,8 +88,8 @@ El resto las llama el botón con ese `data-dynamic-action`. Al cambiar `data`, `
 | `data` | Los datos de la pantalla. Empiezan de cero cada vez que se abre. |
 | `shared` | Los datos comunes a toda la app. |
 | `values`, `valid` | Lo escrito en el formulario, y si es válido. |
-| `params` | Los `data-*` del botón pulsado. |
-| `route` | La URL actual: `route.params.id`, `route.query.pagina`, `route.path`. |
+| `params` | Los `data-*` del botón pulsado, siempre como texto. |
+| `route` | La URL actual: `route.params.id`, `route.query.pagina` (siempre texto), `route.path`. |
 | `go(ruta)` | Cambia de pantalla. Con `{ replace: true }` no deja la actual en el historial. También sale a otro sitio, con su URL completa: si el destino viene de fuera (`?volver=`), comprueba antes que sea tuyo. |
 | `setErrors({ campo: mensaje })` | Muestra en sus campos los [errores del servidor](#errores-de-un-formulario). |
 | `reset(valores?)` | Devuelve el formulario a sus valores iniciales, sin errores ni archivos, y al primer paso. Con `valores`, cambia los que indiques. |
@@ -103,6 +101,34 @@ Para avisar, preguntar o abrir otra pantalla encima, usa `UXDriven.toast`, `conf
 La sesión y los `stores` no llegan aquí: usa [`UXDriven.session`](session.md) y el `import` de cada store.
 
 Deja las peticiones en `services/`: así dos controladores usan la misma y, si cambia tu API, se toca un solo archivo. Si una pantalla tiene poca lógica, puedes escribir `actions` en ella y ahorrarte el controlador.
+
+## Editar algo que ya existe
+
+`fields` como función toma los valores de `data`, y `load` los pide:
+
+```js
+// screens/cliente.js
+export const data = { cliente: null };
+export const fields = ({ cliente }) => ({
+  nombre: { label: 'Nombre', required: true, value: cliente?.nombre },
+  correo: { label: 'Correo', inputType: 'email', value: cliente?.correo },
+});
+export const template = ({ cliente, fields }) => html`
+  <h1>Editar cliente</h1>
+  ${!cliente && html`<p role="status">Cargando…</p>`}
+  ${cliente && [fields.nombre, fields.correo, button('Guardar')]}
+`;
+
+// controllers/cliente.js
+export async function load({ data, route, signal }) {
+  data.cliente = await http.get(`/clientes/${route.params.id}`, { signal });
+}
+export async function submit({ values, route }) {
+  await http.put(`/clientes/${route.params.id}`, values);
+}
+```
+
+Un campo que el usuario ya cambió conserva lo escrito aunque lleguen datos nuevos. Si prefieres no usar `value`, `reset(datos)` en `load` rellena los campos con esos nombres.
 
 ## Errores de un formulario
 

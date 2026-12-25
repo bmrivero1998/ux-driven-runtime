@@ -105,6 +105,7 @@ fetch('./mi-landing.json')
 
 ## Requisitos y recomendaciones del host
 
+- **Navegadores:** Chrome y Edge 105, Firefox 115 y Safari 16.4, o posteriores. Se prueba en Chromium; en Safari, todavía no.
 - **Bootstrap JS** (`bootstrap.bundle.min.js`), no solo el CSS, si tu HTML usa `data-bs-toggle` (navbar collapse, accordion, carousel, tooltips). Esos widgets de Bootstrap funcionan nativos, sin JS de tu motor.
 - **Navbar fijo → usa `fixed-top`, nunca `sticky-top`.** El widget envuelve cada sección en un `display: grid`; un navbar de ancho completo ocupa una fila del grid exactamente de su propio alto, así que `position: sticky` no tiene espacio para "pegarse" y se pierde al hacer scroll. `position: fixed` no tiene ese problema porque se ancla al viewport. Compensa con `padding-top` en la primera sección visible.
 - **Cache-busting del bundle.** Si sirves el JS del widget con nombre de archivo fijo, versiona el nombre (`ux-driven-viewer.v1.3.js`) o manda `Cache-Control` corto — de lo contrario un fix puede tardar horas en llegar a producción por caché del navegador/CDN.

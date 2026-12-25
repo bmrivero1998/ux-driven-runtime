@@ -21,7 +21,8 @@ describe('ModalService', () => {
     componentInstanceMock = {
       contentConfig: null,
       close: new EventEmitter<any>(),
-      triggerAction: new EventEmitter<any>()
+      triggerAction: new EventEmitter<any>(),
+      focus: jasmine.createSpy('focus'),
     };
 
     // Mock de la referencia del componente
