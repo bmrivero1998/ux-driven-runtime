@@ -29,10 +29,10 @@ export class FormDomValueSyncService {
   // Se leen en cada uso (no al construir): el widget puede cambiar las clases
   // (`error-class` / `success-class`) después de arrancar.
   private get ERROR_CLASSES(): string[] {
-    return (this.config?.errorClassName || 'is-invalid').split(/\s+/).filter(Boolean);
+    return (this.config?.errorClassName ?? 'is-invalid').split(/\s+/).filter(Boolean);
   }
   private get SUCCESS_CLASSES(): string[] {
-    return (this.config?.successClassName || 'is-valid').split(/\s+/).filter(Boolean);
+    return (this.config?.successClassName ?? 'is-valid').split(/\s+/).filter(Boolean);
   }
 
   static readonly deps = [RendererFactory2];

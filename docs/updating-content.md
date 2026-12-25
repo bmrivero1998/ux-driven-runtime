@@ -42,6 +42,8 @@ const resultado = viewer.updateSections([
 // resultado = { mode: 'patched', changedIds: ['novedades'], issues: [] }
 ```
 
+Desde una acción o `load`, usa mejor el [`updateSections` que reciben](apps.md#dónde-va-la-lógica): no hace nada si el usuario ya salió de la pantalla.
+
 > `updateSections` y `refresh` están disponibles en el elemento una vez que se crea. Si los llamas justo al cargar la página, espera al evento `ready`.
 
 Para **quitar** una sección, reenvía el JSON completo sin ella (una `dynamic` desaparece sin tocar las demás; quitar una `static` recarga todo).

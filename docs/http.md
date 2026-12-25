@@ -30,7 +30,7 @@ Devuelve el cuerpo ya interpretado: un objeto si es JSON, texto si no, y `null` 
 |---|---|
 | `params` | Lo que va tras `?`. Omite `null` y `undefined`; un arreglo repite el nombre. |
 | `headers` | Cabeceras de esta petición. |
-| `signal` | Un `AbortSignal`, para cancelarla. El que [recibe cada acción](apps.md#acciones-que-tardan) la cancela al salir de la pantalla. |
+| `signal` | Un `AbortSignal`, para cancelarla. El que [recibe cada acción](apps.md#al-salir-de-la-pantalla) la cancela al salir de la pantalla. |
 | `as` | `'blob'` (descargar un archivo), `'text'` o `'response'` (la `Response` de `fetch`). |
 | `auth: false` | Sin la [sesión](session.md). |
 

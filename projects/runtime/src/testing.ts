@@ -132,6 +132,7 @@ export function createContext<D extends object = Record<string, any>, F extends 
     setErrors: (errors: object) => void (context.fieldErrors = errors),
     reset: (values: object = {}) => void resets.push(values),
     signal: new AbortController().signal,
+    updateSections: () => undefined,
     ...init,
     route: routeOf(init.route),
     data: authoring.store(copyData(init.data ?? {})),

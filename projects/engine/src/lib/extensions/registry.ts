@@ -94,6 +94,11 @@ export interface ActionContext<D extends object = Record<string, any>, F extends
   reset: (values?: Partial<FormValues<F>>) => void;
   /** Se cancela al salir de la pantalla o cerrar la ventana: `http.get('/informe', { signal })`. */
   signal: AbortSignal;
+  /**
+   * Cambia o añade secciones en esta pantalla, y ya están pintadas al volver. Si el usuario ya salió de ella no hace
+   * nada: con `viewer.updateSections`, una respuesta que llega tarde las pondría en la siguiente.
+   */
+  updateSections: (sections: unknown) => void;
   /** El botón pulsado. */
   element?: HTMLElement;
   /** El `<ux-driven-viewer>` donde ocurrió. */

@@ -264,7 +264,8 @@ UXDriven.action('agregar', async ({ params, values, viewer }) => {
 | `close` | Cierra la ventana y devuelve un resultado, si la pantalla se abrió con [`UXDriven.modal`](dialogs.md#modal). |
 | `values`, `valid` | Valores del formulario de la sección, y si es válido. |
 | `setErrors`, `reset` | Mostrar errores en los campos y vaciar el formulario. Ver [Errores de un formulario](apps.md#errores-de-un-formulario). |
-| `signal` | Se cancela al salir de la pantalla. Ver [Acciones que tardan](apps.md#acciones-que-tardan). |
+| `signal` | Se cancela al salir de la pantalla. Ver [Al salir de la pantalla](apps.md#al-salir-de-la-pantalla). |
+| `updateSections` | Cambia o añade [secciones](updating-content.md) en esta pantalla. Si ya se salió de ella, no hace nada. |
 | `element`, `viewer` | El botón y el `<ux-driven-viewer>` ([`updateSections`, `refresh`](updating-content.md)). |
 
 Funciona también en los modales. `actionTriggered` se sigue emitiendo. Si la función falla, se emite `errorOccurred`; en una app, además, [se avisa al usuario](apps.md#cuando-algo-falla). Una acción `async` [no se repite mientras está en marcha](apps.md#acciones-que-tardan). El envío del formulario no es una acción: usa el evento [`formSubmit`](events.md#formsubmit).

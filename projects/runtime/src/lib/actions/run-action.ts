@@ -2,7 +2,7 @@ import { ActionContext, ActionHandler, DynamicClickPayload, HttpError, ScreenCon
 
 export interface ActionHost
   extends Omit<ScreenContext, 'setTitle' | 'stores' | 'onError'>,
-    Pick<ActionContext, 'setErrors' | 'reset' | 'signal'> {
+    Pick<ActionContext, 'setErrors' | 'reset' | 'signal' | 'updateSections'> {
   viewer: HTMLElement;
   /** Los datos de la pantalla, que la acción puede cambiar. */
   data: Record<string, any>;
@@ -51,6 +51,7 @@ export function runAction(handler: ActionHandler, payload: DynamicClickPayload, 
     setErrors: host.setErrors,
     reset: host.reset,
     signal: host.signal,
+    updateSections: host.updateSections,
     element: payload.clickedElement,
     viewer: host.viewer as ActionContext['viewer'],
   };

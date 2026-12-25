@@ -46,9 +46,9 @@ export interface ViewerProperties {
   allowedOrigins?: string[];
   /** Hojas de estilo que carga el widget: Bootstrap, la tuya... */
   stylesheets?: string[];
-  /** Clases para un campo inválido. Por defecto `is-invalid`. */
+  /** Clases para un campo inválido. Por defecto `is-invalid`; con un texto vacío, ninguna. */
   errorClass?: string;
-  /** Clases para un campo válido. Por defecto `is-valid`. */
+  /** Clases para un campo válido. Por defecto `is-valid`; con un texto vacío, ninguna. */
   successClass?: string;
   /** Con `false`, un fallo al cargar solo se informa con `errorOccurred`. */
   showErrorPage?: boolean;

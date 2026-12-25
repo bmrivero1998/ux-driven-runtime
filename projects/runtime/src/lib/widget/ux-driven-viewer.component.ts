@@ -21,7 +21,7 @@ import {
 import { Observable, Subscription, filter, finalize, take, debounceTime } from 'rxjs';
 
 // Imports de tu librería
-import { DynamicViewerComponent, ControlChangeEvent, ViewerState, DYNAMIC_CONFIG, Observer, frameworkText, languageVersion, localize, resolveTrustedUrl, UntrustedUrlError } from '@uxdriven/engine';
+import { DynamicViewerComponent, ControlChangeEvent, ViewerState, DYNAMIC_CONFIG, Observer, frameworkText, languageVersion, localize, resolveTrustedUrl, smoothScroll, UntrustedUrlError } from '@uxdriven/engine';
 import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
 import { ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@uxdriven/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
@@ -167,9 +167,9 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
    * así que no pasan por la regla de orígenes. Aplican a toda la página.
    */
   stylesheets: string[] = [];
-  /** Clases (separadas por espacio) para un campo inválido. Por defecto `is-invalid`; con Tailwind, por ejemplo, `border-red-500`. */
+  /** Clases (separadas por espacio) para un campo inválido. Por defecto `is-invalid`; con Tailwind, por ejemplo, `border-red-500`. Un texto vacío: ninguna. */
   errorClass?: string;
-  /** Clases (separadas por espacio) para un campo válido. Por defecto `is-valid`. */
+  /** Clases (separadas por espacio) para un campo válido. Por defecto `is-valid`. Un texto vacío: ninguna. */
   successClass?: string;
 
   // --------------------------------------------------------
@@ -282,7 +282,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   }
 
   public scrollToTop(): void {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: smoothScroll() });
   }
 
   constructor(
@@ -313,8 +313,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
    */
   private applyValidationClasses(): void {
     if (!this.engineConfig) return;
-    if (this.errorClass?.trim()) this.engineConfig.errorClassName = this.errorClass.trim();
-    if (this.successClass?.trim()) this.engineConfig.successClassName = this.successClass.trim();
+    if (this.errorClass != null) this.engineConfig.errorClassName = this.errorClass.trim();
+    if (this.successClass != null) this.engineConfig.successClassName = this.successClass.trim();
   }
 
   /** Carga las `cssLinks` de las secciones. Las de un origen no permitido se informan y no se cargan. */
@@ -869,6 +869,11 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
         if (screen === this.activeScreen && !this.destroyed) context.go(path, options);
       },
       signal: scope.signal,
+      updateSections: (sections) => {
+        if (scope.signal.aborted) return;
+        this.updateSections(sections);
+        this.changeDetector.detectChanges();
+      },
       setErrors: (errors) => onForm((form) => showFieldErrors(form, errors)),
       reset: (values) => onForm((form) => form?.restart(values)),
       onError: (message) => this.errorOccurred.emit(message),
