@@ -6,6 +6,7 @@ const { test, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { launchBrowser } = require('../scripts/browser');
 const { createE2eServer } = require('./server');
+const { startIme } = require('./typing');
 
 let server, browser, context, page, crashes;
 
@@ -197,12 +198,12 @@ test('una composición (IME) a medias no se corta', async () => {
     for (const name of ['compositionstart', 'compositionend']) $('input').addEventListener(name, () => log.push(name));
     $('input').focus();
   });
-  const cdp = await context.newCDPSession(page);
-  await cdp.send('Input.imeSetComposition', { selectionStart: 1, selectionEnd: 1, text: 'に' });
+  const ime = await startIme(page);
+  await ime.compose('に');
   await run(() => { d.n++; return wait(); });
-  await cdp.send('Input.imeSetComposition', { selectionStart: 2, selectionEnd: 2, text: 'にほ' });
+  await ime.compose('にほ');
   await run(() => { d.n++; return wait(); });
-  await cdp.send('Input.insertText', { text: '日本' });
+  await ime.commit('日本');
   assert.deepEqual(await run(() => [$('input').value, log]), ['日本', ['compositionstart', 'compositionend']]);
 });
 

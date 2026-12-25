@@ -11,7 +11,7 @@ const { launchBrowser } = require('../scripts/browser');
 
 const WIDGET = process.env.WIDGET || path.resolve(__dirname, '../dist/elements/ux-driven-viewer.js');
 
-/** Una página con menú fuera de la app. `/api/*` tarda `delay` ms. */
+/** Una página con menú fuera de la app. `127.0.0.1` es otro sitio: la app está en `localhost`. `/api/*` tarda `delay` ms. */
 const PAGE = `<!doctype html><html lang="es"><meta charset="utf-8"><link rel="icon" href="data:,">
 <style>body { margin: 0 } section { height: 1200px } h1, h2 { margin: 0 }</style>
 <nav><a id="salto" href="#contenido">Saltar</a> <a id="m-inicio" href="/">Inicio</a> <a id="m-faq" href="/#faq">Preguntas</a> <a id="m-otra" href="/otra">Otra</a></nav>
@@ -32,7 +32,7 @@ const PAGE = `<!doctype html><html lang="es"><meta charset="utf-8"><link rel="ic
       <h1>Inicio</h1>\${fields.nombre}
       <a id="a-faq" href="#faq">FAQ</a> <a id="a-faq2" href="/#faq">FAQ2</a> <a id="a-arriba" href="#">Arriba</a> <a id="a-inicio" href="/">Inicio</a>
       <a id="a-contacto" href="#contacto">Contacto</a> <a id="a-otra" href="/otra">Otra</a> <a id="a-otra-ancla" href="/otra#final">Final de otra</a>
-      <a id="a-fuera" href="https://fuera.example.com/x">Fuera</a> <a id="a-pestana" href="https://fuera.example.com/x" target="_blank">Pestaña</a>
+      <a id="a-fuera" href="http://127.0.0.1:PORT/x">Fuera</a> <a id="a-pestana" href="http://127.0.0.1:PORT/x" target="_blank">Pestaña</a>
       <a id="a-correo" href="mailto:a@b.co">Correo</a> <a id="a-tel" href="tel:123">Tel</a> <a id="a-bajar" href="/otra" download>Bajar</a>
       <div id="contenido"><button type="button" id="primero">Primero</button></div>
       <div>\${filas.map((fila) => UXDriven.html\`<p style="height: 100px">\${fila}</p>\`)}</div>
@@ -58,7 +58,8 @@ before(async () => {
   site = http.createServer((req, res) => {
     const isWidget = req.url === '/widget.js';
     res.setHeader('Content-Type', `text/${isWidget ? 'javascript' : 'html'}; charset=utf-8`);
-    res.end(isWidget ? fs.readFileSync(WIDGET) : PAGE);
+    const isOutside = req.headers.host.startsWith('127.0.0.1');
+    res.end(isWidget ? fs.readFileSync(WIDGET) : isOutside ? '<!doctype html><h1>Fuera</h1>' : PAGE.replaceAll('PORT', site.address().port));
   });
   await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve));
   url = `http://localhost:${site.address().port}`;
@@ -75,11 +76,10 @@ afterEach(async () => {
   assert.deepEqual(errors, []);
 });
 
-async function newPage(options) {
+async function newPage(options, from = browser) {
   await context?.close();
-  context = await browser.newContext(options);
+  context = await from.newContext(options);
   context.setDefaultTimeout(5000);
-  await context.route('https://fuera.example.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Fuera</h1>' }));
   page = await context.newPage();
   errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -161,9 +161,10 @@ test('lo que no es de la app lo hace el navegador', async () => {
   await page.goBack();
   await heading('Inicio');
 
+  // Sin `route`: con las peticiones interceptadas, una pestaña nueva de Firefox se queda en blanco.
   const waitForTab = () => context.waitForEvent('page');
   let [tab] = await Promise.all([waitForTab(), page.click('#a-pestana')]);
-  await tab.waitForLoadState();
+  await tab.waitForURL('**/x');
   assert.equal(await tab.evaluate(() => window.opener), null);
   [tab] = await Promise.all([waitForTab(), page.click('#a-otra', { modifiers: ['ControlOrMeta'] })]);
   await tab.waitForURL('**/otra');
@@ -178,7 +179,7 @@ test('los enlaces de otro visor de la página y los de una ventana sin app', asy
   await open();
   await page.evaluate(() => {
     const menu = document.createElement('ux-driven-viewer');
-    menu.screen = { id: 'menu', template: '<a id="z-otra" href="/otra">Otra</a> <a id="z-faq" href="/#faq">FAQ</a> <a id="z-fuera" href="https://fuera.example.com/">Fuera</a>' };
+    menu.screen = { id: 'menu', template: '<a id="z-otra" href="/otra">Otra</a> <a id="z-faq" href="/#faq">FAQ</a> <a id="z-fuera" href="http://127.0.0.1:' + location.port + '/">Fuera</a>' };
     document.querySelector('nav').append(menu);
   });
   await page.click('#z-faq');
@@ -206,7 +207,9 @@ test('un ancla de la misma pantalla no la vuelve a abrir, y Atrás y Adelante re
   await open();
   await page.getByLabel('Nombre').fill('Ana');
   await page.evaluate(() => { window.input = document.querySelector('#app input'); window.scrollTo(0, 40); });
-  await page.click('#a-faq');
+  // Con el ratón, y no con `page.click`, que en Firefox antes mueve la página.
+  const link = await page.locator('#a-faq').boundingBox();
+  await page.mouse.click(link.x + link.width / 2, link.y + link.height / 2);
   await settles('#faq');
   assert.equal(await here(), '/#faq');
   await page.evaluate(() => window.scrollBy(0, 300));
@@ -294,7 +297,7 @@ test('Atrás devuelve la posición aunque el contenido tarde, y sin animación',
   await page.waitForFunction(() => window.scrollY === 1000);
 });
 
-test('respeta scroll-padding-top, scrollOffset, el scroll suave del CSS y a quien pide menos movimiento', async () => {
+test('respeta scroll-padding-top, scrollOffset, el scroll suave del CSS y a quien pide menos movimiento', async (t) => {
   const jumps = () => page.evaluate(async () => {
     window.scrollTo({ top: 0, behavior: 'instant' });
     document.querySelector('#a-faq').click();
@@ -315,7 +318,9 @@ test('respeta scroll-padding-top, scrollOffset, el scroll suave del CSS y a quie
   assert.ok((await jumps()) > 4, 'suave');
   await settles('#faq', 50);
 
-  await newPage({ reducedMotion: 'reduce' });
+  const calm = await launchBrowser({ reducedMotion: true });
+  t.after(() => calm.close());
+  await newPage({ reducedMotion: 'reduce' }, calm);
   await open('/', { css: '@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth } }' });
   assert.ok((await jumps()) <= 2, 'directo');
 });

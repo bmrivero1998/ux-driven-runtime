@@ -9,6 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { launchBrowser } = require('../scripts/browser');
 const { startDevServer } = require('../scripts/lib/dev-server');
+const { replaceText } = require('./typing');
 
 const ROOT = path.resolve(__dirname, '..');
 const MINIMAL = path.join(ROOT, 'projects/create/templates/minima/app');
@@ -36,19 +37,24 @@ async function open(t, files, { at = '/', api = {} } = {}) {
     fs.mkdirSync(path.dirname(path.join(app, name)), { recursive: true });
     fs.writeFileSync(path.join(app, name), content);
   }
-  const server = await startDevServer({ app, port: 0, widget: WIDGET });
+  // La API es un servidor de verdad: así se ve lo que llega, y no lo que cada navegador deja ver de lo que envía.
+  const sent = [];
+  const answer = async (req, res) => {
+    const { pathname } = new URL(req.url, 'http://localhost');
+    let body = '';
+    for await (const chunk of req.setEncoding('utf8')) body += chunk;
+    if (req.method === 'POST') sent.push([pathname, JSON.parse(body)]);
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify(api[pathname] ?? {}));
+  };
+  const server = await startDevServer({ app, port: 0, widget: WIDGET, proxy: { '/api': answer } });
   servers.push(server);
   const page = await browser.newPage();
   page.setDefaultTimeout(5000);
   const problems = [];
   page.on('pageerror', (error) => problems.push(String(error)));
   page.on('console', (message) => ['warning', 'error'].includes(message.type()) && problems.push(message.text()));
-  page.sent = [];
-  await page.route('**/api/**', (route) => {
-    const { pathname } = new URL(route.request().url());
-    if (route.request().method() === 'POST') page.sent.push([pathname, route.request().postDataJSON()]);
-    return route.fulfill({ json: api[pathname] ?? {} });
-  });
+  page.sent = sent;
   await page.goto(new URL(at, server.url).href);
   t.after(() => {
     assert.deepEqual(problems, []);
@@ -87,7 +93,7 @@ test('3. formularios: a mano y con fields', async (t) => {
   await page.getByPlaceholder('Tu correo').fill('mal');
   await button(page, 'Enviar').click();
   assert.deepEqual(page.sent, []);
-  await page.getByPlaceholder('Tu correo').fill('ana@ejemplo.com');
+  await replaceText(page.getByPlaceholder('Tu correo'), 'ana@ejemplo.com');
   await button(page, 'Enviar').click();
   await page.getByRole('heading', { name: 'Gracias' }).waitFor();
   assert.deepEqual(page.sent, [['/api/mensajes', { correo: 'ana@ejemplo.com' }]]);
