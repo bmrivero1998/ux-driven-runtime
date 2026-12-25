@@ -24,6 +24,16 @@ describe('keepFocus', () => {
     expect(document.activeElement).toBe(host);
   });
 
+  it('si se quita la última fila de una tabla, cuyos botones llevan id, pasa a la anterior', () => {
+    const paintRows = (...rows: string[]) => {
+      host.innerHTML = rows.map((row, i) => `<button id="tabla-${i}" data-dynamic-action="quitar">${row}</button>`).join('');
+    };
+    paintRows('Café', 'Taza');
+    buttonAt(1).focus();
+    keepFocus(host, () => paintRows('Café'));
+    expect(document.activeElement).toBe(buttonAt(0));
+  });
+
   it('rememberControl encuentra el control después de repintar', () => {
     const find = rememberControl(buttonAt(2));
     expect(find()).toBe(buttonAt(2));

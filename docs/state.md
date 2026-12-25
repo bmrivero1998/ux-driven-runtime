@@ -52,7 +52,7 @@ Sin `createApp`, ponlo en el `data` de la pantalla: `export const data = { carri
 
 ### Guardar en el navegador
 
-Con `{ save: 'nombre' }` los datos siguen ahí al recargar y se comparten entre pestañas. Se guardan los datos, no las funciones ni los valores calculados. **No lo uses para contraseñas, tokens ni datos sensibles**: cualquier script de la página puede leerlos.
+Con `{ save: 'nombre' }` los datos siguen ahí al recargar y se comparten entre pestañas. Se guardan los datos, no las funciones ni los valores calculados. **No lo uses para contraseñas, tokens ni datos sensibles**: cualquier script de la página puede leerlos. Para la sesión del usuario está [`session`](session.md).
 
 ## `watch`
 

@@ -118,8 +118,17 @@ describe('HttpClient', () => {
     expect(FakeXhr.last.headers['x-xsrf-token']).toBeUndefined();
     http.post('https://otro.com/api', {}).subscribe();
     expect(FakeXhr.last.headers['x-xsrf-token']).toBeUndefined();
-    http.post('//otro.com/api', {}).subscribe();
-    expect(FakeXhr.last.headers['x-xsrf-token']).toBeUndefined();
+    for (const url of ['//otro.com/api', '/\\otro.com/api', '/\n/otro.com/api']) {
+      http.post(url, {}).subscribe();
+      expect(FakeXhr.last.headers['x-xsrf-token']).withContext(url).toBeUndefined();
+    }
+  });
+
+  it('envía las cookies de otro origen solo si se pide', () => {
+    http.get('https://otro.com/api').subscribe();
+    expect((FakeXhr.last as any).withCredentials).toBeFalsy();
+    http.get('https://otro.com/api', { withCredentials: true }).subscribe();
+    expect((FakeXhr.last as any).withCredentials).toBeTrue();
   });
 
   it('los interceptores pueden agregar cabeceras', () => {

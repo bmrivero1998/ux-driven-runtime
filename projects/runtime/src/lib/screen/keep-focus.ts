@@ -46,12 +46,18 @@ export function rememberControl(
   host: HTMLElement = control.closest<HTMLElement>('ux-driven-viewer') ?? document.body,
 ): () => HTMLElement {
   const action = control.dataset['dynamicAction'];
-  const selector = control.id ? `[id="${CSS.escape(control.id)}"]` : action ? `[data-dynamic-action="${CSS.escape(action)}"]` : null;
-  const findAll = () => (selector ? [...host.querySelectorAll<HTMLElement>(selector)] : []);
-  const index = findAll().indexOf(control);
+  const sameAction = action ? `[data-dynamic-action="${CSS.escape(action)}"]` : '';
+  // El motor numera los `id` que genera: al quitar la última fila, el de su botón deja de existir.
+  const places = [control.id && `[id="${CSS.escape(control.id)}"]${sameAction}`, sameAction].filter(Boolean).map((selector) => {
+    const findAll = () => [...host.querySelectorAll<HTMLElement>(selector)];
+    return { findAll, index: findAll().indexOf(control) };
+  });
   return () => {
     if (control.isConnected) return control;
-    const found = findAll();
-    return found[Math.min(index, found.length - 1)] ?? host;
+    for (const { findAll, index } of places) {
+      const found = findAll();
+      if (found.length > 0) return found[Math.min(index, found.length - 1)];
+    }
+    return host;
   };
 }

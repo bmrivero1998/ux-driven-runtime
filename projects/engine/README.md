@@ -46,6 +46,8 @@ const auth: HttpInterceptor = (request, next) => {
 { provide: HTTP_INTERCEPTORS, useValue: [auth] }
 ```
 
+Si usas `session` (ver `docs/session.md`), pon `sessionInterceptor`, de `@ux-driven-viewer/engine`: lleva la credencial y la renueva.
+
 ## Documentación
 
 - [Formato del JSON](../../docs/schema.md)

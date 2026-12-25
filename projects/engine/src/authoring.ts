@@ -9,6 +9,10 @@ export type { ScreenField, ScreenModule } from './lib/authoring/screen';
 export { watch } from './lib/reactive/reactive';
 export { store } from './lib/reactive/store';
 export type { StoreOptions } from './lib/reactive/store';
+export { HttpError, createHttp, http } from './lib/http/http';
+export type { Http, HttpConfig, HttpErrorInit, HttpHeaders, HttpOptions, OutgoingRequest } from './lib/http/http';
+export { session } from './lib/session/session';
+export type { Session, SessionConfig, SessionData, SessionStep, SessionStorage } from './lib/session/session';
 export { registerAction as action, registerUploader as uploader, registerValidator as validator } from './lib/extensions/registry';
 export type {
   ActionContext,

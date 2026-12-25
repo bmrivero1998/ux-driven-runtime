@@ -22,6 +22,10 @@ Hay dos cosas que el JSON puede pedir que se manden a una URL suya: los **archiv
 
 Ver [Subida de archivos](file-upload.md#a-dónde-se-puede-subir) y [Autocompletado](validators.md#autocompleteconfig-sugerencias-mientras-se-escribe).
 
+## Sesión y tokens
+
+La credencial de la [sesión](session.md) va solo a tu API y no aparece en datos, eventos ni mensajes. Las rutas privadas no protegen nada por sí solas: comprueba los permisos en el servidor. Dónde conviene guardar los tokens: [comparación](session.md#seguridad).
+
 ## Reportar una vulnerabilidad
 
 Ver [SECURITY.md](../SECURITY.md).

@@ -10,7 +10,8 @@ app/
 ├── screens/        Lo que se ve: plantilla, estilos, campos y datos iniciales.
 ├── controllers/    La lógica de cada pantalla.
 ├── stores/         Datos que usan varias pantallas.
-└── services/       De dónde salen los datos (tu API).
+├── services/       De dónde salen los datos (tu API).
+└── datos/          Datos de ejemplo, mientras no tengas una API.
 ```
 
 ## `index.js`
@@ -30,11 +31,13 @@ UXDriven.createApp({
 
 | Opción | Qué es |
 |---|---|
-| `routes` | **Obligatoria.** Cada URL con su [archivo de pantalla](javascript.md#archivo-de-pantalla). `:id` es una parte variable y `*`, lo que no coincide con ninguna. Con `() => import(...)` cada pantalla se descarga al abrirla. |
+| `routes` | **Obligatoria.** Cada URL con su [archivo de pantalla](javascript.md#archivo-de-pantalla). `:id` es una parte variable y `*`, lo que no coincide con ninguna. Con `() => import(...)` cada pantalla se descarga al abrirla. Una ruta puede ser [privada](session.md#rutas-privadas): `{ screen: () => import(...), auth: true }`. |
 | `root` | Dónde se pinta. Por defecto, `#app`. |
 | `title` | Nombre de la app. Se une al `title` de cada pantalla en la pestaña. |
 | `stores` | Los [`store`](state.md) que usan las plantillas, por su nombre: `{ carrito }`. |
 | `shared` | Datos sueltos comunes a todas las pantallas. Se pierden al recargar la página. |
+| `http` | Tu API: `{ baseUrl: '/api' }`. Ver [Llamar a tu API](http.md). |
+| `session` | Cómo entra el usuario. Ver [Sesión y rutas privadas](session.md). |
 | `stylesheets` | Hojas de estilo que se cargan al arrancar, por ejemplo la de Bootstrap. |
 | `base` | Si la app no está en la raíz del sitio, su carpeta: `/mi-app`. No hace falta si la [compilas con `BASE`](tools.md#en-una-carpeta-del-sitio). |
 
@@ -100,9 +103,9 @@ Con `npm start`, los errores se ven en la propia página, con el archivo y la l�
 
 ## Llamar a tu API
 
-Usa la que quieras, con las rutas y el formato que tenga: las peticiones las haces tú, en `services/`. Tampoco es obligatorio tener una.
+Con [`UXDriven.http`](http.md), desde `services/`. Se adapta a cualquier backend, con las rutas y el formato que tenga, y la app funciona también sin ninguno: `services/productos.js` lee un archivo de `datos/` hasta que tengas el tuyo.
 
-Durante el desarrollo, las peticiones a `/api/...` se envían a `http://localhost:3001`. Otra ruta, otro servidor o respuestas inventadas: ver [`proxy`](tools.md#proxy). En producción, sirve tu API desde el mismo dominio o usa su URL completa.
+Durante el desarrollo, las peticiones a `/api/...` se envían a `http://localhost:3001`. Si ahí no hay nada, responde una **API de demostración** (`scripts/mock-api.js`), que permite probar la pantalla de entrar con `demo@ejemplo.com` / `demo`. En cuanto enciendas la tuya en ese puerto, se usa la tuya. Otra ruta, otro servidor o respuestas inventadas: ver [`proxy`](tools.md#proxy). En producción, sirve tu API desde el mismo dominio o usa su URL completa.
 
 ## Publicar
 

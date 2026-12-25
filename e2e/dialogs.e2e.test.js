@@ -9,7 +9,7 @@ const http = require('http');
 const path = require('path');
 const { chromium } = require('playwright');
 const { createE2eServer } = require('./server');
-const { serveApp } = require('../scripts/static');
+const { serveApp } = require('../scripts/lib/http');
 
 const APP = path.resolve(__dirname, '..', 'dist', 'app');
 /** Una pantalla que la app no declara: para probar `modal(() => import(...))`. */
@@ -34,7 +34,7 @@ const listen = (server) =>
   new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)));
 
 before(async () => {
-  assert.ok(fs.existsSync(path.join(APP, 'ux-driven-viewer.js')), 'Falta dist/app: ejecuta `npm run build`.');
+  assert.ok(fs.existsSync(path.join(APP, 'index.html')), 'Falta dist/app: ejecuta `npm run build`.');
   hostServer = createE2eServer();
   appServer = http.createServer((req, res) => {
     if (req.url === '/detalle.js') return res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' }).end(DETAIL);
@@ -118,7 +118,7 @@ async function openApp() {
       },
     });
   };
-  await context.route('**/index.js', (route) => route.fulfill({ contentType: 'text/javascript', body: `(${start})()` }));
+  await context.route('**/immutable/index-*.js', (route) => route.fulfill({ contentType: 'text/javascript', body: `(${start})()` }));
   await page.goto(appUrl);
   await heading('Clientes 1');
 }

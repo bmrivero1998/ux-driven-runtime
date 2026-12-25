@@ -33,8 +33,9 @@ export function resolveTrustedUrl(
   const trimmed = (url ?? '').trim();
   if (!trimmed) throw new UntrustedUrlError(`El campo no tiene una URL de ${what} configurada.`);
 
-  // Con esquema (https:, javascript:, data:...) o protocolo-relativa (//host).
-  if (/^[a-z][a-z0-9+.\-]*:/i.test(trimmed) || trimmed.startsWith('//')) {
+  // Con esquema (https:, javascript:, data:...), protocolo-relativa (//host), o
+  // que solo parece relativa: el navegador lee "/\host" como "//host".
+  if (/^[a-z][a-z0-9+.\-]*:/i.test(trimmed) || trimmed.startsWith('//') || originOf(trimmed) !== originOf('')) {
     const origin = originOf(trimmed);
     if (!origin || !/^https?:/i.test(origin) || !allowedOrigins(config, extraOrigins).has(origin)) {
       throw new UntrustedUrlError(`La URL de ${what} apunta a un origen no permitido.`);

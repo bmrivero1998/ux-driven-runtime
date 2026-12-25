@@ -2,7 +2,8 @@
  * Servidor de desarrollo con recarga automática, en http://localhost:4200
  *   npm start             tu app (carpeta `app/`)
  *   npm run playground    ejemplos y visor de eventos, para desarrollar el motor
- * Las peticiones a /api van a http://localhost:3001 (por ejemplo, `npm run mock-api`). Se cambia en `ux.config.mjs`.
+ * Las peticiones a /api van a tu API en http://localhost:3001 o, si ahí no hay nada, a la de
+ * demostración (`mock-api.js`). Se cambia en `ux.config.mjs`.
  *
  * El servidor está en `lib/dev-server.js`. Aquí solo se compila el widget desde su código TypeScript.
  */
@@ -13,6 +14,7 @@ const { widgetOptions } = require('./build');
 const { loadConfig } = require('./lib/config');
 const { startDevServer } = require('./lib/dev-server');
 const { findFile, sendFile } = require('./lib/http');
+const { apiOrDemo } = require('./mock-api');
 
 const root = path.join(__dirname, '..');
 const isPlayground = process.argv[2] === 'playground';
@@ -44,7 +46,7 @@ const save = {
   await context.rebuild();
   await context.watch();
 
-  const config = await loadConfig();
+  const config = await loadConfig(undefined, { proxy: { '/api': apiOrDemo } });
   const example = (req, res) => sendFile(res, findFile(path.join(root, 'examples'), req.url));
   const { url } = await startDevServer(
     isPlayground

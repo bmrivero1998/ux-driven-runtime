@@ -78,6 +78,8 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 | [Formato del JSON](docs/schema.md) | Secciones, convención de HTML, `buttonConfigs`, `dataBindings`, navegación, JSON Schema y `validateSchema`. |
 | [Crear una app](docs/apps.md) | `index.js`, rutas, controladores y publicación. |
 | [Herramientas](docs/tools.md) | `npm start`, errores en pantalla, compilación, vista previa y `ux.config.mjs` (puerto, carpeta, API). |
+| [Llamar a tu API](docs/http.md) | `http`: errores, reintentos y cómo adaptarlo a cualquier backend. |
+| [Sesión y rutas privadas](docs/session.md) | `session`: entrar, salir y renovar con cookies, JWT, OAuth, API key o un SDK. |
 | [Estado compartido](docs/state.md) | `store` y `watch`: datos que actualizan solos lo que los usa. |
 | [Avisos y ventanas](docs/dialogs.md) | `toast`, `confirm` y `modal`, desde la lógica. |
 | [Componentes](docs/components.md) | Pantallas sin escribir HTML: textos, campos, botones, radios, archivos, pasos, tablas y contenedores. |
@@ -126,7 +128,7 @@ npm run build:app      # dist/app, tu app lista para publicar
 npm run preview        # sirve dist/app como en producción, en http://localhost:4300
 npm run build          # librerías (dist/core, dist/engine) + widget (dist/elements/ux-driven-viewer.js)
 npm run test:ci        # todas las pruebas, una sola pasada
-npm run mock-api       # API de prueba para la subida de archivos (puerto 3001)
+npm run mock-api       # API de demostración (puerto 3001); `npm start` ya la incluye
 ```
 
 El playground carga los esquemas de `examples/schemas` y muestra en vivo los eventos que emite el widget.

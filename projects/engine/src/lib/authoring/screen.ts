@@ -85,6 +85,7 @@ export function readPath(path: string, scope: Record<string, unknown>, onError: 
   }
   let value: unknown = scope;
   for (const key of path.split('.')) {
+    if (value === null) return ''; // aún no hay dato, como `session.user` antes de entrar
     if (typeof value !== 'object' || value === null || !Object.hasOwn(value, key)) {
       onError(`"{{ ${path} }}" no existe: no está en "data", "fields" ni en los "stores" de la app.`);
       return '';

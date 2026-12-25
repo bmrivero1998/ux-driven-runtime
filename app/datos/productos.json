@@ -1,0 +1,4 @@
+[
+  { "id": "1", "nombre": "Café", "precio": 120, "detalle": "Tostado medio, 500 g." },
+  { "id": "2", "nombre": "Taza", "precio": 90, "detalle": "Cerámica, 350 ml." }
+]

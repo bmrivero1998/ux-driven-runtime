@@ -1,13 +1,11 @@
-import { Observer, ScreenContext, ScreenModule, ScreenRoute, reactive, readPath } from '@ux-driven-viewer/engine';
+import { HttpConfig, Observer, ScreenContext, ScreenModule, ScreenRoute, SessionConfig, http, reactive, readPath, session, sessionControl } from '@ux-driven-viewer/engine';
 import { closeDialogs } from '../dialogs/dialogs';
 import { state as dialogState } from '../dialogs/state';
+import { FORBIDDEN, GuardedRoute, RouteTarget, afterLogin, checkAccess, isLogin, isPrivate, loginUrl, toGuarded } from './access';
 import { RouteTable } from './routes';
 
-/** Una pantalla ya importada o, mejor, cómo importarla: así se descarga solo al abrirla. */
-export type RouteTarget = ScreenModule | (() => ScreenModule | Promise<ScreenModule>);
-
 export interface AppConfig {
-  /** Las pantallas por su ruta: `/`, `/producto/:id`, y `*` para "no encontrada". */
+  /** Las pantallas por su ruta: `/`, `/producto/:id`, `*` para "no encontrada" y `403` para "sin permiso". */
   routes: Record<string, RouteTarget>;
   /** Dónde se pinta. Por defecto `#app`. */
   root?: string | HTMLElement;
@@ -21,6 +19,10 @@ export interface AppConfig {
   title?: string;
   /** Carpeta donde se publica, si no es la raíz del sitio: `/mi-app`. Por defecto, la que se indicó al compilar. */
   base?: string;
+  /** Cómo hablar con tu API: configura `UXDriven.http`. */
+  http?: HttpConfig;
+  /** Cómo entra el usuario: configura `UXDriven.session`, que las plantillas ven como `session`. */
+  session?: SessionConfig;
 }
 
 export interface App {
@@ -43,17 +45,27 @@ const LOAD_FAILED: ScreenModule = {
   actions: { retry: () => location.reload() },
 };
 
+const MAX_REDIRECTS = 10;
+
 /** Arranca una app de varias pantallas, cada una con su URL. */
 export function createApp(config: AppConfig): App {
   const root = typeof config.root === 'object' ? config.root : document.querySelector<HTMLElement>(config.root ?? '#app');
   if (!root) throw new Error(`createApp: no existe el elemento "${config.root ?? '#app'}" en la página.`);
 
+  for (const [path, target] of Object.entries(config.routes ?? {})) {
+    if (!/object|function/.test(typeof target) || !target) throw new Error(`createApp: la ruta "${path}" necesita una pantalla: () => import('./screens/...').`);
+  }
   const routes = new RouteTable(config.routes ?? {});
   // La escribe `npm run build:app` cuando se compila para una carpeta.
   const builtFor = document.querySelector<HTMLMetaElement>('meta[name="ux-base"]')?.content;
   const base = `/${(config.base ?? builtFor ?? '').replace(/^\/+|\/+$/g, '')}`.replace(/^\/$/, '');
   const shared = reactive(config.shared ?? {});
-  const stores = config.stores ?? {};
+  if (config.http) http.config = config.http;
+  if (config.session) session.configure(config.session);
+  else if (Object.values(config.routes ?? {}).some((target) => isPrivate(toGuarded(target))) && !sessionControl()) {
+    throw new Error('createApp: hay rutas con "auth" o "roles", pero falta configurar "session".');
+  }
+  const stores = { ...(sessionControl() ? { session } : {}), ...config.stores };
   const viewer = document.createElement('ux-driven-viewer') as ViewerElement;
   if (config.stylesheets) viewer.stylesheets = config.stylesheets;
   viewer.addEventListener('errorOccurred', (event) => console.warn(`[app] ${(event as CustomEvent).detail}`));
@@ -71,6 +83,8 @@ export function createApp(config: AppConfig): App {
   let navigation = 0;
   let current = '';
   let opening: Promise<void>;
+  let currentEntry: GuardedRoute = { screen: NOT_FOUND };
+  let redirects = 0;
 
   async function open(isFirst: boolean): Promise<void> {
     const id = ++navigation;
@@ -78,19 +92,28 @@ export function createApp(config: AppConfig): App {
     current = url.pathname + url.search;
     const path = pathOf(url);
     const match = routes.match(path);
-    const target = match?.target ?? routes.fallback ?? NOT_FOUND;
-    if (target === NOT_FOUND) console.warn(`[app] Ninguna ruta coincide con "${path}", y la app no tiene "*".`);
+    const route: ScreenRoute = { path, params: match?.params ?? {}, query: Object.fromEntries(url.searchParams) };
+    const entry = (currentEntry = toGuarded(match?.target ?? routes.fallback ?? NOT_FOUND));
+    if (entry.screen === NOT_FOUND) console.warn(`[app] Ninguna ruta coincide con "${path}", y la app no tiene "*".`);
 
     let module: ScreenModule;
     try {
-      module = typeof target === 'function' ? await target() : target;
+      const access = await checkAccess(entry, { route, session, shared }, url.pathname + url.search + url.hash);
+      if (id !== navigation) return opening;
+      if (typeof access === 'string') {
+        if (++redirects > MAX_REDIRECTS) throw new Error(`Las rutas se redirigen entre sí sin fin: la última, de "${path}" a "${access}".`);
+        leave(access);
+        return id === navigation ? undefined : opening; // la otra pantalla
+      }
+      const { screen } = access ? entry : toGuarded(routes.forbidden ?? FORBIDDEN);
+      module = typeof screen === 'function' ? await screen() : screen;
     } catch (error) {
       console.error(error);
       module = LOAD_FAILED;
     }
     if (id !== navigation) return opening; // mientras cargaba se fue a otra
 
-    const route: ScreenRoute = { path, params: match?.params ?? {}, query: Object.fromEntries(url.searchParams) };
+    redirects = 0;
     viewer.screenContext = {
       route,
       shared,
@@ -134,6 +157,29 @@ export function createApp(config: AppConfig): App {
   function navigate(): void {
     opening = open(false);
     closeDialogs(opening);
+  }
+
+  /** Sale de la pantalla sin dejarla en el historial. La de entrar puede ser del servidor, no de la app. */
+  function leave(to: string): void {
+    const url = new URL(to, location.href);
+    if (isLogin(url.pathname) && !routes.match(url.pathname)) location.assign(url.href);
+    else go(to, { replace: true });
+  }
+
+  const control = sessionControl();
+  if (control) {
+    control.onChange = (change) => {
+      const { config: options } = control;
+      const url = new URL(location.href);
+      if (change === 'expired') {
+        if (!isLogin(pathOf(url))) leave(loginUrl(current + url.hash));
+      } else if (change === 'login' && isLogin(pathOf(url))) {
+        leave(afterLogin({ path: '', params: {}, query: Object.fromEntries(url.searchParams) }));
+      } else if (isPrivate(currentEntry) || currentEntry.guard) {
+        if (change === 'logout' && isPrivate(currentEntry)) leave(options.afterLogout ?? options.loginRoute ?? '/login');
+        else navigate(); // entró otra persona, o cambió lo que mira el `guard`
+      } else if (change === 'logout') closeDialogs(); // podían mostrar datos suyos
+    };
   }
 
   // El navegador no puede devolver el scroll solo: el contenido se pinta después.

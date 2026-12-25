@@ -4,9 +4,10 @@
  */
 const { loadConfig } = require('./lib/config');
 const { startPreview } = require('./lib/preview');
+const { apiOrDemo } = require('./mock-api');
 
 (async () => {
-  const config = await loadConfig();
+  const config = await loadConfig(undefined, { proxy: { '/api': apiOrDemo } });
   const { url } = await startPreview({ ...config, port: process.env.PORT ? config.port : undefined });
   console.log(`Vista previa en ${url}`);
 })().catch((error) => {

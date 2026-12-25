@@ -117,6 +117,10 @@ UXDriven.uploader('mi-nube', upload);
 
 Sin `uploadUrl` ni `upload` no se sube nada: el valor del campo es el `File` (o una lista, con `multiple`), y lo recibes en `formSubmit`.
 
+### Autenticar
+
+Con una [sesión](session.md) configurada, la subida lleva su credencial si va a tu API; y siempre, las cabeceras y el CSRF de [`http`](http.md#configuración). No hay que repetirlos en el campo. Las `headers` del campo ganan a todo lo anterior. Usando el motor como librería, también puedes proveer `HTTP_INTERCEPTORS` (ver [su README](../projects/engine/README.md)).
+
 ### Mensajes de error
 
 | Situación | Mensaje |
