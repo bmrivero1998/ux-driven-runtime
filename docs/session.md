@@ -34,7 +34,7 @@ La plantilla de `app/` lo trae hecho, con una API de demostración: `npm start` 
 | `session` | |
 |---|---|
 | `user`, `isLoggedIn` | El usuario, o `null`. En plantillas, `{{ session.user.nombre }}`; en el menú, `data-text="session.user.nombre"`. |
-| `ready` | `false` mientras se averigua, al cargar la página, si había sesión. |
+| `ready` | `false` mientras se averigua, al cargar la página, si había sesión. `await whenReady()` espera a saberlo. |
 | `login(datos)`, `logout()` | `logout` cierra la sesión en la app aunque el servidor no responda. |
 | `hasRole('admin', 'ventas')` | ¿Tiene alguno? |
 | `set({ access, refresh, expiresIn, user })` | Abre una sesión obtenida por otro medio. |
@@ -151,7 +151,7 @@ Un `mode` o un `storage` que no existe se avisa en la consola y se usa el valor 
 | `afterLogin` | `'/'` | A dónde ir al entrar, si no se venía de otra pantalla. |
 | `afterLogout` | `loginRoute` | A dónde ir al salir desde una pantalla privada. |
 | `nextParam` | `'next'` | Solo se acepta una ruta de tu propia web. |
-| `key` | `'ux-session'` | Cámbiala si hay dos apps en el mismo dominio. |
+| `key` | `'ux-session'` | Cámbiala si hay dos apps en el mismo dominio. Dos sesiones de una página con la misma clave se avisan en la consola. |
 
 La credencial va **solo a tu API**: al origen de `http.baseUrl` y a los de [`http.origins`](http.md#configuración). Vale también para lo que pide el widget por su cuenta: `api-url`, sugerencias, validadores y subida de archivos. Si tu API redirige a otro dominio, el navegador quita `Authorization`, pero no una cabecera propia como `X-Api-Key`.
 
@@ -183,6 +183,54 @@ routes: {
 | `guard({ route, session, shared })` | `true` para entrar, otra ruta para ir a ella, y cualquier otra cosa para "sin permiso". Puede ser `async`. |
 
 Si no puede entrar, la pantalla no se descarga. Al recargar en una privada, la app espera a saber si hay sesión: no se ve la pantalla de entrar por un momento.
+
+## Otra sesión, para otra API
+
+Si otra API tiene su propio login, dale a su cliente una `session`. Es independiente: entrar, renovar o salir en una no afecta a la otra, y [ninguna credencial sale por otro cliente](http.md#qué-sesión-lleva-una-petición). Si es el mismo login, basta con [`origins`](http.md#varias-apis).
+
+```js
+// services/pagos.js
+export const pagos = UXDriven.createHttp({
+  baseUrl: 'https://pagos.ejemplo.com',
+  session: { login: '/entrar', refresh: '/renovar', logout: '/salir', storage: 'session' },
+});
+```
+
+```js
+// index.js
+import { pagos } from './services/pagos.js';
+
+UXDriven.createApp({
+  http: { baseUrl: '/api' },
+  session: { mode: 'cookie', login: '/login', me: '/me' },     // la de la app
+  stores: { pagos: pagos.session },                            // {{ pagos.user.nombre }} en las plantillas y el menú
+  routes: {
+    '/entrar-pagos': () => import('./screens/entrar-pagos.js'),
+    '/pagos': {
+      screen: () => import('./screens/pagos.js'),
+      guard: async () => {
+        await pagos.session.whenReady();                       // al recargar, aún se está recuperando
+        return pagos.session.isLoggedIn || '/entrar-pagos';
+      },
+    },
+  },
+});
+```
+
+Se configura con las opciones de arriba, con dos diferencias:
+
+- **No decide a qué pantalla ir**: no usa `loginRoute`, `afterLogin`, `afterLogout` ni `nextParam`, y `auth` y `roles` de las rutas miran la de la app. Navega tú tras `pagos.session.login(...)`. Cuando termina, `isLoggedIn` pasa a `false` y la petición falla con su error, que tu acción debe capturar. Para ir a otra pantalla en ese momento:
+
+  ```js
+  const app = UXDriven.createApp({ /* ... */ });
+  UXDriven.watch(() => pagos.session.isLoggedIn, (dentro) => { if (!dentro) app.go('/entrar-pagos'); });
+  ```
+
+- **`key`** es, por defecto, `ux-session:` y su `baseUrl`.
+
+Las peticiones que hace el propio widget llevan la de la app. Para subir un archivo a esta otra API, usa una [función propia](file-upload.md): `upload: (file) => pagos.post('/archivos', file)`.
+
+Con `mode: 'cookie'` en dos APIs del mismo dominio, el navegador envía a cada una las cookies que le correspondan: es el servidor quien las separa, con otro nombre o con `Path`.
 
 ## Seguridad
 

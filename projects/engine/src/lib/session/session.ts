@@ -1,5 +1,6 @@
 import { text } from '../i18n/i18n';
 import { reactive } from '../reactive/reactive';
+import { browserStorage } from '../util/browser-storage';
 import { Http, HttpError, HttpOptions, OutgoingRequest, Pass, SessionHook, at, http, isOwn, shared } from '../http/http';
 
 /**
@@ -69,7 +70,7 @@ export interface SessionConfig {
   afterLogout?: string;
   /** Parámetro de `loginRoute` con la pantalla a la que volver. Por defecto `next`. */
   nextParam?: string;
-  /** Distingue la sesión de otras apps del mismo origen. Por defecto `ux-session`. */
+  /** Distingue la sesión de otras del mismo origen. Por defecto `ux-session`; en `createHttp`, `ux-session:` y su `baseUrl`. */
   key?: string;
 }
 
@@ -80,6 +81,8 @@ export interface Session {
   readonly isLoggedIn: boolean;
   /** `false` mientras se averigua, al cargar la página, si había una sesión. */
   readonly ready: boolean;
+  /** Espera a que `ready` sea `true`. Para un `guard`, que al recargar puede llegar antes. */
+  whenReady(): Promise<void>;
   /** Entra con lo que pida `login`. Falla con un mensaje que se puede mostrar. */
   login(credentials?: unknown): Promise<Session['user']>;
   /** Sale. En una pantalla privada, la app va a la de entrar. */
@@ -97,6 +100,8 @@ export type SessionChange = 'login' | 'logout' | 'expired';
 /** Lo que necesita `createApp`. */
 export interface SessionControl extends SessionHook {
   config: SessionConfig;
+  /** Con la que se guarda, y se entiende con las demás pestañas. */
+  key: string;
   restored(): Promise<void>;
   /** ¿Es la respuesta que dio por terminada la sesión? La app ya va a la pantalla de entrar. */
   endedBy(error: unknown): boolean;
@@ -139,7 +144,8 @@ function isSame(a: unknown, b: unknown): boolean {
   return names.length > 0 && names.length === Object.keys(b).length && names.every((name) => a[name] === b[name]);
 }
 
-export function createSession(client: Http, register: (control: SessionControl) => void): Session {
+/** `register` recibe el control en cada `configure`, antes de que se haga ninguna petición. */
+export function createSession(client: Http, register: (control: SessionControl) => void, defaultKey = () => 'ux-session'): Session {
   let config: SessionConfig = {};
   let cookies = false;
   let store: SessionStorage | null = null;
@@ -169,11 +175,14 @@ export function createSession(client: Http, register: (control: SessionControl) 
   const control: SessionControl = {
     config,
     cookies,
+    key: '',
     onChange: () => undefined,
-    restored: () => gate.ready,
+    async restored() {
+      while (!view.ready) await gate.ready; // `configure` pudo empezar otra vez mientras se esperaba
+    },
     endedBy: (error) => endings.has(error as object),
-    begin(url) {
-      if (!isOwn(client.config, url)) return null;
+    covers: (url) => isOwn(client.config, url),
+    begin() {
       if (step) return step.pass;
       if (!gate.isOpen) return gate.tokens.then(() => fresh());
       return fresh();
@@ -383,7 +392,7 @@ export function createSession(client: Http, register: (control: SessionControl) 
     const job: NonNullable<typeof renewing> = { epoch: mine, done: Promise.resolve(false) };
     const asked = Date.now();
     // Se guarda antes de dejar paso a otra pestaña: si no, repetiría con el token viejo.
-    job.done = exclusive(config.key ?? 'ux-session', async () => {
+    job.done = exclusive(control.key, async () => {
       // Si hubo que esperar a otra: lo que guardó en localStorage tarda un poco en verse aquí.
       if (store && Date.now() - asked > 20) await new Promise((resolve) => setTimeout(resolve, 50));
       try {
@@ -543,7 +552,7 @@ export function createSession(client: Http, register: (control: SessionControl) 
     channel?.close();
     config = control.config = next;
     cookies = control.cookies = next.mode === 'cookie';
-    const key = next.key ?? 'ux-session';
+    const key = (control.key = next.key ?? defaultKey());
     // Un nombre mal escrito dejaría la sesión en otro modo sin que se note.
     const checkName = (option: 'mode' | 'storage', names: string[]) => {
       const value = next[option] ?? names[0];
@@ -581,6 +590,7 @@ export function createSession(client: Http, register: (control: SessionControl) 
     get ready() {
       return view.ready;
     },
+    whenReady: control.restored,
     login,
     logout,
     set,
@@ -595,8 +605,21 @@ export function createSession(client: Http, register: (control: SessionControl) 
   return session;
 }
 
+/**
+ * Con la misma clave, dos sesiones se pisarían lo guardado, y salir de una cerraría la otra.
+ * En un servidor no comparten nada, y puede haber una por petición: no se anotan.
+ */
+export function checkKey(control: SessionControl): void {
+  if (typeof window === 'undefined') return;
+  const sessions = (shared.sessions ??= new Set());
+  if ([...sessions].some((other) => other !== control && other.key === control.key)) {
+    console.warn(`"session.key" está repetida: dos sesiones usan "${control.key}" y se mezclarían. Pon otra en una, o crea ese cliente una sola vez.`);
+  }
+  sessions.add(control);
+}
+
 /** La sesión de la app. */
-export const session: Session = (shared.session ??= createSession(http, (control) => (shared.hook = control))) as Session;
+export const session: Session = (shared.session ??= createSession(http, (control) => checkKey((shared.hook = control)))) as Session;
 
 /** Lo interno de la sesión, o `null` si la app no usa sesión. */
 export const sessionControl = (): SessionControl | null => shared.hook as SessionControl | null;
@@ -633,16 +656,6 @@ function openGate(): Gate {
   const gate = closedGate();
   gate.open();
   return gate;
-}
-
-/** `null` con `memory`, o si el navegador no permite guardar. */
-function browserStorage(kind: SessionConfig['storage'], key: string): SessionStorage | null {
-  try {
-    const area = kind === 'local' ? localStorage : kind === 'session' ? sessionStorage : null;
-    return area && { get: () => area.getItem(key), set: (value) => area.setItem(key, value), remove: () => area.removeItem(key) };
-  } catch {
-    return null;
-  }
 }
 
 /** Una pestaña cada vez, si el navegador lo permite. */

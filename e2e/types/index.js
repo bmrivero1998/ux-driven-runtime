@@ -24,6 +24,16 @@ UXDriven.action('agregar', ({ params, viewer }) => viewer.updateSections([params
 const tarjeta = UXDriven.component('mi-tarjeta', { props: { titulo: 'string' }, template: ({ titulo, children }) => [titulo, children] });
 UXDriven.section('caja', { css: '.a {}' }, tarjeta({ titulo: 'Hola' }), UXDriven.text('b', { as: 'h2' }));
 
+const pagos = UXDriven.createHttp({ baseUrl: 'https://pagos.ejemplo.com', session: { login: '/entrar', refresh: '/renovar', key: 'pagos' } });
+pagos.session.login({ pin: 1 }).then((user) => user?.nombre);
+pagos.session.whenReady().then(() => pagos.session.isLoggedIn && pagos.session.hasRole('cajero'));
+UXDriven.createApp({ routes: {}, stores: { pagos: pagos.session } });
+UXDriven.createHttp({ baseUrl: '/api/rh', session: false }).get('/x');
+// @ts-expect-error sin `session` no la tiene
+UXDriven.createHttp({ baseUrl: '/api/rh' }).session;
+// @ts-expect-error la pantalla de entrar es cosa de la sesión de la app
+UXDriven.createHttp({ session: { login: '/entrar', loginRoute: '/entrar' } });
+
 // @ts-expect-error falta `routes`
 UXDriven.createApp({ title: 'Tienda' });
 // @ts-expect-error se llama `baseUrl`

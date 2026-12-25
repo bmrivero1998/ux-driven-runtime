@@ -130,10 +130,12 @@ export interface Pass {
   readonly active: boolean;
 }
 
-/** Lo que la sesión hace con cada petición a tu API. La registra `session.ts`. */
+/** Lo que la sesión hace con cada petición a tu API. La de la app la registra `session.ts`. */
 export interface SessionHook {
-  /** El pase de una petición, o `null` si esa URL no lleva sesión. Es síncrono si no hay que esperar. */
-  begin(url: URL): Pass | null | Promise<Pass | null>;
+  /** ¿Es una URL de los orígenes de esta sesión? A las demás no se les envía nada suyo. */
+  covers(url: URL): boolean;
+  /** El pase de una petición. Es síncrono si no hay que esperar. */
+  begin(): Pass | Promise<Pass>;
   attach(pass: Pass, request: OutgoingRequest): unknown;
   /** Falla si la sesión con la que salió ya terminó: su respuesta no es para la actual. */
   check(pass: Pass | null): void;
@@ -143,9 +145,12 @@ export interface SessionHook {
 }
 
 interface Shared {
+  /** La sesión de la app. La de un cliente con la suya no está aquí. */
   hook: SessionHook | null;
   http?: Http;
   session?: unknown;
+  /** Todas las sesiones de la página, con la clave que usa cada una. */
+  sessions?: Set<{ key: string }>;
 }
 // En `globalThis` por lo mismo que el registro de extensiones.
 const KEY = Symbol.for('ux-driven-viewer.http');
@@ -187,9 +192,12 @@ export async function addOwnHeaders(config: HttpConfig, request: OutgoingRequest
   if (cookie) headers.set(csrf.header, decodeURIComponent(cookie.slice(csrf.cookie.length + 1)));
 }
 
-/** Crea un cliente. `UXDriven.http` es el de tu app; usa este para una segunda API. */
-export function createHttp(config: HttpConfig = {}): Http {
-  const request: Http['request'] = (method, url, options = {}) => send(client.config, method.toUpperCase(), url, options) as Promise<any>;
+/**
+ * Un cliente. `hookOf` da la única sesión que pueden llevar sus peticiones: por
+ * defecto, la de la app. El público es `createHttp`, en `session/create-http.ts`.
+ */
+export function createClient(config: HttpConfig = {}, hookOf = (): SessionHook | null => shared.hook): Http {
+  const request: Http['request'] = (method, url, options = {}) => send(client.config, hookOf(), method.toUpperCase(), url, options) as Promise<any>;
   const client: Http = {
     config,
     request,
@@ -203,14 +211,15 @@ export function createHttp(config: HttpConfig = {}): Http {
 }
 
 /** El cliente HTTP de la app. Se configura en `createApp({ http })`. */
-export const http: Http = (shared.http ??= createHttp());
+export const http: Http = (shared.http ??= createClient());
 
 type SendOptions = HttpOptions & { body?: unknown };
 
 // Síncrona hasta `begin`: así una petición sale con la sesión del momento en que se hizo.
-async function send(config: HttpConfig, method: string, path: string, options: SendOptions): Promise<unknown> {
+async function send(config: HttpConfig, session: SessionHook | null, method: string, path: string, options: SendOptions): Promise<unknown> {
   const { signal } = options;
   const url = resolveUrl(config, path, options);
+  const hook = session?.covers(url) ? session : null;
   const fail = (init: HttpErrorInit): HttpError => {
     const error = new HttpError({ ...init, url: url.href });
     const { errorMessage } = { ...config, ...options };
@@ -224,17 +233,16 @@ async function send(config: HttpConfig, method: string, path: string, options: S
   };
 
   const run = async (): Promise<unknown> => {
-    const { hook } = shared;
-    let pass = hook && options.auth !== false ? hook.begin(url) : null;
+    let pass = hook && options.auth !== false ? hook.begin() : null;
     if (pass instanceof Promise) pass = await pass;
     try {
-      const result = await sendWithRetries(config, method, url, options, pass, fail);
+      const result = await sendWithRetries(config, hook, method, url, options, pass, fail);
       hook?.check(pass);
       return result;
     } catch (error) {
       const again = error instanceof HttpError && hook ? await hook.recover(pass, error) : null;
       if (!again) throw error;
-      const result = await sendWithRetries(config, method, url, options, again, fail);
+      const result = await sendWithRetries(config, hook, method, url, options, again, fail);
       hook!.check(again);
       return result;
     }
@@ -283,14 +291,14 @@ function defaultQuery(params: Record<string, unknown>): URLSearchParams {
 
 type Fail = (init: HttpErrorInit) => HttpError;
 
-async function sendWithRetries(config: HttpConfig, method: string, url: URL, options: SendOptions, pass: Pass | null, fail: Fail) {
+async function sendWithRetries(config: HttpConfig, hook: SessionHook | null, method: string, url: URL, options: SendOptions, pass: Pass | null, fail: Fail) {
   const retries = IDEMPOTENT.includes(method) ? (options.retries ?? config.retries ?? 2) : 0;
   for (let attempt = 0; ; attempt++) {
     // Pudo pasar mientras se esperaba: a la sesión, a otro intento...
     if (options.signal?.aborted) throw fail({ kind: 'aborted' });
-    shared.hook?.check(pass);
+    hook?.check(pass);
     try {
-      return await sendOnce(config, method, url, options, pass, fail);
+      return await sendOnce(config, hook, method, url, options, pass, fail);
     } catch (error) {
       const canRetry = error instanceof HttpError && (error.kind === 'network' || error.kind === 'timeout' || BUSY.includes(error.status));
       if (!canRetry || attempt >= retries) throw error;
@@ -308,7 +316,7 @@ function retryAfter(response?: Response): number | null {
   return Number.isNaN(wait) ? null : Math.max(0, wait);
 }
 
-async function sendOnce(config: HttpConfig, method: string, url: URL, options: SendOptions, pass: Pass | null, fail: Fail): Promise<unknown> {
+async function sendOnce(config: HttpConfig, hook: SessionHook | null, method: string, url: URL, options: SendOptions, pass: Pass | null, fail: Fail): Promise<unknown> {
   const settings = { ...config, ...options };
   const { signal, timeout = 30_000, parse } = settings;
   const controller = new AbortController();
@@ -331,9 +339,9 @@ async function sendOnce(config: HttpConfig, method: string, url: URL, options: S
     }
     if (own) await addOwnHeaders(config, request);
     setHeaders(request.headers, options.headers);
-    if (pass) await shared.hook?.attach(pass, request);
+    if (pass) await hook?.attach(pass, request);
 
-    const credentials = own ? (settings.credentials ?? (shared.hook?.cookies ? 'include' : undefined)) : options.credentials;
+    const credentials = (own ? settings : options).credentials ?? (hook?.cookies ? 'include' : undefined);
     const init: RequestInit = { method, headers: request.headers, body, signal: controller.signal, ...(credentials ? { credentials } : {}) };
     let response: Response;
     let text = '';

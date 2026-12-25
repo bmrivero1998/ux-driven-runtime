@@ -35,12 +35,20 @@ export interface I18n {
   configure(config: I18nConfig): Promise<void>;
 }
 
+/** Los textos ya cargados de cada idioma, y dónde buscar los que falten. */
+interface Texts {
+  tables: Record<string, Messages>;
+  fallback?: string;
+}
+
 interface State {
   /** `locale` está vacío hasta que se configura: entonces cuenta el `lang` de la página, y no se toca. `version` cambia también si son otros textos del mismo idioma. */
   view: { locale: string; version: number };
   config: I18nConfig;
-  /** Los textos ya cargados de cada idioma. */
-  tables: Record<string, Messages>;
+  /** Los textos de `config`. */
+  texts: Texts;
+  /** Los que se ven: al configurar otra vez, los de antes hasta tener los nuevos. */
+  shown: Texts;
   /** Cambia con cada petición de cambio: solo cuenta la última. */
   request: number;
   loading: Promise<void>;
@@ -52,7 +60,8 @@ const KEY = Symbol.for('ux-driven-viewer.i18n');
 const state: State = ((globalThis as Record<symbol, unknown>)[KEY] ??= {
   view: reactive({ locale: '', version: 0 }),
   config: {},
-  tables: {},
+  texts: { tables: {} },
+  shown: { tables: {} },
   request: 0,
   loading: Promise.resolve(),
   warned: new Set(),
@@ -91,7 +100,8 @@ export const languageVersion = (): number => state.view.version;
 export const t: Translate = (key, params) => {
   const { locale } = state.view;
   languageVersion();
-  const text = find(state.tables, [...chain(locale), ...chain(state.config.fallback)], key, params);
+  const { tables, fallback } = state.shown;
+  const text = find(tables, [...chain(locale), ...chain(fallback)], key, params);
   if (text !== undefined) return text;
   const own = find(BUILT_IN, ['es'], key, params);
   if (own === undefined) return missing(key, i18n.locale);
@@ -135,7 +145,8 @@ export const i18n: I18n = {
   configure(config) {
     const { locale, messages = {}, fallback, remember } = config;
     state.config = config;
-    state.tables = Object.fromEntries(Object.entries(messages).filter(([, source]) => typeof source !== 'function')) as State['tables'];
+    state.texts = { tables: Object.fromEntries(Object.entries(messages).filter(([, source]) => typeof source !== 'function')) as Texts['tables'], fallback };
+    if (!state.view.locale) state.shown = state.texts;
     state.warned.clear();
     const saved = remember && storage((store) => store.getItem(remember));
     if (saved && isAvailable(saved)) change(saved);
@@ -158,8 +169,9 @@ function storage<T>(use: (store: Storage) => T): T | undefined {
 function change(wanted: string, isChoice = false): void {
   const locale = canonical(wanted);
   if (!locale) throw new Error(`"${wanted}" no es un idioma. Se escribe como "es", "en-US" o "ar".`);
-  const { tables, config } = state;
-  const { messages = {}, fallback, remember } = config;
+  const { texts, config } = state;
+  const { tables, fallback } = texts;
+  const { messages = {}, remember } = config;
   const mine = ++state.request;
   const failed = new Set<string>();
   const load = async (name: string) => {
@@ -173,11 +185,14 @@ function change(wanted: string, isChoice = false): void {
   };
   const hasTexts = (name?: string) => !!name && !chain(name).some((part) => failed.has(part));
   const apply = () => {
+    if (texts !== state.texts) return; // se volvió a configurar mientras se descargaban
     // Cuenta el último que se pidió, salvo que aún no haya ninguno: sin textos se verían las claves.
-    if (mine !== state.request && state.view.locale) return;
+    if (mine !== state.request && state.view.locale && state.shown === texts) return;
     if (isChoice && !hasTexts(locale)) return;
     if (Object.keys(messages).length > 0 && !isAvailable(locale)) warnOnce(`no:${locale}`, `No hay textos en "${locale}": falta en "messages".`);
-    show([locale, fallback, Object.keys(tables)[0]].find(hasTexts) ?? locale);
+    const found = [locale, fallback, Object.keys(tables)[0]].find(hasTexts);
+    if (!found && state.view.locale) return; // no llegó ninguno: siguen los de antes
+    show(found ?? locale);
     if (remember && isChoice) storage((store) => store.setItem(remember, locale));
   };
 
@@ -187,6 +202,7 @@ function change(wanted: string, isChoice = false): void {
 }
 
 function show(locale: string): void {
+  state.shown = state.texts;
   state.view.locale = locale;
   state.view.version++;
   if (typeof document === 'undefined') return;

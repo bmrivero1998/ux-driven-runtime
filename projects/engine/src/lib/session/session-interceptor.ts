@@ -8,10 +8,10 @@ import { HttpError, OutgoingRequest, Pass, SessionHook, addOwnHeaders, http, isO
  * reglas que `http`. Sin configurar nada, o hacia otro origen, no cambian.
  */
 export const sessionInterceptor: HttpInterceptor = (request, next) => {
-  const { hook } = shared;
   const { headers, csrf, credentials } = http.config;
-  if (!hook && !headers && !csrf && !credentials) return next(request);
+  if (!shared.hook && !headers && !csrf && !credentials) return next(request);
   const url = new URL(request.urlWithParams, document.baseURI);
+  const hook = shared.hook?.covers(url) ? shared.hook : null;
   if (!hook) return isOwn(http.config, url) ? from(authorize(null, null, request, url)).pipe(switchMap(next)) : next(request);
 
   const sendWith = (pass: Pass): Observable<HttpEvent<any>> =>
@@ -25,20 +25,19 @@ export const sessionInterceptor: HttpInterceptor = (request, next) => {
     );
 
   return defer(() => {
-    const pass = hook.begin(url);
+    const pass = hook.begin();
     return pass instanceof Promise ? from(pass) : of(pass);
   }).pipe(
-    switchMap((pass) => {
-      if (!pass) return next(request);
-      return sendWith(pass).pipe(
+    switchMap((pass) =>
+      sendWith(pass).pipe(
         catchError((error) => {
           if (!(error instanceof HttpErrorResponse) || !error.status) return throwError(() => error);
           const seen = new HttpError({ kind: 'http', status: error.status, data: parsed(error.error), url: url.href });
           // Si renovar falla por la red, cuenta el error original.
           return from(hook.recover(pass, seen).catch(() => null)).pipe(switchMap((again) => (again ? sendWith(again) : throwError(() => error))));
         }),
-      );
-    }),
+      ),
+    ),
   );
 };
 

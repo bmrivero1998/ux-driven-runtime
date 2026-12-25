@@ -5,7 +5,7 @@ import { expandComponents } from '../components/expand-components';
 import { HttpError } from '../http/http';
 import en from './en';
 import { es } from './es';
-import { I18nConfig, createT, i18n, localize, t, text } from './i18n';
+import { I18nConfig, Messages, createT, i18n, localize, t, text } from './i18n';
 
 const wait = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -86,6 +86,42 @@ describe('i18n', () => {
     spyOn(console, 'error');
     await configure({ locale: 'en', messages: { fr: () => ({}), es: { hola: 'Hola' }, en: () => Promise.reject(new Error('sin red')) } });
     expect([i18n.locale, t('hola')]).toEqual(['es', 'Hola']);
+  });
+
+  it('al configurar otra vez, se ven los textos de antes hasta que llegan los nuevos', async () => {
+    await configure({ messages: { es: { hola: 'Hola' } } });
+    let send!: (messages: Messages) => void;
+    const lazy = () => new Promise<Messages>((resolve) => (send = resolve));
+    const ready = i18n.configure({ locale: 'en', messages: { en: lazy } });
+    expect([t('hola'), i18n.locale]).toEqual(['Hola', 'es']);
+    send({ hola: 'Hello' });
+    await ready;
+    expect([t('hola'), i18n.locale, warn.calls.count()]).toEqual(['Hello', 'en', 0]);
+  });
+
+  it('al configurar otra vez, cuenta lo último: ni una descarga anterior ni una elección que falla lo estropean', async () => {
+    spyOn(console, 'error');
+    await configure({ messages: { es: { hola: 'Hola' } } });
+    const late = (text: string, ms: number) => () => wait(ms).then(() => ({ hola: text }));
+    void i18n.configure({ locale: 'fr', messages: { fr: late('Bonjour', 30) } });
+    const ready = i18n.configure({ locale: 'en', messages: { en: late('Hello', 10), it: () => Promise.reject(new Error('sin red')) } });
+    i18n.locale = 'it';
+    await ready;
+    await wait(40);
+    expect([t('hola'), i18n.locale]).toEqual(['Hello', 'en']);
+  });
+
+  it('al configurar otra vez, si no se pueden descargar, siguen los textos de antes', async () => {
+    spyOn(console, 'error');
+    await configure({ messages: { es: { hola: 'Hola' } } });
+    let online = false;
+    const en = () => (online ? Promise.resolve({ hola: 'Hello' }) : Promise.reject(new Error('sin red')));
+    await i18n.configure({ locale: 'en', messages: { en } });
+    expect([t('hola'), i18n.locale, warn.calls.count()]).toEqual(['Hola', 'es', 0]);
+    online = true;
+    i18n.locale = 'en';
+    await wait();
+    expect([t('hola'), i18n.locale]).toEqual(['Hello', 'en']);
   });
 
   it('`auto` usa el primero del navegador que tenga la app', async () => {

@@ -54,6 +54,37 @@ Sin `createApp`, ponlo en el `data` de la pantalla: `export const data = { carri
 
 Con `{ save: 'nombre' }` los datos siguen ahí al recargar y se comparten entre pestañas. Se guardan los datos, no las funciones ni los valores calculados. **No lo uses para contraseñas, tokens ni datos sensibles**: cualquier script de la página puede leerlos. Para la sesión del usuario está [`session`](session.md).
 
+Para guardarlos en otro sitio, `{ save: { key: 'nombre', storage } }`:
+
+| `storage` | Cuándo |
+|---|---|
+| `'local'` | Lo mismo que `save: 'nombre'`: un carrito, un filtro, una preferencia. |
+| `'session'` | Solo en esta pestaña, hasta que se cierre: un trámite a medias que no debe mezclarse con el de otra pestaña. |
+| `{ get, set, remove }` | Un sitio propio que guarda un texto, como el de [`session.storage`](session.md#opciones): cifrado, con caducidad, el de una app híbrida… |
+
+```js
+const caduca = {
+  get: () => (Date.now() < Number(localStorage.getItem('filtros-hasta')) ? localStorage.getItem('filtros') : null),
+  set: (texto) => { localStorage.setItem('filtros', texto); localStorage.setItem('filtros-hasta', String(Date.now() + 3600_000)); },
+  remove: () => localStorage.removeItem('filtros'),
+};
+export const filtros = UXDriven.store({ texto: '' }, { save: { key: 'filtros', storage: caduca } });
+```
+
+El tuyo no se comparte entre pestañas, y responde **al momento**: si `get` devuelve una promesa, `store` falla. `remove` no lo llama el store; está para que valga el mismo objeto que en la sesión.
+
+**Los datos de un servidor no van aquí.** Pídelos con [`http`](http.md) desde una acción, que puede esperar, mostrar que está cargando y tratar el error; luego asígnalos al store:
+
+```js
+export async function load({ data }) {
+  try {
+    pedidos.items = await http.get('/pedidos');
+  } catch (error) {
+    data.error = error.message;
+  }
+}
+```
+
 ## `watch`
 
 Para *hacer algo* cuando cambia un dato. Para mostrarlo no hace falta.

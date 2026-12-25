@@ -32,7 +32,7 @@
    */
   const FOR_THE_USER = ['form-invalid', 'form-pending', 'load-failed'];
   /** Avisos del motor sobre código mal escrito, que van siempre en español. Los demás (guardado, librerías externas...) se quedan en la consola. */
-  const ABOUT_THE_CODE = /^(\[app\]|\[i18n\] Falta|\[UXWidget\] La pantalla|SYNC_SVC|DynamicViewer |"session\.(mode|storage)")/;
+  const ABOUT_THE_CODE = /^(\[app\]|\[i18n\] Falta|\[UXWidget\] La pantalla|SYNC_SVC|DynamicViewer |"session\.(mode|storage|key)"|"save\.storage")/;
   const PREFIX = /^(\[app\]|\[UXWidget\]( Error:)?|DynamicViewer \([^)]*\):|\[[\w-]+\])\s*/;
 
   function report(message, error, place) {

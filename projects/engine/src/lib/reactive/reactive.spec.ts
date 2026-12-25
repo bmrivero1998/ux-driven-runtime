@@ -111,4 +111,44 @@ describe('store y watch', () => {
     expect(make().n).toBe(1);
     localStorage.removeItem(key);
   });
+
+  it('save: `session` guarda solo en la pestaña, y `local` es lo mismo que el nombre', async () => {
+    for (const [storage, area, other] of [['session', sessionStorage, localStorage], ['local', localStorage, sessionStorage]] as const) {
+      const make = () => store({ n: 1 }, { save: { key: 'spec', storage } });
+      make().n = 2;
+      await tick();
+      expect([area.getItem('ux-store:spec'), other.getItem('ux-store:spec'), make().n]).toEqual(['{"n":2}', null, 2]);
+      area.removeItem('ux-store:spec');
+    }
+    const s = store({ n: 1 }, { save: { key: 'spec', storage: 'session' } });
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ux-store:spec', newValue: '{"n":7}' })); // de un store de `local`
+    expect(s.n).toBe(1);
+  });
+
+  it('save: un almacén propio, con el contrato de `session.storage`', async () => {
+    let saved: string | null = '{"n":5}';
+    const storage = { get: () => saved, set: (text: string) => void (saved = text), remove: () => void (saved = null) };
+    const s = store({ n: 1 }, { save: { key: 'spec', storage } });
+    expect(s.n).toBe(5);
+    s.n = 6;
+    await tick();
+    expect([saved, localStorage.getItem('ux-store:spec')]).toEqual(['{"n":6}', null]);
+  });
+
+  it('save: explica un almacén async, una clave que falta y un nombre mal escrito', () => {
+    const own = { get: async () => null, set: () => undefined, remove: () => undefined };
+    expect(() => store({ n: 1 }, { save: { key: 'spec', storage: own as never } })).toThrowError(/al momento.*"get" devuelve una promesa \("spec"\).*"http" desde una acción/);
+    expect(() => store({ n: 1 }, { save: { storage: 'session' } as never })).toThrowError(/le falta "key"/);
+    const warn = spyOn(console, 'warn');
+    store({ n: 1 }, { save: { key: 'spec', storage: 'sesion' as 'session' } });
+    expect(warn).toHaveBeenCalledOnceWith('"save.storage" no admite "sesion": se usa "local". Valen "local", "session" o { get, set, remove }.');
+  });
+
+  it('save: si el almacén falla, los datos funcionan sin él', () => {
+    const warn = spyOn(console, 'warn');
+    const broken = { get: () => { throw new Error('bloqueado'); }, set: () => fail(), remove: () => undefined };
+    const s = store({ n: 1 }, { save: { key: 'spec', storage: broken } });
+    s.n = 2;
+    expect([s.n, warn.calls.count()]).toEqual([2, 1]);
+  });
 });
