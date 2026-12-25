@@ -80,7 +80,7 @@ const CONTROL_CONDITIONS = [
   'controlsDoNotMatch',
 ];
 
-type Kind = 'string' | 'nonEmptyString' | 'number' | 'integer' | 'boolean' | 'object' | 'array' | 'any' | 'icon' | 'content';
+type Kind = 'string' | 'nonEmptyString' | 'number' | 'integer' | 'boolean' | 'object' | 'array' | 'any' | 'icon' | 'content' | 'items';
 /** `orFunction`: una pantalla escrita en JavaScript puede poner ahí una función. */
 type FieldSpec = Kind | { kind: Kind; enum?: readonly string[]; min?: number; nullable?: boolean; orFunction?: boolean };
 type Spec = Record<string, FieldSpec>;
@@ -640,9 +640,17 @@ function validateComponent(
     validateComponents(component['children'], `${path}.children`, ctx, seenControls, add);
   }
   for (const [name, spec] of Object.entries(custom ? definition.spec : {})) {
-    if ((typeof spec === 'string' ? spec : spec.kind) === 'content' && Array.isArray(component[name])) {
-      validateComponents(component[name], `${path}.${name}`, ctx, seenControls, add);
-    }
+    const list = component[name];
+    const kind = typeof spec === 'string' ? spec : spec.kind;
+    if (!Array.isArray(list)) continue;
+    if (kind === 'content') validateComponents(list, `${path}.${name}`, ctx, seenControls, add);
+    if (kind !== 'items') continue;
+    list.forEach((item, i) => {
+      const at = `${path}.${name}[${i}]`;
+      if (!isObject(item)) return add(at, 'Debe ser un objeto.', 'not-object');
+      checkFields(item, { ...Object.fromEntries(Object.keys(item).map((key) => [key, 'any' as const])), icon: 'icon', children: 'array' }, at, [], add);
+      if (Array.isArray(item['children'])) validateComponents(item['children'], `${at}.children`, ctx, seenControls, add);
+    });
   }
   if (type === 'button') {
     checkId(component['id'], 'button', `${path}.id`, add);
@@ -1035,6 +1043,7 @@ function checkFields(
         } else if (value && !['string', 'object'].includes(typeof value)) bad('un icono, o su nombre');
         break;
       case 'content':
+      case 'items':
       case 'array':
         if (!Array.isArray(value)) bad('un arreglo');
         break;

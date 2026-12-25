@@ -127,7 +127,7 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 |---|---|
 | [**Lo básico**](docs/lo-basico.md) | **Empieza aquí.** Describir pantallas, listas, formularios, tu servidor, rutas y datos compartidos, en una página. |
 | [Componentes](docs/components.md) | Con qué se describe una pantalla: textos, enlaces, imágenes, campos, botones, radios, archivos, pasos, tablas y contenedores. |
-| [Bloques listos](docs/ui.md) | Botón, tarjeta, etiqueta, aviso e interruptor, con iconos y tema: el paquete opcional `@uxdriven/ui`. |
+| [Bloques listos](docs/ui.md) | Botones, tarjetas, avisos, pestañas, menús, ventanas y más, con iconos y tema: el paquete opcional `@uxdriven/ui`. |
 | [Primeros pasos](docs/getting-started.md) | Crear un proyecto, instalación en un host, atributos del elemento, requisitos. |
 | [Formato del JSON](docs/schema.md) | Secciones, convención de HTML, `buttonConfigs`, `dataBindings`, navegación, JSON Schema y `validateSchema`. |
 | [Crear una app](docs/apps.md) | `index.js`, rutas, pantallas que describe tu servidor, controladores y publicación. |

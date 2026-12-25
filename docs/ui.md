@@ -1,6 +1,6 @@
 # Bloques listos
 
-Botón, tarjeta, etiqueta, aviso e interruptor, ya diseñados: en claro y en oscuro, con teclado y lector de pantalla. Son un paquete opcional, y solo llega a tu página lo que importas.
+Botones, tarjetas, avisos, pestañas, menús, ventanas y más, ya diseñados: en claro y en oscuro, con teclado y lector de pantalla. Son un paquete opcional, y solo llega a tu página lo que importas.
 
 ```bash
 npm install @uxdriven/ui@beta
@@ -30,7 +30,7 @@ export const actions = {
 
 También van dentro de tu HTML: `` html`<div>${Button({ text: 'Pagar', action: 'pay' })}</div>` ``.
 
-En este repositorio, `npm run ui` abre una muestra: cambias las opciones de cada bloque y copias el código.
+En este repositorio, `npm run ui` abre una muestra: cambias las opciones de cada bloque, copias el código y ves un panel de pedidos hecho con ellos.
 
 ## Tema
 
@@ -76,7 +76,7 @@ UXDriven.use(Card, Button, CartIcon);
 ] }
 ```
 
-Se llaman `ui-` y su nombre: `ui-button`, `ui-card`, `ui-tag`, `ui-alert` y `ui-switch`. Los iconos, como en Lucide, o por su nombre corto. Si falta permitir uno, un aviso en la consola dice cuál.
+Se llaman `ui-` y su nombre en minúsculas: `ui-button`, `ui-card`, `ui-tabs`, `ui-dialog`… También van dentro de los `items` de otro. Los iconos, como en Lucide, o por su nombre corto. Si falta permitir uno, un aviso en la consola dice cuál.
 
 ## Opciones
 
@@ -138,6 +138,115 @@ Es un campo: su valor, `true` o `false`, llega en `values`.
 | `value` | Encendido al empezar. |
 | `disabled`, `size` | No se puede cambiar; su tamaño. |
 | `required`, `messages`, `showIf`, `hideIf` | Como en [los demás campos](components.md#opciones-de-todos-los-campos). |
+
+### Tabs
+
+```js
+Tabs({ label: 'Pedidos', items: [
+  { title: 'Abiertos', badge: 4, children: [...] },
+  { title: 'Entregados', children: [...] },
+] })
+```
+
+| Opción | Qué hace |
+|---|---|
+| `items` | **Obligatorio.** Cada pestaña: `title`, `children` y, si quieres, `icon`, `badge` (un número o un texto corto), `disabled` e `id`. |
+| `label` | De qué son, para quien no las ve. |
+| `variant` | `line` (por defecto) o `soft`. |
+| `value` | La abierta: su `id`, o su posición desde 0. Al cambiarla en tus datos, se abre esa. |
+| `action` | Recibe en `value` la que se abre: su `id` o, si no tiene, su posición. |
+
+La abierta sigue abierta al cambiar los datos. Si añades, quitas u ordenas pestañas, ponles `id`: así se sabe cuál es cuál.
+
+Las cerradas siguen en la página: sus campos conservan lo escrito y se envían con los demás. Si uno está mal, se abre su pestaña.
+
+### Accordion
+
+| Opción | Qué hace |
+|---|---|
+| `items` | **Obligatorio.** Cada parte: `title`, `children` y, si quieres, `icon`, `open` (abierta al empezar), `disabled` e `id`. |
+| `multiple` | Admite varias abiertas. Sin ella, abrir una cierra la otra. |
+
+Lo que abre cada persona se conserva, y sus campos se comportan como en `Tabs`.
+
+### Menu
+
+```js
+Menu({ text: 'Acciones', items: [
+  { text: 'Editar', icon: EditIcon, action: 'edit', params: { id: 7 } },
+  { divider: true },
+  { text: 'Borrar', danger: true, action: 'remove', params: { id: 7 } },
+] })
+```
+
+| Opción | Qué hace |
+|---|---|
+| `items` | **Obligatorio.** Cada opción: `text`, con `action` y `params` o con `href`, y si quieres `icon`, `danger` y `disabled`. También `{ divider: true }`, una línea, y `{ heading: 'Pedido' }`, un título. |
+| `text`, `icon` | Lo que se ve en el botón. |
+| `label` | Su nombre para quien no lo ve. **Obligatorio** si solo lleva un icono. |
+| `color`, `variant`, `size` | Por defecto `neutral`, `outline` y `medium`. |
+| `align` | Con qué lado del botón se alinea la lista: `start` (por defecto) o `end`. |
+
+La lista nunca se sale de la pantalla ni la recorta lo que la rodea.
+
+### Dialog
+
+Una ventana que tus datos abren y cierran:
+
+```js
+export const data = { isEditing: false };
+
+export const components = ({ isEditing }) => [
+  Button({ text: 'Editar', action: 'edit' }),
+  Dialog({ open: isEditing, title: 'Editar', closeAction: 'stopEditing' }, 'Lo que quieras dentro'),
+];
+
+export const actions = {
+  edit({ data }) { data.isEditing = true; },
+  stopEditing({ data }) { data.isEditing = false; },
+};
+```
+
+| Opción | Qué hace |
+|---|---|
+| `open` | Si está abierta. Cerrada, lo de dentro no está en la página: al abrirla empieza de nuevo. |
+| `title` | **Obligatorio.** |
+| `children` | Lo que lleva dentro. |
+| `footer` | Una lista, abajo y siempre a la vista: sus botones. |
+| `size` | `small`, `medium` (por defecto) o `large`. En un teléfono sale desde abajo, a todo lo ancho. |
+| `closeAction` | Lo que se ejecuta al cerrarla con la X, con Escape o pulsando fuera. La cierra tu acción, al cambiar el dato. |
+| `closable` | Con `false`, solo la cierran tus botones. |
+
+Si lleva campos, ponlos en su propio formulario, [`<form @submit="save">`](javascript.md#varios-formularios-submit), para que se validen aparte de los de la pantalla.
+
+**¿`Dialog` o [`UXDriven.modal`](dialogs.md)?** `Dialog`, cuando lo de dentro es parte de la pantalla y usa sus datos. `UXDriven.modal`, cuando es otra pantalla en su archivo o tu acción espera la respuesta: `const pedido = await UXDriven.modal(…)`. Para preguntar sí o no, `UXDriven.confirm`. Se pueden abrir unas encima de otras.
+
+### Progress
+
+| Opción | Qué hace |
+|---|---|
+| `label` | **Obligatorio.** De qué es. |
+| `value`, `max` | Cuánto va, y de cuánto (100). Sin `value`, se mueve: no se sabe cuánto falta. |
+| `showValue` | Escribe también el porcentaje. |
+| `color`, `size` | Por defecto `primary` y `medium`. |
+
+### Avatar
+
+| Opción | Qué hace |
+|---|---|
+| `name` | **Obligatorio.** De quién es. De aquí salen sus iniciales y su color, siempre el mismo. |
+| `src` | Su foto. Si falta o no carga, se ven las iniciales. |
+| `size`, `shape` | Por defecto `medium` y `circle`; también `square`. |
+| `status` | `online`, `busy` u `offline`: un punto, que también se lee. |
+
+### Spinner
+
+| Opción | Qué hace |
+|---|---|
+| `label` | Lo que se lee a quien no lo ve. Por defecto, «Cargando». |
+| `size`, `color` | Por defecto `medium` y `primary`. |
+
+Los textos propios de los bloques («Cerrar», «Cargando», «En línea»…) salen en [el idioma de tu app](i18n.md).
 
 ## Navegadores
 

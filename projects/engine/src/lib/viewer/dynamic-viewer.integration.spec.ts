@@ -67,6 +67,25 @@ describe('DynamicViewerComponent (integración de formularios)', () => {
     expect(el('#a').disabled).toBeTrue();
   });
 
+  it('el foco va al primer campo mal aunque esté en un <details> cerrado, o en algo oculto que se abre con `beforematch`', () => {
+    const required = (name: string) => ({ controlName: name, domSelector: `#${name}`, validatorConfig: [{ type: 'required', message: '' }] });
+    render('<details id="uno"><summary>x</summary><details id="dos"><summary>y</summary><input id="a"></details></details><div id="tres" hidden><input id="b"></div><input id="c">', [required('a'), required('b'), required('c')]);
+    el('#tres').addEventListener('beforematch', () => (el('#tres').hidden = false));
+    expect(component.focusFirstInvalid()).toBeTrue();
+    expect([document.activeElement!.id, el('#uno').hasAttribute('open'), el('#dos').hasAttribute('open'), el('#tres').hidden]).toEqual(['a', true, true, true]);
+    component.setFormValue('a', 'x');
+    component.focusFirstInvalid();
+    expect([document.activeElement!.id, el('#tres').hidden]).toEqual(['b', false]);
+    // Lo que nadie enseña se salta, como siempre.
+    el('#tres').replaceWith(Object.assign(el('#tres').cloneNode(true), { hidden: true }));
+    component.focusFirstInvalid();
+    expect(document.activeElement!.id).toBe('c');
+    // Y lo que dice el servidor.
+    el('#dos').removeAttribute('open');
+    component.setServerErrors({ a: 'Mal' });
+    expect(el('#dos').hasAttribute('open')).toBeFalse(); // no tiene dónde mostrarlo
+  });
+
   it('una sección cuyo id lleva espacios se pinta, con su CSS, y se actualiza', () => {
     render('<p>uno</p>', []);
     fixture.componentRef.setInput('contentId', 'mi sección "1"');

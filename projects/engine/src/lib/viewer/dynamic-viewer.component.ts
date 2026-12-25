@@ -49,6 +49,7 @@ import { resolveTrustedUrl } from '../forms/controls/trusted-url';
 import { FormStepper, STEPPER_NEXT_ACTION, STEPPER_PREVIOUS_ACTION, StepChange } from '../forms/stepper/form-stepper';
 import { PieceFailure, Pieces } from '../extensions/pieces';
 import { isSubmitAction } from '../extensions/registry';
+import { focusField, reveal } from '../dom/reveal';
 import { warnUnseenErrors } from '../forms/validation/unseen-errors';
 import { OWN_FORMS, argumentsOf } from '../dom/template-events';
 import { warnOnce } from '../util/warn-once';
@@ -522,7 +523,7 @@ export class DynamicViewerComponent<T = any>
     const first = find(fields.join(','));
     if (first) {
       this.stepper?.reveal(first);
-      first.focus();
+      focusField(first);
     }
     const native = [...pending].flatMap(([name, error]) => {
       const element = this.native?.setError(name, messageOf(error) || text('form.invalidValue'));
@@ -561,9 +562,7 @@ export class DynamicViewerComponent<T = any>
     }));
     // En el orden de la pantalla, que puede no ser el del JSON.
     for (const field of container.querySelectorAll<HTMLElement>('*')) {
-      if (!fields.has(field)) continue;
-      field.focus();
-      if (field === document.activeElement) return true;
+      if (fields.has(field) && focusField(field)) return true;
     }
     return !!this.native?.report();
   }
@@ -946,7 +945,10 @@ export class DynamicViewerComponent<T = any>
       setInitial: (name, value) => this.initial.set(name, { value, declared: undefined }),
       watch: (name, control) => this.watchControl(name, control),
       errorOf: (name) => this.formErrors[name],
-      reveal: (element) => this.stepper?.reveal(element),
+      reveal: (element) => {
+        this.stepper?.reveal(element);
+        reveal(element);
+      },
     });
     const elsewhere = this.ownForms.size > 0 ? this.allMappings?.filter((mapping) => !this.formMappings!.includes(mapping)) : [];
     const declared = this.screen.declared.filter((name) => !elsewhere?.some(({ controlName }) => controlName === name));

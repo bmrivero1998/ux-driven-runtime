@@ -25,6 +25,7 @@ import {
   isSubmitAction,
   isComponent,
   isMade,
+  itemsOf,
   made,
   toComponents,
 } from '../extensions/registry';
@@ -247,6 +248,7 @@ function propsOf(component: CustomComponent, definition: ComponentDefinition): R
     if (value === undefined || (values && !values.includes(value as string))) props[name] = initial;
     else if (kind === 'icon' && typeof value === 'string') props[name] = customIcon(value);
     else if (kind === 'content') props[name] = content(value);
+    else if (kind === 'items') props[name] = itemsOf(value, content).map((item) => (typeof item['icon'] === 'string' ? { ...item, icon: customIcon(item['icon']) } : item));
   }
   return { ...props, children: content(component.children) };
 }

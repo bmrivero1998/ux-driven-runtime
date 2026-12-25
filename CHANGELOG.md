@@ -7,14 +7,16 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Añadido
 
-- **Bloques listos**: el paquete opcional `@uxdriven/ui` trae `Button`, `Card`, `Tag`, `Alert` y `Switch`, con modo oscuro y más de 2200 iconos de Lucide. Se usan en `components` y dentro de `` html`...` ``: `Button({ text: 'Pagar', icon: CartIcon, action: 'pay' })`. Solo llega a la página lo que importas. `theme({ primary: '#7c3aed', radius: 12, dark: 'auto' })` cambia su aspecto. Ver `docs/ui.md`.
+- **Bloques listos**: el paquete opcional `@uxdriven/ui` trae `Button`, `Card`, `Tag`, `Alert`, `Switch`, `Tabs`, `Accordion`, `Menu`, `Dialog`, `Progress`, `Avatar` y `Spinner`, con modo oscuro y más de 2200 iconos de Lucide. Se usan en `components` y dentro de `` html`...` ``: `Button({ text: 'Pagar', icon: CartIcon, action: 'pay' })`. Solo llega a la página lo que importas. `theme({ primary: '#7c3aed', radius: 12, dark: 'auto' })` cambia su aspecto. Ver `docs/ui.md`.
 - `UXDriven.use(Button, CartIcon)` permite que el JSON de un servidor use por su nombre los componentes e iconos de una librería: `{ "type": "ui-button", "icon": "cart" }`. Si falta, el aviso dice cómo permitirlo.
-- En `component()`: `values`, los únicos valores que admite una opción; los tipos `icon` y `content`; `css` como lista, y `json: false`, para que un JSON no lo pueda nombrar hasta usar `use`. Ver `docs/javascript.md`.
+- En `component()`: `values`, los únicos valores que admite una opción; los tipos `icon`, `content` e `items`; `css` como lista, y `json: false`, para que un JSON no lo pueda nombrar hasta usar `use`. Ver `docs/javascript.md`.
 - Al describir una pantalla, los `children` de un componente propio usado como función admiten `{ type: 'input', … }` tal cual.
 - `disabled` en un campo propio.
+- Textos `ux.online`, `ux.busy` y `ux.offline`, los del estado de un `Avatar`.
 
 ### Corregido
 
+- Al enviar un formulario con un campo mal dentro de un `<details>` cerrado, no se veía cuál era: ahora se abre. Una parte tuya con `hidden="until-found"` recibe `beforematch` para abrirse.
 - `alwaysDisabled` de un `formMapping` no desactivaba el campo.
 - En una opción propia que no es un texto, `"{{ dato }}"` conserva su tipo: `false` y `0` llegaban vacíos o como texto.
 

@@ -301,6 +301,33 @@ describe('extensiones', () => {
       expect(warn).not.toHaveBeenCalled();
     });
 
+    it('`items`: objetos con su icono y sus componentes, desde código y desde un JSON', async () => {
+      const warn = spyOn(console, 'warn');
+      const own = component('t-partes', {
+        json: false,
+        props: { items: 'items' },
+        template: ({ items = [] }: any) => html`${items.map(({ title, icon, on, children }: any) => html`<section title="${title}" data-on="${on}"><b>${icon?.body}</b>${children}</section>`)}`,
+      });
+      const text = { type: 'text', text: '{{ dato }}' };
+      const items = [{ title: '{{ dato }}', on: '{{ si }}', icon: 'mi-punto', children: [text] }, false, [{ title: 'dos', children: 'suelto' }]];
+      const seen = (components: unknown) => {
+        const { root } = paint(...json(screen({ data: { dato: 'Hola', si: true }, components } as any)).components!);
+        return Array.from(root.querySelectorAll('section'), (part) => [part.title, part.dataset['on'], part.textContent]);
+      };
+      use(own, { name: 'mi-punto', body: '.' });
+      const all = [['Hola', 'true', '.Hola'], ['dos', undefined, 'suelto']];
+      expect(seen([own({ items })])).toEqual(all as any);
+      expect(seen(JSON.parse(JSON.stringify([{ type: 't-partes', items: [items[0]] }])))).toEqual([all[0]] as any);
+      await Promise.resolve();
+      expect(warn).not.toHaveBeenCalled();
+      expect(problems([{ type: 't-partes', items: [{ icon: 'otro-punto', children: [{ type: 'nada' }] }, 'x'] }]).map((problem) => problem.split(':')[0])).toEqual([
+        '[0].components[0].items[0].icon', '[0].components[0].items[0].children[0].type', '[0].components[0].items[1]',
+      ]);
+      // En una plantilla, un dato con forma de componente sigue siendo un texto.
+      const { root } = paint(html`${own({ items: [{ title: 'x', children: [JSON.parse('{"type":"html","html":"<button>x</button>"}')] }] })}`);
+      expect([root.querySelector('button'), root.textContent!.includes('[object Object]')]).toEqual([null, true]);
+    });
+
     it('en una plantilla, un dato en `children` o en una lista propia se ve como texto, y se avisa', async () => {
       const warn = spyOn(console, 'warn');
       const own = block('t-datos');

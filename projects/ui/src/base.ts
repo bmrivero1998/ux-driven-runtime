@@ -10,7 +10,15 @@ export interface Markup {
 declare const UXDriven: {
   component(name: string, definition: object): (props?: object, ...children: unknown[]) => Block;
   html(strings: TemplateStringsArray, ...values: unknown[]): Markup;
+  piece(name: string, make: Piece): void;
 };
+
+export interface PieceTools {
+  options: Record<string, string>;
+  send(value?: unknown): void;
+  signal: AbortSignal;
+}
+export type Piece = (element: HTMLElement, tools: PieceTools) => void | { update?(options: Record<string, string>): void; destroy?(): void };
 
 export const COLORS = ['primary', 'neutral', 'success', 'warning', 'danger', 'info'] as const;
 export const SIZES = ['small', 'medium', 'large'] as const;
@@ -73,6 +81,17 @@ export const classes = (own: unknown, ...names: Array<string | false | undefined
   ['ux-ui', ...names.filter(Boolean).map((name) => `ux-ui-${name}`), own].filter(Boolean).join(' ');
 
 const raw = (text: string): Markup => UXDriven.html(Object.assign([text], { raw: [text] }));
+
+const pieces = new Set<string>();
+/** Lo que un bloque hace en la página. Se registra al usarlo: importarlo no hace nada. */
+export function piece(name: string, make: Piece): string {
+  if (!pieces.has(name)) UXDriven.piece(name, make);
+  pieces.add(name);
+  return name;
+}
+
+let count = 0;
+export const newId = (): string => `ux-ui-${++count}`;
 
 /** Un atributo cuyo nombre no es fijo. */
 export function attribute(name: string, value: unknown): Markup {
@@ -169,5 +188,12 @@ export const BASE = /* @__PURE__ */ buildBase();
 export const PALETTE_CSS = /* @__PURE__ */ buildPalette();
 export const VARIANTS_CSS = /* @__PURE__ */ buildVariants();
 export const PRESS_CSS = /* @__PURE__ */ buildPressed();
+/** El círculo de «ocupado», que comparten Button y Spinner. */
+export const SPIN_CSS = '@keyframes ux-ui-spin { to { transform: rotate(1turn); } }';
+export const ring = (color: string, width = '2px'): string => `border: ${width} solid ${color}; border-inline-end-color: transparent; border-radius: 50%; animation: ux-ui-spin 700ms linear infinite;`;
+/** Solo para quien no ve la pantalla. */
+export const UNSEEN = 'position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;';
+export const CHEVRON: Icon = { name: 'chevron-down', body: '<path d="m6 9 6 6 6-6"/>' };
+export const CLOSE: Icon = { name: 'x', body: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>' };
 /** El fondo suave de su color. */
 export const SOFT_BACKGROUND = /* @__PURE__ */ soft(0);

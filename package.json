@@ -20,7 +20,7 @@
     "test:ci": "node scripts/test.js && npm run test:node",
     "test:node": "node --test e2e/types.test.js e2e/testing.test.js",
     "mock-api": "node scripts/mock-api.js",
-    "test:e2e": "node --test e2e/viewer.e2e.test.js e2e/app.e2e.test.js e2e/links.e2e.test.js e2e/site.e2e.test.js e2e/updates.e2e.test.js e2e/natural-forms.e2e.test.js e2e/tools.e2e.test.js e2e/dialogs.e2e.test.js e2e/session.e2e.test.js e2e/apis.e2e.test.js e2e/integration.e2e.test.js e2e/actions.e2e.test.js e2e/security.e2e.test.js e2e/i18n.e2e.test.js e2e/testing.e2e.test.js e2e/packages.e2e.test.js e2e/classes.e2e.test.js e2e/basics.e2e.test.js e2e/prerender.e2e.test.js e2e/attributes.e2e.test.js e2e/pieces.e2e.test.js e2e/npm.e2e.test.js e2e/forms-submit.e2e.test.js e2e/react.e2e.test.js e2e/describe.e2e.test.js e2e/ui.e2e.test.js"
+    "test:e2e": "node --test e2e/viewer.e2e.test.js e2e/app.e2e.test.js e2e/links.e2e.test.js e2e/site.e2e.test.js e2e/updates.e2e.test.js e2e/natural-forms.e2e.test.js e2e/tools.e2e.test.js e2e/dialogs.e2e.test.js e2e/session.e2e.test.js e2e/apis.e2e.test.js e2e/integration.e2e.test.js e2e/actions.e2e.test.js e2e/security.e2e.test.js e2e/i18n.e2e.test.js e2e/testing.e2e.test.js e2e/packages.e2e.test.js e2e/classes.e2e.test.js e2e/basics.e2e.test.js e2e/prerender.e2e.test.js e2e/attributes.e2e.test.js e2e/pieces.e2e.test.js e2e/npm.e2e.test.js e2e/forms-submit.e2e.test.js e2e/react.e2e.test.js e2e/describe.e2e.test.js e2e/ui.e2e.test.js e2e/ui-interactive.e2e.test.js"
   },
   "private": true,
   "dependencies": {

@@ -214,6 +214,14 @@ reactPiece('calendar', Calendar, ({ props, send }) => ({ ...props, mes: new Date
 reactPiece('calendar', Calendar, () => ({ mode: 'range', pares: [[1, 'a'], [2, 'b']] }));
 reactPiece('card', Card);
 reactPiece('card', Card, ({ props, options }) => ({ titulo: options.titulo, n: props.filas.length }));
+// @ts-expect-error falta el título
+Dialog({ open: true });
+// @ts-expect-error una pestaña necesita su título
+Tabs({ items: [{ children: 'x' }] });
+// @ts-expect-error no es una opción de la lista
+Menu({ text: 'x', items: [{ texto: 'x' }] });
+// @ts-expect-error no es un estado
+Avatar({ name: 'x', status: 'dormido' });
 // @ts-expect-error no es un modo
 reactPiece('calendar', Calendar, ({ props }) => ({ ...props, mode: 'otro' }));
 // @ts-expect-error es un texto
@@ -235,13 +243,19 @@ test('ui: TypeScript conoce cada opción, y encaja con los tipos del framework',
     fs.renameSync(path.join(own, 'package'), path.join(own, name));
   }
   fs.writeFileSync(path.join(folder, 'uso.mts'), `import type { Components } from '@uxdriven/runtime';
-import { Alert, Button, Card, Switch, Tag, theme } from '@uxdriven/ui';
+import { Accordion, Alert, Avatar, Button, Card, Dialog, Menu, Progress, Spinner, Switch, Tabs, Tag, theme } from '@uxdriven/ui';
 import { CartIcon, ShoppingCartIcon } from '@uxdriven/ui/icons';
 theme({ primary: '#7c3aed', radius: 12, dark: 'auto' });
-UXDriven.use(Button, Card, Tag, Alert, Switch, CartIcon);
+UXDriven.use(Button, Card, Tag, Alert, Switch, Tabs, Accordion, Menu, Dialog, Progress, Avatar, Spinner, CartIcon);
 export const components: Components<{ error: string }> = ({ error }) => [
   Card({ title: 'Pago', image: { src: '/a.jpg', alt: '' }, children: [{ type: 'input', name: 'correo' }, Switch({ name: 'avisos' }), error && Tag({ text: error })], footer: [Button({ text: 'Pagar', icon: CartIcon, action: 'pay', params: { id: 7 } })] }),
   error && Alert({ kind: 'danger', text: error, icon: false }),
+  Tabs({ label: 'Cuenta', value: 'pago', action: 'show', variant: 'soft', items: [{ id: 'pago', title: 'Pago', icon: CartIcon, badge: 3, children: [{ type: 'input', name: 'tarjeta' }] }, !!error && { title: 'Error', disabled: true }] }),
+  Accordion({ multiple: true, items: [{ title: '¿Cuánto tarda?', open: true, children: 'Dos días' }] }),
+  Menu({ text: 'Acciones', align: 'end', items: [{ heading: 'Pedido' }, { text: 'Editar', icon: CartIcon, action: 'edit', params: { id: 7 } }, { divider: true }, { text: 'Ver', href: '/a', danger: true }] }),
+  Dialog({ open: !!error, title: 'Editar', size: 'small', closeAction: 'stop', footer: [Button({ text: 'Listo' })] }, 'Texto', Avatar({ name: 'Ana', src: '/a.jpg', shape: 'square', status: 'online' })),
+  Progress({ label: 'Subiendo', value: 40, showValue: true }),
+  Spinner(),
 ];
 export const page = UXDriven.html\`<div>\${Button({ icon: ShoppingCartIcon, label: 'Carrito' })}\${Card({ title: 'x' }, 'texto', [Tag({ text: 'a' })])}</div>\`;
 // @ts-expect-error no es un color

@@ -1,6 +1,6 @@
 {
   "name": "@uxdriven/ui",
-  "description": "Bloques listos para UXDriven: botón, tarjeta, etiqueta, aviso e interruptor, con iconos y tema.",
+  "description": "Bloques listos para UXDriven: botones, tarjetas, avisos, pestañas, menús, ventanas y más, con iconos y tema.",
   "keywords": ["uxdriven", "ui", "components", "design-system"],
   "type": "module",
   "module": "index.js",

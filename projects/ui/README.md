@@ -1,6 +1,6 @@
 # @uxdriven/ui
 
-Bloques listos para [UXDriven](../../README.md): botón, tarjeta, etiqueta, aviso e interruptor, con iconos, tema y modo oscuro.
+Bloques listos para [UXDriven](../../README.md): botones, tarjetas, avisos, pestañas, menús, ventanas y más, con iconos, tema y modo oscuro.
 
 ```bash
 npm install @uxdriven/ui@beta

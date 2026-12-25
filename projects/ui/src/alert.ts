@@ -1,4 +1,4 @@
-import { Child, Icon, Markup, PALETTE_CSS, SOFT_BACKGROUND, block, classes, drawing, mix, oneOf } from './base';
+import { CLOSE, Child, Icon, Markup, PALETTE_CSS, SOFT_BACKGROUND, block, classes, drawing, mix, oneOf } from './base';
 
 interface Api {
   html(strings: TemplateStringsArray, ...values: unknown[]): Markup;
@@ -26,12 +26,11 @@ export interface AlertProps {
 }
 
 /** De Lucide, como los de `@uxdriven/ui/icons`: circle-check, triangle-alert, circle-alert, info y x. */
-export const ALERT_ICONS: Record<Kind | 'close', string> = {
+export const ALERT_ICONS: Record<Kind, string> = {
   success: '<circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/>',
   warning: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
   danger: '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
-  close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
 };
 
 /** Sin "close" en el nombre: esa palabra cierra la ventana en la que esté. */
@@ -80,7 +79,7 @@ export const Alert = /* @__PURE__ */ block<AlertProps>('ui-alert', {
         ${text && html`<p class="ux-ui-text">${text}</p>`}
         ${children.length > 0 && html`<div class="ux-container ${(title || text) && 'ux-ui-more'}">${children}</div>`}
       </div>
-      ${closable && html`<button type="button" class="ux-ui-close" aria-label="${t('ux.close')}" data-dynamic-action="${action || HIDE}">${drawing({ name: 'x', body: ALERT_ICONS.close })}</button>`}
+      ${closable && html`<button type="button" class="ux-ui-close" aria-label="${t('ux.close')}" data-dynamic-action="${action || HIDE}">${drawing(CLOSE)}</button>`}
     </div>`;
   },
 });

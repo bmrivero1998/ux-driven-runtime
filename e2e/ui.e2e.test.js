@@ -13,6 +13,7 @@ const { buildApp } = require('../scripts/lib/build-app');
 const { startDevServer } = require('../scripts/lib/dev-server');
 const { startPreview } = require('../scripts/lib/preview');
 const { startShowcase } = require('../scripts/ui');
+const { contrasts } = require('./contrast');
 
 const ROOT = path.resolve(__dirname, '..');
 const UI = path.join(ROOT, 'dist/ui');
@@ -119,34 +120,9 @@ async function open(url, options = {}, from = browser, prepare) {
 const button = (name) => page.getByRole('button', { name, exact: true });
 const styleOf = (locator, name) => locator.evaluate((element, name) => getComputedStyle(element)[name], name);
 
-/** El contraste real de cada texto con lo que tiene detrás, contando las transparencias. Lo pinta el navegador: vale con `color-mix`. */
-const contrasts = (selector) =>
-  page.evaluate((selector) => {
-    const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
-    const paint = (colors) => {
-      canvas.clearRect(0, 0, 1, 1);
-      for (const color of colors) {
-        canvas.fillStyle = color;
-        canvas.fillRect(0, 0, 1, 1);
-      }
-      return [...canvas.getImageData(0, 0, 1, 1).data.slice(0, 3)];
-    };
-    const luminance = (color) => {
-      const [r, g, b] = color.map((part) => (part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4));
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    return [...document.querySelectorAll(selector)].map((element) => {
-      const behind = [];
-      for (let at = element; at; at = at.parentElement) behind.unshift(getComputedStyle(at).backgroundColor);
-      const base = getComputedStyle(document.documentElement).colorScheme.includes('dark') ? '#121418' : '#fff';
-      const colors = [base, ...behind];
-      const [low, high] = [luminance(paint(colors)), luminance(paint([...colors, getComputedStyle(element).color]))].sort((a, b) => a - b);
-      return [element.textContent.trim(), Math.round(((high + 0.05) / (low + 0.05)) * 100) / 100];
-    });
-  }, selector);
 const TEXTS = '.ux-ui-button, .ux-ui-tag, .ux-ui-title, .ux-ui-text, .ux-ui-alert > .ux-ui-icon';
 async function assertReadable(least) {
-  const found = await contrasts(TEXTS);
+  const found = await contrasts(page, TEXTS);
   assert.ok(found.length >= least, `solo hay ${found.length}`);
   assert.deepEqual(found.filter(([, ratio]) => ratio < 4.5), []);
 }
@@ -425,15 +401,23 @@ test('solo llega lo que se importa', async () => {
     bundle("export { CartIcon } from '@uxdriven/ui/icons';"),
     bundle("import { Button } from '@uxdriven/ui'; import { CartIcon } from '@uxdriven/ui/icons';"),
   ]);
-  assert.doesNotMatch(one, /ui-(card|tag|alert|switch)|ux-ui-theme/);
+  assert.doesNotMatch(one, /ui-(card|tag|alert|switch|menu|tabs|dialog|accordion|avatar|progress|spinner)|ux-ui-theme/);
   assert.match(all, /ui-card/);
+  assert.doesNotMatch(all, /ui-(menu|tabs|dialog|avatar)/);
   assert.equal(none.trim(), '');
+  // Cada uno, sin los demás. El menú lleva el botón que lo abre.
+  for (const [name, limit] of [['Tabs', 4200], ['Accordion', 2900], ['Menu', 5400], ['Dialog', 3800], ['Progress', 2500], ['Avatar', 3100], ['Spinner', 2500]]) {
+    const code = await bundle(`export { ${name} } from '@uxdriven/ui';`);
+    const others = ['card', 'tag', 'alert', 'switch', 'menu', 'tabs', 'dialog', 'accordion', 'avatar', 'progress', 'spinner'].filter((other) => other !== name.toLowerCase());
+    assert.doesNotMatch(code, new RegExp(`ui-(${others.join('|')})\\b`), name);
+    assert.ok(gzip(code) < limit, `${name}: ${gzip(code)}`);
+  }
   assert.ok(gzip(one) < 3300 && gzip(all) < 5700 && gzip(icon) < 300, [one, all, icon].map(gzip).join(', '));
 });
 
 test('importarlo en Node no hace nada, y sus componentes son datos', async () => {
   const ui = await import(pathToFileURL(path.join(work, 'node_modules/@uxdriven/ui/index.js')).href);
-  assert.deepEqual(Object.keys(ui).sort(), ['Alert', 'Button', 'Card', 'Switch', 'Tag', 'theme']);
+  assert.deepEqual(Object.keys(ui).sort(), ['Accordion', 'Alert', 'Avatar', 'Button', 'Card', 'Dialog', 'Menu', 'Progress', 'Spinner', 'Switch', 'Tabs', 'Tag', 'theme']);
   assert.equal(globalThis.UXDriven, undefined);
   ui.theme({ primary: '#123456' });
 });

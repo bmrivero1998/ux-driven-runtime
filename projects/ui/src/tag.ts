@@ -18,7 +18,7 @@ export interface TagProps {
 const CSS_TEXT = `
 .ux-ui.ux-ui-tag {
   display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 24px; padding: 2px 8px;
-  font: 500 0.8125rem/1.125rem var(--u-font); overflow-wrap: anywhere; color: var(--f); background: var(--b);
+  font: 500 0.8125rem/1.125rem var(--u-font); overflow-wrap: break-word; color: var(--f); background: var(--b);
   border: 1px solid var(--l); border-radius: calc(var(--u-radius) * 0.6);
 }
 .ux-ui.ux-ui-tag.ux-ui-small { min-height: 20px; padding: 1px 6px; font-size: 0.75rem; line-height: 1rem; }

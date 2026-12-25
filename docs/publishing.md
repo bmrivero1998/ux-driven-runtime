@@ -8,7 +8,7 @@ Para quien mantiene el proyecto. Los paquetes, en el orden en que se publican:
 | `@uxdriven/engine` | `dist/engine` | El motor, como librería. Usa `core`. |
 | `@uxdriven/runtime` | `dist/runtime` | El script del widget, sus tipos, las herramientas de prueba y el comando `uxdriven`. |
 | `@uxdriven/react` | `dist/react` | Componentes de React como piezas. Opcional; usa el global de `runtime`. |
-| `@uxdriven/ui` | `dist/ui` | Botón, tarjeta, etiqueta, aviso e interruptor, con iconos. Opcional; usa el global de `runtime`. |
+| `@uxdriven/ui` | `dist/ui` | Botones, tarjetas, avisos, pestañas, menús, ventanas y más, con iconos. Opcional; usa el global de `runtime`. |
 | `@uxdriven/create` | `dist/create` | `npm create @uxdriven`. El proyecto que crea usa `runtime`. |
 
 ## La versión

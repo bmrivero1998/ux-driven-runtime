@@ -12,8 +12,11 @@ import { FileUploader } from '../models/form-field-mapping.model';
 /** Lo que puede devolver una plantilla: componentes, texto (se escapa) o listas. Lo vacío y los booleanos se omiten. */
 export type Content = UIComponent | string | number | boolean | null | undefined | Content[];
 
-/** `icon`: un icono, o el nombre de uno permitido con `use`. `content`: una lista de componentes, además de `children`. */
-export type PropType = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'any' | 'icon' | 'content';
+/**
+ * `icon`: un icono, o el nombre de uno permitido con `use`. `content`: una lista de componentes, además de `children`.
+ * `items`: una lista de objetos, `[{ title, icon, children }]`; en cada uno, `icon` es un icono y `children`, componentes.
+ */
+export type PropType = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'any' | 'icon' | 'content' | 'items';
 /** `values`: los únicos valores que admite; con otro se avisa y se usa `default`. */
 export type PropDefinition = PropType | { type: PropType; required?: boolean; default?: unknown; values?: readonly string[] };
 
@@ -211,10 +214,15 @@ export function definitionOf(component: unknown): ComponentDefinition | undefine
 }
 
 /** Las opciones de un componente que son una lista de componentes. */
-export const contentNames = (definition: ComponentDefinition<any> | undefined): string[] => [
-  'children',
-  ...Object.entries(definition?.props ?? {}).filter(([, prop]) => (typeof prop === 'object' ? prop.type : prop) === 'content').map(([name]) => name),
-];
+export const contentNames = (definition: ComponentDefinition<any> | undefined): string[] => ['children', ...propNames(definition, 'content')];
+
+/** Las que son de ese tipo. */
+export const propNames = (definition: ComponentDefinition<any> | undefined, type: PropType): string[] =>
+  Object.entries(definition?.props ?? {}).filter(([, prop]) => (typeof prop === 'object' ? prop.type : prop) === type).map(([name]) => name);
+
+/** Los objetos de una opción `items`, con `map` y `condición && {…}` a cualquier profundidad, y los `children` de cada uno pasados por `change`. */
+export const itemsOf = (list: unknown, change: (children: any) => unknown): Array<Record<string, unknown>> =>
+  [list].flat(Infinity).filter((item) => typeof item === 'object' && item !== null).map((item: any) => (item.children === undefined ? item : { ...item, children: change(item.children) }));
 
 export const customValidator = (name: string): CustomValidator | undefined => registry.validators.get(name.toLowerCase());
 export const customUploader = (name: string): FileUploader | undefined => registry.uploaders.get(name);

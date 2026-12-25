@@ -24,6 +24,8 @@ import {
   SLOT,
   contentNames,
   contentOf,
+  itemsOf,
+  propNames,
   escapeHtml,
   isComponent,
   isMade,
@@ -189,6 +191,7 @@ export function component<P extends object = ComponentProps>(
     const given: Record<string, any> = { ...props };
     // Aquí aún se sabe cuáles son un dato: al pasar a JSON se pierde la marca.
     for (const list of contentNames(definition)) if (given[list] !== undefined) given[list] = contentOf(given[list]);
+    for (const list of propNames(definition, 'items')) if (given[list] !== undefined) given[list] = itemsOf(given[list], contentOf);
     if (children.length > 0) given['children'] = toComponents(children, isMade);
     return made({ ...given, ...own, type: name });
   };
