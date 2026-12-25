@@ -1,7 +1,11 @@
 import { listar } from '../services/pedidos.js';
 
 export async function load({ data }) {
-  data.pedidos = await listar();
+  try {
+    data.pedidos = await listar();
+  } catch (error) {
+    data.error = error.message;
+  }
   data.cargando = false;
 }
 

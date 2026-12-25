@@ -75,6 +75,8 @@ El mensaje es el del servidor si trae una frase en `message`, `error.message`, `
 
 **`headers`, `csrf`, `credentials` y la sesión solo se envían a tu API**: al origen de `baseUrl` (o al de la página, si no hay) y a los de `origins`. Si pides una URL de otro sitio, no recibe nada de eso.
 
+Con una [sesión](session.md) configurada, lo llevan también las peticiones que hace el widget por su cuenta: `api-url`, sugerencias, validadores y subida de archivos.
+
 Se puede cambiar en cualquier momento, también sin `createApp`: `UXDriven.http.config = { baseUrl: '/api' }`.
 
 ### Otra API
@@ -101,6 +103,8 @@ parse: (body) => {
   return body.data;
 }
 ```
+
+Una respuesta vacía (un 204) no pasa por aquí: devuelve `null`.
 
 **GraphQL:**
 

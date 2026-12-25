@@ -1,10 +1,11 @@
 import { HttpErrorResponse, HttpEvent, HttpEventType, HttpInterceptor, HttpRequest } from '@ux-driven-viewer/core';
 import { Observable, catchError, defer, from, of, switchMap, tap, throwError } from 'rxjs';
-import { HttpError, OutgoingRequest, Pass, SessionHook, addCsrf, http, shared } from '../http/http';
+import { HttpError, OutgoingRequest, Pass, SessionHook, addOwnHeaders, http, setHeaders, shared } from '../http/http';
 
 /**
  * Las peticiones que hace el propio widget (contenido, validadores, sugerencias,
- * subidas) llevan la sesión con las mismas reglas que `http`. Sin una sesión
+ * subidas) llevan la sesión, y lo que se configuró para tu API, con las mismas
+ * reglas que `http`. Sin una sesión
  * configurada, o hacia otro origen, no cambia nada.
  */
 export const sessionInterceptor: HttpInterceptor = (request, next) => {
@@ -42,8 +43,9 @@ export const sessionInterceptor: HttpInterceptor = (request, next) => {
 
 async function authorize(hook: SessionHook, pass: Pass, request: HttpRequest, url: URL): Promise<HttpRequest> {
   const { method, body, responseType, reportProgress } = request;
-  const outgoing: OutgoingRequest = { url: new URL(url), method, headers: new Headers(request.headers), body };
-  addCsrf(http.config, method, outgoing.headers);
+  const outgoing: OutgoingRequest = { url: new URL(url), method, headers: new Headers(), body };
+  await addOwnHeaders(http.config, outgoing);
+  setHeaders(outgoing.headers, Object.fromEntries(request.headers));
   await hook.attach(pass, outgoing);
   const { credentials = hook.cookies ? 'include' : undefined } = http.config;
   return new HttpRequest({

@@ -113,6 +113,22 @@ describe('http', () => {
     expect(calls.length).toBe(1);
   });
 
+  it('con `as: response`, cancelar corta también la lectura del cuerpo', async () => {
+    const { fetch, calls } = fakeServer(() => new Response('hola'));
+    const controller = new AbortController();
+    await createHttp({ baseUrl: 'https://api.test', fetch }).get('/x', { as: 'response', signal: controller.signal });
+    controller.abort();
+    expect(calls[0].init.signal!.aborted).toBe(true);
+  });
+
+  it('una cabecera Content-Type para toda la app no estropea un FormData', async () => {
+    const { fetch, calls } = fakeServer(() => json(null));
+    const http = createHttp({ baseUrl: 'https://api.test', fetch, headers: { 'Content-Type': 'application/vnd.api+json' } });
+    await http.post('/x', new FormData());
+    await http.post('/x', {});
+    expect(calls.map((call) => call.headers.get('Content-Type'))).toEqual([null, 'application/vnd.api+json']);
+  });
+
   it('CSRF: devuelve la cookie en la cabecera, solo a tu API y al modificar', async () => {
     document.cookie = 'mi_csrf=a%20b';
     const { fetch, calls } = fakeServer(() => json(null));
@@ -144,6 +160,14 @@ describe('http', () => {
     });
   });
 
+  it('una función `errorMessage` que falla deja el mensaje por defecto, también sin respuesta', async () => {
+    const log = spyOn(console, 'error');
+    const http = createHttp({ baseUrl: 'https://api.test', timeout: 10, retries: 0, fetch: () => new Promise(() => undefined), errorMessage: (error) => error.data.mensaje });
+    const error = await failure(http.get('/x'));
+    expect([error.kind, error.message]).toEqual(['timeout', 'El servidor tardó demasiado en responder.']);
+    expect(log).toHaveBeenCalled();
+  });
+
   describe('se adapta a cada backend', () => {
     it('sobre { ok, data, error } con 200 siempre', async () => {
       const { fetch } = fakeServer(({ path }) => json(path === '/bien' ? { ok: true, data: [1] } : { ok: false, error: 'Sin saldo' }));
@@ -159,6 +183,12 @@ describe('http', () => {
       const error = await failure(http.get('/mal'));
       expect(error instanceof HttpError).toBe(true);
       expect([error.kind, error.status, error.message, error.data.ok]).toEqual(['http', 200, 'Sin saldo', false]);
+    });
+
+    it('una respuesta vacía no trae sobre: es `null`, y solo la ve el `parse` de esa petición', async () => {
+      const fetch = async () => new Response(null, { status: 204, headers: { 'X-Id': '7' } });
+      for (const parse of ['data', (body: any) => body.data]) expect(await createHttp({ baseUrl: 'https://api.test', fetch, parse }).delete('/x')).toBeNull();
+      expect(await createHttp({ baseUrl: 'https://api.test', fetch }).get('/x', { parse: (_, response) => response.headers.get('X-Id') })).toBe('7');
     });
 
     it('sobre que solo envuelve: basta la ruta', async () => {

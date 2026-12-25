@@ -14,8 +14,8 @@ export interface GuardedRoute {
   screen: ScreenSource;
   /** Solo con sesión. */
   auth?: boolean;
-  /** Solo con alguno de estos roles. */
-  roles?: string[];
+  /** Solo con este rol, o con alguno de estos. */
+  roles?: string | string[];
   /** `true` para entrar, `false` si no tiene permiso, u otra ruta a la que ir. */
   guard?: (context: GuardContext) => boolean | string | Promise<boolean | string>;
 }
@@ -33,7 +33,8 @@ export const isPrivate = ({ auth, roles }: GuardedRoute): boolean => !!(auth || 
 /** ¿Es la pantalla para entrar? */
 export const isLogin = (path: string): boolean => {
   const control = sessionControl();
-  return !!control && path === (control.config.loginRoute ?? '/login');
+  const clean = (route: string) => route.split(/[?#]/)[0].replace(/(?!^)\/+$/, '');
+  return !!control && clean(path) === clean(control.config.loginRoute ?? '/login');
 };
 
 /** Decide si se abre la ruta: `true`, `false` si falta permiso, o la ruta a la que ir. */
@@ -45,7 +46,7 @@ export async function checkAccess(entry: GuardedRoute, context: GuardContext, he
     if (session.isLoggedIn) return afterLogin(context.route);
   } else if (isPrivate(entry)) {
     if (!session.isLoggedIn) return loginUrl(here);
-    if (entry.roles && !session.hasRole(...entry.roles)) return false;
+    if (entry.roles && !session.hasRole(...[entry.roles].flat())) return false;
   }
   if (!entry.guard) return true;
   const answer = await entry.guard(context);

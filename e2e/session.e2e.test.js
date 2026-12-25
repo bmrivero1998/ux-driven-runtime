@@ -540,6 +540,25 @@ test('la pantalla de entrar puede ser del servidor (OAuth detrás de cookies)', 
   assert.equal(calls.filter((call) => call.url.startsWith('/api/auth')).length, 1);
 });
 
+test('`loginRoute` puede llevar parámetros, y `roles` ser un solo texto', async () => {
+  jwtApi();
+  index = program(`{ login: '/login', refresh: '/refresh', loginRoute: '/login/?via=app', roles: () => ['admin'] }`, `'/admin': { screen: () => import('/screens/admin.js'), roles: 'admin' },`);
+  await page.goto(`${baseUrl}/admin`);
+  await heading('Entrar');
+  assert.equal(where(), '/login/?via=app&next=%2Fadmin');
+  await login('Ana');
+  await heading('admin');
+  await page.goto(`${baseUrl}/login`);
+  await heading('Inicio');
+});
+
+test('una ruta sin pantalla: el error dice cuál', async () => {
+  index = `try { UXDriven.createApp({ routes: { '/': { template: 'x' }, '/rota': undefined } }); } catch (error) { window.failure = error.message; }`;
+  await page.goto(baseUrl);
+  await page.waitForFunction(() => window.failure);
+  assert.match(await page.evaluate(() => window.failure), /la ruta "\/rota" necesita una pantalla/);
+});
+
 test('rutas con "auth" sin configurar la sesión: el error lo dice', async () => {
   index = `try { UXDriven.createApp({ routes: { '/': { screen: { template: 'x' }, auth: true } } }); } catch (error) { window.failure = error.message; }`;
   await page.goto(baseUrl);

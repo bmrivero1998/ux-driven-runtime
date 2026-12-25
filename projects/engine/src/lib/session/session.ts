@@ -1,5 +1,5 @@
 import { reactive } from '../reactive/reactive';
-import { Http, HttpError, HttpOptions, OutgoingRequest, Pass, SessionHook, addCsrf, at, http, isOwn, shared } from '../http/http';
+import { Http, HttpError, HttpOptions, OutgoingRequest, Pass, SessionHook, at, http, isOwn, shared } from '../http/http';
 
 /**
  * La sesión del usuario: entrar, salir, recuperarla al recargar y renovarla
@@ -120,7 +120,15 @@ function readResponse(response: any): SessionData {
   };
 }
 
-const isObject = (value: unknown): value is Record<string, any> => typeof value === 'object' && value !== null;
+// Un arreglo no: `[]` es como algunos servidores escriben "sin usuario".
+const isObject = (value: unknown): value is Record<string, any> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** ¿Son los mismos datos? Al enviar dos veces el formulario de entrar (doble clic) hay un solo intento. */
+function isSame(a: unknown, b: unknown): boolean {
+  if (!isObject(a) || !isObject(b)) return false;
+  const names = Object.keys(a);
+  return names.length > 0 && names.length === Object.keys(b).length && names.every((name) => a[name] === b[name]);
+}
 
 export function createSession(client: Http, register: (control: SessionControl) => void): Session {
   let config: SessionConfig = {};
@@ -138,6 +146,7 @@ export function createSession(client: Http, register: (control: SessionControl) 
   let attempt = 0;
   let renewing: { epoch: number; done: Promise<boolean>; data?: Saved | null } | null = null;
   let closing: Promise<unknown> | null = null;
+  let entering: { attempt: number; credentials: unknown; done: Promise<Session['user']> } | null = null;
   /** El pase de las peticiones que hace ahora mismo un paso de la sesión. */
   let step: { pass: SessionPass } | null = null;
   let gate = openGate();
@@ -184,7 +193,7 @@ export function createSession(client: Http, register: (control: SessionControl) 
   };
 
   const isExpired = (error: unknown): boolean => {
-    if (!(error instanceof HttpError)) return false;
+    if (!(error instanceof HttpError) || error.kind !== 'http') return false;
     const { expired = 401 } = config;
     return typeof expired === 'function' ? expired(error) : [expired].flat().includes(error.status);
   };
@@ -426,7 +435,18 @@ export function createSession(client: Http, register: (control: SessionControl) 
     return false;
   }
 
-  async function login(credentials?: unknown): Promise<Session['user']> {
+  function login(credentials?: unknown): Promise<Session['user']> {
+    if (entering?.attempt === attempt && isSame(entering.credentials, credentials)) return entering.done;
+    const done = enter(credentials);
+    const mine = (entering = { attempt, credentials, done });
+    const finish = () => {
+      if (entering === mine) entering = null;
+    };
+    done.then(finish, finish);
+    return done;
+  }
+
+  async function enter(credentials: unknown): Promise<Session['user']> {
     if (!config.login) throw new Error('Falta "session.login" en la configuración de la app.');
     const mine = ++attempt;
     // Las cookies que aún estén por llegar de la sesión anterior borrarían la nueva.

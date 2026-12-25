@@ -72,7 +72,7 @@ describe('FileUploadTransferService', () => {
     });
 
     it('rechaza URLs protocolo-relativas y con esquemas distintos de http(s)', () => {
-      ['//evil.example/x', 'javascript:alert(1)', 'data:text/plain,hola', 'ftp://evil.example/x', 'blob:https://x/y'].forEach(
+      ['//evil.example/x', '/\\evil.example/x', '\\\\evil.example/x', '/\t/evil.example/x', 'javascript:alert(1)', 'data:text/plain,hola', 'ftp://evil.example/x', 'blob:https://x/y'].forEach(
         (url) => expect(() => service.resolveUrl(url)).toThrowError(FileUploadError),
       );
     });

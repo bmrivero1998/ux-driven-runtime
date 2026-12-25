@@ -118,8 +118,10 @@ describe('HttpClient', () => {
     expect(FakeXhr.last.headers['x-xsrf-token']).toBeUndefined();
     http.post('https://otro.com/api', {}).subscribe();
     expect(FakeXhr.last.headers['x-xsrf-token']).toBeUndefined();
-    http.post('//otro.com/api', {}).subscribe();
-    expect(FakeXhr.last.headers['x-xsrf-token']).toBeUndefined();
+    for (const url of ['//otro.com/api', '/\\otro.com/api', '/\n/otro.com/api']) {
+      http.post(url, {}).subscribe();
+      expect(FakeXhr.last.headers['x-xsrf-token']).withContext(url).toBeUndefined();
+    }
   });
 
   it('envía las cookies de otro origen solo si se pide', () => {

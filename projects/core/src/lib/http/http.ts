@@ -184,7 +184,8 @@ function serializeBody(body: unknown): { body: XMLHttpRequestBodyInit | null; co
  */
 const xsrfInterceptor: HttpInterceptor = (request, next) => {
   const isMutation = request.method !== 'GET' && request.method !== 'HEAD';
-  const isAbsolute = /^(https?:)?\/\//i.test(request.url);
+  // El navegador lee "/\host" como "//host", y no hace caso de los saltos de línea.
+  const isAbsolute = /^(https?:|[\\/]{2})/i.test(request.url.trim().replace(/[\t\n\r]/g, ''));
   if (isMutation && !isAbsolute && !request.headers.has('X-XSRF-TOKEN')) {
     const cookie = document.cookie.split(';').find((entry) => entry.trim().startsWith('XSRF-TOKEN='));
     if (cookie) request.headers.set('X-XSRF-TOKEN', decodeURIComponent(cookie.slice(cookie.indexOf('=') + 1)));

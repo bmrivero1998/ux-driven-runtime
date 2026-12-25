@@ -72,7 +72,7 @@ map: { access: 'datos.jwt', refresh: 'datos.renovar', user: 'datos.perfil' }
 map: (respuesta) => ({ access: respuesta.t, user: { nombre: respuesta.n } })
 ```
 
-`refresh` y `logout` envían `{ refresh_token }` si hay uno. Para otro cuerpo: `refresh: { url: '/auth/refresh', body: ({ refresh }) => ({ token: refresh }) }`. Si el servidor guarda el token de renovación en una cookie httpOnly, no hay que hacer nada: la sesión se recupera al recargar sin guardar nada en la página. Si viene en el JSON, se pierde al recargar, salvo que elijas otro [`storage`](#seguridad).
+`refresh` y `logout` envían `{ refresh_token }` si hay uno. Para otro cuerpo: `refresh: { url: '/auth/refresh', body: ({ refresh }) => ({ token: refresh }) }`. Si el servidor guarda el token de renovación en una cookie httpOnly, no hay que hacer nada: la sesión se recupera al recargar sin guardar nada en la página (si la API está en otro dominio, pon `http.credentials: 'include'` para que el navegador envíe esa cookie). Si viene en el JSON, se pierde al recargar, salvo que elijas otro [`storage`](#seguridad).
 
 ### OAuth con usuario y contraseña (formulario)
 
@@ -176,7 +176,7 @@ routes: {
 | Opción | |
 |---|---|
 | `auth: true` | Sin sesión, va a `loginRoute`. |
-| `roles` | Además, debe tener alguno de esos roles. Si no, se ve la pantalla `403` (hay una por defecto). |
+| `roles` | Sin sesión, va a `loginRoute`. Con ella, debe tener ese rol (`'admin'`) o alguno de esos (`['admin', 'ventas']`): si no, se ve la pantalla `403` (hay una por defecto). |
 | `guard({ route, session, shared })` | `true` para entrar, otra ruta para ir a ella, y cualquier otra cosa para "sin permiso". Puede ser `async`. |
 
 Si no puede entrar, la pantalla no se descarga. Al recargar en una privada, la app espera a saber si hay sesión: no se ve la pantalla de entrar por un momento.

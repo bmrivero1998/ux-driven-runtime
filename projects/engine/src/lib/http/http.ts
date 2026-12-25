@@ -39,7 +39,8 @@ export interface HttpConfig {
   serializeBody?: (body: unknown) => BodyInit;
   /**
    * Qué parte de una respuesta correcta interesa: su ruta (`'data'`) o una función.
-   * Si la función lanza un `Error`, la petición falla con ese mensaje.
+   * Si la función lanza un `Error`, la petición falla con ese mensaje. La de la
+   * configuración no se llama con una respuesta vacía.
    */
   parse?: string | ((body: any, response: Response) => unknown);
   /** El mensaje para el usuario: su ruta en el cuerpo del error (`'error.mensaje'`) o una función. */
@@ -157,8 +158,16 @@ export function isOwn({ baseUrl = '', origins = [] }: HttpConfig, url: URL): boo
   return same(baseUrl, pageUrl()) || origins.some((origin) => same(origin));
 }
 
-/** Agrega la cabecera CSRF, si toca. */
-export function addCsrf({ csrf }: HttpConfig, method: string, headers: Headers): void {
+export function setHeaders(target: Headers, headers: HttpHeaders = {}): void {
+  for (const [name, value] of Object.entries(headers)) if (value !== null && value !== undefined) target.set(name, value);
+}
+
+/** Agrega lo configurado para tu API: sus cabeceras y, si toca, la de CSRF. */
+export async function addOwnHeaders(config: HttpConfig, request: OutgoingRequest): Promise<void> {
+  const { method, headers } = request;
+  setHeaders(headers, typeof config.headers === 'function' ? await config.headers(request) : config.headers);
+  if (request.body instanceof FormData) headers.delete('Content-Type'); // la pone el navegador, con su separador
+  const { csrf } = config;
   if (!csrf || headers.has(csrf.header) || ['GET', 'HEAD', 'OPTIONS'].includes(method) || typeof document === 'undefined') return;
   const cookie = document.cookie.split('; ').find((entry) => entry.startsWith(`${csrf.cookie}=`));
   if (cookie) headers.set(csrf.header, decodeURIComponent(cookie.slice(csrf.cookie.length + 1)));
@@ -190,8 +199,12 @@ async function send(config: HttpConfig, method: string, path: string, options: S
   const fail = (init: HttpErrorInit): HttpError => {
     const error = new HttpError({ ...init, url: url.href });
     const { errorMessage } = { ...config, ...options };
-    const message = typeof errorMessage === 'function' ? errorMessage(error) : errorMessage && at(errorMessage, error.data);
-    if (typeof message === 'string' && message) error.message = message;
+    try {
+      const message = typeof errorMessage === 'function' ? errorMessage(error) : errorMessage && at(errorMessage, error.data);
+      if (typeof message === 'string' && message) error.message = message;
+    } catch (cause) {
+      console.error('"errorMessage" falló; se usa el mensaje por defecto.', cause); // p. ej. `error.data` es `null` sin conexión
+    }
     return error;
   };
 
@@ -258,6 +271,9 @@ type Fail = (init: HttpErrorInit) => HttpError;
 async function sendWithRetries(config: HttpConfig, method: string, url: URL, options: SendOptions, pass: Pass | null, fail: Fail) {
   const retries = IDEMPOTENT.includes(method) ? (options.retries ?? config.retries ?? 2) : 0;
   for (let attempt = 0; ; attempt++) {
+    // Pudo pasar mientras se esperaba: a la sesión, a otro intento...
+    if (options.signal?.aborted) throw fail({ kind: 'aborted' });
+    shared.hook?.check(pass);
     try {
       return await sendOnce(config, method, url, options, pass, fail);
     } catch (error) {
@@ -265,7 +281,6 @@ async function sendWithRetries(config: HttpConfig, method: string, url: URL, opt
       if (!canRetry || attempt >= retries) throw error;
       const wait = retryAfter(error.response) ?? 300 * 2 ** attempt * (1 + Math.random() / 4);
       await new Promise((resolve) => setTimeout(resolve, Math.min(wait, MAX_WAIT)));
-      if (options.signal?.aborted) throw error;
     }
   }
 }
@@ -293,20 +308,14 @@ async function sendOnce(config: HttpConfig, method: string, url: URL, options: S
   const exchange = async (): Promise<unknown> => {
     const own = isOwn(config, url);
     const request: OutgoingRequest = { url: new URL(url), method, headers: new Headers({ Accept: 'application/json, text/plain, */*' }), body: options.body };
-    const setHeaders = (headers: HttpHeaders = {}) => {
-      for (const [name, value] of Object.entries(headers)) if (value !== null && value !== undefined) request.headers.set(name, value);
-    };
     let body: BodyInit | undefined;
     if (options.body !== null && options.body !== undefined) {
       const isNative = isNativeBody(options.body);
       body = isNative ? (options.body as BodyInit) : (settings.serializeBody ?? JSON.stringify)(options.body);
       if (!isNative && typeof body === 'string') request.headers.set('Content-Type', 'application/json');
     }
-    if (own) {
-      setHeaders(typeof config.headers === 'function' ? await config.headers(request) : config.headers);
-      addCsrf(config, method, request.headers);
-    }
-    setHeaders(options.headers);
+    if (own) await addOwnHeaders(config, request);
+    setHeaders(request.headers, options.headers);
     if (pass) await shared.hook?.attach(pass, request);
 
     const credentials = own ? (settings.credentials ?? (shared.hook?.cookies ? 'include' : undefined)) : options.credentials;
@@ -335,8 +344,9 @@ async function sendOnce(config: HttpConfig, method: string, url: URL, options: S
       }
     }
     if (!ok) throw fail({ kind: 'http', status, data, response });
+    // Una respuesta vacía no trae el sobre que espera el `parse` de toda la app.
+    if (!parse || (!text && !options.parse)) return data;
     if (typeof parse === 'string') return at(parse, data);
-    if (!parse) return data;
     try {
       return await parse(data, response);
     } catch (error) {
@@ -350,7 +360,8 @@ async function sendOnce(config: HttpConfig, method: string, url: URL, options: S
     return await Promise.race([exchange(), timedOut]);
   } finally {
     clearTimeout(timer);
-    signal?.removeEventListener('abort', abort);
+    // Con `response` el cuerpo aún se está leyendo: se puede cancelar.
+    if (settings.as !== 'response') signal?.removeEventListener('abort', abort);
   }
 }
 

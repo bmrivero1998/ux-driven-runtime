@@ -33,6 +33,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Corregido
 
+- Una `uploadUrl` o una URL de sugerencias como `/\otro.com/x`, que el navegador lee como `//otro.com/x`, ya no pasa por ruta propia: se rechaza si ese origen no está permitido. Tampoco recibe el token `XSRF-TOKEN`.
 - `{{ cliente.nombre }}` con `cliente` en `null` queda vacío en lugar de avisar de un error.
 - Con un `FormGroup` de una aplicación Angular en `externalForm`, `formStateChanged` ya informa de los cambios de `touched` y `dirty`.
 

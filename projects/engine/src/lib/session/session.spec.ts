@@ -155,7 +155,7 @@ describe('session', () => {
     });
 
     it('cookies: `me` que responde 200 vacío, o el HTML de otra página, es "sin sesión"', async () => {
-      for (const response of [() => json(null), () => json({ user: null }), () => new Response('<!DOCTYPE html>')]) {
+      for (const response of [() => json(null), () => json({ user: null }), () => json([]), () => new Response('<!DOCTYPE html>')]) {
         const { session, restored } = await boot({ mode: 'cookie', me: '/me' }, response);
         await restored;
         expect([session.ready, session.isLoggedIn]).toEqual([true, false]);
@@ -231,6 +231,12 @@ describe('session', () => {
       await session.set({ access: 'a' });
       valid = false;
       expect(await http.get('/x')).toBe(1);
+    });
+
+    it('`expired` no se pregunta por un fallo de red: ahí no hay `data`', async () => {
+      const { http, session } = await boot({ expired: (error) => error.data.code === 'EXPIRED' }, () => Promise.reject(new TypeError('sin red')));
+      await session.set({ access: 'a' });
+      expect((await failure(http.get('/x'))).kind).toBe('network');
     });
 
     it('sin backend: basta una función', async () => {
@@ -380,6 +386,44 @@ describe('session', () => {
       expect(session.user).toEqual({ id: 2 });
     });
 
+    it('enviar dos veces el mismo formulario (doble clic) es un solo intento', async () => {
+      const { answer, arrival } = manual();
+      const { session, server } = await boot({ login: '/login' }, answer);
+      const both = Promise.all([session.login({ clave: '1' }), session.login({ clave: '1' })]);
+      (await arrival('/login'))(json({ access: 'a', user: { id: 1 } }));
+      expect(await both).toEqual([{ id: 1 }, { id: 1 }]);
+      expect(server.to('/login').length).toBe(1);
+      const other = [failure(session.login({ clave: '1' })), session.login({ clave: '2' })] as const;
+      await until(() => server.to('/login').length === 3);
+      (await arrival('/login'))(json({ access: 'b', user: { id: 2 } }));
+      expect(await other[1]).toEqual({ id: 2 });
+    });
+
+    it('lo que esperaba para repetirse no sale con las cookies del siguiente usuario', async () => {
+      const { http, session, server } = await boot({ mode: 'cookie' }, () => json(null, 503, { 'Retry-After': '0.05' }), { retries: 2 });
+      await session.set({ user: { id: 1 } });
+      const pending = failure(http.put('/perfil', { nombre: 'Ana' }));
+      await until(() => server.to('/perfil').length);
+      await session.logout();
+      await session.set({ user: { id: 2 } });
+      expect((await pending).kind).toBe('aborted');
+      expect(server.to('/perfil').length).toBe(1);
+    });
+
+    it('si se cancela mientras espera a la sesión, no llega a salir', async () => {
+      const { answer, arrival } = manual();
+      const { http, server, restored } = await boot({ refresh: '/refresh' }, answer);
+      const controller = new AbortController();
+      const pending = failure(http.put('/x', {}, { signal: controller.signal }));
+      const respond = await arrival('/refresh');
+      controller.abort();
+      expect((await pending).kind).toBe('aborted');
+      respond(json({ access: 'a' }));
+      await restored;
+      await settled();
+      expect(server.to('/x').length).toBe(0);
+    });
+
     it('entrar espera a que termine de cerrarse la anterior: su cookie borrada llegaría después', async () => {
       const { answer, arrival } = manual();
       const { session, server } = await boot({ mode: 'cookie', login: '/login', logout: '/logout' }, answer);
@@ -511,17 +555,17 @@ describe('session', () => {
       expect([result, progress.closed]).toEqual(['listo', true]);
     });
 
-    it('cookies: con credenciales y CSRF; el error conserva la URL sin la credencial', async () => {
+    it('cookies: con credenciales, CSRF y las cabeceras de tu API; el error conserva la URL sin la credencial', async () => {
       document.cookie = 'csrf_x=c1';
       const before = appHttp.config;
-      appHttp.config = { csrf: { cookie: 'csrf_x', header: 'X-C' } };
+      appHttp.config = { baseUrl: API, csrf: { cookie: 'csrf_x', header: 'X-C' }, headers: { 'X-Tenant': 't1', 'X-Propia': 'no' } };
       const { session } = await boot({ mode: 'cookie' }, () => json(null));
       await session.set({ user: { id: 1 } });
       const { client, mock } = widget();
       let error!: HttpErrorResponse;
-      client.post(`${API}/x`, {}).subscribe({ error: (e) => (error = e) });
+      client.post(`${API}/x`, {}, { headers: { 'X-Propia': 'si' } }).subscribe({ error: (e) => (error = e) });
       const sent = await arrival(mock, `${API}/x`);
-      expect([sent.request.withCredentials, sent.request.headers.get('X-C')]).toEqual([true, 'c1']);
+      expect([sent.request.withCredentials, ...['X-C', 'X-Tenant', 'X-Propia'].map((name) => sent.request.headers.get(name))]).toEqual([true, 'c1', 't1', 'si']);
       sent.flush(null, { status: 500 });
       await until(() => error);
       expect([error.status, error.url]).toEqual([500, `${API}/x`]);

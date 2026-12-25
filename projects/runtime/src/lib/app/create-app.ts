@@ -50,6 +50,9 @@ export function createApp(config: AppConfig): App {
   const root = typeof config.root === 'object' ? config.root : document.querySelector<HTMLElement>(config.root ?? '#app');
   if (!root) throw new Error(`createApp: no existe el elemento "${config.root ?? '#app'}" en la página.`);
 
+  for (const [path, target] of Object.entries(config.routes ?? {})) {
+    if (!/object|function/.test(typeof target) || !target) throw new Error(`createApp: la ruta "${path}" necesita una pantalla: () => import('./screens/...').`);
+  }
   const routes = new RouteTable(config.routes ?? {});
   const base = `/${(config.base ?? '').replace(/^\/+|\/+$/g, '')}`.replace(/^\/$/, '');
   const shared = reactive(config.shared ?? {});
