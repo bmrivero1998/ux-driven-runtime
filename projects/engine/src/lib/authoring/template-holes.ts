@@ -29,7 +29,7 @@ export function templateOf(strings: readonly string[]): Template {
 
 /** Recorre el HTML como el navegador, para saber en qué sitio cae cada hueco. */
 function analyze(strings: readonly string[]): Template {
-  const braces = /\{\{\s*([^{}]*?)\s*\}\}/.exec(strings.join('…'));
+  const braces = globalThis.UX_DEV !== false && /\{\{\s*([^{}]*?)\s*\}\}/.exec(strings.join('…'));
   if (braces) warnOnce(`[html] "{{ ${braces[1]} }}" solo vale en un "template" que es un texto. En html escribe \${${braces[1]}}.`);
 
   const texts: string[] = [];
@@ -155,17 +155,19 @@ function textOf(name: string, value: Content): string {
   if (value === null || value === undefined || typeof value === 'boolean') return '';
   if (isMadeHtml(value)) return value.html.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   if (!isWrong(value)) return escapeHtml(value);
-  const isFunction = typeof value === 'function';
-  const [, event] = /^(?:@|on)(.*)/.exec(name) ?? [];
-  let example = isFunction ? '${calcular()}' : '${producto.id}';
-  if (name === 'class') example = "${activo ? 'activo' : ''}";
-  if (name === 'style') example = 'color: ${color}';
-  warnOnce(
-    `[html] ${name}=\${…} es ${isFunction ? 'una función' : 'un objeto'}. ` +
-      (event
-        ? `Escribe el nombre de una acción, @${/^(input|change)$/.test(event) ? event : 'click'}="guardar", y pon la función "guardar" en "actions". Los datos van entre paréntesis: "guardar(\${id})".`
-        : `Un atributo solo admite un texto, por ejemplo ${name}="${example}".`),
-  );
+  if (globalThis.UX_DEV !== false) {
+    const isFunction = typeof value === 'function';
+    const [, event] = /^(?:@|on)(.*)/.exec(name) ?? [];
+    let example = isFunction ? '${calcular()}' : '${producto.id}';
+    if (name === 'class') example = "${activo ? 'activo' : ''}";
+    if (name === 'style') example = 'color: ${color}';
+    warnOnce(
+      `[html] ${name}=\${…} es ${isFunction ? 'una función' : 'un objeto'}. ` +
+        (event
+          ? `Escribe el nombre de una acción, @${/^(input|change)$/.test(event) ? event : 'click'}="guardar", y pon la función "guardar" en "actions". Los datos van entre paréntesis: "guardar(\${id})".`
+          : `Un atributo solo admite un texto, por ejemplo ${name}="${example}".`),
+    );
+  }
   return '';
 }
 

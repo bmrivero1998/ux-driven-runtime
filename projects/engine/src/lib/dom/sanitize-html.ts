@@ -11,9 +11,11 @@ function createPurifier(): ReturnType<typeof DOMPurify> {
   const purify = DOMPurify(window);
   purify.addHook('beforeSanitizeAttributes', translateEvents);
   // Si ya se dijo qué escribir en su lugar, no hace falta otro aviso.
-  purify.addHook('uponSanitizeElement', (node, { tagName, allowedTags }) => {
-    if (!allowedTags[tagName] && warnUnknownTag(node, tagName)) reported.add(`<${tagName}>`);
-  });
+  if (globalThis.UX_DEV !== false) {
+    purify.addHook('uponSanitizeElement', (node, { tagName, allowedTags }) => {
+      if (!allowedTags[tagName] && warnUnknownTag(node, tagName)) reported.add(`<${tagName}>`);
+    });
+  }
   // `<input name="title">` o `<section id="links">` no tapan nada: ver safe-names.ts.
   purify.addHook('uponSanitizeAttribute', (element, data) => {
     if ((data.attrName !== 'id' && data.attrName !== 'name') || !isTaken(data.attrValue)) return;
@@ -47,7 +49,7 @@ const CONFIG = {
 export function sanitizeHtml(html: unknown): string {
   purifier ??= createPurifier();
   const clean = purifier.sanitize(String(html ?? ''), CONFIG);
-  reportRemoved(purifier.removed);
+  if (globalThis.UX_DEV !== false) reportRemoved(purifier.removed);
   return clean;
 }
 
@@ -55,7 +57,7 @@ export function sanitizeHtml(html: unknown): string {
 export function sanitizeToFragment(html: unknown): DocumentFragment {
   purifier ??= createPurifier();
   const clean = purifier.sanitize(String(html ?? ''), { ...CONFIG, RETURN_DOM_FRAGMENT: true })!;
-  reportRemoved(purifier.removed);
+  if (globalThis.UX_DEV !== false) reportRemoved(purifier.removed);
   return clean;
 }
 

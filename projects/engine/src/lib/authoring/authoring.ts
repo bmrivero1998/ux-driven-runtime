@@ -134,7 +134,7 @@ export function html(strings: TemplateStringsArray, ...values: Content[]): HtmlC
   const children: UIComponent[] = [];
   const insert = (value: Content): string => {
     if (Array.isArray(value)) {
-      warnMissingHtml(value);
+      if (globalThis.UX_DEV !== false) warnMissingHtml(value);
       return value.map(insert).join('');
     }
     if (value === null || value === undefined || typeof value === 'boolean') return '';

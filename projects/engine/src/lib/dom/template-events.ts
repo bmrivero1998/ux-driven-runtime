@@ -40,7 +40,8 @@ export function translateEvents(element: Element): void {
   for (const { name, value } of Array.from(element.attributes ?? [])) {
     const isEvent = name[0] === '@';
     if (!isEvent && !(name.startsWith('on') && name in element)) {
-      if (warnForeign(name, value)) element.removeAttribute(name);
+      // Sin el aviso, lo quita el saneado: no es un atributo de HTML.
+      if (globalThis.UX_DEV !== false && warnForeign(name, value)) element.removeAttribute(name);
       continue;
     }
     element.removeAttribute(name);
@@ -52,7 +53,7 @@ export function translateEvents(element: Element): void {
       if (!call.name) continue;
       element.setAttribute(EVENTS[event as TemplateEvent], call.name);
       if (call.args.length > 0) args[event as TemplateEvent] = call.args;
-    } else {
+    } else if (globalThis.UX_DEV !== false) {
       warnOnce(`[html] ${name}="${written.slice(0, 80)}" ${problemOf(name, written)}`, `${name} ${written.replace(/\(.*/s, '')}`);
     }
   }

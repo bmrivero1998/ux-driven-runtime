@@ -7,6 +7,7 @@ Este paquete trae:
 | | |
 |---|---|
 | `ux-driven-viewer.js` | El script. |
+| `ux-driven-viewer.dev.js` | El mismo, con avisos en la consola para quien escribe las pantallas. Es el que sirve `uxdriven dev`. |
 | `uxdriven` | El comando que sirve tu app mientras desarrollas y la compila para publicarla. |
 | Tipos | Para que el editor complete `UXDriven`, también en JavaScript. Ver [Autocompletado y tipos](../../docs/types.md). |
 | `@uxdriven/runtime/testing` | Herramientas para probar tu app en Node o en un navegador. Ver [Probar tu app](../../docs/testing.md). |

@@ -81,7 +81,7 @@ const APP_NAMES = ['routes', 'root', 'stores', 'stylesheets', 'title', 'viewer',
 /** Las rutas de la app. Una sola pantalla se ve en cualquier dirección. */
 function routesOf(config: AppConfig): Record<string, RouteTarget> {
   const names = Object.keys(config);
-  if (names.includes('shared')) {
+  if (globalThis.UX_DEV !== false && names.includes('shared')) {
     throw new Error('createApp: "shared" ya no existe. Para datos de varias pantallas usa un store: export const visita = UXDriven.store({ nombre: "" }), y regístralo con stores: { visita }.');
   }
   const { routes } = config;

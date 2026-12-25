@@ -134,7 +134,7 @@ test('cada paquete lleva lo que debe, con sus datos, y nada del repositorio', as
       assert.ok(!text.includes(ROOT) && !text.includes(os.homedir()), `${where} tiene una ruta de este equipo`);
       assert.ok(!text.includes('workspace:'), `${where} tiene una versión sin poner`);
       // En Windows, algunas versiones de Node se cierran o no hacen nada con ellas si la ruta tiene acentos.
-      if (/\.m?js$/.test(file) && file !== 'ux-driven-viewer.js') assert.doesNotMatch(text, /\b(cp|rm)Sync\(/, where);
+      if (/\.m?js$/.test(file) && !/^ux-driven-viewer(\.dev)?\.js$/.test(file)) assert.doesNotMatch(text, /\b(cp|rm)Sync\(/, where);
       if (file.endsWith('.md')) assert.ok(!/\]\(\.{1,2}\//.test(text), `${where} tiene un enlace relativo`);
       const emails = (text.match(/[\w.+-]+@[\w-]+\.[a-z]{2,}\b/gi) ?? []).filter((email) => !email.endsWith('@ejemplo.com'));
       assert.deepEqual(emails, [], where);
@@ -146,7 +146,7 @@ test('cada paquete lleva lo que debe, con sus datos, y nada del repositorio', as
   assert.deepEqual(withoutTypes('engine'), [...basic, 'authoring.js', 'en.js', 'index.js'].sort());
   for (const name of ['core', 'engine']) assert.ok(contents[name].filter((file) => file.startsWith('types/')).every((file) => file.endsWith('.d.ts')));
   const lib = fs.readdirSync(path.join(ROOT, 'scripts/lib')).map((file) => `lib/${file}`);
-  assert.deepEqual(withoutTypes('runtime'), [...basic, ...lib, 'LICENCIAS-DE-TERCEROS.txt', 'bin/uxdriven.js', 'testing.mjs', 'ux-driven-viewer.en.js', 'ux-driven-viewer.js'].sort());
+  assert.deepEqual(withoutTypes('runtime'), [...basic, ...lib, 'LICENCIAS-DE-TERCEROS.txt', 'bin/uxdriven.js', 'testing.mjs', 'ux-driven-viewer.dev.js', 'ux-driven-viewer.en.js', 'ux-driven-viewer.js'].sort());
   assert.ok(contents.runtime.filter((file) => file.startsWith('types/')).every((file) => file.endsWith('.d.ts') || file === 'types/package.json'));
   // La plantilla es la carpeta `app/` de este repositorio; `minima` usa su mismo jsconfig.json.
   const templates = filesOf(path.join(ROOT, 'projects/create/templates')).map((file) => `templates/${file}`);
@@ -213,6 +213,9 @@ test('un proyecto nuevo: crear, instalar, desarrollar, compilar y ver lo compila
   edit(path.join(project, 'app/screens/inicio.js'), 'export const data = {{', 'export const data = {');
   await panel.waitFor({ state: 'detached' });
   await heading('Catálogo');
+  // Al desarrollar, el script con los avisos; lo compilado lleva el otro.
+  const hasHints = (url) => page.evaluate(async (url) => (await (await fetch(url)).text()).includes('Quisiste decir'), url);
+  assert.equal(await hasHints('/ux-driven-viewer.js'), true);
   // Los textos del framework en inglés, que van junto al widget.
   assert.equal(await page.evaluate(() => import('/ux-driven-viewer.en.js').then(({ default: ux }) => ux.accept)), 'OK');
   // La sesión, con la API de demostración que trae el proyecto.
@@ -228,6 +231,7 @@ test('un proyecto nuevo: crear, instalar, desarrollar, compilar y ver lo compila
   assert.match(built, /^dist\/app {2}para publicar en \/tienda\/$/m);
   const files = filesOf(path.join(project, 'dist/app'));
   assert.ok(files.some((file) => /^immutable\/ux-driven-viewer-\w+\.js$/.test(file)));
+  assert.ok(!fs.readFileSync(path.join(project, 'dist/app', files.find((file) => /ux-driven-viewer-/.test(file))), 'utf8').includes('Quisiste decir'));
   assert.ok(!files.some((file) => /api-demo|ux\.config|package/.test(file)));
   const preview = await start(['run', 'preview', '--', '--port', '0'], project);
   assert.ok(preview.url.endsWith('/tienda'));

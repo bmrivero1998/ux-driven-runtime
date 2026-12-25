@@ -889,9 +889,11 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
 
   /** Suelta y sin `actions`, puede que la página escuche los eventos. En una app o con `actions`, es un error. */
   private warnUnknown(payload: DynamicClickPayload): void {
-    const screen = this.activeScreen;
-    const names = screen?.actionNames ?? (this.screenContext ? [] : undefined);
-    if (screen && names) warnUnknownAction(payload, screen.id, names);
+    if (globalThis.UX_DEV !== false) {
+      const screen = this.activeScreen;
+      const names = screen?.actionNames ?? (this.screenContext ? [] : undefined);
+      if (screen && names) warnUnknownAction(payload, screen.id, names);
+    }
   }
 
   // --- LOGICA DEL MODAL ---

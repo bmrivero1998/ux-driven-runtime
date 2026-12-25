@@ -160,7 +160,7 @@ export function reactive<T>(value: T): T {
   if (!canObserve(value) || isReactive(value)) return value;
   let proxy = state.proxies.get(value);
   if (!proxy) {
-    warnArrows(value);
+    if (globalThis.UX_DEV !== false) warnArrows(value);
     proxy = new Proxy(value, handler);
     state.proxies.set(value, proxy);
     state.raws.set(proxy, value);

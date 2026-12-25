@@ -1,7 +1,8 @@
 /**
  * Compila el proyecto en `dist/`:
  *   node scripts/build.js            todo
- *   node scripts/build.js runtime    dist/elements/ux-driven-viewer.js  (el widget, un solo script) y ux-driven-viewer.en.js (sus textos en inglés)
+ *   node scripts/build.js runtime    dist/elements/ux-driven-viewer.js  (el widget, un solo script), ux-driven-viewer.dev.js (con los avisos
+ *                                    para quien escribe las pantallas) y ux-driven-viewer.en.js (sus textos en inglés)
  *   node scripts/build.js app        dist/app                         (tu app con el widget, lista para publicar; ver docs/tools.md)
  *   node scripts/build.js libs       dist/core y dist/engine            (ES modules con tipos)
  *   node scripts/build.js packages   los paquetes de npm: core, engine, runtime y create (ver docs/publishing.md)
@@ -42,13 +43,20 @@ const languageOptions = {
 
 /** Devuelve los paquetes de node_modules que van dentro. */
 async function buildRuntime() {
-  const outfile = from('dist/elements/ux-driven-viewer.js');
+  const folder = from('dist/elements');
   const banner = { js: `/*! UXDriven ${version} | MIT | Incluye RxJS y DOMPurify (Apache-2.0) | github.com/bmrivero1998/ux-driven-runtime */` };
-  const { metafile } = await esbuild.build({ ...widgetOptions, outfile, banner, minify: true, legalComments: 'inline', metafile: true });
-  await esbuild.build({ ...languageOptions, outdir: path.dirname(outfile) });
-  const code = fs.readFileSync(outfile);
   const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
-  console.log(`dist/elements/ux-driven-viewer.js  ${kb(code.length)}  (${kb(zlib.gzipSync(code).length)} con gzip)`);
+  const build = async (name, isDev) => {
+    // Ver projects/engine/src/dev.d.ts.
+    const define = { 'globalThis.UX_DEV': String(isDev) };
+    const { metafile } = await esbuild.build({ ...widgetOptions, outfile: path.join(folder, name), banner, define, minify: true, legalComments: 'inline', metafile: true });
+    const code = fs.readFileSync(path.join(folder, name));
+    console.log(`dist/elements/${name}  ${kb(code.length)}  (${kb(zlib.gzipSync(code).length)} con gzip)`);
+    return metafile;
+  };
+  await esbuild.build({ ...languageOptions, outdir: folder });
+  await build('ux-driven-viewer.dev.js', true);
+  const metafile = await build('ux-driven-viewer.js', false);
   const used = Object.values(metafile.outputs).flatMap(({ inputs }) => Object.keys(inputs).filter((name) => inputs[name].bytesInOutput > 0));
   return [...new Set(used.map((name) => /.*node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(name)?.[1]).filter(Boolean))].sort();
 }

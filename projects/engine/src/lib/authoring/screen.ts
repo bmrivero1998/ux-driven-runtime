@@ -127,7 +127,7 @@ export function screen(
     fields[name] = made(fieldOf(name, options));
   }
   const content = typeof template === 'function' ? template(scope) : interpolate(template, scope, onError);
-  warnMissingHtml(content);
+  if (globalThis.UX_DEV !== false) warnMissingHtml(content);
 
   return {
     id_DocumentHTMLCSS: screenId(module),
@@ -143,12 +143,12 @@ function fieldOf(name: string, { type = 'input', ...options }: ScreenField): UIC
   const { pattern } = options as { pattern?: unknown };
   if (pattern instanceof RegExp) {
     // Viaja como texto, igual que en el JSON.
-    if (/[^gy]/.test(pattern.flags)) warnOnce(`[html] El campo "${name}" usa ${pattern}: las letras del final (${pattern.flags}) no se tienen en cuenta. Usa un validador propio.`);
+    if (globalThis.UX_DEV !== false && /[^gy]/.test(pattern.flags)) warnOnce(`[html] El campo "${name}" usa ${pattern}: las letras del final (${pattern.flags}) no se tienen en cuenta. Usa un validador propio.`);
     options = { ...options, pattern: pattern.source } as typeof options;
   }
   if (type === 'textarea') return { ...options, type: 'input', multiline: true, name } as UIComponent;
   if (INPUT_TYPES.includes(type)) return { ...options, type: 'input', inputType: type, name } as UIComponent;
-  if (!type.includes('-') && !['input', 'select', 'checkbox', 'radio', 'file'].includes(type)) {
+  if (globalThis.UX_DEV !== false && !type.includes('-') && !['input', 'select', 'checkbox', 'radio', 'file'].includes(type)) {
     warnOnce(`[html] El campo "${name}" no se ve: no existe el tipo "${type}". Los hay de ${[...INPUT_TYPES, 'textarea', 'select', 'checkbox', 'radio', 'file'].join(', ')}.`);
   }
   return { ...options, type, name } as UIComponent;

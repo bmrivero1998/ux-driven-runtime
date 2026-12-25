@@ -4,4 +4,5 @@ const path = require('path');
 const { run } = require('../lib/cli');
 const { version } = require('../package.json');
 
-run(process.argv.slice(2), { widget: path.join(__dirname, '..', 'ux-driven-viewer.js'), version });
+const file = (name) => path.join(__dirname, '..', name);
+run(process.argv.slice(2), { widget: file('ux-driven-viewer.js'), devWidget: file('ux-driven-viewer.dev.js'), version });

@@ -71,15 +71,16 @@ function parse(args) {
  * @param {string[]} args
  * @param {object} options
  * @param {string} options.widget     archivo ux-driven-viewer.js
+ * @param {string} [options.devWidget] el que sirve `dev`: el mismo, con los avisos para quien escribe las pantallas
  * @param {string} [options.version]
  * @param {object} [options.defaults] cambia los valores por defecto de la configuración
  */
-async function run(args, { widget, version, defaults }) {
+async function run(args, { widget, devWidget = widget, version, defaults }) {
   try {
     const { help, version: asked, command, flags } = parse(args);
     if (help) return console.log(HELP);
     if (asked) return console.log(version);
-    await command.run({ ...(await loadConfig(process.cwd(), { defaults, flags })), widget }, flags);
+    await command.run({ ...(await loadConfig(process.cwd(), { defaults, flags })), widget: command === COMMANDS.dev ? devWidget : widget }, flags);
   } catch (error) {
     console.error(error.message);
     process.exit(1);

@@ -49,7 +49,8 @@ let folder, server, browser, context, page, errors, logs;
 before(async () => {
   folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ux-clases-'));
   for (const [name, content] of Object.entries(FILES)) fs.writeFileSync(path.join(folder, name), content);
-  server = await startDevServer({ app: folder, widget: path.join(ROOT, 'dist/elements/ux-driven-viewer.js'), port: 0 });
+  // El de desarrollo: aquí se comprueban sus avisos.
+  server = await startDevServer({ app: folder, widget: path.join(ROOT, 'dist/elements/ux-driven-viewer.dev.js'), port: 0 });
   browser = await launchBrowser();
 });
 after(async () => {

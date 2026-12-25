@@ -182,7 +182,7 @@ function renderCustom(component: CustomComponent, context: Context): string {
   context.depth++;
   try {
     const template = definition.template(propsOf(component, definition));
-    warnMissingHtml(template);
+    if (globalThis.UX_DEV !== false) warnMissingHtml(template);
     const content = renderAll(toComponents(template), context);
     if (definition.css) context.css.set(component.type, definition.css);
     if (!definition.field) return content;

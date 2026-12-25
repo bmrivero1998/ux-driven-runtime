@@ -341,6 +341,44 @@ test('el bundle no toca la página: sin zone.js, y legible aunque el host no dec
   assert.ok(!/[^\x00-\x7f]/.test(bundle), 'El bundle tiene caracteres fuera de ASCII');
 });
 
+test('el script de producción no avisa de cómo escribir la plantilla, pero la sanea igual', async () => {
+  const results = [];
+  for (const name of ['ux-driven-viewer.js', 'ux-driven-viewer.dev.js']) {
+    const page = await browser.newPage();
+    const warnings = [];
+    page.on('console', (message) => message.type() === 'warning' && warnings.push(message.text()));
+    await page.setContent('<ux-driven-viewer></ux-driven-viewer>');
+    await page.addScriptTag({ path: path.resolve(__dirname, '..', 'dist', 'elements', name) });
+    const seen = await page.evaluate(async () => {
+      const viewer = document.querySelector('ux-driven-viewer');
+      const errors = [];
+      viewer.addEventListener('errorOccurred', (event) => errors.push(event.detail));
+      viewer.localSchema = [
+        { id_DocumentHTMLCSS: 'a', renderType: 'dynamic', htmlComponent: '<b onclick="x()" (click)="x()" v-on:click="x()" :href="x" *ngIf="x" @click="x.y()" @otro="x">uno</b><mi-caja>dos</mi-caja><script>x()<' + '/script>' },
+        { id_DocumentHTMLCSS: 'a', renderType: 'dynamic', htmlComponent: 'repetida' },
+      ];
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      let route = '';
+      document.body.insertAdjacentHTML('beforeend', '<div id="app"></div>');
+      try {
+        UXDriven.createApp({ routes: { '/': { screen: { template: 'x' }, requiresAuth: true } } });
+      } catch (error) {
+        route = error.message;
+      }
+      return { html: viewer.querySelector('b').parentElement.innerHTML, errors, route };
+    });
+    results.push({ ...seen, hints: warnings.filter((text) => /^\[(html|UXDriven)\]/.test(text)).length });
+    await page.close();
+  }
+  const [{ hints, ...production }, { hints: devHints, ...dev }] = results;
+  assert.deepEqual(production, dev);
+  assert.equal(production.html, '<b>uno</b>dos');
+  assert.equal(production.errors.length, 1);
+  assert.match(production.route, /"requiresAuth" no es una opción/);
+  assert.equal(hints, 0);
+  assert.ok(devHints >= 7, String(devHints));
+});
+
 test('componentes: un formulario completo sin escribir HTML', async () => {
   await open();
   await load(schema('componentes'));

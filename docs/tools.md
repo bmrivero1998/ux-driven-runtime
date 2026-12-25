@@ -78,6 +78,8 @@ Con `npm start`, un panel en la parte de abajo de la página muestra lo que fall
 - Una acción que falla, y cualquier error o promesa sin capturar.
 - Un script o una hoja de estilos que no carga.
 
+`npm start` sirve en `/ux-driven-viewer.js` una versión de desarrollo del script, que avisa de lo que está mal escrito en una plantilla y dice qué poner. La que se publica no lleva esos avisos, y ocupa menos. Lo demás es igual: la seguridad, los errores de las rutas y del JSON, y `errorOccurred`. Si cargas el script tú, usa `ux-driven-viewer.dev.js` mientras desarrollas: está junto al otro, en `dist/elements` y en el paquete `@uxdriven/runtime`.
+
 Se cierra con Esc o con el botón, y desaparece solo al corregir el archivo y guardar. Un formulario con datos inválidos no es un error de programación y no lo abre. Tampoco una petición cancelada, que caduque la sesión de la app ni lo que tu código escriba en la consola. Un error de tu API que ninguna acción captura sí, aunque el usuario ya vea un [aviso](apps.md#cuando-algo-falla): quizá quieras resolverlo.
 
 Solo existe en desarrollo: lo compilado no lo lleva.
