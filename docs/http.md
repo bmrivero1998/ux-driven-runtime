@@ -176,6 +176,7 @@ export const pagos = UXDriven.createHttp({
   session: { login: '/entrar', refresh: '/renovar', logout: '/salir' },
 });
 
+// en un controlador
 await pagos.session.login({ pin });
 await pagos.get('/saldo');
 ```
@@ -194,7 +195,9 @@ La decide el cliente con el que la haces:
 
 Y solo si la URL es de los orígenes de esa sesión: el `baseUrl` y los `origins` del cliente al que pertenece. A cualquier otro sitio va sin credencial.
 
-Un origen es el esquema, el dominio y el puerto, **sin la ruta**: `/api/ventas` y `/api/rh` son el mismo. Si cada una tiene su login, dale a la segunda su `session`; si la segunda no debe recibir la credencial de la primera, `session: false`.
+Un origen es el esquema, el dominio y el puerto, **sin la ruta**: `/api/ventas` y `/api/rh` son el mismo. Si cada una tiene su login, dale a la segunda su `session`; si la segunda no debe recibir la credencial de la primera, `session: false`. Sin ninguna de las dos cosas, un 401 de la segunda daría por caducada la sesión de la app.
+
+Las cookies son del navegador: a tu mismo dominio las envía siempre, también con `session: false`. Para que no vayan, `credentials: 'omit'`.
 
 ## En Node
 

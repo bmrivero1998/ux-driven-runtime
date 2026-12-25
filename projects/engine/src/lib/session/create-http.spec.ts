@@ -165,6 +165,14 @@ describe('createHttp con su propia sesión', () => {
     expect(warn).toHaveBeenCalledTimes(2);
   });
 
+  it('`whenReady` espera también si se configura otra vez mientras tanto', async () => {
+    answer = ({ path }) => (path === '/v1/renovar' ? json({ access: 'p1', user: { nombre: 'Beto' } }) : json(null));
+    const { session } = createHttp({ baseUrl: PAGOS, fetch: server.fetch, session: { key: `cliente-${++id}` } });
+    const ready = session.whenReady().then(() => [session.ready, session.isLoggedIn]);
+    session.configure({ key: `cliente-${id}`, refresh: '/renovar' });
+    expect(await ready).toEqual([true, true]);
+  });
+
   it('se observa como cualquier `store`', async () => {
     const pagos = await client({});
     const seen: boolean[] = [];

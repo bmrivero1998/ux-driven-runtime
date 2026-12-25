@@ -111,6 +111,19 @@ describe('i18n', () => {
     expect([t('hola'), i18n.locale]).toEqual(['Hello', 'en']);
   });
 
+  it('al configurar otra vez, si no se pueden descargar, siguen los textos de antes', async () => {
+    spyOn(console, 'error');
+    await configure({ messages: { es: { hola: 'Hola' } } });
+    let online = false;
+    const en = () => (online ? Promise.resolve({ hola: 'Hello' }) : Promise.reject(new Error('sin red')));
+    await i18n.configure({ locale: 'en', messages: { en } });
+    expect([t('hola'), i18n.locale, warn.calls.count()]).toEqual(['Hola', 'es', 0]);
+    online = true;
+    i18n.locale = 'en';
+    await wait();
+    expect([t('hola'), i18n.locale]).toEqual(['Hello', 'en']);
+  });
+
   it('`auto` usa el primero del navegador que tenga la app', async () => {
     spyOnProperty(navigator, 'languages').and.returnValue(['fr-FR', 'en-GB', 'es']);
     await configure({ locale: 'auto', messages: { es: {}, en: { a: 'x' } } });

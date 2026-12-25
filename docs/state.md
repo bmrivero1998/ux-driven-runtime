@@ -65,7 +65,7 @@ Para guardarlos en otro sitio, `{ save: { key: 'nombre', storage } }`:
 ```js
 const caduca = {
   get: () => (Date.now() < Number(localStorage.getItem('filtros-hasta')) ? localStorage.getItem('filtros') : null),
-  set: (texto) => { localStorage.setItem('filtros', texto); localStorage.setItem('filtros-hasta', Date.now() + 3600_000); },
+  set: (texto) => { localStorage.setItem('filtros', texto); localStorage.setItem('filtros-hasta', String(Date.now() + 3600_000)); },
   remove: () => localStorage.removeItem('filtros'),
 };
 export const filtros = UXDriven.store({ texto: '' }, { save: { key: 'filtros', storage: caduca } });

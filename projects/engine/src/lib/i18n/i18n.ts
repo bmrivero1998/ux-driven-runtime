@@ -190,7 +190,9 @@ function change(wanted: string, isChoice = false): void {
     if (mine !== state.request && state.view.locale && state.shown === texts) return;
     if (isChoice && !hasTexts(locale)) return;
     if (Object.keys(messages).length > 0 && !isAvailable(locale)) warnOnce(`no:${locale}`, `No hay textos en "${locale}": falta en "messages".`);
-    show([locale, fallback, Object.keys(tables)[0]].find(hasTexts) ?? locale);
+    const found = [locale, fallback, Object.keys(tables)[0]].find(hasTexts);
+    if (!found && state.view.locale) return; // no llegó ninguno: siguen los de antes
+    show(found ?? locale);
     if (remember && isChoice) storage((store) => store.setItem(remember, locale));
   };
 

@@ -172,6 +172,19 @@ test('mockHttp y createHttp: vale el último, también con uno que se crea despu
   assert.equal(await UXDriven.createHttp({ baseUrl: 'https://x.com', fetch: async () => Response.json(4) }).get('/a'), 4);
 });
 
+test('en un servidor, un cliente por petición: son independientes y no se avisa de claves repetidas', async () => {
+  const { warn } = console;
+  const warnings = [];
+  console.warn = (...parts) => warnings.push(parts.join(' '));
+  try {
+    const [uno, dos] = [1, 2].map(() => UXDriven.createHttp({ baseUrl: 'https://x.com', session: {} }));
+    await uno.session.set({ access: 'a' });
+    assert.deepEqual([uno.session.isLoggedIn, dos.session.isLoggedIn, warnings], [true, false, []]);
+  } finally {
+    console.warn = warn;
+  }
+});
+
 test('un store con un almacén propio funciona en Node, y uno async lo explica', async () => {
   let guardado = '{"n":3}';
   const conteo = store({ n: 0 }, { save: { key: 'conteo', storage: { get: () => guardado, set: (texto) => (guardado = texto), remove: () => {} } } });

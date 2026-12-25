@@ -177,7 +177,9 @@ export function createSession(client: Http, register: (control: SessionControl) 
     cookies,
     key: '',
     onChange: () => undefined,
-    restored: () => gate.ready,
+    async restored() {
+      while (!view.ready) await gate.ready; // `configure` pudo empezar otra vez mientras se esperaba
+    },
     endedBy: (error) => endings.has(error as object),
     covers: (url) => isOwn(client.config, url),
     begin() {
@@ -603,8 +605,12 @@ export function createSession(client: Http, register: (control: SessionControl) 
   return session;
 }
 
-/** Con la misma clave, dos sesiones se pisarían lo guardado, y salir de una cerraría la otra. */
+/**
+ * Con la misma clave, dos sesiones se pisarían lo guardado, y salir de una cerraría la otra.
+ * En un servidor no comparten nada, y puede haber una por petición: no se anotan.
+ */
 export function checkKey(control: SessionControl): void {
+  if (typeof window === 'undefined') return;
   const sessions = (shared.sessions ??= new Set());
   if ([...sessions].some((other) => other !== control && other.key === control.key)) {
     console.warn(`"session.key" está repetida: dos sesiones usan "${control.key}" y se mezclarían. Pon otra en una, o crea ese cliente una sola vez.`);

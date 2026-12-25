@@ -48,7 +48,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Corregido
 
-- Llamar otra vez a `i18n.configure()` con un idioma que se descarga ya no muestra las claves de los textos mientras llega.
+- Llamar otra vez a `i18n.configure()` con un idioma que se descarga ya no muestra las claves de los textos mientras llega, ni si no se puede descargar.
 - Con `session` en modo `cookie`, un cliente de `createHttp` a otro servidor ya no pide enviar cookies.
 - El indicador de pasos se puede usar con el teclado, y el botón de ver la contraseña tiene nombre para un lector de pantalla.
 - `UXDriven.modal` rechaza la promesa si la plantilla lanza un error, en vez de abrir una ventana vacía.
