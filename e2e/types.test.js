@@ -124,9 +124,10 @@ test('el editor completa las acciones y la plantilla', () => {
 
 test('el editor completa un controlador en su propio archivo', () => {
   const load = (code) => `/** @param {UXDriven.ContextOf<typeof import('../screens/entrar.js')>} context */\nexport function submit(${code}`;
-  offers(load('{ | }) {}'), 'data', 'values', 'go', 'setErrors', 'reset', 'signal');
+  offers(load('{ | }) {}'), 'data', 'values', 'go', 'setErrors', 'setValues', 'reset', 'signal');
   offers(load('{ setErrors }) { setErrors({ | }) }'), 'correo', 'clave');
   offers(load('{ reset }) { reset({ | }) }'), 'correo', 'clave');
+  offers(load('{ setValues }) { setValues({ | }) }'), 'correo', 'clave');
   offers(load('{ values }) { values.| }'), 'correo', 'clave');
   offers(load('context) { context.route.| }'), 'params', 'query', 'path');
 });

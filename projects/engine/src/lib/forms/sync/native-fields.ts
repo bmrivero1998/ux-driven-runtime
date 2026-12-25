@@ -252,6 +252,15 @@ export class NativeFields {
     return [...element.form.elements].some((other) => this.placed.has(other) || this.fieldOf(other));
   }
 
+  /** Escribe en un campo, como recién abierto con ese valor. Devuelve `false` si no está en la página. */
+  fill(name: string, value: unknown): boolean {
+    const field = this.fields.get(name);
+    if (!field) return false;
+    this.clear([field]);
+    field.control.reset(value);
+    return true;
+  }
+
   private warnRepeated(name: string, isPlaced: boolean): void {
     if (this.warned.has(name)) return;
     this.warned.add(name);
@@ -318,8 +327,10 @@ export class NativeFields {
   }
 
   /** Antes de `reset`: quita los mensajes y lo que el navegador no pudo leer, como un número a medias. */
-  clear(): void {
-    this.clearErrors();
-    this.fields.forEach(({ elements }) => elements.filter(hasBadInput).forEach((element) => (element.value = '')));
+  clear(fields: Iterable<NativeField> = this.fields.values()): void {
+    for (const { elements } of fields) {
+      this.clearErrors(elements);
+      elements.filter(hasBadInput).forEach((element) => (element.value = ''));
+    }
   }
 }

@@ -101,6 +101,13 @@ test('reset devuelve los stores a como se crearon', () => {
   assert.equal(lista.total, 1);
 });
 
+test('createContext: lo que escribe setValues', () => {
+  const context = createContext();
+  context.setValues({ nombre: 'Ana' });
+  context.setValues({ edad: 3 });
+  assert.deepEqual(context.fieldValues, { nombre: 'Ana', edad: 3 });
+});
+
 test('createContext copia los datos, y reúne lo que hizo la acción', () => {
   const data = { cliente: { nombre: 'Ana' }, lista };
   const context = createContext({ data, params: { id: '1' }, route: { query: { q: 'a' } } });

@@ -21,11 +21,14 @@ export function submit({ values, data }) {
 }
 
 /** @param {Context} context */
-export async function guardar({ values, setErrors, reset, signal }) {
+export async function guardar({ values, setErrors, setValues, reset, signal }) {
   try {
     await UXDriven.http.post('/contacto', values, { signal });
     reset({ pais: 'es' });
     reset();
+    setValues({ correo: 'a@b.co' });
+    // @ts-expect-error el campo no existe
+    setValues({ corro: '' });
   } catch (error) {
     // Lo que responde el servidor no tiene tipo.
     if (error instanceof UXDriven.HttpError && error.status === 422) return setErrors(error.data.errores);

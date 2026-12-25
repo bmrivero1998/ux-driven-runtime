@@ -20,8 +20,9 @@ after(async () => {
   await browser?.close();
   await new Promise((resolve) => server?.close(resolve));
 });
-/** La única que comprueba un aviso: necesita el script de desarrollo. */
+/** Las que comprueban un aviso: necesitan el script de desarrollo. */
 const REPEATED = 'un nombre repetido en `fields` y a mano: gana `fields`, con un solo aviso';
+const UNKNOWN = 'setValues con un campo que no está a la vista: lo dice en la consola, y escribe los demás';
 beforeEach(async (t) => {
   context = await browser.newContext();
   context.setDefaultTimeout(5000);
@@ -31,7 +32,7 @@ beforeEach(async (t) => {
   page.on('pageerror', (error) => crashes.push(String(error)));
   page.on('console', (message) => message.type() === 'warning' && warnings.push(message.text()));
   url = `http://127.0.0.1:${server.address().port}/`;
-  if (t.name === REPEATED) await page.route('**/widget.js', (route) => route.fulfill({ path: path.resolve(__dirname, '../dist/elements/ux-driven-viewer.dev.js'), contentType: 'text/javascript' }));
+  if ([REPEATED, UNKNOWN].includes(t.name)) await page.route('**/widget.js', (route) => route.fulfill({ path: path.resolve(__dirname, '../dist/elements/ux-driven-viewer.dev.js'), contentType: 'text/javascript' }));
   await page.goto(url);
   await page.evaluate(async () => {
     await customElements.whenDefined('ux-driven-viewer');
@@ -414,6 +415,49 @@ for (const kind of ['con `fields`', 'a mano']) {
     await page.getByText('Este campo es obligatorio.').waitFor();
   });
 }
+
+const EDIT = () =>
+  open_({
+    data: { n: 0 },
+    fields: { nombre: { label: 'Nombre', required: true }, plan: { label: 'Plan', type: 'select', options: ['basico', 'pro'] }, activo: { label: 'Activo', type: 'checkbox' }, pago: { label: 'Pago', type: 'radio', options: ['efectivo', 'tarjeta'] }, oculto: {} },
+    template: ({ fields, n }) => html`<i>${n}</i>${fields.nombre}${fields.plan}${fields.activo}${fields.pago}
+      <input name="correo" type="email" required><textarea name="nota"></textarea><select name="pais"><option value="mx">M</option><option value="es">E</option></select>
+      <input type="checkbox" name="acepto"><input type="checkbox" name="extras" value="a"><input type="checkbox" name="extras" value="b"><input type="radio" name="envio" value="casa"><input type="radio" name="envio" value="tienda"><input name="edad" type="number">
+      <button type="submit">Enviar</button>`,
+    actions: { submit },
+  });
+
+test('setValues escribe solo esos campos, de cualquier tipo, y quita sus errores', async () => {
+  await page.evaluate(EDIT);
+  await page.fill('[name=nota]', 'mía');
+  await page.locator('[name=edad]').pressSequentially('1e');
+  await page.evaluate(() => c.setErrors({ nombre: 'Ya existe.', correo: 'Ya está.', nota: 'Muy corta.' }));
+  await page.evaluate(() => c.setValues({ nombre: 'Ana', plan: 'pro', activo: true, pago: 'tarjeta', correo: 'a@b.co', pais: 'es', acepto: true, extras: ['b'], envio: 'tienda', edad: 30 }));
+  assert.equal(await page.getByText('Ya existe.').count(), 0);
+  assert.deepEqual([(await problem('correo'))[0], (await problem('nota'))[0]], ['', 'Muy corta.']);
+  assert.deepEqual(await page.evaluate(() => [$('[name=nombre]').value, $('[name=correo]').value, $('[name=extras][value=b]').checked]), ['Ana', 'a@b.co', true]);
+  await page.evaluate(async () => { c.data.n++; await wait(); });
+  await page.click('button[type=submit]');
+  const all = { nombre: 'Ana', plan: 'pro', activo: true, pago: 'tarjeta', correo: 'a@b.co', nota: 'mía', pais: 'es', acepto: true, extras: ['b'], envio: 'tienda', edad: 30 };
+  assert.deepEqual(await sent(), [all]);
+  // Los demás se quedan como estaban, y `reset` sigue vaciando.
+  await page.evaluate(() => c.setValues({ correo: 'otro@b.co' }));
+  await page.click('button[type=submit]');
+  assert.deepEqual((await sent())[1], { ...all, correo: 'otro@b.co' });
+  await page.evaluate(() => c.reset());
+  assert.deepEqual(await page.evaluate(() => [$('[name=nombre]').value, $('[name=correo]').value, $('[name=acepto]').checked]), ['', '', false]);
+  assert.equal(await page.locator('[aria-invalid]').count(), 0);
+});
+
+test(UNKNOWN, async () => {
+  await page.evaluate(EDIT);
+  await page.evaluate(() => c.setValues({ nombre: 'Ana', corro: 'x', oculto: 1 }));
+  assert.equal(await page.inputValue('[name=nombre]'), 'Ana');
+  const about = warnings.filter((text) => text.includes('setValues'));
+  assert.equal(about.length, 1);
+  assert.match(about[0], /"corro", "oculto".*¿Quisiste decir "correo"\?/);
+  assert.equal(await page.locator('.ux-toast-text').count(), 0);
+});
 
 test('si la plantilla cambia su valor, el campo lo toma aunque se hubiera escrito en él; con el foco, no', async () => {
   await page.evaluate(() =>

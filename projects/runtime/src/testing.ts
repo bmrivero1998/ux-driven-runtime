@@ -109,6 +109,8 @@ export interface TestContext<D extends object, F extends object> extends ActionC
   closedWith: unknown[];
   /** El último `setErrors` de la acción: `{ correo: 'Ya está registrado.' }`. */
   fieldErrors: FieldErrors<F>;
+  /** Lo que la acción escribió con `setValues`: `{ nombre: 'Ana' }`. */
+  fieldValues: Partial<FormValues<F>>;
   /** Un elemento por cada `reset`, con sus valores (o `{}`). */
   resets: Array<Partial<FormValues<F>>>;
 }
@@ -135,6 +137,7 @@ export function createContext<D extends object = Record<string, any>, F extends 
     go: (path: string) => void visited.push(path),
     close: (result?: unknown) => void closedWith.push(result),
     setErrors: (errors: object) => void (context.fieldErrors = errors),
+    setValues: (values: object) => void Object.assign(context.fieldValues, values),
     reset: (values: object = {}) => void resets.push(values),
     signal: new AbortController().signal,
     updateSections: () => undefined,
@@ -144,6 +147,7 @@ export function createContext<D extends object = Record<string, any>, F extends 
     visited,
     closedWith,
     fieldErrors: {},
+    fieldValues: {},
     resets,
   };
   return context as unknown as TestContext<D, F>;

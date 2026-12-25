@@ -3,7 +3,7 @@ import { keyOf } from './action-scope';
 
 export interface ActionHost
   extends Omit<ScreenContext, 'setTitle' | 'stores' | 'onError'>,
-    Pick<ActionContext, 'reset' | 'signal' | 'updateSections'> {
+    Pick<ActionContext, 'reset' | 'setValues' | 'signal' | 'updateSections'> {
   viewer: HTMLElement;
   /** Los datos de la pantalla, que la acción puede cambiar. */
   data: Record<string, any>;
@@ -70,6 +70,7 @@ export function runAction(handler: ActionHandler, payload: DynamicClickPayload, 
     values: payload.formData ?? {},
     valid: payload.formIsValid ?? true,
     setErrors: (errors) => remember(host.setErrors(errors)),
+    setValues: host.setValues,
     reset: host.reset,
     signal: host.signal,
     updateSections: host.updateSections,
