@@ -3,6 +3,7 @@
  *   node scripts/test.js [core|engine|runtime ...]    por defecto, todos en paralelo
  *   node scripts/test.js engine --filter "máscara"    solo las pruebas cuyo nombre contiene el texto
  *   SEED=1234 node scripts/test.js                    repite un orden de ejecución
+ *   MINI_RXJS=1 node scripts/test.js                  con la versión de RxJS que lleva el widget
  * PW_CHROMIUM_PATH indica un Chromium instalado en otra ruta.
  */
 const fs = require('fs');
@@ -10,6 +11,7 @@ const http = require('http');
 const path = require('path');
 const esbuild = require('esbuild');
 const { launchBrowser } = require('./browser');
+const miniRxjs = require('./mini-rxjs');
 
 const root = path.join(__dirname, '..');
 const args = process.argv.slice(2);
@@ -57,6 +59,7 @@ async function bundle(project) {
     sourcemap: 'inline',
     // Los specs solo se importan para que se registren; `sideEffects: false` los descartaría.
     ignoreAnnotations: true,
+    ...(process.env.MINI_RXJS ? { alias: miniRxjs.alias, plugins: [miniRxjs.explainMissing] } : {}),
   });
   return result.outputFiles[0].text;
 }

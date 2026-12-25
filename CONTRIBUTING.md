@@ -79,6 +79,8 @@ npm run mock-api           # API de demostración (puerto 3001); `npm start` y e
 
 `scripts/build.js` lo empaqueta con esbuild en un solo script que se registra al cargarse. Las librerías (`dist/core`, `dist/engine`) salen como módulos ES con sus tipos.
 
+El widget no lleva RxJS, sino `projects/runtime/src/lib/rxjs/mini-rxjs.ts`, con solo lo que usa: `scripts/mini-rxjs.js` lo pone en su lugar al compilar. `core` y `engine` siguen dependiendo de `rxjs`. En el código se importa de `rxjs`, como siempre; si usas algo que el archivo no tiene, la compilación falla y dice qué falta. Añádelo ahí, con su caso en `mini-rxjs.spec.ts`, que compara los resultados con los de RxJS. `MINI_RXJS=1 npm test` ejecuta todas las pruebas con esa versión.
+
 `scripts/packages.js` monta los cuatro paquetes de npm. Todos toman la versión del `package.json` de la raíz; en los suyos, `workspace:^` significa esa versión. Cómo se publican: [docs/publishing.md](docs/publishing.md).
 
 ### Los tipos y las herramientas de prueba

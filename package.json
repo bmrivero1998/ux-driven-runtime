@@ -11,7 +11,7 @@
     "build:app": "node scripts/build.js app",
     "build:packages": "npm run typecheck && node scripts/build.js packages",
     "build:runtime": "node scripts/build.js runtime",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.widget.json",
     "test": "node scripts/test.js",
     "test:core": "node scripts/test.js core",
     "test:engine": "node scripts/test.js engine",
