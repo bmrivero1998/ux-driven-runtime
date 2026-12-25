@@ -18,7 +18,7 @@ const defaultMessage = (key: string, details?: unknown): string | undefined =>
 const CHANGES_AT_ONCE = ['checkbox', 'radio', 'file', 'date', 'datetime-local', 'month', 'week', 'time', 'color'];
 
 /** El evento con el que un elemento avisa de que el usuario cambió su valor. */
-export const changeEventOf = (element: Element): 'input' | 'change' =>
+const changeEventOf = (element: Element): 'input' | 'change' =>
   element instanceof HTMLInputElement && CHANGES_AT_ONCE.includes(element.type) ? 'change' : 'input';
 const isCheckable = (el: Element): boolean => el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio');
 

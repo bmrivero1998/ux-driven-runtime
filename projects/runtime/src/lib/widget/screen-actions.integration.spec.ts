@@ -516,18 +516,18 @@ describe('pantallas: acciones y formularios', () => {
     expect(correo.value).toBe('ana@b.co');
   });
 
-  describe('change', () => {
-    const screen = (change: (context: ActionContext) => unknown): Partial<ScreenModule> => ({
+  describe('@input en un buscador', () => {
+    const screen = (cambio: (context: ActionContext) => unknown): Partial<ScreenModule> => ({
       data: { hallados: '' },
       fields: { nombre: { label: 'Nombre', required: true }, acepta: { type: 'checkbox', label: 'Acepto' } },
-      template: `<input id="buscar">{{ fields.nombre }}{{ fields.acepta }}<p>{{ hallados }}</p>
+      template: `<div @input="cambio"><input id="buscar">{{ fields.nombre }}</div><div @change="cambio">{{ fields.acepta }}</div><p>{{ hallados }}</p>
         <button id="plano" type="submit" data-disable-when="formIsInvalid" data-otro="1">Enviar</button>`,
-      actions: { change },
+      actions: { cambio },
     });
 
     it('se ejecuta con cada cambio del usuario, con los valores ya puestos, también en un campo que no es de `fields`', async () => {
       const seen: unknown[] = [];
-      await open(screen(({ element, values, valid }) => void seen.push([(element as HTMLInputElement).id, (element as HTMLInputElement).value, values['nombre'], values['acepta'], valid])));
+      await open(screen(({ value, values, valid }) => void seen.push([value, values['nombre'], values['acepta'], valid])));
       type('nombre', 'Ana');
       input('nombre').dispatchEvent(new Event('change', { bubbles: true })); // al salir del campo: no es otro cambio
       input('acepta').click();
@@ -535,9 +535,9 @@ describe('pantallas: acciones y formularios', () => {
       search.value = 'flauta';
       search.dispatchEvent(new Event('input', { bubbles: true }));
       expect(seen).toEqual([
-        ['screen-nombre', 'Ana', 'Ana', false, true],
-        ['screen-acepta', 'on', 'Ana', true, true],
-        ['buscar', 'flauta', 'Ana', true, true],
+        ['Ana', 'Ana', false, true],
+        [true, 'Ana', true, true],
+        ['flauta', 'Ana', true, true],
       ]);
     });
 
@@ -557,14 +557,16 @@ describe('pantallas: acciones y formularios', () => {
       expect(pending[1].signal.aborted).toBeTrue();
     });
 
-    it('no se ejecuta al abrir, al vaciar ni con una acción registrada para toda la página', async () => {
-      const seen = jasmine.createSpy('change');
-      await open({ ...screen(seen), actions: { change: seen, guardar: keep }, template: '{{ fields.nombre }}<button type="button" data-dynamic-action="guardar">Guardar</button>' });
+    it('no se ejecuta al abrir ni al vaciar, y una acción que se llame `change` no se ejecuta sola', async () => {
+      const seen = jasmine.createSpy('cambio');
+      await open({ ...screen(seen), actions: { cambio: seen, change: seen, guardar: keep }, template: '<div @input="cambio">{{ fields.nombre }}</div><button type="button" data-dynamic-action="guardar">Guardar</button>' });
       button().click();
       context.reset({ nombre: 'Luis' });
       await wait();
       expect(input('nombre').value).toBe('Luis');
       expect(seen).not.toHaveBeenCalled();
+      type('nombre', 'Eva');
+      expect(seen).toHaveBeenCalledTimes(1);
     });
 
     it('`data-disable-when` desactiva un botón escrito en la plantilla, y no llega como dato de la acción', async () => {

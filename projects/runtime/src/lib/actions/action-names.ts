@@ -47,8 +47,5 @@ export function isSaveAction(action: string | null | undefined): boolean {
   return actionWords(action).includes('save');
 }
 
-/** La acción de una pantalla que se ejecuta mientras el usuario escribe. */
-export const CHANGE_ACTION = 'change';
-
 /** Acción de los botones "Reintentar" de las páginas de error. Es un nombre exacto, no una palabra. */
 export const RETRY_LOAD_ACTION = 'retry_load';

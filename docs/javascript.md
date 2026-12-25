@@ -101,9 +101,21 @@ export const actions = {
 };
 ```
 
-- Escribe siempre el `value` o el `checked` con su dato: al volver a pintar, manda la plantilla.
-- Una acción `async` de `@input` no espera a la anterior. Al recibir la respuesta, comprueba que sigue siendo la que quieres: `if (data.texto === value) data.resultados = resultados`.
+- Escribe siempre el `value` o el `checked` con su dato: si cambia, manda la plantilla.
 - Son para campos sueltos, como un buscador. Los de un formulario van en `fields`.
+- También valen en un elemento que contiene campos: `<div @input="calcular">${fields.precio}</div>`. `values` ya trae lo escrito. Una casilla, con `@change`.
+
+#### Mientras se escribe
+
+Con `@input`, **cada tecla cancela el `signal` de la anterior**. Pásalo a la petición y una respuesta lenta no pisa a la última. Para no pedir en cada letra, espera un poco antes:
+
+```js
+async buscar({ data, value, signal }) {
+  await new Promise((listo) => setTimeout(listo, 300));
+  if (signal.aborted) return; // siguió escribiendo
+  data.encontrados = await http.get('/productos', { params: { q: value }, signal });
+}
+```
 
 ### Listas y condiciones
 
@@ -122,6 +134,10 @@ export const template = ({ productos, fields }) => html`
 `;
 ```
 
+En una lista que cambia, pon `data-key="${id}"` a cada elemento: así cada uno sigue siendo el mismo al insertar, quitar u ordenar. Ver [qué se conserva](updating-content.md#qué-se-conserva-y-qué-se-pierde).
+
+Para activar un botón según el formulario no hace falta una acción: `data-disable-when="formIsInvalid"` en el botón, o `disableWhen` en `button()`. Admite [estas condiciones](schema.md#buttonconfigs--habilitardeshabilitar-botones). Úsalo con cuidado: un botón apagado no dice qué falta, y uno normal muestra los errores al pulsarlo.
+
 ### `{{ dato }}` en un texto
 
 Una plantilla corta también puede ser un texto normal, sin `html`. Ahí los datos se escriben `{{ titulo }}`, `{{ cliente.nombre }}` o `{{ fields.correo }}`, y se escapan igual:
@@ -131,39 +147,6 @@ export const template = `<h1>{{ titulo }}</h1>`;
 ```
 
 Es también la forma de `title`. Solo admite el nombre de un dato: sin listas ni condiciones. Uno mal escrito se informa con `errorOccurred`. Dentro de `` html`...` `` no vale: ahí es `${titulo}`.
-En una lista que cambia, pon `data-key="${id}"` a cada elemento: así cada uno sigue siendo el mismo al insertar, quitar u ordenar. Ver [qué se conserva](updating-content.md#qué-se-conserva-y-qué-se-pierde).
-
-### Mientras se escribe
-
-La acción `change` se ejecuta cada vez que el usuario cambia un campo, esté o no en `fields`. Un buscador en vivo:
-
-```js
-export const data = { busqueda: '' };
-export const fields = { buscar: { label: 'Buscar', inputType: 'search' } };
-
-export const template = ({ busqueda, catalogo, fields }) => html`
-  ${fields.buscar}
-  <ul>${catalogo.buscar(busqueda).map(({ nombre }) => html`<li>${nombre}</li>`)}</ul>`;
-
-export const actions = {
-  change: ({ data, values }) => { data.busqueda = values.buscar; },
-};
-```
-
-- Recibe lo mismo que las demás acciones. `values` ya tiene el valor nuevo, y `element` es el campo.
-- **Cada cambio cancela el `signal` del anterior.** Pásalo a la petición y una respuesta lenta no pisa a la última. Para no pedir en cada letra, espera un poco antes:
-
-```js
-async change({ data, values, signal }) {
-  await new Promise((listo) => setTimeout(listo, 300));
-  if (signal.aborted) return; // siguió escribiendo
-  data.encontrados = await http.get('/productos', { params: { q: values.buscar }, signal });
-}
-```
-
-- No se ejecuta al abrir la pantalla, ni con `reset` o con un valor que pongas tú.
-
-Para activar un botón según el formulario no hace falta una acción: `data-disable-when="formIsInvalid"` en el botón, o `disableWhen` en `button()`. Admite [estas condiciones](schema.md#buttonconfigs--habilitardeshabilitar-botones). Úsalo con cuidado: un botón apagado no dice qué falta, y uno normal muestra los errores al pulsarlo.
 
 ### Validar el formulario entero
 
@@ -367,9 +350,9 @@ Después del contexto llegan los argumentos de [`@click`](#click-input-y-change)
 | `close` | Cierra la ventana y devuelve un resultado, si la pantalla se abrió con [`UXDriven.modal`](dialogs.md#modal). |
 | `values`, `valid` | Valores del formulario de la sección, y si es válido. |
 | `setErrors`, `reset` | Mostrar errores en los campos y vaciar el formulario. Ver [Errores de un formulario](apps.md#errores-de-un-formulario). |
-| `signal` | Se cancela al salir de la pantalla y, en `change`, al siguiente cambio. Ver [Al salir de la pantalla](apps.md#al-salir-de-la-pantalla). |
+| `signal` | Se cancela al salir de la pantalla y, con `@input`, al escribir otra vez. Ver [Al salir de la pantalla](apps.md#al-salir-de-la-pantalla). |
 | `updateSections` | Cambia o añade [secciones](updating-content.md) en esta pantalla. Si ya se salió de ella, no hace nada. |
-| `element`, `viewer` | El botón (en `change`, el campo) y el `<ux-driven-viewer>` ([`updateSections`, `refresh`](updating-content.md)). |
+| `element`, `viewer` | El elemento que lleva el `@click`, `@input` o `@change`, y el `<ux-driven-viewer>` ([`updateSections`, `refresh`](updating-content.md)). |
 
 Funciona también en los modales. `actionTriggered` se sigue emitiendo. Si la función falla, se emite `errorOccurred`; en una app, además, [se avisa al usuario](apps.md#cuando-algo-falla). Una acción `async` [no se repite mientras está en marcha](apps.md#acciones-que-tardan). El envío del formulario no es una acción: usa el evento [`formSubmit`](events.md#formsubmit).
 

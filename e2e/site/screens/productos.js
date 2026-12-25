@@ -6,14 +6,14 @@ const sinAcentos = (texto) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLo
 export const id = 'productos';
 export const title = 'Productos';
 export const data = { busqueda: '' };
-export const fields = { buscar: { id: 'form_tracking_buscar', label: 'Buscar', inputType: 'search' } };
 
-export const template = ({ catalogo, busqueda, fields }) => {
+export const template = ({ catalogo, busqueda }) => {
   const encontrados = catalogo.productos.filter(({ nombre }) => sinAcentos(nombre).includes(sinAcentos(busqueda)));
   return html`
     <section>
       <h1>Productos</h1>
-      ${fields.buscar}
+      <label for="form_tracking_buscar">Buscar</label>
+      <input type="search" id="form_tracking_buscar" value="${busqueda}" @input="buscar">
       ${encontrados.length > 0
         ? html`<ul id="encontrados">${encontrados.map(({ nombre }) => html`<li>${nombre}</li>`)}</ul>`
         : html`<p role="status">No se encontró nada.</p>`}
@@ -22,5 +22,5 @@ export const template = ({ catalogo, busqueda, fields }) => {
 
 export const actions = {
   load: () => catalogo.cargar(),
-  change: ({ data, values }) => { data.busqueda = values.buscar; },
+  buscar: ({ data, value }) => { data.busqueda = value; },
 };

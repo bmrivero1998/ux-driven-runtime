@@ -25,7 +25,7 @@ import { DynamicViewerComponent, ControlChangeEvent, DYNAMIC_CONFIG, Observer, f
 import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
 import { ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@uxdriven/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
-import { CHANGE_ACTION, isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD_ACTION } from '../actions/action-names';
+import { isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD_ACTION } from '../actions/action-names';
 import { ActionScope } from '../actions/action-scope';
 import { showFieldErrors, showLooseErrors } from '../actions/field-errors';
 import { runAction } from '../actions/run-action';
@@ -36,7 +36,7 @@ import { keepFocus } from '../screen/keep-focus';
 import { toast } from '../dialogs/toast';
 import { ModalAction } from '../modal/modal-frame.component';
 import { ModalService } from '../modal/modal.service';
-import { FilePayload, FileUploadChange, StepChange, changeEventOf } from '@uxdriven/engine';
+import { FilePayload, FileUploadChange, StepChange } from '@uxdriven/engine';
 import { FormStateSnapshot, ViewerEvents, ViewerOutputs, ViewerProperties } from './viewer-element';
 
 /**
@@ -363,7 +363,6 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     this.host = host;
     this.grid = document.createElement('div');
     host.appendChild(this.grid);
-    for (const type of ['input', 'change']) this.grid.addEventListener(type, (event) => this.onUserChange(event));
     window.addEventListener('scroll', this.scrollListener, { passive: true });
   }
 
@@ -845,22 +844,6 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     this.runCustomAction(payload);
   }
 
-  /** El usuario cambió un campo, sea o no de `fields`: la acción `change` de la pantalla, si la tiene. */
-  private onUserChange({ target, type }: Event): void {
-    if (!this.activeScreen?.action(CHANGE_ACTION)) return;
-    const field = target as HTMLElement;
-    const viewer = this.viewers.find(({ htmlContainerRef }) => htmlContainerRef.nativeElement.contains(field));
-    if (!viewer || changeEventOf(field) !== type) return;
-    // El motor escucha en el propio campo: el formulario ya tiene el valor nuevo.
-    this.runCustomAction({
-      action: CHANGE_ACTION,
-      clickedElement: field,
-      formId: viewer.formId || viewer.contentId,
-      formData: viewer.getFormValues(),
-      formIsValid: viewer.dynamicForm.valid,
-    });
-  }
-
   /** Ejecuta la acción de la pantalla o, si no la tiene, la registrada con `UXDriven.action`. */
   private readonly runCustomAction = (payload: DynamicClickPayload, modal?: Parameters<ModalAction>[1]): void => {
     const screen = this.activeScreen;
@@ -871,9 +854,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       if (!modal) this.warnUnknown(payload);
       return;
     }
-    // Cada cambio sustituye al anterior: lo que aún se estuviera buscando ya no sirve.
-    const isChange = !!screen?.action(payload.action) && payload.action === CHANGE_ACTION;
-    const signal = isChange ? scope.renew() : scope.signal;
+    // Con `@input`, lo que se escribe sustituye a lo anterior: lo que aún se estuviera buscando ya no sirve.
+    const signal = payload.originalEvent?.type === 'input' && payload.clickedElement ? scope.renew(payload.clickedElement) : scope.signal;
     const onForm = (run: (form?: DynamicViewerComponent) => unknown): unknown => {
       if (scope.signal.aborted) return undefined; // ya se cambió de pantalla
       // Con los datos de ahora ya pintados: la acción pudo cambiar qué campos hay.
@@ -902,7 +884,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       tellUser: context.onError,
     });
     const isOpening = payload.action === 'load' && !payload.clickedElement;
-    if (pending && !isOpening && !isChange && !isTyping(payload)) scope.run(payload, pending);
+    if (pending && !isOpening && !isTyping(payload)) scope.run(payload, pending);
   };
 
   /** Suelta y sin `actions`, puede que la página escuche los eventos. En una app o con `actions`, es un error. */

@@ -97,13 +97,12 @@ export const template = ({ producto }) => html`
 export * as actions from '../controllers/producto.js';
 ```
 
-Tres nombres son especiales:
+Dos nombres son especiales:
 
 - **`load`** se ejecuta al abrir la pantalla. Es el sitio para pedir datos. Mientras tanto se ve la pantalla con su `data` inicial.
-- **`change`** se ejecuta [mientras el usuario escribe](javascript.md#mientras-se-escribe): un buscador, un cálculo.
 - **`submit`** se ejecuta al enviar el formulario, solo si es válido.
 
-El resto las llama el botón que las nombra: `@click="agregar"`. Al cambiar `data` o un [`store`](state.md), la pantalla se actualiza sola.
+El resto las llama el elemento que las nombra: `@click="agregar"` o, [mientras se escribe](javascript.md#mientras-se-escribe), `@input="buscar"`. Al cambiar `data` o un [`store`](state.md), la pantalla se actualiza sola.
 
 | Recibe | Qué es |
 |---|---|

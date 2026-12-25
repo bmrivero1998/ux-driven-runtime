@@ -86,7 +86,7 @@ describe('sanitizeHtml', () => {
     expect(warn).not.toHaveBeenCalled();
     // Cada cosa se avisa una vez en toda la página: aquí, las que no salen en otras pruebas.
     (document as unknown as Record<string, unknown>)['algoDeLaPagina'] = 1;
-    const html = '<mi-mapa></mi-mapa><mark onclick="x()">Uno</mark><form name="algoDeLaPagina"></form><a href="/x" target="ventana">x</a>';
+    const html = '<mi-mapa></mi-mapa><mark onclick="soloEnEstaPrueba()">Uno</mark><form name="algoDeLaPagina"></form><a href="/x" target="ventana">x</a>';
     sanitizeHtml(html);
     sanitizeHtml(html);
     // Tres avisos: los de la etiqueta y el `onclick` dicen además qué escribir. Cada cosa, en uno solo.

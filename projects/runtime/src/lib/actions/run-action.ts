@@ -1,5 +1,4 @@
 import { ActionContext, ActionHandler, DynamicClickPayload, HttpError, ScreenContext, sessionControl } from '@uxdriven/engine';
-import { CHANGE_ACTION } from './action-names';
 import { keyOf } from './action-scope';
 
 export interface ActionHost
@@ -53,7 +52,7 @@ export function runAction(handler: ActionHandler, payload: DynamicClickPayload, 
     console.error(error);
     host.onError(`La acción "${payload.action}" falló: ${error instanceof Error ? error.message : String(error)}`);
     // La carga de una pantalla de la que ya se fue, o la búsqueda de lo que ya cambió, no le importa a nadie. Lo que pidió el usuario, sí.
-    if (['load', CHANGE_ACTION].includes(payload.action) && host.signal.aborted) return;
+    if ((payload.action === 'load' || payload.originalEvent?.type === 'input') && host.signal.aborted) return;
     try {
       remember(host.tellUser?.(error, context));
     } catch (failure) {

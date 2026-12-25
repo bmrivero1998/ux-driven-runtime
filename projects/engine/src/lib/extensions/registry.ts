@@ -92,14 +92,14 @@ export interface ActionContext<D extends object = Record<string, any>, F extends
   setErrors: (errors: FieldErrors<F>) => void;
   /** Deja el formulario como recién abierto; `values` cambia algunos de sus valores iniciales. */
   reset: (values?: Partial<FormValues<F>>) => void;
-  /** Se cancela al salir de la pantalla o cerrar la ventana: `http.get('/informe', { signal })`. En `change`, también al siguiente cambio. */
+  /** Se cancela al salir de la pantalla o cerrar la ventana: `http.get('/informe', { signal })`. En `@input`, también al escribir otra vez. */
   signal: AbortSignal;
   /**
    * Cambia o añade secciones en esta pantalla, y ya están pintadas al volver. Si el usuario ya salió de ella no hace
    * nada: con `viewer.updateSections`, una respuesta que llega tarde las pondría en la siguiente.
    */
   updateSections: (sections: unknown) => void;
-  /** El botón pulsado. En `change`, el campo que cambió. */
+  /** El botón pulsado. En `@input` y `@change`, el elemento que los lleva. */
   element?: HTMLElement;
   /** El `<ux-driven-viewer>` donde ocurrió. */
   viewer: HTMLElement & { updateSections(sections: unknown): unknown; refresh(): void };

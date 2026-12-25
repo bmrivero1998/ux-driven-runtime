@@ -29,7 +29,6 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - **Idiomas**: `createApp({ i18n })`, `UXDriven.t` y `UXDriven.i18n.locale`, que cambia el idioma sin recargar y conserva lo escrito. Con plurales, idiomas que se descargan al usarlos y escritura de derecha a izquierda. Los textos del framework se pueden cambiar uno a uno, y en inglés están en `ux-driven-viewer.en.js` (`@uxdriven/runtime/en`). Ver `docs/i18n.md`.
 - `event.code` en `errorOccurred`: el tipo de error, sin depender del texto. Ver `docs/errors.md`.
 - **Errores del servidor en su campo**: `setErrors({ campo: mensaje })` en las acciones, con el foco en el primero, también si está en otro paso. Y `reset()`, para vaciar el formulario sin salir de la pantalla. Ver `docs/apps.md`.
-- **`change`** en las acciones de una pantalla: se ejecuta mientras el usuario escribe, y cada cambio cancela el `signal` del anterior. Para un buscador en vivo. Ver `docs/javascript.md`.
 - **`id`** en los campos y en los botones, y **`formId`** en los archivos de pantalla, que es también el `id` del `<form>`: para scripts de terceros que buscan los suyos. Una sección JSON con `components` y `formId` también lo recibe: comprueba que otra parte de la página no use el mismo.
 - `data-disable-when="formIsInvalid"` en un botón escrito en HTML, con las condiciones de `disableWhen`.
 - **`validate`** en los archivos de pantalla: reglas entre varios campos, o con los datos y los stores. Ver `docs/javascript.md`.
