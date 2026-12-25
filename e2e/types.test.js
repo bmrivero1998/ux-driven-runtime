@@ -114,6 +114,7 @@ test('el editor completa las acciones y la plantilla', () => {
   const template = `${screen}/** @type {UXDriven.Template<typeof data, typeof import('../stores/carrito.js'), typeof fields>} */\nexport const template = `;
   offers(`${template}({ | }) => '';`, 'estado', 'fields', 'carrito', 'shared', 'session', 'route');
   offers(`${template}({ fields }) => fields.|`, 'correo');
+  offers(`${template}({ values }) => values.|`, 'correo');
   offers(`${screen}fields.correo.|`, 'label');
   const validate = `${screen}/** @type {UXDriven.Validate<typeof data, typeof import('../stores/carrito.js'), typeof fields>} */\nexport const validate = `;
   offers(`${validate}({ | }) => ({});`, 'data', 'values', 'carrito', 'route', 'shared', 't');
