@@ -42,7 +42,7 @@ const save = {
     sourcemap: 'inline',
     write: false,
     logLevel: 'warning',
-    plugins: [save],
+    plugins: [...widgetOptions.plugins, save],
   });
   await esbuild.build({ ...languageOptions, outdir: path.dirname(widget), logLevel: 'warning' });
   await context.rebuild();

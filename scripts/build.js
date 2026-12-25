@@ -13,6 +13,7 @@ const zlib = require('zlib');
 const esbuild = require('esbuild');
 const { version } = require('../package.json');
 const { run } = require('./lib/cli');
+const miniRxjs = require('./mini-rxjs');
 const { buildCreatePackage, buildLibs, buildRuntimePackage } = require('./packages');
 
 const root = path.join(__dirname, '..');
@@ -26,8 +27,8 @@ const widgetOptions = {
   target: 'es2022',
   // Escapa los acentos: la página host puede no declarar UTF-8.
   charset: 'ascii',
-  // La versión moderna de rxjs; por defecto se elegiría la de ES5, más grande.
-  conditions: ['es2015', 'module'],
+  alias: miniRxjs.alias,
+  plugins: [miniRxjs.explainMissing],
 };
 
 /** Los textos del framework en otros idiomas: módulos aparte, para que solo los descargue quien los use. */
@@ -44,7 +45,7 @@ const languageOptions = {
 /** Devuelve los paquetes de node_modules que van dentro. */
 async function buildRuntime() {
   const folder = from('dist/elements');
-  const banner = { js: `/*! UXDriven ${version} | MIT | Incluye RxJS y DOMPurify (Apache-2.0) | github.com/bmrivero1998/ux-driven-runtime */` };
+  const banner = { js: `/*! UXDriven ${version} | MIT | Incluye DOMPurify (Apache-2.0) | github.com/bmrivero1998/ux-driven-runtime */` };
   const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
   const build = async (name, isDev) => {
     // Ver projects/engine/src/dev.d.ts.
