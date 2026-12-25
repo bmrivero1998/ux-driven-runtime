@@ -12,12 +12,17 @@ export interface ActionHost
   setErrors: (errors: any) => unknown;
   /** La pantalla de la acción. */
   screenId?: string;
+  /** Este fallo es el mismo de la vez anterior, y ya se informó. */
+  isRepeated?: (message: string) => boolean;
   /** Entera al usuario de que algo falló, si la app se encarga. */
   tellUser?: ScreenContext['onError'];
 }
 
 /** Sin `instanceof`: una página con zone.js cambia `Promise`, y lo que devuelve una función `async` es del original. */
 export const isPromise = (value: unknown): value is PromiseLike<unknown> => typeof (value as PromiseLike<unknown> | null)?.then === 'function';
+
+/** La acción `scroll`, por mover la página y no por un botón que se llame igual. */
+export const isScrolling = ({ action, clickedElement }: DynamicClickPayload): boolean => action === 'scroll' && !clickedElement;
 
 /** La petición se canceló, o terminó la sesión de la app, que ya va a la pantalla de entrar: no es un fallo de la acción. La de otra API sí: solo lo sabe quien la usa. */
 const isExpected = (error: unknown): boolean =>
@@ -43,16 +48,19 @@ export function runAction(handler: ActionHandler, payload: DynamicClickPayload, 
     notices.set(key, close as () => void);
   };
   const succeed = () => {
+    host.isRepeated?.('');
     if (!previous || notices.get(key) !== previous) return;
     notices.delete(key);
     previous();
   };
   const report = (error: unknown) => {
     if (isExpected(error)) return;
+    const message = `La acción "${payload.action}" falló: ${error instanceof Error ? error.message : String(error)}`;
+    if (host.isRepeated?.(message)) return;
     console.error(error);
-    host.onError(`La acción "${payload.action}" falló: ${error instanceof Error ? error.message : String(error)}`);
+    host.onError(message);
     // La carga de una pantalla de la que ya se fue, o la búsqueda de lo que ya cambió, no le importa a nadie. Lo que pidió el usuario, sí.
-    if ((payload.action === 'load' || payload.originalEvent?.type === 'input') && host.signal.aborted) return;
+    if ((payload.action === 'load' || isScrolling(payload) || payload.originalEvent?.type === 'input') && host.signal.aborted) return;
     try {
       remember(host.tellUser?.(error, context));
     } catch (failure) {

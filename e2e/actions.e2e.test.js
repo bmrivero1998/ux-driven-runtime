@@ -494,3 +494,62 @@ test('volver a pintar, navegar o cerrar una ventana al enviar no deja avisos del
   }
   assert.deepEqual(await read('log'), ['hecho', 'hecho', 'hecho']);
 });
+
+/** Una barra que se vuelve blanca y un botón para volver arriba. */
+const BARRA = `{
+  data: { bajando: false, lejos: false },
+  styles: '.barra { position: sticky; top: 0; } .barra.blanca { background: white; } .arriba { position: fixed; bottom: 0; }',
+  template: ({ bajando, lejos }) => html\`<header class="barra \${bajando && 'blanca'}">Barra</header><main style="height: 4000px"><a href="/dos">Dos</a></main>\${lejos && html\`<button type="button" class="arriba" @click="subir">Volver arriba</button>\`}\`,
+  actions: {
+    scroll({ data }, y) { window.log.push(y); data.bajando = y > 50; data.lejos = y > 400; },
+    subir: () => window.scrollTo({ top: 0 }),
+  },
+}`;
+const scrollTo = (top) => page.evaluate((y) => window.scrollTo(0, y), top);
+
+test('`scroll`: la barra cambia al bajar y ya está bien al recargar a media página; al salir se deja de escuchar', async () => {
+  await open(`'/': ${BARRA}, '/dos': { template: '<h1>Dos</h1><p style="height: 4000px"></p>' }`);
+  const bar = page.locator('header');
+  await until(async () => (await read('log')).length === 1);
+  assert.deepEqual([await read('log'), await bar.getAttribute('class')], [[0], 'barra']);
+  await scrollTo(900);
+  await button('Volver arriba').waitFor();
+  assert.match(await bar.getAttribute('class'), /blanca/);
+  assert.equal(await bar.evaluate((el) => el.getBoundingClientRect().top), 0);
+
+  await page.waitForFunction(() => history.state?.scroll === 900);
+  await page.reload();
+  await button('Volver arriba').waitFor();
+  assert.equal(await page.evaluate(() => window.scrollY), 900);
+  assert.equal((await read('log')).at(-1), 900);
+
+  await button('Volver arriba').click();
+  await button('Volver arriba').waitFor({ state: 'detached' });
+  assert.equal(await bar.getAttribute('class'), 'barra');
+  await go('/dos');
+  await page.getByRole('heading', { name: 'Dos' }).waitFor();
+  await page.waitForFunction(() => history.state?.scroll === 0); // la app ya la colocó arriba
+  const before = (await read('log')).length;
+  await scrollTo(700);
+  await page.waitForFunction(() => history.state?.scroll === 700);
+  assert.equal((await read('log')).length, before);
+  assert.deepEqual(await read('problems'), []);
+});
+
+test('`scroll` en visores sueltos: cada uno el suyo, y en una ventana no', async () => {
+  await open(`'/': { template: '<h1>Inicio</h1>' }`, { before: `window.barra = ${BARRA};` });
+  await page.evaluate(async () => {
+    document.querySelector('#app').remove();
+    for (const id of ['uno', 'dos']) {
+      const viewer = Object.assign(document.createElement('ux-driven-viewer'), { id, showBackToTop: false });
+      viewer.screen = { ...window.barra };
+      document.body.append(viewer);
+    }
+    void UXDriven.modal({ template: '<p>Dentro</p>', actions: { scroll: () => window.log.push('ventana') } });
+  });
+  await page.getByText('Dentro').waitFor();
+  await scrollTo(600);
+  for (const id of ['uno', 'dos']) await page.locator(`#${id} .blanca`).waitFor();
+  assert.deepEqual((await read('log')).filter((y) => y !== 0), [600, 600]);
+  assert.equal(await page.getByText('Volver arriba').count(), 2);
+});
