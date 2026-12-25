@@ -53,9 +53,11 @@ UXDriven.createApp({
 Sin `routes`, escribe la pantalla ahí mismo:
 
 ```js
+const { html } = UXDriven;
+
 UXDriven.createApp({
   data: { n: 0 },
-  template: `<p>{{ n }}</p><button type="button" data-dynamic-action="sumar">Sumar</button>`,
+  template: ({ n }) => html`<p>${n}</p><button type="button" @click="sumar">Sumar</button>`,
   actions: { sumar({ data }) { data.n++; } },
 });
 ```
@@ -84,8 +86,13 @@ La pantalla lo conecta con una línea:
 
 ```js
 // screens/producto.js
+const { html } = UXDriven;
+
 export const data = { producto: {} };
-export const template = `... <button type="button" @click="agregar">Agregar</button>`;
+export const template = ({ producto }) => html`
+  <h1>${producto.nombre}</h1>
+  <button type="button" @click="agregar">Agregar</button>
+`;
 export * as actions from '../controllers/producto.js';
 ```
 
@@ -120,6 +127,8 @@ Deja las peticiones en `services/`: así dos controladores usan la misma y, si c
 
 ```js
 // screens/cliente.js
+const { html, button } = UXDriven;
+
 export const data = { cliente: null };
 export const fields = ({ cliente }) => ({
   nombre: { label: 'Nombre', required: true, value: cliente?.nombre },
@@ -130,8 +139,11 @@ export const template = ({ cliente, fields }) => html`
   ${!cliente && html`<p role="status">Cargando…</p>`}
   ${cliente && [fields.nombre, fields.correo, button('Guardar')]}
 `;
+export * as actions from '../controllers/cliente.js';
 
 // controllers/cliente.js
+const { http } = UXDriven;
+
 export async function load({ data, route, signal }) {
   data.cliente = await http.get(`/clientes/${route.params.id}`, { signal });
 }
@@ -179,6 +191,8 @@ El botón ocupado se ve más claro. Para cambiarlo: `[aria-busy='true'] { opacit
 `signal` se cancela al salir de la pantalla o cerrar la ventana. Pásalo a las peticiones que ya no hagan falta entonces, sobre todo en `load`:
 
 ```js
+const { http } = UXDriven;
+
 export async function load({ data, signal }) {
   data.pedidos = await http.get('/pedidos', { signal });
 }

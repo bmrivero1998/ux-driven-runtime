@@ -62,6 +62,10 @@ No pongas un `<form>` en la plantilla: si hay `fields`, el motor lo agrega. Una 
 `@click="borrar"` ejecuta la acción `borrar` al pulsar ese elemento. Lo que necesite va entre paréntesis, y le llega después del contexto:
 
 ```js
+const { html } = UXDriven;
+
+export const data = { productos: [{ id: 7, nombre: 'Café' }, { id: 8, nombre: 'Taza' }] };
+
 export const template = ({ productos }) => html`
   ${productos.map((p) => html`<p>${p.nombre} <button type="button" @click="borrar(${p.id})">Borrar</button></p>`)}
 `;
@@ -81,6 +85,10 @@ export const actions = {
 `@input` ejecuta la acción con cada tecla y `@change`, al terminar de cambiar el campo. En las dos, `value` es lo que vale ahora: un texto (también en un campo de número) o, en una casilla, `true` o `false`.
 
 ```js
+const { html } = UXDriven;
+
+export const data = { texto: '', solo: false };
+
 export const template = ({ texto, solo }) => html`
   <input type="search" aria-label="Buscar" value="${texto}" @input="buscar">
   <label><input type="checkbox" checked="${solo}" @change="filtrar"> Solo disponibles</label>
@@ -104,6 +112,8 @@ Son las de JavaScript: `.map()` para una lista, y `condición && …` o `condici
 const { html } = UXDriven;
 
 export const data = { productos: ['Café', 'Taza'] };
+
+export const fields = { correo: { label: 'Correo', type: 'email' } };
 
 export const template = ({ productos, fields }) => html`
   <ul>${productos.map((p) => html`<li>${p}</li>`)}</ul>

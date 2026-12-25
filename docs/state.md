@@ -33,10 +33,11 @@ UXDriven.createApp({ routes: { /* ... */ }, stores: { carrito } });
 Y úsalo:
 
 ```js
-// en una plantilla
+// screens/producto.js
+const { html } = UXDriven;
 export const template = ({ carrito }) => html`<p>Llevas ${carrito.total}</p>`;
 
-// en un controlador
+// controllers/producto.js
 import { carrito } from '../stores/carrito.js';
 export function agregar({ data }) { carrito.agregar(data.producto); }
 ```
@@ -75,6 +76,10 @@ El tuyo no se comparte entre pestañas, y responde **al momento**: si `get` devu
 **Los datos de un servidor no van aquí.** Pídelos con [`http`](http.md) desde una acción, que puede esperar, mostrar que está cargando y tratar el error; luego asígnalos al store:
 
 ```js
+// controllers/pedidos.js
+import { pedidos } from '../stores/pedidos.js';
+const { http } = UXDriven;
+
 export async function load({ data }) {
   try {
     pedidos.items = await http.get('/pedidos');
@@ -102,7 +107,7 @@ export const carrito = UXDriven.store(new Carrito(), { save: 'carrito' });
 
 - Se pasa la instancia, con `new`. En una pantalla: `export const actions = new MisAcciones();`.
 - En `store` y en `data`, usa `_campo` en vez de `#campo`: los campos `#privados` no se pueden observar.
-- Ahí escribe métodos normales, `agregar() { }`, y no `agregar = () => { }`: una función flecha cambia el objeto original y la pantalla no se entera.
+- Ahí escribe métodos normales, `agregar() { }`, y no `agregar = () => { }`: una función flecha cambia el objeto original y la pantalla no se entera. La consola lo avisa.
 
 ## `watch`
 
