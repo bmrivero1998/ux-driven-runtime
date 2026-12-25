@@ -32,6 +32,8 @@
 | `matchValue` | sí (any) | Válido solo si el valor del control === `value` (un literal) |
 | `matchControl` | sí (`controlName`) | Válido solo si vale lo mismo que otro control del mismo formulario. Para "confirmar contraseña" |
 
+También puedes usar [validadores propios](javascript.md#validadores) por su nombre.
+
 El `type` no distingue mayúsculas: `minLength` y `minlength` son equivalentes.
 
 ```json

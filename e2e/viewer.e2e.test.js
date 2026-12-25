@@ -343,3 +343,69 @@ test('componentes: un formulario completo sin escribir HTML', async () => {
   await viewer().getByRole('button', { name: 'Ya tengo cuenta' }).click();
   await page.waitForFunction(() => window.__events.some((e) => e.name === 'actionTriggered' && e.detail.action === 'ir_a_login'));
 });
+
+test('pantalla en JavaScript: componente, campo, validador y acción propios', async () => {
+  await open();
+  await page.evaluate(async () => {
+    document.getElementById('viewer').localSchema = (await import('/screens/tienda.js')).default;
+  });
+  await waitEvents('ready', 1);
+  assert.deepEqual((await events('errorOccurred')).map((e) => e.detail), []);
+
+  // Componente con plantilla, y su CSS aplicado.
+  const cards = viewer().locator('article.producto');
+  assert.equal(await cards.count(), 3);
+  assert.equal(await cards.first().evaluate((el) => getComputedStyle(el).borderTopStyle), 'solid');
+  assert.equal(await viewer().locator('.oferta').count(), 1);
+
+  // La acción registrada cambia otra sección sin tocar lo ya escrito.
+  const name = viewer().getByLabel('Nombre *');
+  await name.fill('Ana');
+  await cards.nth(0).getByRole('button', { name: 'Agregar' }).click();
+  await viewer().locator('li', { hasText: 'Café' }).waitFor();
+  await cards.nth(1).getByRole('button', { name: 'Agregar' }).click();
+  await viewer().locator('li', { hasText: 'Taza' }).waitFor();
+  assert.deepEqual(await viewer().locator('li').allTextContents(), ['Café', 'Taza']);
+  assert.equal(await name.inputValue(), 'Ana');
+  assert.equal(await countEvents('actionTriggered'), 2);
+
+  // Validador propio, con su motivo; el campo propio obligatorio también frena el envío.
+  const submit = viewer().getByRole('button', { name: 'Pedir' });
+  await viewer().getByLabel('Código postal *').fill('12');
+  await submit.click();
+  assert.equal(await viewer().locator('[id="entrega-cp-error"]').textContent(), 'El código postal tiene 5 dígitos');
+  assert.equal(await viewer().locator('[id="entrega-servicio-error"]').textContent(), 'Elige una opción');
+  assert.equal(await countEvents('formSubmit'), 0);
+
+  await viewer().getByLabel('Código postal *').fill('06700');
+  await viewer().getByRole('radio', { name: '4' }).check();
+  await submit.click();
+  await waitEvents('formSubmit', 1);
+  const [{ detail }] = await events('formSubmit');
+  assert.ok(JSON.stringify(detail).includes('{"nombre":"Ana","cp":"06700","servicio":"4"}'), JSON.stringify(detail));
+});
+
+test('acciones propias: también en un modal, y un fallo se informa', async () => {
+  await open();
+  await load([{ id_DocumentHTMLCSS: 's', renderType: 'dynamic', components: [{ type: 'button', text: 'Falla', action: 'fallar' }] }]);
+  await page.evaluate(() => {
+    window.__calls = [];
+    UXDriven.action('fallar', async () => { throw new Error('sin red'); });
+    UXDriven.action('guardar-nota', ({ values, data, valid, viewer }) => {
+      window.__calls.push({ values, data, valid, isViewer: viewer === document.getElementById('viewer') });
+    });
+  });
+  await viewer().getByRole('button', { name: 'Falla' }).click();
+  await waitEvents('errorOccurred', 1);
+  assert.equal((await events('errorOccurred'))[0].detail, 'La acción "fallar" falló: sin red');
+
+  await page.evaluate(() => {
+    const { section, input, button } = UXDriven;
+    document.getElementById('viewer').modalSchema = [
+      section('m', input('nota', { value: 'Hola' }), button('Guardar', { action: 'guardar-nota', data: { id: 7 } })),
+    ];
+  });
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await page.waitForFunction(() => window.__calls.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.__calls[0]), { values: { nota: 'Hola' }, data: { id: '7' }, valid: true, isViewer: true });
+});

@@ -3,6 +3,7 @@
  *   /                     página host mínima (e2e/host/index.html)
  *   /widget.js            el bundle compilado (dist/elements/ux-driven-viewer.js)
  *   /schemas/<n>.json     esquemas de examples/schemas
+ *   /screens/<n>.js       pantallas en JavaScript de examples/screens
  *   /api/archivos|ciudades   scripts/mock-api.js
  *   /fixtures/*           respuestas de error para las páginas de error
  */
@@ -38,6 +39,9 @@ function createE2eServer() {
 
     const schema = /^\/schemas\/([\w-]+)\.json$/.exec(p);
     if (schema) return sendFile(res, path.join(ROOT, 'examples', 'schemas', `${schema[1]}.json`), 'application/json; charset=utf-8');
+
+    const screen = /^\/screens\/([\w-]+)\.js$/.exec(p);
+    if (screen) return sendFile(res, path.join(ROOT, 'examples', 'screens', `${screen[1]}.js`), 'text/javascript; charset=utf-8');
 
     if (p === '/fixtures/not-found') return res.writeHead(404, { 'Content-Type': 'application/json' }).end('{"error":"no existe"}');
 

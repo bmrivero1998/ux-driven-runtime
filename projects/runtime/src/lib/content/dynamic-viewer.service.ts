@@ -308,7 +308,8 @@ export class DynamicViewerService {
   }
 
   private createSection(source: ApiDrivenContent): Section {
-    return { id: source.id_DocumentHTMLCSS, source, rendered: this._processTableBindings(expandComponents(source)) };
+    // Los fallos de las plantillas ya los informó `checkSchema`.
+    return { id: source.id_DocumentHTMLCSS, source, rendered: this._processTableBindings(expandComponents(source, () => undefined)) };
   }
 
   private bumpRevision(id: string): void {

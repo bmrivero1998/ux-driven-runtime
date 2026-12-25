@@ -1,7 +1,7 @@
 import { ComponentFactory, ComponentRef } from '@ux-driven-viewer/core';
 import { Observable, Subject, Subscription } from 'rxjs';
 import { DynamicContentService } from '../content/dynamic-content.service';
-import { ApiDrivenContent, expandComponents } from '@ux-driven-viewer/engine';
+import { ApiDrivenContent, DynamicClickPayload, expandComponents } from '@ux-driven-viewer/engine';
 import { ModalFrameComponent } from './modal-frame.component';
 
 export class ModalService {
@@ -28,7 +28,7 @@ export class ModalService {
    * 1. Un string (ID/UUID) -> Va a la API.
    * 2. Un Array/Objeto (JSON en duro) -> Lo renderiza directo.
    */
-  public open(contentSource: string | any[] | any, branch?: string, initialData?: any): Observable<any> {
+  public open(contentSource: string | any[] | any, branch?: string, initialData?: any, onAction?: (payload: DynamicClickPayload) => void): Observable<any> {
     
     // 1. Limpieza preventiva
     if (this.activeComponentRef) {
@@ -40,7 +40,7 @@ export class ModalService {
        if (config && config.length > 0) {
          const content = expandComponents(config[0]);
          content.formInitialData = { ...content.formInitialData, ...initialData };
-         this.attachModalComponent(content);
+         this.attachModalComponent(content, onAction);
        } else {
          console.warn('ModalService: Configuración vacía o inválida.');
        }
@@ -78,13 +78,14 @@ export class ModalService {
     return this.modalResult$.asObservable();
   }
 
-  private attachModalComponent(contentConfig: ApiDrivenContent) {
+  private attachModalComponent(contentConfig: ApiDrivenContent, onAction?: (payload: DynamicClickPayload) => void) {
     const componentRef = this.components.create(ModalFrameComponent);
 
     // Guardamos la referencia globalmente
     this.activeComponentRef = componentRef;
 
     componentRef.instance.contentConfig = contentConfig;
+    componentRef.instance.onAction = onAction;
 
     this.activeComponentSubscriptions = new Subscription();
 

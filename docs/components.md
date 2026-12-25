@@ -1,5 +1,7 @@
 # Componentes
 
+> ¿Prefieres escribirlo en JavaScript, con plantillas? Ver [Pantallas en JavaScript y extensiones](javascript.md). Ahí se explica también cómo crear tus propios componentes.
+
 En vez de escribir el HTML de una sección, puedes declararla con `components`. El motor genera el HTML, la validación, los mensajes de error y la accesibilidad (etiquetas, `aria-*`).
 
 ```json
@@ -63,6 +65,7 @@ Ejemplo completo: [`examples/schemas/componentes.json`](../examples/schemas/comp
 | `text` | **Obligatorio.** |
 | `action` | Nombre de la acción que recibe el host en `actionTriggered`. Por defecto `submit_form`, que valida y envía. |
 | `variant` | `primary` o `secondary`. Por defecto, `primary` si envía. |
+| `data` | Datos para la acción: `{ "id": 7 }` se escribe como `data-id="7"`. |
 | `disableWhen` | Condición de [`buttonConfigs`](schema.md#buttonconfigs--habilitardeshabilitar-botones), por ejemplo `"formIsInvalid"`. |
 
 ### `container`
@@ -71,7 +74,7 @@ Agrupa otros componentes en `children`. Con `direction: "row"` los reparte en fi
 
 ### `html`
 
-`{ "type": "html", "html": "<hr>" }` inserta HTML a mano entre componentes, con el mismo saneado que `htmlComponent`. Sus campos se conectan con `formMappings`. No puede incluir un `<form>`.
+`{ "type": "html", "html": "<hr>" }` inserta HTML a mano entre componentes, con el mismo saneado que `htmlComponent`. Sus campos se conectan con `formMappings`. No puede incluir un `<form>`. Con `children`, cada `<!--ux-slot-->` del HTML se sustituye por el siguiente componente de la lista.
 
 ## Opciones de todos los campos
 
@@ -82,6 +85,7 @@ Agrupa otros componentes en `children`. Con `direction: "row"` los reparte en fi
 | `required` | Obligatorio. Un campo oculto por una condición no bloquea el envío. |
 | `messages` | Mensajes propios por regla: `required`, `email`, `minLength`, `maxLength`, `pattern`, `min`, `max`, `matches`. Las que falten usan el mensaje por defecto. |
 | `showIf`, `hideIf` | [Lógica condicional](conditional-logic.md). |
+| `validators` | [Validadores propios](javascript.md#validadores), por su nombre. |
 | `alwaysDisabled`, `asyncValidator` | Igual que en `formMappings`. |
 | `inputClass` | Clases del campo en sí. |
 

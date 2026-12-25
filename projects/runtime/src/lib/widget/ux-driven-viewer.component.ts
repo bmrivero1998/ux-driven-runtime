@@ -26,6 +26,7 @@ import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
 import { ApiDrivenContent, DynamicClickPayload } from '@ux-driven-viewer/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
 import { isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD_ACTION } from '../actions/action-names';
+import { runAction } from '../actions/run-action';
 import { ModalService } from '../modal/modal.service';
 import { FilePayload, FileUploadChange, StepChange } from '@ux-driven-viewer/engine';
 
@@ -275,10 +276,10 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   constructor(
     private dws: DynamicViewerService,
     private modalService: ModalService,
-    host: ElementRef<HTMLElement>
+    private hostRef: ElementRef<HTMLElement>
   ) {
     this.content$ = this.dws.content$;
-    this.exposeHostApi(host.nativeElement);
+    this.exposeHostApi(hostRef.nativeElement);
   }
 
   /** El origen de `api-url` es de confianza para las URLs del JSON; el resto lo declara el host. */
@@ -712,12 +713,16 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     };
 
     this.actionTriggered.emit(enrichedPayload);
+    this.runCustomAction(payload);
   }
+
+  private readonly runCustomAction = (payload: DynamicClickPayload): void =>
+    runAction(payload, this.hostRef.nativeElement, (message) => this.errorOccurred.emit(message));
 
   // --- LOGICA DEL MODAL ---
   private openModal(source: string | any[], branch?: string, data?: any): void {
     this.modalService
-      .open(source, branch, data)
+      .open(source, branch, data, this.runCustomAction)
       .pipe(take(1))
       .subscribe((result) => {
         if (result) {

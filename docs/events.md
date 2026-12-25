@@ -55,6 +55,8 @@ Antes de emitir se validan **todos** los formularios de la página. Si alguno es
 
 Los campos deshabilitados (por ejemplo, los ocultos por `showIf` / `hideIf`) no se incluyen.
 
+> Para reaccionar a un botón concreto puedes registrar una [acción propia](javascript.md#acciones) en vez de filtrar `actionTriggered`.
+
 ## Botones con `data-dynamic-action` dentro de un `<form>`
 
 Un botón con `data-dynamic-action` nunca dispara el envío nativo del formulario, aunque sea de tipo `submit`. Solo produce su acción: si incluye la palabra `submit` se convierte en `formSubmit` como se describe arriba, y en cualquier otro caso llega como `actionTriggered`.

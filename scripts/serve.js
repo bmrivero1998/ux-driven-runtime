@@ -12,7 +12,7 @@ const PORT = Number(process.env.PORT) || 4200;
 const API = { host: 'localhost', port: 3001 };
 const root = path.join(__dirname, '..');
 const playground = path.join(root, 'projects/playground/src');
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.ico': 'image/x-icon' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.js': 'text/javascript', '.ico': 'image/x-icon' };
 const RELOAD = `new EventSource('/esbuild').addEventListener('change', () => location.reload());`;
 
 function forward(req, res, target, onError) {
@@ -47,8 +47,13 @@ function forward(req, res, target, onError) {
       if (pathname === '/main.js' || pathname === '/esbuild') return forward(req, res, { host: '127.0.0.1', port: bundler.port }, 'esbuild no responde');
 
       const schema = pathname.match(/^\/schemas\/([\w-]+\.json)$/);
+      const screen = pathname.match(/^\/screens\/([\w-]+\.js)$/);
       const asset = { '/': 'index.html', '/styles.css': 'styles.css', '/favicon.ico': 'favicon.ico' }[pathname];
-      const file = schema ? path.join(root, 'examples/schemas', schema[1]) : asset && path.join(playground, asset);
+      const file = schema
+        ? path.join(root, 'examples/schemas', schema[1])
+        : screen
+          ? path.join(root, 'examples/screens', screen[1])
+          : asset && path.join(playground, asset);
       if (!file || !fs.existsSync(file)) {
         res.writeHead(404);
         return res.end('No encontrado');

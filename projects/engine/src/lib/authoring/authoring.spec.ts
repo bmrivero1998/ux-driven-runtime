@@ -1,0 +1,136 @@
+import { FormControl } from '@ux-driven-viewer/core';
+import { button, column, component, css, html, input, row, section, text } from './authoring';
+import { registerAction, registerValidator } from '../extensions/registry';
+import { expandComponents } from '../components/expand-components';
+import { resolveValidator } from '../forms/validation/validators.helper';
+import { validateSchema } from '../schema/validate-schema';
+import { UIComponent } from '../models/component.model';
+
+const errors: string[] = [];
+function paint(...components: UIComponent[]) {
+  errors.length = 0;
+  const result = expandComponents({ id_DocumentHTMLCSS: 's', cssComponent: '.s{}', components }, (e) => errors.push(e)) as any;
+  const root = document.createElement('div');
+  root.innerHTML = result.htmlComponent;
+  return { result, root, find: (selector: string) => root.querySelector(selector) as HTMLElement };
+}
+const issuesOf = (...components: unknown[]) =>
+  validateSchema([{ id_DocumentHTMLCSS: 's', renderType: 'static', components }]).map((i) => `${i.path} ${i.code}`);
+
+describe('pantallas en JavaScript', () => {
+  it('section produce JSON plano, con las opciones primero y opcionales', () => {
+    const made = section('s', { css: css`a { color: ${'red'}; }`, data: { a: 1 } }, input('a', { required: true }), row('hola', false, null, [button('Ok')]));
+    expect(made as unknown).toEqual({
+      id_DocumentHTMLCSS: 's',
+      renderType: 'dynamic',
+      cssComponent: 'a { color: red; }',
+      formInitialData: { a: 1 },
+      components: [
+        { type: 'input', name: 'a', required: true },
+        { type: 'container', direction: 'row', children: [{ type: 'text', as: 'span', text: 'hola' }, { type: 'button', text: 'Ok' }] },
+      ],
+    });
+    expect(JSON.parse(JSON.stringify(made))).toEqual(made as any);
+    expect(section('s', text('x')).components!.length).toBe(1);
+    expect(column({ class: 'c' }, 'a').class).toBe('c');
+  });
+
+  it('html escapa los valores, también en atributos, e inserta plantillas y componentes en su sitio', () => {
+    const evil = `'"><img src=x onerror=alert(1)>`;
+    const { root, find } = paint(
+      html`<div title='${evil}'>${evil}<ul>${[1, 2].map((n) => html`<li>${n}</li>`)}</ul><div id="p">${html`<b>${input('a')}</b>`}</div>${false}${null}</div>`,
+    );
+    expect(root.querySelector('img')).toBeNull();
+    expect(find('div').title).toBe(evil);
+    expect(root.querySelectorAll('li').length).toBe(2);
+    expect(find('#p b input').getAttribute('name')).toBe('a');
+  });
+
+  it('un valor no puede hacerse pasar por el hueco de un componente', () => {
+    const { root, find } = paint(html`<p title="${'<!--ux-slot-->'}">${'<!--ux-slot-->'}</p><i>${input('a')}</i>`);
+    expect(find('i input')).not.toBeNull();
+    expect(root.querySelectorAll('input').length).toBe(1);
+  });
+});
+
+describe('extensiones', () => {
+  it('exige un guion en el nombre, para no chocar con los del motor', () => {
+    const template = () => null;
+    for (const name of ['tarjeta', 'Mi-Tarjeta', '-x', '']) expect(() => component(name as any, { template })).toThrowError(/guion/);
+    expect(() => registerValidator('rfc', () => true)).toThrowError(/guion/);
+    expect(() => component('x-y', {} as any)).toThrowError(/template/);
+    expect(() => registerAction('submit_form', () => null)).toThrowError(/formSubmit/);
+  });
+
+  it('un componente recibe props con sus valores por defecto e hijos, y aporta su CSS una sola vez', () => {
+    const card = component('t-card', {
+      props: { titulo: 'string', nivel: { type: 'number', default: 3 } },
+      css: '.t{}',
+      template: ({ titulo, nivel, children }) => html`<section data-nivel="${nivel}"><h3>${titulo}</h3>${children}</section>`,
+    });
+    const { result, root } = paint(card({ titulo: '<b>' }, input('a')), { type: 't-card', titulo: 'x', nivel: 5 });
+    const [first, second] = Array.from(root.querySelectorAll('section'));
+    expect(first.querySelector('h3')!.textContent).toBe('<b>');
+    expect(first.querySelector('input')).not.toBeNull();
+    expect([first.dataset['nivel'], second.dataset['nivel']]).toEqual(['3', '5']);
+    expect(result.cssComponent).toBe('.t{}\n.s{}');
+    expect(result.formMappings.length).toBe(1);
+  });
+
+  it('con field, el motor conecta el control y pone etiqueta, error y reglas', () => {
+    component('t-range', { field: true, template: () => html`<input type="range" max="9">` });
+    const { result, find } = paint({ type: 't-range', name: 'nivel', label: 'Nivel', required: true, value: 4, showIf: 'true' });
+    const [mapping] = result.formMappings;
+    const control = find(mapping.domSelector) as HTMLInputElement;
+    expect([control.type, control.name, control.id]).toEqual(['range', 'nivel', 's-nivel']);
+    expect((find('label') as HTMLLabelElement).htmlFor).toBe(control.id);
+    expect(find(mapping.errorDisplaySelector)).not.toBeNull();
+    expect([mapping.defaultValue, mapping.showIf, mapping.validatorConfig[0].type]).toEqual([4, 'true', 'required']);
+  });
+
+  it('un fallo en una plantilla o un componente que se incluye a sí mismo no rompe lo demás', () => {
+    component('t-falla', { template: () => { throw new Error('ups'); } });
+    component('t-bucle', { template: () => ({ type: 't-bucle' }) });
+    const { find } = paint({ type: 't-falla' }, { type: 't-bucle' }, text('sigo'));
+    expect(find('.ux-text').textContent).toBe('sigo');
+    expect(errors.length).toBe(2);
+    expect(errors[0]).toContain('ups');
+    expect(issuesOf({ type: 't-falla' })).toEqual(['[0].components template-error']);
+  });
+
+  it('un botón lleva sus datos en data-*, sin poder pisar otros atributos', () => {
+    const { find } = paint(button('x', { action: 'comprar', data: { idProducto: 5, 'x onclick': 'a', dynamicAction: 'otra' } }));
+    const el = find('button');
+    expect(el.dataset['idProducto']).toBe('5');
+    expect(el.dataset['dynamicAction']).toBe('comprar');
+    expect(el.hasAttribute('onclick')).toBeFalse();
+  });
+
+  it('un validador propio puede dar el motivo; vacío no se evalúa y si falla no deja pasar', () => {
+    registerValidator('t-par', (value, option) => value % 2 === 0 || (option ? `Falta ${option}` : false));
+    registerValidator('t-roto', () => { throw new Error('ups'); });
+    const run = (type: string, option: unknown, value: unknown) => resolveValidator(type, option)!(new FormControl(value));
+    expect(run('t-par', 1, 2)).toBeNull();
+    expect(run('t-par', 'uno', 3)).toEqual({ 't-par': 'Falta uno' });
+    expect(run('t-par', undefined, 3)).toEqual({ 't-par': true });
+    expect(run('t-par', 1, '')).toBeNull();
+    spyOn(console, 'error');
+    expect(run('t-roto', 1, 'a')).toEqual({ 't-roto': true });
+  });
+
+  it('validateSchema comprueba props, validadores e hijos de lo registrado', () => {
+    component('t-props', { props: { n: { type: 'number', required: true } }, template: () => null });
+    registerValidator('t-valido', () => true);
+    expect(issuesOf({ type: 't-props', n: 1, children: [{ type: 'input', name: 'a', validators: ['t-valido', { type: 'min', value: 2 }] }] })).toEqual([]);
+    expect(
+      issuesOf({ type: 't-nada' }, { type: 't-props', otra: 1, children: [{ type: 'mapa' }] }, { type: 'input', name: 'b', validators: ['t-nada', { type: 'min' }] }),
+    ).toEqual([
+      '[0].components[0].type invalid-value',
+      '[0].components[1].n missing-field',
+      '[0].components[1].otra unknown-field',
+      '[0].components[1].children[0].type invalid-value',
+      '[0].components[2].validators[0].type invalid-value',
+      '[0].components[2].validators[1].value missing-field',
+    ]);
+  });
+});

@@ -10,12 +10,15 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 ### Añadido
 
 - **Componentes en el JSON**: una sección puede declarar `components` (`text`, `input`, `select`, `checkbox`, `button`, `container` y `html`) en lugar de `htmlComponent`. El motor genera el HTML, la validación, los mensajes y los estilos básicos. `validateSchema` y el JSON Schema los comprueban. Ver `docs/components.md`.
+- **Pantallas en JavaScript**: `UXDriven.section`, `input`, `row`, `` html`...` ``, `` css`...` ``… devuelven el mismo JSON. También en Node, con `@ux-driven-viewer/engine/authoring`. Ver `docs/javascript.md`.
+- **Extensiones**: `UXDriven.component` (plantilla, props, CSS y campos propios), `UXDriven.validator` y `UXDriven.action`.
+- Los botones aceptan `data`, y el componente `html` acepta `children`.
 - `expandComponents(section)` en el motor, para quien lo use como librería.
 
 ### Cambiado
 
 - **`@ux-driven-viewer/core`**: inyección de dependencias, componentes, formularios reactivos, HTTP y custom element propios, con la misma API y el mismo comportamiento que las piezas de Angular que se usaban.
-- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 187 kB (60 kB con gzip), ya con los componentes. También carga, pinta y responde al escribir más rápido.
+- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 194 kB (62 kB con gzip), ya con los componentes y las extensiones. También carga, pinta y responde al escribir más rápido.
 - El script del widget ya admite `type="module"`, y no modifica las funciones globales del navegador (era cosa de `zone.js`).
 - Desarrollo: esbuild y Playwright sustituyen a Angular CLI, ng-packagr, webpack y Karma. `npm run build:engine` pasa a ser `npm run build:libs`.
 

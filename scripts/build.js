@@ -40,10 +40,12 @@ async function buildLibs() {
   for (const name of ['core', 'engine']) {
     const out = from('dist', name);
     fs.rmSync(out, { recursive: true, force: true });
+    const entryPoints = { index: from('projects', name, 'src/public-api.ts') };
+    if (name === 'engine') entryPoints.authoring = from('projects/engine/src/authoring.ts');
     await esbuild.build({
-      entryPoints: [from('projects', name, 'src/public-api.ts')],
+      entryPoints,
       tsconfig: from('tsconfig.json'),
-      outfile: path.join(out, 'index.js'),
+      outdir: out,
       bundle: true,
       format: 'esm',
       target: 'es2022',

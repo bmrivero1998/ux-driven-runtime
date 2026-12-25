@@ -12,6 +12,7 @@
  * Solo informa: nunca lanza ni modifica el contenido.
  */
 
+import { ComponentDefinition, customComponent, customValidator } from '../extensions/registry';
 import { INPUT_TYPES, TEXT_TAGS, expandComponents } from '../components/expand-components';
 
 export type SchemaIssueSeverity = 'error' | 'warning';
@@ -37,7 +38,8 @@ export type SchemaIssueCode =
   | 'duplicate-control'
   | 'selector-invalid'
   | 'selector-not-found'
-  | 'control-not-found';
+  | 'control-not-found'
+  | 'template-error';
 
 const VALIDATOR_TYPES = [
   'required',
@@ -142,6 +144,7 @@ const FIELD_SPEC: Spec = {
   hideIf: 'string',
   alwaysDisabled: 'boolean',
   asyncValidator: 'object',
+  validators: 'array',
 };
 
 /** Componentes de `components`: campos permitidos y obligatorios. */
@@ -183,6 +186,7 @@ const COMPONENT_SPECS: Record<string, { spec: Spec; required: string[] }> = {
       action: 'nonEmptyString',
       variant: { kind: 'string', enum: ['primary', 'secondary'] },
       disableWhen: 'string',
+      data: 'object',
       class: 'string',
     },
     required: ['text'],
@@ -197,7 +201,7 @@ const COMPONENT_SPECS: Record<string, { spec: Spec; required: string[] }> = {
     },
     required: ['children'],
   },
-  html: { spec: { type: 'string', html: 'string' }, required: ['html'] },
+  html: { spec: { type: 'string', html: 'string', children: 'array' }, required: ['html'] },
 };
 
 /** Config por tipo de control: campos permitidos. Los selectores se comprueban aparte. */
@@ -315,7 +319,11 @@ export function validateSchema(json: unknown): SchemaIssue[] {
   // Controles por formId, para resolver matchControl y los botones aunque el formulario se reparta en varias secciones.
   const controlsByForm = new Map<string, Set<string>>();
   // Con `components`, el HTML y los mapeos son los que generan los componentes.
-  const expanded = json.map((section) => (isObject(section) ? (expandComponents(section as any) as Record<string, unknown>) : null));
+  const expanded = json.map((section, index) => {
+    if (!isObject(section)) return null;
+    const onError = (message: string) => add(`[${index}].components`, message, 'template-error');
+    return expandComponents(section as any, onError) as Record<string, unknown>;
+  });
   expanded.forEach((section) => {
     if (!section) return;
     const formId = formIdOf(section);
@@ -490,30 +498,34 @@ function validateComponent(
     return;
   }
   const type = component['type'];
-  const definition = typeof type === 'string' && Object.hasOwn(COMPONENT_SPECS, type) ? COMPONENT_SPECS[type] : null;
+  const custom = customComponent(type);
+  const definition = custom
+    ? customSpec(custom)
+    : typeof type === 'string' && Object.hasOwn(COMPONENT_SPECS, type)
+      ? COMPONENT_SPECS[type]
+      : null;
   if (!definition) {
     add(
       `${path}.type`,
       type === undefined
         ? 'Falta el campo obligatorio "type".'
-        : `Componente desconocido "${String(type)}"; no se pinta. Los válidos son: ${Object.keys(COMPONENT_SPECS).join(', ')}.`,
+        : String(type).includes('-')
+          ? `El componente "${String(type)}" no está registrado; no se pinta. Regístralo con UXDriven.component antes de cargar la pantalla.`
+          : `Componente desconocido "${String(type)}"; no se pinta. Los válidos son: ${Object.keys(COMPONENT_SPECS).join(', ')}.`,
       type === undefined ? 'missing-field' : 'invalid-value',
     );
     return;
   }
   checkFields(component, definition.spec, path, definition.required, add);
 
-  if (type === 'container') {
-    if (Array.isArray(component['children'])) {
-      validateComponents(component['children'], `${path}.children`, ctx, seenControls, add);
-    }
-    return;
+  if (Array.isArray(component['children'])) {
+    validateComponents(component['children'], `${path}.children`, ctx, seenControls, add);
   }
   if (type === 'button') {
     checkDisableWhen(component['disableWhen'], `${path}.disableWhen`, ctx, add);
     return;
   }
-  if (type === 'text' || type === 'html') return;
+  if (type === 'text' || type === 'html' || type === 'container' || (custom && !custom.field)) return;
 
   // De aquí en adelante, campos de formulario.
   const name = component['name'];
@@ -533,6 +545,15 @@ function validateComponent(
       add,
     );
   }
+  if (Array.isArray(component['validators'])) {
+    (component['validators'] as unknown[]).forEach((item, i) => {
+      const itemPath = `${path}.validators[${i}]`;
+      if (typeof item === 'string') validateValidator({ type: item, message: '' }, itemPath, ctx, add);
+      else validateValidator(isObject(item) ? { message: '', ...item } : item, itemPath, ctx, add);
+    });
+  }
+  // Las demás opciones son de los campos del motor; un componente propio les da el uso que quiera.
+  if (custom) return;
   if (typeof component['pattern'] === 'string') {
     try {
       new RegExp(component['pattern']);
@@ -559,6 +580,19 @@ function validateComponent(
       checkFields(option, { value: 'any', label: 'string' }, `${path}.options[${i}]`, ['value', 'label'], add);
     });
   }
+}
+
+/** Lo que acepta un componente registrado por la página, según sus `props`. */
+function customSpec(definition: ComponentDefinition): { spec: Spec; required: string[] } {
+  const props = Object.entries(definition.props ?? {});
+  const declared = Object.fromEntries(props.map(([name, prop]) => [name, typeof prop === 'string' ? prop : prop.type]));
+  return {
+    spec: { ...(definition.field ? { ...FIELD_SPEC, value: 'any' } : {}), type: 'string', children: 'array', ...declared },
+    required: [
+      ...(definition.field ? ['name'] : []),
+      ...props.filter(([, prop]) => typeof prop === 'object' && prop.required).map(([name]) => name),
+    ],
+  };
 }
 
 /** Las opciones de un campo que son un objeto (`asyncValidator`, `autoCompleteConfig`...). */
@@ -603,10 +637,11 @@ function validateValidator(validator: unknown, path: string, ctx: SectionContext
   const type = validator['type'];
   if (typeof type !== 'string' || !type) return;
   const normalized = type.toLowerCase();
+  if (customValidator(type)) return;
   if (!VALIDATOR_TYPES.includes(normalized)) {
     add(
       `${path}.type`,
-      `Tipo de validador desconocido "${type}". Los válidos son: required, requiredTrue, email, minLength, maxLength, pattern, min, max, matchValue, matchControl.`,
+      `Tipo de validador desconocido "${type}". Los válidos son: required, requiredTrue, email, minLength, maxLength, pattern, min, max, matchValue, matchControl, o los registrados con UXDriven.validator.`,
       'invalid-value',
     );
     return;

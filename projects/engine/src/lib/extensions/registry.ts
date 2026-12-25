@@ -1,0 +1,127 @@
+import { AbstractControl } from '@ux-driven-viewer/core';
+import { UIComponent } from '../models/component.model';
+
+/**
+ * Registro de extensiones: componentes, validadores y acciones que el host
+ * define en JavaScript y el JSON usa por su nombre.
+ *
+ * El JSON nunca trae código: solo puede nombrar lo que la página registró.
+ */
+
+/** Lo que puede devolver una plantilla: componentes, texto (se escapa) o listas. Lo vacío y los booleanos se omiten. */
+export type Content = UIComponent | string | number | boolean | null | undefined | Content[];
+
+export type PropType = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'any';
+export type PropDefinition = PropType | { type: PropType; required?: boolean; default?: unknown };
+
+export type ComponentProps = Record<string, any>;
+
+export interface ComponentDefinition<P extends object = ComponentProps> {
+  /** Datos que acepta. Sirven para los valores por defecto y para que `validateSchema` avise de errores. */
+  props?: Record<string, PropDefinition>;
+  /** CSS del componente. Se agrega, una sola vez y aislado, a cada sección que lo usa. */
+  css?: string;
+  /** Debe devolver siempre lo mismo para los mismos datos: se puede ejecutar varias veces. */
+  template: (props: P & { children: UIComponent[] }) => Content;
+  /**
+   * El componente es un campo de formulario: la plantilla pinta solo el
+   * control y el motor pone etiqueta, ayuda, error, validación y condiciones.
+   */
+  field?: boolean;
+}
+
+/**
+ * `true` (o nada) si el valor es válido; `false` o un texto con el motivo si no.
+ * No se llama con el campo vacío: de eso se encarga `required`.
+ */
+export type CustomValidator = (value: any, option: any, control: AbstractControl) => boolean | string | null | undefined;
+
+export interface ActionContext {
+  action: string;
+  /** Atributos `data-*` del botón. */
+  data: Record<string, string>;
+  /** Valores del formulario de la sección. */
+  values: Record<string, any>;
+  valid: boolean;
+  element?: HTMLElement;
+  /** El `<ux-driven-viewer>` donde ocurrió. */
+  viewer: HTMLElement & { updateSections(sections: unknown): unknown; refresh(): void };
+}
+export type ActionHandler = (context: ActionContext) => unknown;
+
+interface Registry {
+  components: Map<string, ComponentDefinition>;
+  validators: Map<string, CustomValidator>;
+  actions: Map<string, ActionHandler>;
+}
+
+// En `globalThis` para que el script del widget y el paquete npm compartan
+// registro aunque cada uno traiga su copia de este módulo.
+const KEY = Symbol.for('ux-driven-viewer.extensions');
+const registry: Registry = ((globalThis as Record<symbol, unknown>)[KEY] ??= {
+  components: new Map(),
+  validators: new Map(),
+  actions: new Map(),
+} satisfies Registry) as Registry;
+
+// El guion separa los nombres propios de los del motor, como en los custom
+// elements: agregar un componente al motor nunca pisará uno de la página.
+const CUSTOM_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)+$/;
+
+function checkName(kind: string, name: string): void {
+  if (!CUSTOM_NAME.test(name)) {
+    throw new Error(`Nombre de ${kind} no válido: "${name}". Usa minúsculas y al menos un guion, por ejemplo "mi-${kind}".`);
+  }
+}
+
+export function registerComponent(name: string, definition: ComponentDefinition<any>): void {
+  checkName('componente', name);
+  if (typeof definition?.template !== 'function') throw new Error(`El componente "${name}" necesita una función "template".`);
+  registry.components.set(name, definition);
+}
+
+/** Registra un validador para usarlo por su nombre en `validators` o en `validatorConfig`. */
+export function registerValidator(name: string, validate: CustomValidator): void {
+  checkName('validador', name);
+  if (typeof validate !== 'function') throw new Error(`El validador "${name}" debe ser una función.`);
+  registry.validators.set(name, validate);
+}
+
+/** Registra qué hacer cuando se pulsa un botón con esa acción. `actionTriggered` se emite igual. */
+export function registerAction(name: string, handler: ActionHandler): void {
+  if (!name || isSubmitAction(name)) {
+    throw new Error(`Nombre de acción no válido: "${name}". Para el envío usa el evento "formSubmit".`);
+  }
+  if (typeof handler !== 'function') throw new Error(`La acción "${name}" debe ser una función.`);
+  registry.actions.set(name, handler);
+}
+
+export const customComponent = (name: unknown): ComponentDefinition | undefined => registry.components.get(name as string);
+export const customValidator = (name: string): CustomValidator | undefined => registry.validators.get(name.toLowerCase());
+export const customAction = (name: string): ActionHandler | undefined => registry.actions.get(name);
+
+/** ¿El nombre de la acción incluye la palabra `submit`? Esas validan y envían el formulario. */
+export const isSubmitAction = (name: string): boolean => /((^|[^a-z])s|S)ubmit(?![a-z])/.test(name);
+
+export const isComponent = (value: unknown): value is UIComponent =>
+  typeof value === 'object' && value !== null && typeof (value as UIComponent).type === 'string';
+
+/** Aplana lo que devuelve una plantilla. Los textos sueltos se vuelven componentes de texto. */
+export function toComponents(content: Content): UIComponent[] {
+  if (Array.isArray(content)) return content.flatMap(toComponents);
+  if (isComponent(content)) return [content];
+  if (content === null || content === undefined || typeof content === 'boolean' || content === '') return [];
+  return [{ type: 'text', as: 'span', text: String(content) }];
+}
+
+export function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** Marca, dentro del HTML de un componente `html`, el sitio de cada uno de sus `children`. */
+export const SLOT = '<!--ux-slot-->';

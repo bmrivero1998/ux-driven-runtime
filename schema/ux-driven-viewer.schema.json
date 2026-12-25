@@ -38,7 +38,14 @@
     "component": {
       "type": "object",
       "required": ["type"],
-      "properties": { "type": { "enum": ["text", "input", "select", "checkbox", "button", "container", "html"] } },
+      "properties": {
+        "type": {
+          "anyOf": [
+            { "enum": ["text", "input", "select", "checkbox", "button", "container", "html"] },
+            { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)+$", "description": "Componente registrado con UXDriven.component." }
+          ]
+        }
+      },
       "allOf": [
         { "if": { "properties": { "type": { "const": "text" } } }, "then": { "$ref": "#/definitions/textComponent" } },
         { "if": { "properties": { "type": { "const": "input" } } }, "then": { "$ref": "#/definitions/inputComponent" } },
@@ -50,6 +57,21 @@
       ]
     },
     "fieldName": {"type": "string", "pattern": "^[^.\\s]+$", "description": "Nombre del campo en los datos del formulario."},
+    "customValidatorName": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)+$", "description": "Registrado con UXDriven.validator." },
+    "fieldValidators": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          { "$ref": "#/definitions/customValidatorName" },
+          {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": { "type": { "$ref": "#/definitions/validatorConfig/properties/type" }, "value": {}, "message": { "type": "string" } }
+          }
+        ]
+      }
+    },
     "fieldMessages": {"type": "object", "additionalProperties": false, "description": "Mensajes de error propios, por regla.", "properties": {"required": {"type": "string"}, "email": {"type": "string"}, "minLength": {"type": "string"}, "maxLength": {"type": "string"}, "pattern": {"type": "string"}, "min": {"type": "string"}, "max": {"type": "string"}, "matches": {"type": "string"}}},
     "textComponent": {
       "type": "object",
@@ -80,6 +102,7 @@
         "hideIf": {"type": "string"},
         "alwaysDisabled": {"type": "boolean"},
         "asyncValidator": {"$ref": "#/definitions/asyncValidatorConfig"},
+        "validators": { "$ref": "#/definitions/fieldValidators" },
         "inputType": {"enum": ["text", "email", "password", "number", "tel", "url", "search", "date", "time", "datetime-local"]},
         "multiline": {"type": "boolean"},
         "rows": {"type": "integer", "minimum": 1},
@@ -114,6 +137,7 @@
         "hideIf": {"type": "string"},
         "alwaysDisabled": {"type": "boolean"},
         "asyncValidator": {"$ref": "#/definitions/asyncValidatorConfig"},
+        "validators": { "$ref": "#/definitions/fieldValidators" },
         "options": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object", "required": ["value", "label"], "additionalProperties": false, "properties": {"value": {"type": ["string", "number"]}, "label": {"type": "string"}}}]}},
         "placeholder": {"type": "string"},
         "value": {"type": ["string", "number"]}
@@ -136,6 +160,7 @@
         "hideIf": {"type": "string"},
         "alwaysDisabled": {"type": "boolean"},
         "asyncValidator": {"$ref": "#/definitions/asyncValidatorConfig"},
+        "validators": { "$ref": "#/definitions/fieldValidators" },
         "value": {"type": "boolean"}
       }
     },
@@ -149,6 +174,7 @@
         "action": {"type": "string", "minLength": 1, "description": "Por defecto submit_form."},
         "variant": {"enum": ["primary", "secondary"]},
         "disableWhen": {"type": "string"},
+        "data": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] }, "description": "Atributos data-* que recibe la acción." },
         "class": {"type": "string"}
       }
     },
@@ -170,7 +196,8 @@
       "additionalProperties": false,
       "properties": {
         "type": {"const": "html"},
-        "html": {"type": "string"}
+        "html": {"type": "string"},
+        "children": { "type": "array", "items": { "$ref": "#/definitions/component" }, "description": "Sustituyen, en orden, a cada <!--ux-slot--> del html." }
       }
     },
     "cssSelector": { "type": "string", "minLength": 1, "description": "Selector CSS evaluado dentro del htmlComponent de la sección." },
@@ -216,7 +243,7 @@
         "type": {
           "type": "string",
           "description": "No distingue mayúsculas.",
-          "pattern": "^([rR][eE][qQ][uU][iI][rR][eE][dD]|[rR][eE][qQ][uU][iI][rR][eE][dD][tT][rR][uU][eE]|[eE][mM][aA][iI][lL]|[mM][iI][nN][lL][eE][nN][gG][tT][hH]|[mM][aA][xX][lL][eE][nN][gG][tT][hH]|[pP][aA][tT][tT][eE][rR][nN]|[mM][iI][nN]|[mM][aA][xX]|[mM][aA][tT][cC][hH][vV][aA][lL][uU][eE]|[mM][aA][tT][cC][hH][cC][oO][nN][tT][rR][oO][lL])$"
+          "pattern": "^([rR][eE][qQ][uU][iI][rR][eE][dD]|[rR][eE][qQ][uU][iI][rR][eE][dD][tT][rR][uU][eE]|[eE][mM][aA][iI][lL]|[mM][iI][nN][lL][eE][nN][gG][tT][hH]|[mM][aA][xX][lL][eE][nN][gG][tT][hH]|[pP][aA][tT][tT][eE][rR][nN]|[mM][iI][nN]|[mM][aA][xX]|[mM][aA][tT][cC][hH][vV][aA][lL][uU][eE]|[mM][aA][tT][cC][hH][cC][oO][nN][tT][rR][oO][lL]|[a-z][a-z0-9]*(-[a-z0-9]+)+)$"
         },
         "value": { "description": "Obligatorio en minLength, maxLength, pattern, min, max, matchValue y matchControl." },
         "message": { "type": "string" }

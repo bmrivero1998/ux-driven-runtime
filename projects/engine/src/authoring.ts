@@ -1,0 +1,18 @@
+/*
+ * API para escribir pantallas y extensiones en JavaScript.
+ * No usa el DOM: también se puede importar en Node (`@ux-driven-viewer/engine/authoring`).
+ */
+export { button, checkbox, column, component, css, html, input, row, section, select, text } from './lib/authoring/authoring';
+export type { SectionOptions } from './lib/authoring/authoring';
+export { registerAction as action, registerValidator as validator } from './lib/extensions/registry';
+export type {
+  ActionContext,
+  ActionHandler,
+  ComponentDefinition,
+  Content,
+  CustomValidator,
+  PropDefinition,
+  PropType,
+} from './lib/extensions/registry';
+export type * from './lib/models/component.model';
+export type { ApiDrivenContent } from './lib/models/dynamic-content.model';

@@ -1,11 +1,20 @@
 import {
   ButtonComponent,
   CheckboxComponent,
+  CustomComponent,
   FieldRule,
   InputComponent,
   SelectComponent,
   UIComponent,
 } from '../models/component.model';
+import {
+  ComponentDefinition,
+  SLOT,
+  customComponent,
+  escapeHtml as escape,
+  isSubmitAction,
+  toComponents,
+} from '../extensions/registry';
 import { ButtonConfig, FormFieldMapping } from '../models/form-field-mapping.model';
 
 /** Lo que se necesita de una sección para convertir sus componentes. */
@@ -14,6 +23,7 @@ interface ComponentSection {
   formId?: string;
   components?: UIComponent[];
   htmlComponent?: string;
+  cssComponent?: string;
   formMappings?: FormFieldMapping[];
   buttonConfigs?: ButtonConfig[];
 }
@@ -24,9 +34,19 @@ interface Context {
   mappings: FormFieldMapping[];
   buttons: ButtonConfig[];
   buttonCount: number;
+  /** CSS de los componentes propios usados, una vez cada uno. */
+  css: Map<string, string>;
+  /** Cuántos componentes propios hay abiertos: corta los que se incluyen a sí mismos. */
+  depth: number;
+  onError: (message: string) => void;
 }
 
-type Field = InputComponent | SelectComponent | CheckboxComponent;
+type BuiltInField = InputComponent | SelectComponent | CheckboxComponent;
+/** Un componente propio con `field: true`: tiene las opciones comunes de un campo. */
+type CustomField = Omit<CheckboxComponent, 'type' | 'value'> & { type: 'custom'; value?: unknown; control: string };
+type Field = BuiltInField | CustomField;
+
+const MAX_DEPTH = 30;
 
 export const INPUT_TYPES = [
   'text', 'email', 'password', 'number', 'tel', 'url', 'search', 'date', 'time', 'datetime-local',
@@ -45,12 +65,24 @@ const MAPPING_OPTIONS = [
  *
  * Es una función pura. Si la sección no declara `components`, se devuelve la
  * misma. Un componente mal formado o desconocido se omite sin lanzar un error:
- * de avisar se encarga `validateSchema`.
+ * de avisar se encarga `validateSchema`. `onError` recibe los fallos de las
+ * plantillas propias.
  */
-export function expandComponents<T extends ComponentSection>(section: T): T {
+export function expandComponents<T extends ComponentSection>(
+  section: T,
+  onError: (message: string) => void = (message) => console.error(message),
+): T {
   if (!Array.isArray(section.components)) return section;
 
-  const context: Context = { prefix: toId(section.id_DocumentHTMLCSS), mappings: [], buttons: [], buttonCount: 0 };
+  const context: Context = {
+    prefix: toId(section.id_DocumentHTMLCSS),
+    mappings: [],
+    buttons: [],
+    buttonCount: 0,
+    css: new Map(),
+    depth: 0,
+    onError,
+  };
   const content = renderAll(section.components, context);
   const formMappings = [...context.mappings, ...listOf(section.formMappings)];
   const buttonConfigs = [...context.buttons, ...listOf(section.buttonConfigs)];
@@ -63,6 +95,8 @@ export function expandComponents<T extends ComponentSection>(section: T): T {
   return {
     ...section,
     htmlComponent,
+    // El de la sección va después: puede ajustar el de los componentes.
+    ...(context.css.size > 0 ? { cssComponent: [...context.css.values(), section.cssComponent ?? ''].join('\n') } : {}),
     ...(formMappings.length > 0 ? { formMappings } : {}),
     ...(buttonConfigs.length > 0 ? { buttonConfigs } : {}),
   };
@@ -91,10 +125,41 @@ function render(component: UIComponent, context: Context): string {
     case 'button':
       return renderButton(component, context);
     case 'html':
-      return balance(component.html);
+      return renderHtml(component.html, component.children, context);
     default:
-      return '';
+      return renderCustom(component, context);
   }
+}
+
+function renderCustom(component: CustomComponent, context: Context): string {
+  const definition = customComponent(component?.type);
+  if (!definition) return '';
+  if (context.depth >= MAX_DEPTH) {
+    context.onError(`El componente "${component.type}" se incluye a sí mismo sin fin.`);
+    return '';
+  }
+
+  context.depth++;
+  try {
+    const content = renderAll(toComponents(definition.template(propsOf(component, definition))), context);
+    if (definition.css) context.css.set(component.type, definition.css);
+    if (!definition.field) return content;
+    const field = component as unknown as CustomField;
+    return field.name ? renderField({ ...field, type: 'custom', control: content }, context) : '';
+  } catch (error) {
+    context.onError(`La plantilla del componente "${component.type}" falló: ${error instanceof Error ? error.message : String(error)}`);
+    return '';
+  } finally {
+    context.depth--;
+  }
+}
+
+function propsOf(component: CustomComponent, definition: ComponentDefinition): Record<string, unknown> & { children: UIComponent[] } {
+  const { type, ...props } = component;
+  for (const [name, prop] of Object.entries(definition.props ?? {})) {
+    if (props[name] === undefined && typeof prop === 'object') props[name] = prop.default;
+  }
+  return { ...props, children: listOf(component.children) };
 }
 
 function renderField(field: Field, context: Context): string {
@@ -129,8 +194,40 @@ function renderField(field: Field, context: Context): string {
     const wrapper = classes('ux-field ux-check form-check field-container', field.class);
     return `<div${attributes({ class: wrapper })}>${input}${label('ux-check-label form-check-label')}${footer}</div>`;
   }
+  if (field.type === 'custom') return renderCustomField(field, shared, mapping, mark, footer);
   const control = field.type === 'select' ? renderSelect(field, shared) : renderInput(field, shared);
   return `<div${attributes({ class: classes('ux-field field-container', field.class) })}>${label('ux-label form-label')}${control}${footer}</div>`;
+}
+
+/** Conecta los controles que pintó la plantilla: uno, o varios si es un grupo de opciones. */
+function renderCustomField(
+  field: CustomField,
+  shared: Record<string, string>,
+  mapping: FormFieldMapping,
+  mark: string,
+  footer: string,
+): string {
+  const { id } = shared;
+  mapping.domSelector = `[data-ux-field="${id}"]`;
+  const [control, isGroup] = connectControls(field.control, shared);
+  const labelAttributes = isGroup ? { id: `${id}-label`, class: 'ux-label form-label' } : { for: id, class: 'ux-label form-label' };
+  const tag = isGroup ? 'div' : 'label';
+  const label = field.label ? `<${tag}${attributes(labelAttributes)}>${escape(field.label)}${mark}</${tag}>` : '';
+  const group = isGroup ? { role: 'group', 'aria-labelledby': field.label ? `${id}-label` : undefined } : {};
+  return `<div${attributes({ class: classes('ux-field field-container', field.class), ...group })}>${label}${control}${footer}</div>`;
+}
+
+function connectControls(html: string, shared: Record<string, string>): [html: string, isGroup: boolean] {
+  if (typeof document === 'undefined') return [html, false];
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const controls = template.content.querySelectorAll('input:not([type="hidden"]), select, textarea');
+  controls.forEach((control) => {
+    const values = controls.length > 1 ? { ...shared, id: control.id } : shared;
+    for (const [name, value] of Object.entries(values)) if (value) control.setAttribute(name, value);
+    control.setAttribute('data-ux-field', shared['id']);
+  });
+  return [template.innerHTML, controls.length > 1];
 }
 
 function renderInput(field: InputComponent, shared: Record<string, string>): string {
@@ -158,7 +255,7 @@ function renderSelect(field: SelectComponent, shared: Record<string, string>): s
 
 function renderButton(button: ButtonComponent, context: Context): string {
   const action = button.action || 'submit_form';
-  const submits = /(^|[^a-z])submit(?![a-z])/.test(action);
+  const submits = isSubmitAction(action);
   const variant = button.variant ?? (submits ? 'primary' : 'secondary');
   const id = `${context.prefix}-button-${++context.buttonCount}`;
   if (button.disableWhen) context.buttons.push({ selector: `[id="${id}"]`, disableWhen: button.disableWhen });
@@ -168,6 +265,7 @@ function renderButton(button: ButtonComponent, context: Context): string {
     id,
     type: submits ? 'submit' : 'button',
     class: classes(style, button.class),
+    ...dataAttributes(button.data),
     'data-dynamic-action': action,
   })}>${escape(button.text)}</button>`;
 }
@@ -179,8 +277,15 @@ function validatorsOf(field: Field): NonNullable<FormFieldMapping['validatorConf
     validators.push({ type, ...(value === undefined ? {} : { value }), message: field.messages?.[rule] ?? '' });
 
   if (field.required) add('required', 'required');
-  if (field.type !== 'input') return validators;
+  if (field.type === 'input') addInputRules(field, add);
+  for (const item of listOf(field.validators)) {
+    if (typeof item === 'string') validators.push({ type: item, message: '' });
+    else if (item?.type) validators.push({ ...item, message: item.message ?? '' });
+  }
+  return validators;
+}
 
+function addInputRules(field: InputComponent, add: (rule: FieldRule, type: string, value?: unknown) => void): void {
   const inputType = inputTypeOf(field);
   if (inputType === 'email' && !field.multiline) add('email', 'email');
   if (field.minLength !== undefined) add('minLength', 'minLength', field.minLength);
@@ -189,7 +294,6 @@ function validatorsOf(field: Field): NonNullable<FormFieldMapping['validatorConf
   if (inputType === 'number' && field.min !== undefined) add('min', 'min', field.min);
   if (inputType === 'number' && field.max !== undefined) add('max', 'max', field.max);
   if (field.matches) add('matches', 'matchControl', field.matches);
-  return validators;
 }
 
 const inputTypeOf = (field: InputComponent): string =>
@@ -202,14 +306,6 @@ const classes = (...names: Array<string | undefined>): string => names.filter(Bo
 /** Solo letras, números, `-` y `_`: el resultado se usa también dentro de selectores. */
 const toId = (value: unknown): string => String(value ?? '').replace(/[^\p{L}\p{N}_-]+/gu, '-');
 
-function escape(value: unknown): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 function attributes(values: Record<string, unknown>): string {
   return Object.entries(values)
     .filter(([, value]) => value !== undefined && value !== null)
@@ -217,11 +313,32 @@ function attributes(values: Record<string, unknown>): string {
     .join('');
 }
 
-/** Cierra las etiquetas sin cerrar, para que un HTML incompleto no se trague a los componentes siguientes. */
-function balance(html: unknown): string {
+function dataAttributes(data: ButtonComponent['data']): Record<string, unknown> {
+  const entries = Object.entries(data && typeof data === 'object' ? data : {}).filter(([name]) => /^[a-zA-Z][\w-]*$/.test(name));
+  // `idProducto` se escribe `data-id-producto`, y `dataset` lo devuelve como `idProducto`.
+  return Object.fromEntries(entries.map(([name, value]) => [`data-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, value]));
+}
+
+/**
+ * Pinta HTML escrito a mano y pone cada hijo en su hueco. Pasa por el
+ * navegador para cerrar lo que venga sin cerrar: un HTML incompleto no debe
+ * tragarse a los componentes siguientes.
+ */
+function renderHtml(html: unknown, children: UIComponent[] | undefined, context: Context): string {
+  const source = String(html ?? '');
+  const rendered = listOf(children).map((child) => render(child, context));
   // `validateSchema` también puede correr en un backend, sin DOM.
-  if (typeof document === 'undefined') return String(html ?? '');
+  if (typeof document === 'undefined') return source.split(SLOT).reduce((result, part, i) => result + (rendered[i - 1] ?? '') + part);
+
   const template = document.createElement('template');
-  template.innerHTML = String(html ?? '');
+  template.innerHTML = source;
+  const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_COMMENT);
+  const slots: Comment[] = [];
+  while (walker.nextNode()) if (walker.currentNode.nodeValue === 'ux-slot') slots.push(walker.currentNode as Comment);
+  slots.forEach((slot, i) => {
+    const content = document.createElement('template');
+    content.innerHTML = rendered[i] ?? '';
+    slot.replaceWith(content.content);
+  });
   return template.innerHTML;
 }

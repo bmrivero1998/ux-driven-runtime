@@ -145,7 +145,7 @@ describe('UXDrivenViewerWidgetComponent', () => {
       };
 
       component.ngOnChanges(changes);
-      expect(modalServiceSpy.open).toHaveBeenCalledWith('modal-api', undefined, { id: 1 });
+      expect(modalServiceSpy.open).toHaveBeenCalledWith('modal-api', undefined, { id: 1 }, jasmine.any(Function));
     });
 
     it('should close modal if triggered but no source provided', () => {

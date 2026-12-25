@@ -6,7 +6,10 @@
   "type": "module",
   "module": "index.js",
   "types": "types/public-api.d.ts",
-  "exports": { ".": { "types": "./types/public-api.d.ts", "default": "./index.js" } },
+  "exports": {
+    ".": { "types": "./types/public-api.d.ts", "default": "./index.js" },
+    "./authoring": { "types": "./types/authoring.d.ts", "default": "./authoring.js" }
+  },
   "peerDependencies": {
     "@ux-driven-viewer/core": "^1.0.0",
     "rxjs": "^7.8.0"

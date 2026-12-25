@@ -11,7 +11,7 @@ import {
   inject,
 } from '@ux-driven-viewer/core';
 import { isCloseAction, isSaveAction, isSubmitAction } from '../actions/action-names';
-import { DynamicViewerComponent } from '@ux-driven-viewer/engine';
+import { DynamicViewerComponent, DynamicClickPayload } from '@ux-driven-viewer/engine';
 import { ApiDrivenContent, DynamicFormSubmited } from '@ux-driven-viewer/engine';
 
 export class ModalFrameComponent implements View, OnInit, OnDestroy {
@@ -70,6 +70,9 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
     host.querySelector('.modal-backdrop')!.addEventListener('click', () => this.onClose());
     host.querySelector('.btn-close')!.addEventListener('click', () => this.onClose());
   }
+
+  /** Ejecuta la acción registrada por el host, si la hay. */
+  onAction?: (payload: DynamicClickPayload) => void;
 
   updateView(): void {
     this.titleElement.textContent = this.modalTitle;
@@ -157,5 +160,6 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
 
     // 3. EMITIR ACCIÓN (Persistencia: El modal sigue abierto)
     this.triggerAction.emit(dataToEmit);
+    this.onAction?.(payload);
   }
 }

@@ -11,7 +11,8 @@ export type UIComponent =
   | CheckboxComponent
   | ButtonComponent
   | ContainerComponent
-  | HtmlComponent;
+  | HtmlComponent
+  | CustomComponent;
 
 interface BaseComponent {
   /** Clases CSS del elemento exterior. Se suman a las del componente. */
@@ -44,6 +45,8 @@ interface FieldComponent extends BaseComponent {
   hideIf?: string;
   alwaysDisabled?: boolean;
   asyncValidator?: AsyncValidatorConfig;
+  /** Validadores propios (ver `UXDriven.validator`): su nombre, o con opciones. */
+  validators?: Array<string | { type: string; value?: unknown; message?: string }>;
 }
 
 export type FieldRule = 'required' | 'email' | 'minLength' | 'maxLength' | 'pattern' | 'min' | 'max' | 'matches';
@@ -96,6 +99,8 @@ export interface ButtonComponent extends BaseComponent {
   variant?: 'primary' | 'secondary';
   /** Como en `buttonConfigs`. */
   disableWhen?: string;
+  /** Se escribe como atributos `data-*`: `{ id: 5 }` llega a la acción como `data.id`. */
+  data?: Record<string, string | number | boolean>;
 }
 
 export interface ContainerComponent extends BaseComponent {
@@ -110,4 +115,13 @@ export interface ContainerComponent extends BaseComponent {
 export interface HtmlComponent {
   type: 'html';
   html: string;
+  /** Componentes que van dentro: cada `<!--ux-slot-->` del HTML se sustituye por el siguiente. */
+  children?: UIComponent[];
+}
+
+/** Un componente registrado por la página con `UXDriven.component`. */
+export interface CustomComponent {
+  type: `${string}-${string}`;
+  children?: UIComponent[];
+  [prop: string]: unknown;
 }
