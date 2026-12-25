@@ -45,6 +45,17 @@ describe('confirm y modal', () => {
 describe('toast', () => {
   const closeAll = () => document.querySelectorAll<HTMLElement>('.ux-toast .ux-close').forEach((button) => button.click());
 
+  it('devuelve una función que lo cierra, también antes de que salga', async () => {
+    const close = toast('uno', { type: 'error' });
+    toast('dos', { type: 'error' });
+    toast('tres', { type: 'error' })();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(toasts()).toEqual(['uno', 'dos']);
+    close();
+    close();
+    expect(toasts()).toEqual(['dos']);
+  });
+
   afterEach(async () => {
     await wait(120);
     closeAll();

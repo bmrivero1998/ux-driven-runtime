@@ -49,6 +49,34 @@ describe('runAction', () => {
     expect(errors.length).toBe(2);
   });
 
+  it('cierra el aviso de la vez anterior cuando la misma acción termina bien', async () => {
+    const closed: string[] = [];
+    let count = 0;
+    const act = async (handler: () => unknown, id: string) => {
+      const clickedElement = document.createElement('button');
+      clickedElement.dataset['id'] = id;
+      await runAction(async () => handler(), { action: 'borrar', clickedElement }, {
+        viewer: document.body, data: {}, shared: {}, route: { path: '/', params: {}, query: {} }, go: () => undefined,
+        setErrors: () => undefined, reset: () => undefined, updateSections: () => undefined, signal: leave.signal, onError: () => undefined,
+        tellUser: () => {
+          const name = `${id}-${++count}`;
+          return () => closed.push(name);
+        },
+      });
+    };
+    const fail = () => {
+      throw new Error('roto');
+    };
+    await act(fail, '1');
+    await act(() => undefined, '2');
+    expect(closed).withContext('es otra fila').toEqual([]);
+    await act(fail, '1');
+    expect(closed).withContext('un fallo nuevo sustituye al anterior').toEqual(['1-1']);
+    await act(() => undefined, '1');
+    await act(() => undefined, '1');
+    expect(closed).toEqual(['1-1', '1-2']);
+  });
+
   it('devuelve una promesa que nunca falla si la acción es asíncrona, y nada si no', async () => {
     const host = { viewer: document.body, data: {}, shared: {}, route: { path: '/', params: {}, query: {} }, go: () => undefined, setErrors: () => undefined, reset: () => undefined, updateSections: () => undefined, signal: leave.signal, onError: () => undefined };
     expect(runAction(() => 1, { action: 'a' }, host)).toBeUndefined();

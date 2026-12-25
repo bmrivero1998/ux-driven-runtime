@@ -1,13 +1,18 @@
 import { ActionContext, ActionHandler, DynamicClickPayload, HttpError, ScreenContext, sessionControl } from '@uxdriven/engine';
 import { CHANGE_ACTION } from './action-names';
+import { keyOf } from './action-scope';
 
 export interface ActionHost
   extends Omit<ScreenContext, 'setTitle' | 'stores' | 'onError'>,
-    Pick<ActionContext, 'setErrors' | 'reset' | 'signal' | 'updateSections'> {
+    Pick<ActionContext, 'reset' | 'signal' | 'updateSections'> {
   viewer: HTMLElement;
   /** Los datos de la pantalla, que la acción puede cambiar. */
   data: Record<string, any>;
   onError: (message: string) => void;
+  /** Puede devolver cómo cerrar el aviso que mostró. */
+  setErrors: (errors: any) => unknown;
+  /** La pantalla de la acción. */
+  screenId?: string;
   /** Entera al usuario de que algo falló, si la app se encarga. */
   tellUser?: ScreenContext['onError'];
 }
@@ -20,13 +25,29 @@ const isExpected = (error: unknown): boolean =>
   (error as Error | null)?.name === 'AbortError' ||
   (error instanceof HttpError && (error.kind === 'aborted' || !!sessionControl()?.endedBy(error)));
 
+/** Cómo cerrar el aviso de error que dejó cada acción, de la pantalla que sea: siguen ahí al cambiar de una a otra. */
+const notices = new Map<string, () => void>();
+
 /**
  * Ejecuta una acción del host. Un fallo suyo (también el de una promesa) se
  * informa y no afecta a la pantalla. Si es asíncrona, devuelve una promesa que
  * termina con ella y nunca falla.
+ * Si termina bien, cierra el aviso de error que dejó la vez anterior.
  */
 export function runAction(handler: ActionHandler, payload: DynamicClickPayload, host: ActionHost): Promise<void> | undefined {
   const { dynamicAction, disableWhen, ...params } = payload.clickedElement?.dataset ?? {};
+  const key = `${host.screenId}|${keyOf(payload.action, payload.clickedElement)}`;
+  const previous = notices.get(key);
+  const remember = (close: unknown) => {
+    if (typeof close !== 'function') return;
+    notices.get(key)?.();
+    notices.set(key, close as () => void);
+  };
+  const succeed = () => {
+    if (!previous || notices.get(key) !== previous) return;
+    notices.delete(key);
+    previous();
+  };
   const report = (error: unknown) => {
     if (isExpected(error)) return;
     console.error(error);
@@ -34,7 +55,7 @@ export function runAction(handler: ActionHandler, payload: DynamicClickPayload, 
     // La carga de una pantalla de la que ya se fue, o la búsqueda de lo que ya cambió, no le importa a nadie. Lo que pidió el usuario, sí.
     if (['load', CHANGE_ACTION].includes(payload.action) && host.signal.aborted) return;
     try {
-      host.tellUser?.(error, context);
+      remember(host.tellUser?.(error, context));
     } catch (failure) {
       console.error(failure);
     }
@@ -49,7 +70,7 @@ export function runAction(handler: ActionHandler, payload: DynamicClickPayload, 
     close: host.close,
     values: payload.formData ?? {},
     valid: payload.formIsValid ?? true,
-    setErrors: host.setErrors,
+    setErrors: (errors) => remember(host.setErrors(errors)),
     reset: host.reset,
     signal: host.signal,
     updateSections: host.updateSections,
@@ -58,7 +79,8 @@ export function runAction(handler: ActionHandler, payload: DynamicClickPayload, 
   };
   try {
     const result = handler(context);
-    if (isPromise(result)) return Promise.resolve(result).then(() => undefined, report);
+    if (isPromise(result)) return Promise.resolve(result).then(succeed, report);
+    succeed();
   } catch (error) {
     report(error);
   }

@@ -262,6 +262,22 @@ test('una acción que falla avisa al usuario, sin contarle el detalle; también 
   await toast('No hay pedidos.').waitFor();
 });
 
+test('el aviso de un fallo se cierra solo cuando la misma acción termina bien', async () => {
+  await open(`'/': {
+    template: '<button type="button" data-dynamic-action="guardar">Guardar</button> <button type="button" data-dynamic-action="otra">Otra</button>',
+    actions: { guardar: () => http.post('/guardar', {}), otra: async () => {} },
+  }`);
+  await button('Guardar').click();
+  await answer(500);
+  await toast('El servidor no está disponible. Inténtalo más tarde.').waitFor();
+  await button('Otra').click();
+  await until(async () => (await busy('Otra')) === ',');
+  assert.equal(await page.locator('.ux-toast').count(), 1);
+  await button('Guardar').click();
+  await answer(200);
+  await page.locator('.ux-toast').waitFor({ state: 'detached' });
+});
+
 test('`onError` sustituye ese aviso, y `false` lo quita; el visor sin `createApp` tampoco avisa', async () => {
   const romper = `{ template: '<h1>Inicio</h1><button type="button" data-dynamic-action="romper" data-id="7">Romper</button>', actions: { romper() { throw new Error('x'); } } }`;
   await open(`'/': ${romper}`, { config: "onError: (error, { action, params, go }) => { window.log.push([error.message, action, params.id]); go('/ayuda'); }," });

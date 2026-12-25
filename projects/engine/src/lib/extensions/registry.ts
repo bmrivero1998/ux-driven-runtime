@@ -59,8 +59,8 @@ export interface ScreenContext {
   setTitle?: (title: string) => void;
   /** Solo si la pantalla se abrió con `UXDriven.modal`: cierra la ventana y devuelve `result` a quien la abrió. */
   close?: (result?: unknown) => void;
-  /** Una acción falló y nadie capturó el error: cómo enterar al usuario. Lo pone `createApp`. */
-  onError?: (error: unknown, context: ActionContext) => void;
+  /** Una acción falló y nadie capturó el error: cómo enterar al usuario. Lo pone `createApp`. Si devuelve una función, se llama cuando la misma acción vuelve a ejecutarse y termina bien. */
+  onError?: (error: unknown, context: ActionContext) => unknown;
 }
 
 /** Los valores de un formulario, con los nombres de sus campos si se conocen. */

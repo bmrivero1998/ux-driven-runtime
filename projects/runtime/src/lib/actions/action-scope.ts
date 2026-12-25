@@ -45,7 +45,7 @@ export class ActionScope {
     });
   }
 
-  /** Marca los botones de lo que está en marcha. Hay que repetirlo al volver a pintar: son otros elementos. */
+  /** Marca los botones de lo que está en marcha. Hay que repetirlo cuando cambia la pantalla: puede haber botones nuevos. */
   paint(): void {
     if (this.signal.aborted || this.running.size + this.busy.size === 0) return;
     const isRunning = (element: HTMLElement) => {
@@ -70,7 +70,7 @@ export class ActionScope {
 }
 
 /** Qué se ejecuta, no qué botón: da igual si fue con el ratón o con Enter. Los envíos van de uno en uno. */
-function keyOf(action: string, element?: HTMLElement): string {
+export function keyOf(action: string, element?: HTMLElement): string {
   if (isSubmitAction(action)) return SUBMIT;
   const section = element?.closest('app-dynamic-viewer')?.classList[0];
   return JSON.stringify([action, section, { ...element?.dataset }, element?.getAttribute('href')]);

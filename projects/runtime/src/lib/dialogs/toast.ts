@@ -16,14 +16,19 @@ const MAX_TOASTS = 3;
 /** Un lector de pantalla solo anuncia lo que se agrega a una región que ya existía. */
 const ANNOUNCE_DELAY = 100;
 
-/** Muestra un aviso que no interrumpe. No quita el foco y, salvo los errores, se va solo. */
-export function toast(text: string, options: ToastOptions = {}): void {
+/** Muestra un aviso que no interrumpe. No quita el foco y, salvo los errores, se va solo. Devuelve una función que lo cierra. */
+export function toast(text: string, options: ToastOptions = {}): () => void {
   addStyles();
   placeToasts();
-  setTimeout(() => show(String(text), options), ANNOUNCE_DELAY);
+  let created: HTMLElement | undefined;
+  const timer = setTimeout(() => (created = show(String(text), options)), ANNOUNCE_DELAY);
+  return () => {
+    clearTimeout(timer);
+    if (created && state.toasts.has(created)) dismiss(created);
+  };
 }
 
-function show(text: string, { type = 'info', duration, action }: ToastOptions): void {
+function show(text: string, { type = 'info', duration, action }: ToastOptions): HTMLElement {
   const created = element('div', `ux-toast ux-toast-${type}`);
   created.append(element('span', 'ux-toast-text', text));
   const close = () => dismiss(created);
@@ -43,6 +48,7 @@ function show(text: string, { type = 'info', duration, action }: ToastOptions): 
     dismiss([...state.toasts.keys()].find((other) => !other.contains(document.activeElement))!);
   }
   startTimer(created);
+  return created;
 }
 
 const messageOf = (created: HTMLElement) => created.querySelector('.ux-toast-text')!.textContent;

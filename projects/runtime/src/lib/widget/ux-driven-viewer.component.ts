@@ -865,11 +865,11 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     // Cada cambio sustituye al anterior: lo que aún se estuviera buscando ya no sirve.
     const isChange = !!screen?.action(payload.action) && payload.action === CHANGE_ACTION;
     const signal = isChange ? scope.renew() : scope.signal;
-    const onForm = (run: (form?: DynamicViewerComponent) => void) => {
-      if (scope.signal.aborted) return; // ya se cambió de pantalla
+    const onForm = (run: (form?: DynamicViewerComponent) => unknown): unknown => {
+      if (scope.signal.aborted) return undefined; // ya se cambió de pantalla
       // Con los datos de ahora ya pintados: la acción pudo cambiar qué campos hay.
       if (screen) this.updateScreen(screen);
-      run(modal ? modal.form() : this.viewerOf(payload.formId ?? payload.sourceId ?? screen?.formId));
+      return run(modal ? modal.form() : this.viewerOf(payload.formId ?? payload.sourceId ?? screen?.formId));
     };
     const pending = runAction(handler, payload, {
       viewer: this.hostRef.nativeElement,
@@ -882,6 +882,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
         if (screen === this.activeScreen && !this.destroyed) context.go(path, options);
       },
       signal,
+      screenId: screen?.id,
       updateSections: (sections) => {
         if (signal.aborted) return;
         this.updateSections(sections);

@@ -36,6 +36,15 @@ try {
 }
 ```
 
+`toast` devuelve una función que lo cierra antes de tiempo:
+
+```js
+const cerrar = UXDriven.toast('Sin conexión', { duration: 0 });
+addEventListener('online', cerrar, { once: true });
+```
+
+El aviso que [muestra la app cuando una acción falla](apps.md#cuando-algo-falla) se cierra solo si la misma acción se repite y termina bien.
+
 No quita el foco y los lectores de pantalla lo anuncian; no lo repitas en un `role="status"` de la pantalla. El tiempo se detiene con el ratón o el foco encima. Se ven tres como mucho, y uno repetido sustituye al anterior. Siguen ahí al cambiar de pantalla.
 
 ## `confirm`
@@ -109,7 +118,7 @@ En una [app con rutas](apps.md), la ventana ve lo mismo que la pantalla de debaj
 
 También las cierra salir de la sesión, o que caduque. Entrar, no: la pantalla de entrar puede ser una ventana (`await session.login(values); close(true)`), salvo sobre una ruta con `guard`, que se vuelve a abrir.
 
-Al cerrar, el foco vuelve al botón que la abrió, aunque la pantalla se haya repintado. Se puede abrir una ventana desde otra.
+Al cerrar, el foco vuelve al botón que la abrió, aunque la pantalla haya cambiado. Se puede abrir una ventana desde otra.
 
 ## Aspecto
 

@@ -42,7 +42,7 @@ const missing = (name: string) => (): never => {
  * deshacer entre pruebas.
  */
 function prepare(widget?: Api): Api {
-  const { createHttp, store, toast, confirm, modal } = widget ?? { ...authoring, toast: () => undefined, confirm: missing('confirm'), modal: missing('modal') };
+  const { createHttp, store, toast, confirm, modal } = widget ?? { ...authoring, toast: () => () => undefined, confirm: missing('confirm'), modal: missing('modal') };
   return {
     ...authoring,
     createApp: missing('createApp'),
@@ -65,7 +65,11 @@ function prepare(widget?: Api): Api {
       intercept?.(client);
       return client as HttpWithSession;
     },
-    toast: (text, options) => (dialogs ? void dialogs.log.toasts.push({ text, ...options }) : toast(text, options)),
+    toast: (text, options) => {
+      if (!dialogs) return toast(text, options);
+      dialogs.log.toasts.push({ text, ...options });
+      return () => undefined;
+    },
     confirm: async (text, options) => {
       if (!dialogs) return confirm(text, options);
       dialogs.log.confirms.push({ text, ...options });

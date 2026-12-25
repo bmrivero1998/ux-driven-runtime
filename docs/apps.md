@@ -218,7 +218,7 @@ UXDriven.createApp({
 });
 ```
 
-Recibe el error y lo mismo que la acción. Sustituye al aviso; con `onError: false` no hay ninguno. Los fallos se informan igualmente con [`errorOccurred`](errors.md).
+Recibe el error y lo mismo que la acción. Sustituye al aviso; con `onError: false` no hay ninguno. Si devuelve una función, como la que devuelve [`toast`](dialogs.md#toast), se llama cuando la misma acción se repite y termina bien. Los fallos se informan igualmente con [`errorOccurred`](errors.md).
 
 Con `npm start`, los errores se ven en la propia página, con el archivo y la línea: un fallo de sintaxis, un `import` que no existe, un `{{ dato }}` mal escrito o una acción que falla. Al corregirlo y guardar, el aviso desaparece. Más detalle en [Herramientas](tools.md#errores-en-pantalla).
 
