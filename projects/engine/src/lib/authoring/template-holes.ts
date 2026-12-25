@@ -140,12 +140,13 @@ const BOOLEAN =
 /** En estos, `false` es un valor. Los `aria-` que son un texto (`aria-label`) se quedan vacíos, como los demás atributos. */
 const TRUE_OR_FALSE = /^(aria-(?!label|desc)|data-|contenteditable$|draggable$|spellcheck$)/;
 
-/** Lo que se escribe en el sitio del hueco: el valor o, si es `whole`, el atributo entero. */
+/** Lo que se escribe en el sitio del hueco: el valor o, si es `whole`, el atributo entero. Sin valor (`undefined` o `null`), no hay atributo. */
 export function attribute({ name, whole, call }: Hole, value: Content): string {
   if (call && call !== 'name') return writeInCall(name, call, value);
   // Un nombre a medias no puede traer sus propios argumentos.
   if (call && !whole && !isWrong(value)) return textOf(name, value).replace(/[()]/g, '…');
   if (!whole || isWrong(value)) return textOf(name, value);
+  if (value === undefined || value === null) return '';
   if (BOOLEAN.test(name)) return value ? `${name.replace('?', '')}="${textOf(name, value)}"` : '';
   return `${name}="${typeof value === 'boolean' && TRUE_OR_FALSE.test(name) ? value : textOf(name, value)}"`;
 }

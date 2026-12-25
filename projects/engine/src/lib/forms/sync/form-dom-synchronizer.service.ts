@@ -5,7 +5,7 @@ import { FormConditionalLogicService } from '../conditional/form-conditional-log
 import { FormSpecialControlsService } from '../controls/form-special-controls.service';
 import { deepEqual } from '../../util/deep-equal';
 import { isValueProperty } from '../../dom/sanitize-html';
-import { FormDomValueSyncService } from './form-dom-value-sync.service';
+import { FormDomValueSyncService, choicesOf, isChoiceGone } from './form-dom-value-sync.service';
 
 interface ConnectedField {
   mapping: FormFieldMapping;
@@ -17,6 +17,8 @@ interface ConnectedField {
   /** El valor que trae el HTML, y si el control lo tomó de ahí. */
   htmlValue: string;
   usesHtmlValue: boolean;
+  /** Las opciones de unos radios o de un `<select>`. */
+  choices: string[];
 }
 
 interface ManagedFormInstance {
@@ -108,7 +110,7 @@ export class FormDomSynchronizerService {
       const field = this.connectField(control, elements, mapping, formContainer, allowedOrigins, !isSame);
       if (old && update) {
         // Otro elemento, u otras reglas, para el mismo campo: si el HTML trae ahora otro valor, cuenta igual.
-        Object.assign(field, { usesHtmlValue: old.usesHtmlValue, htmlValue: old.htmlValue });
+        Object.assign(field, { usesHtmlValue: old.usesHtmlValue, htmlValue: old.htmlValue, choices: old.choices });
         this.refreshField(field, formContainer, update, true);
       }
       return [field];
@@ -160,7 +162,7 @@ export class FormDomSynchronizerService {
     if (mapping.passwordConfig) {
       this.specialControls.setupPasswordToggle(elements, mapping, formContainer);
     }
-    return { mapping, control, elements, subscription, domListeners, externalInstances, usesHtmlValue, htmlValue: this.valueSync.htmlValue(elements) };
+    return { mapping, control, elements, subscription, domListeners, externalInstances, usesHtmlValue, htmlValue: this.valueSync.htmlValue(elements), choices: choicesOf(elements) };
   }
 
   /** El campo es el mismo, pero algo a su alrededor pudo cambiar. No toca lo que se esté escribiendo. */
@@ -170,7 +172,14 @@ export class FormDomSynchronizerService {
       this.valueSync.setupNativeValidationAttributes(elements, mapping);
       const htmlValue = this.valueSync.htmlValue(elements);
       const hasPartialInput = Array.from(elements).some((element) => (element as HTMLInputElement).validity?.badInput);
-      if (field.usesHtmlValue && htmlValue !== field.htmlValue && control.pristine && !hasPartialInput) {
+      const choices = choicesOf(elements);
+      if (isChoiceGone(control.value, field.choices, choices)) {
+        // Lo elegido ya no existe: vuelve a contar lo que dice la pantalla.
+        const { defaultValue } = mapping;
+        if (defaultValue === undefined) this.valueSync.adoptHtmlValue(control, elements, mapping);
+        else control.setValue(isChoiceGone(defaultValue, [String(defaultValue)], choices) ? '' : defaultValue);
+        control.markAsPristine();
+      } else if (field.usesHtmlValue && htmlValue !== field.htmlValue && control.pristine && !hasPartialInput) {
         this.valueSync.adoptHtmlValue(control, elements, mapping);
         onHtmlValue(mapping.controlName);
       } else {
@@ -178,6 +187,7 @@ export class FormDomSynchronizerService {
         this.valueSync.reapplyChoice(control, elements, mapping, externalInstances);
       }
       field.htmlValue = htmlValue;
+      if (choices.length > 0) field.choices = choices;
     }
     this.valueSync.updateSingleControlDomState(control, elements, mapping, formContainer, externalInstances, false);
   }

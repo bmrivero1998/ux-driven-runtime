@@ -193,7 +193,7 @@ Si una acción devuelve una promesa (`async`), **no se repite mientras está en 
 - Mientras tiene abierta una [ventana](dialogs.md), su botón no se ve ocupado, y sigue sin repetirse. Si continúa al cerrarla, vuelve a verse ocupado.
 - Para lanzar algo sin esperar a que termine, no devuelvas su promesa.
 
-El botón ocupado se ve más claro. Para cambiarlo: `[aria-busy='true'] { opacity: 1; }`.
+El botón ocupado se ve más claro. Para cambiarlo: `[aria-busy="true"] { opacity: 1; cursor: inherit; }`.
 
 ## Al salir de la pantalla
 

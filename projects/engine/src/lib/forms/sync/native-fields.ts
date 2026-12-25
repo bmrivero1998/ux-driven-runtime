@@ -1,7 +1,7 @@
 import { FormControl, FormGroup } from '@uxdriven/core';
 import { Subscription } from 'rxjs';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';
-import { FormDomValueSyncService, changeEventOf } from './form-dom-value-sync.service';
+import { FormDomValueSyncService, changeEventOf, choicesOf, isChoiceGone } from './form-dom-value-sync.service';
 
 /** Lo que un archivo de pantalla dice de su formulario. Sin esto (un JSON), solo cuentan los `formMappings`. */
 export interface ScreenForm {
@@ -34,6 +34,8 @@ interface NativeField {
   elements: NativeControl[];
   /** El valor que trae el HTML. */
   html: string;
+  /** Las opciones de unos radios o de un `<select>`. */
+  choices: string[];
   subscription: Subscription;
 }
 
@@ -148,7 +150,7 @@ export class NativeFields {
   private create(name: string): NativeField {
     const control = new FormControl('', () => this.problemOf(name));
     control.setParent(this.host.form);
-    const field: NativeField = { control, elements: [], html: '', subscription: new Subscription() };
+    const field: NativeField = { control, elements: [], html: '', choices: [], subscription: new Subscription() };
     this.fields.set(name, field);
     field.subscription.add(
       control.valueChanges.subscribe((value) => {
@@ -169,14 +171,24 @@ export class NativeFields {
     const isNew = !elements.some((element) => before.includes(element));
     field.elements = elements;
     const isSame = html === field.html;
-    if (isNew || !isSame) {
+    const choices = choicesOf(elements);
+    const hasOtherChoices = !sameValue(choices, field.choices);
+    if (isNew || !isSame || hasOtherChoices) {
+      // Lo elegido ya no existe: cuenta lo que diga la plantilla.
+      const isGone = isChoiceGone(control.value, field.choices, choices);
       field.html = html;
+      if (choices.length > 0) field.choices = choices;
       const copies = elements.map((element) => element.cloneNode(true) as NativeControl);
       valueSync.useHtmlValue(copies);
       this.host.setInitial(name, this.read(copies));
-      // Es otro elemento para el mismo campo.
-      if (before.length > 0 && isNew && isSame) this.write(elements, control.value);
-      else if (before.length > 0 && control.pristine && !elements.some(hasBadInput)) valueSync.useHtmlValue(elements);
+      if (isGone) {
+        this.clearErrors(elements);
+        valueSync.useHtmlValue(elements);
+        control.markAsPristine();
+      }
+      // Es otro elemento para el mismo campo, o lo elegido cambió de sitio.
+      else if (before.length > 0 && isSame && (isNew || (control.dirty && elements[0].type === 'radio'))) this.write(elements, control.value);
+      else if (before.length > 0 && !isSame && control.pristine && !elements.some(hasBadInput)) valueSync.useHtmlValue(elements);
     }
     this.follow(elements, !elements.some(hasFocus));
     const value = this.read(elements);
@@ -285,6 +297,12 @@ export class NativeFields {
     const invalid = this.fields.get(name)?.elements.find((element) => this.isInvalid(element));
     const error = this.host.errorOf(name);
     return invalid ? { native: invalid.validationMessage } : error ? { form: error } : null;
+  }
+
+  /** Los elementos de un campo, y el que el navegador da por malo. */
+  problemElements(name: string): { elements: NativeControl[]; invalid?: NativeControl } {
+    const elements = this.fields.get(name)?.elements ?? [];
+    return { elements, invalid: elements.find((element) => this.isInvalid(element)) };
   }
 
   /** ¿El navegador no puede mostrar un mensaje en él? Uno oculto, por ejemplo. */

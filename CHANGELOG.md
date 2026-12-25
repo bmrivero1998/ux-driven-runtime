@@ -3,6 +3,22 @@
 Los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.0.0-beta.2]
+
+### Añadido
+
+- Avisos durante el desarrollo: un formulario que no se envía por un campo cuyo error no se ve (oculto, de tamaño cero, sin sitio para el mensaje o con `pattern=""`), y qué hacer con un `contenteditable`, un `<iframe>` o la etiqueta de otra librería que quitó el saneado.
+
+### Cambiado
+
+- En `` html`...` `` y en `{{ }}`, un atributo cuyo valor entero es `undefined` o `null` no se pone. Antes quedaba vacío: `src=""`, o un `pattern=""` que no dejaba enviar.
+- `` html`...` `` conserva el espacio del principio y del final si no tiene un salto de línea: `` html`a${html` <em>x</em>`}` ``.
+
+### Corregido
+
+- Unos radios o un `<select>` cuyas opciones cambian ya no se quedan con una elección que no existe: manda el `checked` o el `selected` de la plantilla (en `fields`, `value`).
+- Quitar el `#ancla` de la URL con `history.replaceState` nada más abrir la página ya no la recarga.
+
 ## [2.0.0-beta.1] - 2026-12-25
 
 ### Añadido

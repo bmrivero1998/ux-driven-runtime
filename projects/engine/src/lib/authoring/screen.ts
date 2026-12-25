@@ -182,7 +182,7 @@ export function readPath(path: string, scope: Record<string, unknown>, onError: 
   if (path.startsWith('t.') && typeof translate === 'function') return translate(path.slice(2));
   let value: unknown = scope;
   for (const key of path.split('.')) {
-    if (value === null) return ''; // aún no hay dato, como `session.user` antes de entrar
+    if (value === null) return null; // aún no hay dato, como `session.user` antes de entrar
     if (typeof value !== 'object' || value === null || !hasMember(value, key)) {
       onError(`"{{ ${path} }}" no existe: no está en "data", "fields" ni en los "stores" de la app.`);
       return '';

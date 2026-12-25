@@ -147,7 +147,7 @@ export function warnUnknownTag(element: Node, tag: string): boolean {
   warnOnce(
     customComponent(tag)
       ? `[html] <${tag}> es un componente, no una etiqueta. Ponlo con \${}: \${tarjeta({ … })}, donde "tarjeta" es lo que devolvió component('${tag}', …).`
-      : `[html] <${tag}> no es una etiqueta de HTML, y se quitó. Si es un componente, ponlo con \${}: \${tarjeta({ … })}.`,
+      : `[html] <${tag}> no es una etiqueta de HTML, y se quitó. Si es un componente, ponlo con \${}: \${tarjeta({ … })}. Si es de otra librería, créala desde una pieza, con UXDriven.piece: ver docs/piezas.md.`,
   );
   return true;
 }

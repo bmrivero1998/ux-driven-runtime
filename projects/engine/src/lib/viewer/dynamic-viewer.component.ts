@@ -47,6 +47,7 @@ import { extractStyles } from '../dom/sanitize-html';
 import { resolveTrustedUrl } from '../forms/controls/trusted-url';
 import { FormStepper, STEPPER_NEXT_ACTION, STEPPER_PREVIOUS_ACTION, StepChange } from '../forms/stepper/form-stepper';
 import { isSubmitAction } from '../extensions/registry';
+import { warnUnseenErrors } from '../forms/validation/unseen-errors';
 import { FileFieldState } from '../forms/controls/file-field';
 import { HtmlChanges, LiveHtml } from '../dom/live-html';
 import { deepEqual } from '../util/deep-equal';
@@ -480,6 +481,12 @@ export class DynamicViewerComponent<T = any>
    */
   public focusFirstInvalid(): boolean {
     if (this.context.isBroken) return false;
+    const found = this.goToInvalid();
+    if (globalThis.UX_DEV !== false) warnUnseenErrors(this.htmlContainerRef.nativeElement, this.dynamicForm, this.formMappings ?? [], this.native);
+    return found;
+  }
+
+  private goToInvalid(): boolean {
     if (this.stepper) {
       const found = this.stepper.revealFirstInvalid() >= 0;
       if (found) this.reportFocused();

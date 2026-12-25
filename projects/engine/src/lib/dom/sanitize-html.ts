@@ -71,23 +71,28 @@ const reported = new Set<string>();
 /** Lo que se quita no da ningún error: sin un aviso, quien escribe la pantalla no sabe por qué falta. */
 function reportRemoved(removed: typeof DOMPurify.removed): void {
   const lost = new Set<string>();
-  let hint = '';
+  const hints = new Set<string>();
   for (const item of removed) {
     let what = '';
+    let hint = '';
     if ('element' in item) {
       // Ni los comentarios ni los `<style>`, que sí se aplican.
       if (item.element.nodeType === Node.ELEMENT_NODE && !/^(style|body)$/i.test(item.element.nodeName)) what = `<${item.element.nodeName.toString().toLowerCase()}>`;
+      if (what === '<iframe>') hint = 'Un <iframe> se pone desde una pieza, con UXDriven.piece: ver docs/piezas.md.';
     } else if (item.attribute) {
       const { name, value } = item.attribute;
       const isName = name === 'id' || name === 'name';
       what = `${name}${isName || name === 'target' ? `="${value}"` : ''} de <${item.from.nodeName.toString().toLowerCase()}>`;
-      if (isName && !reported.has(what)) hint = ' Ese nombre taparía una propiedad del formulario o de la página: usa otro.';
+      if (isName) hint = 'Ese nombre taparía una propiedad del formulario o de la página: usa otro.';
+      if (name === 'contenteditable') hint = 'Para que se pueda editar, ponlo desde una pieza, con UXDriven.piece: ver docs/piezas.md.';
     }
-    if (what && !reported.has(what)) lost.add(what);
+    if (!what || reported.has(what)) continue;
+    lost.add(what);
+    if (hint) hints.add(hint);
   }
   if (lost.size === 0) return;
   lost.forEach((what) => reported.add(what));
-  console.warn(`[UXDriven] Por seguridad se quitó del HTML: ${[...lost].join(', ')}.${hint} Ver docs/security.md.`);
+  console.warn(`[UXDriven] Por seguridad se quitó del HTML: ${[...lost].join(', ')}. ${[...hints, 'Ver docs/security.md.'].join(' ')}`);
 }
 
 /** El CSS de los `<style>` de un HTML sin sanear. */

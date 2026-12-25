@@ -87,6 +87,21 @@ describe('html: valores en los atributos', () => {
     expect(attributesOf(html`<p title="${false}" aria-label="${false}" class="a ${false} b">x</p>`)).toEqual({ title: '', 'aria-label': '', class: 'a  b' });
   });
 
+  it('undefined o null, si son todo el valor, quitan cualquier atributo; con más texto, se quedan vacíos', () => {
+    for (const nothing of [undefined, null]) {
+      expect(attributesOf(html`<a pattern="${nothing}" href=${nothing} aria-label='${nothing}' data-x="${nothing}" @click="${nothing}" class="a ${nothing}" title="${''}">x</a>`)).toEqual({ class: 'a', title: '' });
+    }
+  });
+
+  it('el espacio de los extremos se quita solo si tiene un salto de línea', () => {
+    const of = (content: unknown) => (content as { html: string }).html;
+    expect(of(html`<b>a${html` <em>x</em>`}</b>`)).toBe('<b>a <em>x</em></b>');
+    expect(of(html`
+      <b>x</b>
+    `)).toBe('<b>x</b>');
+    expect([of(html`<i>x</i> `), of(html` `), of(html``)]).toEqual(['<i>x</i> ', ' ', '']);
+  });
+
   it('las clases pueden ser una lista', () => {
     expect(attributesOf(html`<p class="${['a', false, 'b']}">x</p>`)['class'].split(/\s+/)).toEqual(['a', 'b']);
   });

@@ -22,6 +22,18 @@ export const changeEventOf = (element: Element): 'input' | 'change' =>
   element instanceof HTMLInputElement && CHANGES_AT_ONCE.includes(element.type) ? 'change' : 'input';
 export const isCheckable = (el: Element): boolean => el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio');
 
+/** Lo que se puede elegir en unos radios o en un `<select>`. */
+export const choicesOf = (elements: ArrayLike<Element>): string[] =>
+  Array.from(elements).flatMap((el) =>
+    el instanceof HTMLSelectElement ? Array.from(el.options, ({ value }) => value) : (el as HTMLInputElement).type === 'radio' ? [(el as HTMLInputElement).value] : [],
+  );
+
+/** ¿Lo elegido estaba entre las opciones y ya no? Sin ninguna opción aún no se sabe: pueden estar llegando. */
+export function isChoiceGone(value: unknown, before: string[], now: string[]): boolean {
+  const chosen = [value ?? []].flat().map(String);
+  return now.length > 0 && chosen.some((item) => before.includes(item)) && !chosen.some((item) => now.includes(item));
+}
+
 /**
  * Sincronización bidireccional de valores entre el DOM y un FormControl:
  * lee el valor del elemento nativo hacia el control (DOM -> Form), y aplica

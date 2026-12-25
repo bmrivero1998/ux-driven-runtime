@@ -17,7 +17,7 @@ Todo `htmlComponent` pasa por DOMPurify antes de renderizarse. Aun así, trata c
 
 **Si una sección está mal escrita** y no se puede preparar (un selector o un validador que no son válidos), se ve, pero no envía nada ni responde, y se informa con `errorOccurred`. Las demás siguen igual.
 
-Durante el desarrollo, de lo que se quita se avisa **una vez en la consola** (`[UXDriven] Por seguridad se quitó del HTML: <iframe>…`), porque no da ningún otro error.
+Durante el desarrollo, de lo que se quita se avisa **una vez en la consola** (`[UXDriven] Por seguridad se quitó del HTML: <iframe>…`), porque no da ningún otro error. Un `<iframe>`, un `contenteditable` o la etiqueta de otra librería se ponen desde tu código, con una pieza (`UXDriven.piece`).
 
 ## Lo que depende de ti
 

@@ -167,8 +167,10 @@ export class LiveHtml {
     if (isNew && live instanceof HTMLTextAreaElement) setValue(live, live.defaultValue);
     if (isSelect) {
       // Lo que eligió el usuario, si sigue estando; si no eligió nada, lo que diga el HTML.
-      const wanted = chosen === false || isNew ? selected(old as HTMLSelectElement) : chosen;
-      if (selected(live) !== wanted) for (const option of live.options) option.selected = JSON.parse(wanted).includes(option.value);
+      const kept: string[] = chosen === false || isNew ? [] : JSON.parse(chosen);
+      const isKept = chosen === '[]' || [...live.options].some(({ value }) => kept.includes(value));
+      const wanted = isKept && !isNew ? kept : JSON.parse(selected(old as HTMLSelectElement));
+      if (selected(live) !== JSON.stringify(wanted)) for (const option of live.options) option.selected = wanted.includes(option.value);
     }
     if (isSelect || live instanceof HTMLTextAreaElement) this.changes.updated.add(live as Element);
   }
