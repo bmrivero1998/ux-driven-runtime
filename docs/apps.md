@@ -159,7 +159,7 @@ En la plantilla puedes usar `{{ route.params.id }}` y `{{ shared.nombre }}`.
 
 ## Cuando algo falla
 
-Si una acción o un `load` lanza un error, el usuario ve un aviso: el mensaje de un [`HttpError`](http.md#errores), que se puede mostrar, o "Algo salió mal. Inténtalo de nuevo." para cualquier otro, cuyo detalle va a la consola. No se avisa de una petición cancelada ni de una sesión que caducó. Para hacer otra cosa:
+Si una acción o un `load` lanza un error, el usuario ve un aviso: el mensaje de un [`HttpError`](http.md#errores), que se puede mostrar, o "Algo salió mal. Inténtalo de nuevo." para cualquier otro, cuyo detalle va a la consola. No se avisa de una petición cancelada, ni de que caducó la [sesión](session.md#cuando-caduca) de la app, que ya lleva a la pantalla de entrar. De la [sesión de otra API](session.md#otra-sesión-para-otra-api), sí. Para hacer otra cosa:
 
 ```js
 UXDriven.createApp({

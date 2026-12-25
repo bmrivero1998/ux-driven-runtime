@@ -13,6 +13,9 @@ export const tienda = UXDriven.store(
   { save: 'tienda' },
 );
 
+/** La sesión de otra API, que las plantillas y `validate` leen como un store. */
+export const pagos = UXDriven.createHttp({ baseUrl: 'https://pagos.ejemplo.com', session: { login: '/entrar' } }).session;
+
 const parar = UXDriven.watch(() => tienda.total, (total, anterior) => total.toFixed() + anterior.toFixed());
 parar();
 tienda.quitar('1');

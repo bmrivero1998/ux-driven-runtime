@@ -25,9 +25,10 @@ export const template = ({ estado, intentos, fields, tienda, route, session }) =
 `;
 
 /** @type {UXDriven.Validate<typeof data, typeof import('./tienda.js'), typeof fields>} */
-export const validate = ({ values, data, tienda, t }) => ({
+export const validate = ({ values, data, tienda, pagos, session, t }) => ({
   correo: data.intentos > 3 && t('muchos', { n: tienda.total }),
   pais: values.pais === 'es' ? ['Uno.', 'Dos.'] : null,
+  nivel: pagos.isLoggedIn ? values.nivel > pagos.user?.nivel && 'Demasiado.' : session.isLoggedIn && 'Entra a pagos.',
 });
 
 /** @type {UXDriven.Actions<typeof data, typeof fields>} */
@@ -46,6 +47,8 @@ export const mal3 = /** @satisfies {UXDriven.Fields} */ ({ pais: { type: 'select
 export const mal4 = /** @type {UXDriven.Template<typeof data, {}>} */ (({ stado }) => stado);
 // @ts-expect-error el campo no existe
 export const mal7 = /** @type {UXDriven.Validate<{}, {}, typeof fields>} */ (({ values }) => ({ correo: values.corro }));
+// @ts-expect-error se llama `isLoggedIn`
+export const mal8 = /** @type {UXDriven.Validate<{}, typeof import('./tienda.js')>} */ (({ pagos }) => ({ pais: pagos.loggedIn }));
 // @ts-expect-error el campo no existe
 export const mal6 = /** @type {UXDriven.Template<{}, {}, typeof fields>} */ (({ fields }) => fields.corro);
 // @ts-expect-error el campo no existe

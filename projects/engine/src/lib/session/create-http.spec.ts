@@ -133,8 +133,22 @@ describe('createHttp con su propia sesión', () => {
     valid.pagos = 'p3';
     refuse = true;
     const error = await failure(pagos.get('/a'));
-    expect([error.status, pagos.session.isLoggedIn, appSession.isLoggedIn]).toEqual([401, false, true]);
+    expect([error.status, error.message, pagos.session.isLoggedIn, appSession.isLoggedIn]).toEqual([401, 'Tu sesión terminó. Vuelve a entrar.', false, true]);
     expect((shared.hook as unknown as { endedBy(e: unknown): boolean }).endedBy(error)).withContext('una acción que no la capture sí informa del fallo').toBe(false);
+  });
+
+  it('al terminar, se respeta lo que explique el servidor o la app; sin haber entrado, no se habla de la sesión', async () => {
+    let body: unknown = null;
+    answer = () => json(body, 401);
+    const messageWith = async (config: HttpConfig, enter = true) => {
+      const pagos = await client({}, config);
+      if (enter) await pagos.session.set({ access: 'p1' });
+      return (await failure(pagos.get('/a'))).message;
+    };
+    expect(await messageWith({ errorMessage: () => 'Entra otra vez a Pagos.' })).toBe('Entra otra vez a Pagos.');
+    expect(await messageWith({}, false)).toBe('No pudimos comprobar tu identidad. Revisa tus datos de acceso.');
+    body = { message: 'La caja se cerró.' };
+    expect(await messageWith({})).toBe('La caja se cerró.');
   });
 
   it('se guarda aparte, con una clave por `baseUrl`, y se recupera al volver a crearlo', async () => {

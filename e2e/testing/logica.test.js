@@ -190,6 +190,30 @@ test('los clientes de createHttp: mockHttp les responde, y su sesión no llega a
   }
 });
 
+test('una acción que usa otra API: el error en su campo, y su sesión caduca sin tocar la de la app', async () => {
+  let respuesta = Response.json({ detalle: 'Sin saldo.' }, { status: 422 });
+  mockHttp({ 'POST https://pagos.ejemplo.com/v1/cobros': () => respuesta, 'POST https://pagos.ejemplo.com/v1/renovar': () => new Response(null, { status: 401 }), 'GET https://pagos.ejemplo.com/v1/yo': { nombre: 'Beto' } });
+  const cobrar = async ({ values, setErrors, signal }) => {
+    try {
+      await pagos.post('/cobros', values, { signal });
+    } catch (error) {
+      if (error.status === 422) return setErrors({ monto: error.data?.detalle });
+      throw error;
+    }
+  };
+  session.configure({});
+  await session.set({ access: 'a', user: { nombre: 'Ana' } });
+  await pagos.session.set({ access: 'p' });
+  const context = createContext({ values: { monto: 5 } });
+  await cobrar(context);
+  assert.deepEqual(context.fieldErrors, { monto: 'Sin saldo.' });
+  assert.equal(pagos.session.user.nombre, 'Beto');
+
+  respuesta = Response.json(null, { status: 401 });
+  await assert.rejects(cobrar(context), { status: 401, message: 'Tu sesión terminó. Vuelve a entrar.' });
+  assert.deepEqual([pagos.session.isLoggedIn, session.user.nombre], [false, 'Ana']);
+});
+
 test('mockHttp y createHttp: vale el último, también con uno que se crea después, y manda su propio `fetch`', async () => {
   mockHttp({ 'GET /api/rh/a': 1 });
   mockHttp({ 'GET /api/rh/a': 2, 'GET /api/otra/a': 3 });

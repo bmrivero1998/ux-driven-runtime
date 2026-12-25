@@ -19,7 +19,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - **Apps de varias pantallas**: `UXDriven.createApp({ routes })`, con URL propia, parámetros, botón Atrás, título y datos compartidos. Las acciones reciben `route`, `shared` y `go`, y `load` se ejecuta al abrir la pantalla. Ver `docs/apps.md`.
 - **Llamar a tu API**: `UXDriven.http` y `UXDriven.createHttp`, sin suponer nada del backend: URL, cabeceras, sobres, errores, cuerpos y hasta el transporte se configuran. Con reintentos, tiempo límite, cancelación y mensajes de error que se pueden mostrar. Ver `docs/http.md`.
 - **Sesión**: `UXDriven.session`, con cookies, JWT, API key, OAuth o el SDK de un tercero. Renueva la credencial una sola vez para todas las peticiones, la recupera al recargar, la comparte entre pestañas y solo la envía a tu API; también en las peticiones del propio widget (contenido, sugerencias, validadores y subidas), que llevan además las cabeceras y el CSRF de `http`. Ver `docs/session.md`.
-- **Una sesión por API**: `UXDriven.createHttp({ baseUrl, session })` da a ese cliente su propia `session`, independiente de la de la app: ninguna credencial sale por otro cliente, tampoco entre dos APIs del mismo dominio. Con `session: false` no lleva ninguna. `session.whenReady()` espera a saber si había sesión. Ver `docs/http.md`.
+- **Una sesión por API**: `UXDriven.createHttp({ baseUrl, session })` da a ese cliente su propia `session`, independiente de la de la app: ninguna credencial sale por otro cliente, tampoco entre dos APIs del mismo dominio. Con `session: false` no lleva ninguna. `session.whenReady()` espera a saber si había sesión. Si caduca durante una acción, el usuario ve un aviso y la sesión de la app sigue. Ver `docs/http.md`.
 - **Rutas privadas**: `{ screen, auth, roles, guard }` en `routes`, y `403` para la pantalla de "sin permiso".
 - `npm start` y `npm run preview` responden `/api` con una API de demostración si no hay otra en el puerto 3001, y la plantilla trae una pantalla de entrar y una privada.
 - **Estado compartido**: `UXDriven.store` (datos observables con funciones y valores calculados, que se pueden guardar en el navegador) y `UXDriven.watch`. `save` admite también `{ key, storage }`, con `sessionStorage` o un almacén propio. Ver `docs/state.md`.
@@ -47,7 +47,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 - `npm start` levanta la app de `app/`; el playground pasa a `npm run playground`. Solo escuchan en este equipo; con `HOST=0.0.0.0`, también en la red.
 - **`@uxdriven/core`**: inyección de dependencias, componentes, formularios reactivos, HTTP y custom element propios, con la misma API y el mismo comportamiento que las piezas de Angular que se usaban.
-- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 266 kB (88 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
+- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 267 kB (89 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
 - El script del widget ya admite `type="module"`, y no modifica las funciones globales del navegador (era cosa de `zone.js`).
 - Desarrollo: esbuild y Playwright sustituyen a Angular CLI, ng-packagr, webpack y Karma. `npm run build:engine` pasa a ser `npm run build:libs`.
 

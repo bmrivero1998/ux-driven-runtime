@@ -14,7 +14,7 @@ export interface ActionHost
 /** Sin `instanceof`: una página con zone.js cambia `Promise`, y lo que devuelve una función `async` es del original. */
 export const isPromise = (value: unknown): value is PromiseLike<unknown> => typeof (value as PromiseLike<unknown> | null)?.then === 'function';
 
-/** La petición se canceló, o la sesión terminó y la app ya va a la pantalla de entrar: no es un fallo de la acción. */
+/** La petición se canceló, o terminó la sesión de la app, que ya va a la pantalla de entrar: no es un fallo de la acción. La de otra API sí: solo lo sabe quien la usa. */
 const isExpected = (error: unknown): boolean =>
   (error as Error | null)?.name === 'AbortError' ||
   (error instanceof HttpError && (error.kind === 'aborted' || !!sessionControl()?.endedBy(error)));

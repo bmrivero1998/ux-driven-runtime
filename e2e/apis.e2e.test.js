@@ -46,6 +46,13 @@ function createApi(name, base, { cookie = false } = {}) {
     const nombre = api.valid.get(token);
     return nombre ? { json: { api: name, de: nombre } } : { status: 401 };
   };
+  /** Retiene las respuestas de `url` hasta que se llame a lo que devuelve. */
+  api.hold = (url) => {
+    let release;
+    const open = new Promise((resolve) => (release = resolve));
+    api.held = { url: base + url, open };
+    return release;
+  };
   api.to = (url) => api.calls.filter((call) => call.url === base + url);
   return api;
 }
@@ -62,7 +69,10 @@ const urlOf = (server) => `http://127.0.0.1:${server.address().port}`;
 async function respond(api, req, res, extra = {}) {
   let body = '';
   for await (const chunk of req) body += chunk;
-  const { status = 200, headers = {}, json = null } = api.answer({ method: req.method, url: req.url, headers: req.headers, body });
+  const call = { method: req.method, url: req.url, headers: req.headers, body, cancelled: false };
+  res.on('close', () => (call.cancelled = !res.writableEnded));
+  const { status = 200, headers = {}, json = null } = api.answer(call);
+  if (api.held?.url === req.url) await api.held.open;
   res.writeHead(status, { 'Content-Type': 'application/json', ...extra, ...headers }).end(status === 204 ? '' : JSON.stringify(json));
 }
 
@@ -124,6 +134,16 @@ const program = () => `
   const { session } = pagos;
   const dentro = async () => { await session.whenReady(); return session.isLoggedIn || '/entrar-pagos'; };
   window.failures = [];
+  const pagar = {
+    fields: { monto: { label: 'Monto' } },
+    template: ({ fields }) => UXDriven.html\`<h1>Pagar</h1>\${fields.monto}<button type="submit">Pagar</button><button type="button" data-dynamic-action="saldo">Saldo</button>\`,
+    validate: ({ pagos }) => ({ monto: !pagos.isLoggedIn && 'Entra a pagos.' }),
+    actions: {
+      submit: async ({ values, reset }) => { await pagos.post('/cobro', values); reset(); },
+      saldo: ({ signal }) => pagos.get('/saldo', { signal }),
+    },
+  };
+  window.abrir = () => UXDriven.modal(pagar);
   window.app = UXDriven.createApp({
     http: { baseUrl: '/api/ventas', retries },
     session: steps,
@@ -132,6 +152,7 @@ const program = () => `
       '/': { template: '<h1>Inicio</h1><p>Pagos: {{ pagos.user.nombre }}</p><button type="button" data-dynamic-action="cobrar">Cobrar</button>', actions: { cobrar: () => pagos.get('/cobro') } },
       '/login': { template: '<h1>Entrar</h1>' },
       '/pedidos': { screen: { template: '<h1>Pedidos</h1>' }, auth: true },
+      '/pagar': { screen: pagar, auth: true },
       '/pagos': { screen: { template: '<h1>Pagos</h1>' }, guard: dentro },
       '/entrar-pagos': { template: '<h1>Entrar a pagos</h1>' },
     },
@@ -154,6 +175,13 @@ const inside = (target = page) => target.evaluate(() => Object.fromEntries(Objec
 const until = (expected, target = page) => target.waitForFunction((json) => JSON.stringify(Object.values(sessions).map(({ user }) => user?.nombre ?? null)) === json, JSON.stringify(expected));
 const heading = (name, target = page) => target.getByRole('heading', { level: 1, name, exact: true }).waitFor();
 const get = (name, url, target = page) => target.evaluate(([key, to]) => clients[key].get(to).then((value) => value, ({ status, kind }) => ({ status, kind })), [name, url]);
+const ended = (target = page) => target.getByRole('alert').getByText('Tu sesión terminó. Vuelve a entrar.');
+const button = (name) => page.getByRole('button', { name, exact: true });
+const eventually = async (check) => {
+  for (let i = 0; i < 100; i++) if (await check()) return; else await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.fail(`No ocurrió: ${check}`);
+};
+const isBusy = async (name) => (await button(name).getAttribute('aria-busy')) === 'true';
 const enterAll = async () => {
   await login('ventas', 'Ana');
   await login('pagos', 'Beto');
@@ -238,9 +266,95 @@ test('si termina una sesión que no es la de la app: su petición falla y se inf
   await page.waitForFunction(() => failures.length);
   assert.match((await page.evaluate(() => failures)).join(), /"cobrar" falló/);
   assert.match(errors.splice(0).join(), /^\[app\] La acción "cobrar" falló[^[]*$/); // el único aviso
+  await ended().waitFor();
   assert.deepEqual(await inside(), { ventas: 'Ana', pagos: null, rh: 'Rita' });
   assert.equal(new URL(page.url()).pathname, '/');
   await heading('Inicio');
+});
+
+test('la sesión de otra API termina durante un envío: el botón queda libre, se avisa y se conserva lo escrito', async () => {
+  await open('/login');
+  await enterAll();
+  await page.evaluate(() => app.go('/pagar'));
+  const monto = page.getByRole('textbox', { name: 'Monto' });
+  await monto.fill('50');
+  const release = pagos.hold('/cobro');
+  pagos.valid.clear();
+  pagos.refresh.clear();
+  await button('Pagar').click();
+  await eventually(() => isBusy('Pagar'));
+  await monto.press('Enter'); // no se repite
+  release();
+  await ended().waitFor();
+  await eventually(async () => !(await isBusy('Pagar')));
+  assert.equal(pagos.to('/cobro').length, 1);
+  assert.deepEqual(await inside(), { ventas: 'Ana', pagos: null, rh: 'Rita' });
+  assert.equal(await monto.inputValue(), '50');
+  assert.match(errors.splice(0).join(), /^\[app\] La acción "submit" falló[^[]*$/);
+
+  // `validate` lee esa sesión como un store: se entera de que terminó y de que se volvió a entrar.
+  const warning = page.getByText('Entra a pagos.');
+  await warning.waitFor();
+  await button('Pagar').click();
+  await login('pagos', 'Berta');
+  await warning.waitFor({ state: 'detached' });
+  await button('Pagar').click();
+  await eventually(async () => (await monto.inputValue()) === '');
+  assert.deepEqual(pagos.to('/cobro').map(({ body }) => JSON.parse(body)), [{ monto: '50' }, { monto: '50' }]);
+  await heading('Pagar');
+});
+
+test('salir de la pantalla cancela la petición, pero no la renovación que la espera: esa sesión sigue', async () => {
+  await open('/login');
+  await enterAll();
+  await page.evaluate(() => app.go('/pagar'));
+  pagos.valid.clear();
+  pagos.calls.length = 0;
+  const release = pagos.hold('/renovar');
+  await button('Saldo').click();
+  await eventually(() => pagos.to('/renovar').length);
+  await page.evaluate(() => app.go('/'));
+  await heading('Inicio');
+  release();
+  assert.equal((await get('pagos', '/x')).de, 'Beto');
+  assert.deepEqual([pagos.to('/renovar').length, pagos.to('/saldo').length, await ended().count()], [1, 1, 0]);
+  assert.deepEqual(await inside(), { ventas: 'Ana', pagos: 'Beto', rh: 'Rita' });
+});
+
+test('salir de la app durante una acción de otra API: se cancela sin avisar, y la otra sesión sigue', async () => {
+  await open('/login');
+  await enterAll();
+  await page.evaluate(() => app.go('/pagar'));
+  const release = pagos.hold('/saldo');
+  await button('Saldo').click();
+  await eventually(() => pagos.to('/saldo').length);
+  await logout('ventas');
+  await heading('Entrar');
+  await eventually(() => pagos.to('/saldo')[0].cancelled);
+  release();
+  assert.deepEqual(await inside(), { ventas: null, pagos: 'Beto', rh: 'Rita' });
+  assert.deepEqual([await page.evaluate(() => failures), await page.locator('.ux-toast').count()], [[], 0]);
+});
+
+test('en una ventana, y yendo a entrar cuando termina: se cierra, y el aviso sigue en la otra pantalla', async () => {
+  await open('/pagos');
+  await heading('Entrar a pagos');
+  await enterAll();
+  await page.evaluate(() => {
+    // Es el ejemplo de docs/session.md.
+    UXDriven.watch(() => pagos.session.isLoggedIn, (dentro) => { if (!dentro) app.go('/entrar-pagos'); });
+    app.go('/pagos');
+  });
+  await heading('Pagos');
+  await page.evaluate(() => void abrir());
+  const dialog = page.getByRole('dialog');
+  pagos.valid.clear();
+  pagos.refresh.clear();
+  await dialog.getByRole('button', { name: 'Saldo' }).click();
+  await heading('Entrar a pagos');
+  await dialog.waitFor({ state: 'detached' });
+  await ended().waitFor();
+  assert.deepEqual(await inside(), { ventas: 'Ana', pagos: null, rh: 'Rita' });
 });
 
 test('dos pestañas: entrar y salir se propagan solo a la misma API', async () => {

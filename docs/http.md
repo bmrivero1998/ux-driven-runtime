@@ -53,7 +53,7 @@ export async function submit({ values, setErrors }) {
 
 Captura solo lo que sepas resolver. De lo demás [ya se avisa al usuario](apps.md#cuando-algo-falla). Si lo quieres en un sitio fijo de la pantalla, captúralo y guárdalo: `data.error = error.message`. Más sobre `setErrors`: [Errores de un formulario](apps.md#errores-de-un-formulario).
 
-Un error que una acción no captura se informa también con `errorOccurred` y, con `npm start`, [en la propia página](tools.md#errores-en-pantalla). No cuentan una petición cancelada ni la respuesta que terminó la [sesión](session.md#cuando-caduca).
+Un error que una acción no captura se informa también con `errorOccurred` y, con `npm start`, [en la propia página](tools.md#errores-en-pantalla). No cuentan una petición cancelada ni la respuesta que terminó la [sesión](session.md#cuando-caduca) de la app.
 
 | Propiedad | |
 |---|---|

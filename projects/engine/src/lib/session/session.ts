@@ -213,7 +213,11 @@ export function createSession(client: Http, register: (control: SessionControl) 
       if (!carried || free || !isExpired(error)) return null;
       // Si otra petición ya la renovó mientras tanto, basta con repetir.
       if (before === epoch && (used !== turn || (await renew())) && before === epoch) return current();
-      if (known.has(before)) endings.add(error);
+      if (known.has(before)) {
+        endings.add(error);
+        // Había entrado: "revisa tus datos de acceso" no le dice qué hacer. Lo que explique el servidor, o la app, se respeta.
+        if (error.message === text('http.unauthorized')) error.message = text('session.ended');
+      }
       // Lo guardado no valía: se repite como quien no ha entrado, por si es un dato público.
       else if (access && !active) return current();
       return null;

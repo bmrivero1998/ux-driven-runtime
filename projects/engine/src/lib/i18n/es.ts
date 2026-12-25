@@ -81,6 +81,8 @@ export const es = {
   session: {
     changed: 'La sesión cambió mientras se hacía la petición.',
     unknown: 'El servidor no reconoce la sesión.',
+    /** Caducó mientras el usuario hacía algo, y no se pudo renovar. */
+    ended: 'Tu sesión terminó. Vuelve a entrar.',
   },
 
   /** Las pantallas que pone `createApp` si la app no tiene las suyas. */

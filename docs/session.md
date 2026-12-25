@@ -219,7 +219,7 @@ UXDriven.createApp({
 
 Se configura con las opciones de arriba, con dos diferencias:
 
-- **No decide a qué pantalla ir**: no usa `loginRoute`, `afterLogin`, `afterLogout` ni `nextParam`, y `auth` y `roles` de las rutas miran la de la app. Navega tú tras `pagos.session.login(...)`. Cuando termina, `isLoggedIn` pasa a `false` y la petición falla con su error, que tu acción debe capturar. Para ir a otra pantalla en ese momento:
+- **No decide a qué pantalla ir**: no usa `loginRoute`, `afterLogin`, `afterLogout` ni `nextParam`, y `auth` y `roles` de las rutas miran la de la app. Navega tú tras `pagos.session.login(...)`. Cuando termina, `isLoggedIn` pasa a `false` y la petición falla: si la acción no captura el error, el usuario ve un [aviso](apps.md#cuando-algo-falla), "Tu sesión terminó. Vuelve a entrar.", o lo que diga tu servidor. Para ir además a otra pantalla en ese momento:
 
   ```js
   const app = UXDriven.createApp({ /* ... */ });

@@ -128,11 +128,11 @@ describe('store y watch', () => {
   it('save: un almacén propio, con el contrato de `session.storage`', async () => {
     let saved: string | null = '{"n":5}';
     const storage = { get: () => saved, set: (text: string) => void (saved = text), remove: () => void (saved = null) };
-    const s = store({ n: 1 }, { save: { key: 'spec', storage } });
+    const s = store({ n: 1 }, { save: { key: 'propio', storage } });
     expect(s.n).toBe(5);
     s.n = 6;
     await tick();
-    expect([saved, localStorage.getItem('ux-store:spec')]).toEqual(['{"n":6}', null]);
+    expect([saved, localStorage.getItem('ux-store:propio')]).toEqual(['{"n":6}', null]);
   });
 
   it('save: explica un almacén async, una clave que falta y un nombre mal escrito', () => {

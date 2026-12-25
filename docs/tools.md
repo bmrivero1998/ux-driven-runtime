@@ -78,7 +78,7 @@ Con `npm start`, un panel en la parte de abajo de la página muestra lo que fall
 - Una acción que falla, y cualquier error o promesa sin capturar.
 - Un script o una hoja de estilos que no carga.
 
-Se cierra con Esc o con el botón, y desaparece solo al corregir el archivo y guardar. Un formulario con datos inválidos no es un error de programación y no lo abre. Tampoco una petición cancelada, una sesión que caduca ni lo que tu código escriba en la consola. Un error de tu API que ninguna acción captura sí, aunque el usuario ya vea un [aviso](apps.md#cuando-algo-falla): quizá quieras resolverlo.
+Se cierra con Esc o con el botón, y desaparece solo al corregir el archivo y guardar. Un formulario con datos inválidos no es un error de programación y no lo abre. Tampoco una petición cancelada, que caduque la sesión de la app ni lo que tu código escriba en la consola. Un error de tu API que ninguna acción captura sí, aunque el usuario ya vea un [aviso](apps.md#cuando-algo-falla): quizá quieras resolverlo.
 
 Solo existe en desarrollo: lo compilado no lo lleva.
 

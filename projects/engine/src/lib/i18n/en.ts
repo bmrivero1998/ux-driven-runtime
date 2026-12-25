@@ -78,6 +78,7 @@ const en: FrameworkTexts = {
   session: {
     changed: 'The session changed while the request was being made.',
     unknown: 'The server does not recognize the session.',
+    ended: 'Your session has ended. Please sign in again.',
   },
 
   app: {
