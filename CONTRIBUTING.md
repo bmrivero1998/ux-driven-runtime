@@ -40,6 +40,7 @@ Dentro de `projects/engine/src/lib`:
 | Carpeta | Contenido |
 |---|---|
 | `viewer/` | `DynamicViewerComponent`, el orquestador. |
+| `reactive/` | Datos observables: `store` y `watch`. No usa el DOM. |
 | `authoring/`, `extensions/` | Funciones para escribir pantallas en JavaScript, y registro de componentes, validadores y acciones propios. No usan el DOM. |
 | `components/` | Convierte los `components` del JSON en HTML, mapeos y botones. |
 | `forms/sync/` | Sincronización DOM ↔ `FormGroup`. |

@@ -50,7 +50,7 @@ export const actions = {
 | `title` | Título de la pestaña, en una [app con rutas](apps.md). |
 | `id` | Identifica el formulario en `formSubmit`. Por defecto, `screen`. Dale uno distinto a cada pantalla. |
 
-**Cambia `data` y la pantalla se actualiza sola** cuando la acción termina. Si la acción es `async`, se actualiza también en el primer `await`, así que puedes mostrar "Cargando…" mientras esperas. Se conserva lo escrito en el formulario y el foco.
+**Cambia `data` y la pantalla se actualiza sola**, también desde un temporizador o a mitad de una acción `async`: puedes mostrar "Cargando…" mientras esperas. Se conserva lo escrito en el formulario y el foco. Para datos de varias pantallas, ver [Estado compartido](state.md).
 
 No pongas un `<form>` en la plantilla: si hay `fields`, el motor lo agrega. Un nombre mal escrito en `{{ }}` se informa con `errorOccurred`, y una constante con otro nombre, en la consola.
 

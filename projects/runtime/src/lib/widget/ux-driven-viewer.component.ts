@@ -510,7 +510,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
        void this.openScreen(this.screen);
     }
     else if (jsonChange && this.localSchema) {
-       this.activeScreen = null;
+       this.closeScreen();
        this.screenRequest++;
        // Lo recibido se compara contra lo que ya hay en memoria: no se recarga
        // todo cada vez que el host vuelve a asignar localSchema.
@@ -550,6 +550,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.closeScreen();
     window.removeEventListener('scroll', this.scrollListener);
     this.sectionRefs.forEach((ref) => ref.destroy());
     this.sectionRefs.clear();
@@ -698,12 +699,13 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       const module = await (typeof source === 'string' ? importScreen(source) : { ...source });
       if (request !== this.screenRequest || this.destroyed) return;
       if ('default' in module) {
-        this.activeScreen = null;
+        this.closeScreen();
         this.applyChange(this.dws.setLocalContent(module['default']));
         return;
       }
-      const screen = new ScreenInstance(module as unknown as ScreenModule, context);
+      const screen = new ScreenInstance(module as unknown as ScreenModule, context, (changed) => this.updateScreen(changed));
       const section = screen.render((message) => this.errorOccurred.emit(message));
+      this.activeScreen?.close();
       this.activeScreen = screen;
       // Otra pantalla empieza de cero, aunque tenga el mismo id que la anterior.
       this.dws.clearContent();
@@ -717,7 +719,12 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     }
   }
 
-  /** Vuelve a pintar la pantalla si una acción cambió sus datos. Conserva lo escrito en el formulario y el foco. */
+  private closeScreen(): void {
+    this.activeScreen?.close();
+    this.activeScreen = null;
+  }
+
+  /** Vuelve a pintar la pantalla cuando cambian los datos que usa. Conserva lo escrito en el formulario y el foco. */
   private updateScreen(screen: ScreenInstance): void {
     if (screen !== this.activeScreen || this.destroyed) return;
     try {
@@ -797,7 +804,6 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
         if (screen === this.activeScreen && !this.destroyed) context.go(path, options);
       },
       onError: (message) => this.errorOccurred.emit(message),
-      onChange: () => screen && this.updateScreen(screen),
     });
   };
 

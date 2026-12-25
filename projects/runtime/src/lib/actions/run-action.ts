@@ -1,12 +1,10 @@
 import { ActionContext, ActionHandler, DynamicClickPayload, ScreenContext } from '@ux-driven-viewer/engine';
 
-export interface ActionHost extends Omit<ScreenContext, 'setTitle'> {
+export interface ActionHost extends Omit<ScreenContext, 'setTitle' | 'stores'> {
   viewer: HTMLElement;
   /** Los datos de la pantalla, que la acción puede cambiar. */
   data: Record<string, any>;
   onError: (message: string) => void;
-  /** Se llama cuando la acción pudo haber cambiado `data`: al volver y, si es asíncrona, también al terminar. */
-  onChange: () => void;
 }
 
 /** Ejecuta una acción del host. Un fallo suyo (también el de una promesa) se informa y no afecta a la pantalla. */
@@ -29,9 +27,8 @@ export function runAction(handler: ActionHandler, payload: DynamicClickPayload, 
       element: payload.clickedElement,
       viewer: host.viewer as ActionContext['viewer'],
     });
-    if (result instanceof Promise) result.catch(report).then(host.onChange);
+    if (result instanceof Promise) result.catch(report);
   } catch (error) {
     report(error);
   }
-  host.onChange();
 }

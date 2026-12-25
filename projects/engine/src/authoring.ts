@@ -6,6 +6,9 @@ export { button, checkbox, column, component, css, html, input, row, section, se
 export type { SectionOptions } from './lib/authoring/authoring';
 export { screen } from './lib/authoring/screen';
 export type { ScreenField, ScreenModule } from './lib/authoring/screen';
+export { watch } from './lib/reactive/reactive';
+export { store } from './lib/reactive/store';
+export type { StoreOptions } from './lib/reactive/store';
 export { registerAction as action, registerValidator as validator } from './lib/extensions/registry';
 export type {
   ActionContext,

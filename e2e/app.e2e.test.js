@@ -63,8 +63,8 @@ test('enlaces, parámetros, título, menú y botón Atrás, sin recargar la pág
   await heading('Café');
   assert.equal(pathname(), '/producto/1');
   assert.equal(await page.title(), 'Café · Mi tienda');
-  await page.getByRole('button', { name: 'Agregar otro' }).click();
-  await page.getByText('Cantidad: 2').waitFor();
+  await page.getByRole('button', { name: 'Agregar al carrito' }).click();
+  await page.getByText('Llevas 1 en el carrito').waitFor();
 
   await page.getByRole('link', { name: 'Contacto' }).click();
   await heading('Contacto');
@@ -160,4 +160,61 @@ test('publicada en una carpeta, con base', async () => {
   await page.getByRole('link', { name: 'Taza' }).click();
   await heading('Taza');
   assert.equal(pathname(), '/carpeta/producto/2');
+});
+
+test('store: actualiza pantallas y menú, sobrevive a recargar y llega a otra pestaña', async () => {
+  const menu = (target, total) => target.getByRole('link', { name: `Carrito (${total})` }).waitFor();
+  const other = await context.newPage();
+  await other.goto(`${baseUrl}/carrito`);
+  await other.getByText('Está vacío').waitFor();
+
+  await page.goto(`${baseUrl}/producto/1`);
+  const add = page.getByRole('button', { name: 'Agregar al carrito' });
+  await add.click();
+  await add.click();
+  await page.getByText('Llevas 2 en el carrito').waitFor();
+  await menu(page, 2);
+  await menu(other, 2);
+  await other.getByText('Café × 2').waitFor();
+
+  await page.reload();
+  await menu(page, 2);
+  await page.getByRole('link', { name: 'Carrito (2)' }).click();
+  await page.getByText('Total: $240').waitFor();
+  assert.equal(await page.title(), 'Carrito (2) · Mi tienda');
+  await page.getByRole('button', { name: 'Quitar Café' }).click();
+  await page.getByText('Está vacío').waitFor();
+  await menu(page, 0);
+});
+
+test('un dato que cambia fuera de una acción actualiza la pantalla sin perder lo escrito', async () => {
+  await page.goto(baseUrl);
+  await heading('Productos');
+  await page.evaluate(() => {
+    const { store, createApp } = UXDriven;
+    const clock = (window.clock = store({ now: 0 }));
+    const root = document.querySelector('#app');
+    window.paints = 0;
+    window.app = createApp({
+      root,
+      stores: { clock },
+      routes: {
+        '/': { fields: { x: { label: 'X' } }, template: '<h1>Reloj {{ clock.now }}</h1>{{ fields.x }}' },
+        '/otra': { template: () => { window.paints++; return 'Otra'; } },
+      },
+    });
+  });
+  await heading('Reloj 0');
+  await page.getByLabel('X').fill('hola');
+  await page.evaluate(() => setTimeout(() => { window.clock.now = 5; }, 20));
+  await heading('Reloj 5');
+  assert.equal(await page.getByLabel('X').inputValue(), 'hola');
+  assert.equal(await page.getByLabel('X').evaluate((el) => el === document.activeElement), true);
+
+  // Una pantalla que no usa el dato no se vuelve a pintar.
+  await page.evaluate(() => window.app.go('/otra'));
+  await page.getByText('Otra').waitFor();
+  await page.evaluate(() => { window.clock.now = 6; });
+  await page.waitForTimeout(50);
+  assert.equal(await page.evaluate(() => window.paints), 1);
 });

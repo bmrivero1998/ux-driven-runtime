@@ -50,11 +50,13 @@ export interface ScreenContext {
   route: ScreenRoute;
   /** Datos comunes a todas las pantallas. */
   shared: Record<string, any>;
+  /** Los `store` de la app, por el nombre con que los usan las plantillas. */
+  stores?: Record<string, object>;
   go: (path: string, options?: { replace?: boolean }) => void;
   setTitle?: (title: string) => void;
 }
 
-export interface ActionContext extends Omit<ScreenContext, 'setTitle'> {
+export interface ActionContext extends Omit<ScreenContext, 'setTitle' | 'stores'> {
   action: string;
   /** Atributos `data-*` del botón. */
   params: Record<string, string>;

@@ -1,6 +1,6 @@
 # ux-driven-viewer
 
-**Motor de UI dinámica (Backend-Driven UI), sin framework.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. Un solo script de 65 kB con gzip, sin Angular, React ni zone.js.
+**Motor de UI dinámica (Backend-Driven UI), sin framework.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. Un solo script de 66 kB con gzip, sin Angular, React ni zone.js.
 
 [![CI](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?logo=typescript&logoColor=white)
@@ -77,6 +77,7 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 | [Primeros pasos](docs/getting-started.md) | Instalación en un host, atributos del elemento, requisitos. |
 | [Formato del JSON](docs/schema.md) | Secciones, convención de HTML, `buttonConfigs`, `dataBindings`, navegación, JSON Schema y `validateSchema`. |
 | [Crear una app](docs/apps.md) | `index.js`, rutas, controladores y publicación. |
+| [Estado compartido](docs/state.md) | `store` y `watch`: datos que actualizan solos lo que los usa. |
 | [Componentes](docs/components.md) | Pantallas sin escribir HTML: textos, campos, botones y contenedores. |
 | [Pantallas en JavaScript y extensiones](docs/javascript.md) | Plantillas con `html` y `css`; componentes, validadores y acciones propios. |
 | [JSON Schema](schema/ux-driven-viewer.schema.json) | Contrato oficial del JSON (draft-07), para editores y backends. |

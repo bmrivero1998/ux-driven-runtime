@@ -17,7 +17,8 @@ export { expandComponents } from './lib/components/expand-components';
 
 // Pantallas en JavaScript y extensiones
 export * from './authoring';
-export { SCREEN_NAMES, screenId, screenTitle } from './lib/authoring/screen';
+export { SCREEN_NAMES, readPath, screenId, screenTitle } from './lib/authoring/screen';
+export { Observer, isReactive, reactive } from './lib/reactive/reactive';
 export { customAction } from './lib/extensions/registry';
 
 // Formularios

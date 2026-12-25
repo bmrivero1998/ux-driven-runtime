@@ -1,16 +1,18 @@
+const { html } = UXDriven;
+
 export const title = '{{ producto.nombre }}';
 
-export const data = {
-  producto: { nombre: 'Cargando…', precio: '', detalle: '' },
-  cantidad: 1,
-};
+export const data = { cargando: true, producto: { nombre: 'Cargando…' } };
 
-export const template = `
+export const template = ({ cargando, producto, carrito }) => html`
   <p><a href="/">← Volver</a></p>
-  <h1>{{ producto.nombre }}</h1>
-  <p>{{ producto.detalle }}</p>
-  <p>Precio: {{ producto.precio }} · Cantidad: {{ cantidad }}</p>
-  <button type="button" data-dynamic-action="sumar">Agregar otro</button>
+  <h1>${producto.nombre}</h1>
+  ${!cargando && html`
+    <p>${producto.detalle}</p>
+    <p>$${producto.precio}</p>
+    <button type="button" data-dynamic-action="agregar">Agregar al carrito</button>
+    <p role="status">Llevas ${carrito.total} en el carrito.</p>
+  `}
 `;
 
 export * as actions from '../controllers/producto.js';

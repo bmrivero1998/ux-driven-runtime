@@ -1,4 +1,4 @@
-import { ScreenContext, ScreenModule, ScreenRoute } from '@ux-driven-viewer/engine';
+import { Observer, ScreenContext, ScreenModule, ScreenRoute, reactive, readPath } from '@ux-driven-viewer/engine';
 import { RouteTable } from './routes';
 
 /** Una pantalla ya importada o, mejor, cómo importarla: así se descarga solo al abrirla. */
@@ -11,6 +11,8 @@ export interface AppConfig {
   root?: string | HTMLElement;
   /** Datos que comparten todas las pantallas. */
   shared?: Record<string, any>;
+  /** Cada `store` con el nombre que usarán las plantillas: `{{ carrito.total }}`. */
+  stores?: Record<string, object>;
   /** Hojas de estilo para toda la app (Bootstrap, la tuya...). */
   stylesheets?: string[];
   /** Nombre de la app, para el título de la pestaña. */
@@ -46,7 +48,8 @@ export function createApp(config: AppConfig): App {
 
   const routes = new RouteTable(config.routes ?? {});
   const base = `/${(config.base ?? '').replace(/^\/+|\/+$/g, '')}`.replace(/^\/$/, '');
-  const shared = config.shared ?? {};
+  const shared = reactive(config.shared ?? {});
+  const stores = config.stores ?? {};
   const viewer = document.createElement('ux-driven-viewer') as ViewerElement;
   if (config.stylesheets) viewer.stylesheets = config.stylesheets;
   viewer.addEventListener('errorOccurred', (event) => console.warn(`[app] ${(event as CustomEvent).detail}`));
@@ -85,6 +88,7 @@ export function createApp(config: AppConfig): App {
     viewer.screenContext = {
       route,
       shared,
+      stores,
       go,
       setTitle: (title) => {
         if (id === navigation) document.title = [title, config.title].filter(Boolean).join(' · ') || document.title;
@@ -162,6 +166,24 @@ export function createApp(config: AppConfig): App {
     });
   }
 
+  bindPageTexts(root, { ...stores, shared });
   void open(true);
   return { viewer, shared, go };
+}
+
+/**
+ * Lo que está fuera de la app (el menú) también puede mostrar datos:
+ * `<span data-text="carrito.total">0</span>`. Se escribe como texto.
+ */
+function bindPageTexts(root: HTMLElement, scope: Record<string, unknown>): void {
+  document.querySelectorAll<HTMLElement>('[data-text]').forEach((element) => {
+    if (root.contains(element)) return;
+    const path = element.dataset['text']!.trim();
+    const paint = () => {
+      const value = observer.track(() => String(readPath(path, scope, (message) => console.warn(`[app] ${message}`)) ?? ''));
+      if (element.textContent !== value) element.textContent = value;
+    };
+    const observer = new Observer(paint);
+    paint();
+  });
 }

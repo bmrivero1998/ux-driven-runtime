@@ -9,6 +9,7 @@ app/
 ├── styles.css      Estilos de toda la app.
 ├── screens/        Lo que se ve: plantilla, estilos, campos y datos iniciales.
 ├── controllers/    La lógica de cada pantalla.
+├── stores/         Datos que usan varias pantallas.
 └── services/       De dónde salen los datos (tu API).
 ```
 
@@ -32,7 +33,8 @@ UXDriven.createApp({
 | `routes` | **Obligatoria.** Cada URL con su [archivo de pantalla](javascript.md#archivo-de-pantalla). `:id` es una parte variable y `*`, lo que no coincide con ninguna. Con `() => import(...)` cada pantalla se descarga al abrirla. |
 | `root` | Dónde se pinta. Por defecto, `#app`. |
 | `title` | Nombre de la app. Se une al `title` de cada pantalla en la pestaña. |
-| `shared` | Datos comunes a todas las pantallas. Se pierden al recargar la página. |
+| `stores` | Los [`store`](state.md) que usan las plantillas, por su nombre: `{ carrito }`. |
+| `shared` | Datos sueltos comunes a todas las pantallas. Se pierden al recargar la página. |
 | `stylesheets` | Hojas de estilo que se cargan al arrancar, por ejemplo la de Bootstrap. |
 | `base` | Si la app no está en la raíz del sitio, su carpeta: `/mi-app`. |
 
@@ -43,13 +45,14 @@ La pantalla dice **qué se ve** y el controlador **qué pasa**. Cada función qu
 ```js
 // controllers/producto.js
 import { buscar } from '../services/productos.js';
+import { carrito } from '../stores/carrito.js';
 
 export async function load({ data, route }) {
   data.producto = await buscar(route.params.id);
 }
 
-export function sumar({ data }) {
-  data.cantidad++;
+export function agregar({ data }) {
+  carrito.agregar(data.producto);
 }
 ```
 
@@ -57,8 +60,8 @@ La pantalla lo conecta con una línea:
 
 ```js
 // screens/producto.js
-export const data = { producto: {}, cantidad: 1 };
-export const template = `... <button type="button" data-dynamic-action="sumar">Agregar</button>`;
+export const data = { producto: {} };
+export const template = `... <button type="button" data-dynamic-action="agregar">Agregar</button>`;
 export * as actions from '../controllers/producto.js';
 ```
 
@@ -67,7 +70,7 @@ Dos nombres son especiales:
 - **`load`** se ejecuta al abrir la pantalla. Es el sitio para pedir datos. Mientras tanto se ve la pantalla con su `data` inicial.
 - **`submit`** se ejecuta al enviar el formulario, solo si es válido.
 
-El resto las llama el botón con ese `data-dynamic-action`. Al cambiar `data` o `shared`, la pantalla se actualiza sola.
+El resto las llama el botón con ese `data-dynamic-action`. Al cambiar `data`, `shared` o un [`store`](state.md), la pantalla se actualiza sola.
 
 | Recibe | Qué es |
 |---|---|

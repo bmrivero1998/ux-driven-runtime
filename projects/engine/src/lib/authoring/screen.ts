@@ -67,15 +67,16 @@ function interpolate(template: string, scope: Record<string, unknown>, onError: 
   // Con un grupo de captura, `split` alterna texto y ruta.
   const parts = template.split(/\{\{(.*?)\}\}/s);
   const texts = parts.filter((_, i) => i % 2 === 0);
-  const values = parts.filter((_, i) => i % 2 === 1).map((path) => read(path.trim(), scope, onError));
+  const values = parts.filter((_, i) => i % 2 === 1).map((path) => readPath(path.trim(), scope, onError));
   return html(Object.assign(texts, { raw: texts }), ...values);
 }
 
 /** El título con sus datos, como texto (no es HTML). */
 export const screenTitle = (module: ScreenModule, data: Record<string, unknown>): string =>
-  (module.title ?? '').replace(/\{\{(.*?)\}\}/gs, (_, path) => String(read(path.trim(), data, () => undefined) ?? ''));
+  (module.title ?? '').replace(/\{\{(.*?)\}\}/gs, (_, path) => String(readPath(path.trim(), data, () => undefined) ?? ''));
 
-function read(path: string, scope: Record<string, unknown>, onError: (message: string) => void): Content {
+/** El dato en `ruta.al.dato`, solo entre propiedades propias. */
+export function readPath(path: string, scope: Record<string, unknown>, onError: (message: string) => void): Content {
   if (!/^[\p{L}\p{N}_$]+(\.[\p{L}\p{N}_$]+)*$/u.test(path)) {
     onError(`"{{ ${path} }}" no es válido: solo admite el nombre de un dato. Para lógica, escribe "template" como función.`);
     return '';
@@ -83,7 +84,7 @@ function read(path: string, scope: Record<string, unknown>, onError: (message: s
   let value: unknown = scope;
   for (const key of path.split('.')) {
     if (typeof value !== 'object' || value === null || !Object.hasOwn(value, key)) {
-      onError(`"{{ ${path} }}" no existe: no está en "data" ni en "fields".`);
+      onError(`"{{ ${path} }}" no existe: no está en "data", "fields" ni en los "stores" de la app.`);
       return '';
     }
     value = (value as Record<string, unknown>)[key];
