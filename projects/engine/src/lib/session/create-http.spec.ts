@@ -30,6 +30,7 @@ describe('createHttp con su propia sesión', () => {
   }
 
   beforeEach(() => {
+    localStorage.clear(); // lo que dejaran otras pruebas
     answer = () => json(null);
     server = fakeServer((call) => answer(call));
   });
