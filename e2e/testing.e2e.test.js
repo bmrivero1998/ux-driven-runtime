@@ -3,7 +3,7 @@ const { test, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { chromium } = require('playwright');
+const { launchBrowser } = require('../scripts/browser');
 const { startPreview } = require('../scripts/lib/preview');
 const { ROOT, createProject } = require('./project');
 
@@ -22,7 +22,7 @@ before(async () => {
   fs.writeFileSync(path.join(project.folder, 'index.html'), PAGE);
   fs.copyFileSync(path.join(ROOT, 'dist/elements/ux-driven-viewer.js'), path.join(project.folder, 'widget.js'));
   server = await startPreview({ out: project.folder, port: 0 });
-  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();

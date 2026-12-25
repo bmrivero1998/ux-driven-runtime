@@ -226,8 +226,8 @@ describe('css-scoper', () => {
       );
 
       expect(css).toContain('@keyframes dynamic-sec1__aparecer');
-      // El navegador normaliza el shorthand: el nombre pasa al final.
-      expect(css).toMatch(/animation:[^;]*running dynamic-sec1__aparecer;/);
+      // El navegador normaliza el shorthand: el nombre pasa al final. Firefox y WebKit omiten los valores por defecto (`running`).
+      expect(css).toMatch(/animation: 1s ease-in[^;]* dynamic-sec1__aparecer;/);
       expect(css).toMatch(/animation-name:\s*dynamic-sec1__aparecer/);
       expect(css).not.toMatch(/@keyframes aparecer/);
     });

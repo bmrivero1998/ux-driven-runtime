@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { chromium } = require('playwright');
+const { launchBrowser } = require('../scripts/browser');
 const { createServer: createDemoApi } = require('../scripts/mock-api');
 const { serveApp } = require('../scripts/lib/http');
 
@@ -69,7 +69,7 @@ before(async () => {
   });
   servers = [template, app, other];
   [templateUrl, baseUrl, otherUrl] = servers.map(urlOf);
-  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();

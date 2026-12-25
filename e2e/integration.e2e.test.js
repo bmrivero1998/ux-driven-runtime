@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { chromium } = require('playwright');
+const { launchBrowser } = require('../scripts/browser');
 const { startDevServer } = require('../scripts/lib/dev-server');
 const { startPreview } = require('../scripts/lib/preview');
 const { createServer: createDemoApi } = require('../scripts/mock-api');
@@ -99,7 +99,7 @@ before(async () => {
   });
   const demo = createDemoApi().listeners('request')[0];
   preview = await startPreview({ out: path.join(ROOT, 'dist/app'), port: 0, proxy: { '/api': (req, res) => void demo(req, res) } });
-  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();

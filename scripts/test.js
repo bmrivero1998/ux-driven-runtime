@@ -9,7 +9,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const esbuild = require('esbuild');
-const { chromium } = require('playwright');
+const { launchBrowser } = require('./browser');
 
 const root = path.join(__dirname, '..');
 const args = process.argv.slice(2);
@@ -93,7 +93,7 @@ async function run(browser, project) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined });
+  const browser = await launchBrowser();
   try {
     const results = await Promise.all(projects.map((project) => run(browser, project)));
     for (const { project, count, failures } of results) {

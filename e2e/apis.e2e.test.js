@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { chromium } = require('playwright');
+const { launchBrowser } = require('../scripts/browser');
 
 const DIST = path.resolve(__dirname, '..', 'dist');
 const HTML = `<!DOCTYPE html><meta charset="utf-8"><link rel="icon" href="data:,"><script src="/ux-driven-viewer.js"></script>
@@ -93,7 +93,7 @@ before(async () => {
     return req.method === 'OPTIONS' ? res.writeHead(204, cors).end() : respond(pagos, req, res, cors);
   });
   [baseUrl, pagosUrl] = [app, pagosServer].map(urlOf);
-  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();
