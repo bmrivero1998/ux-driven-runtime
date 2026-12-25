@@ -226,7 +226,7 @@ export class DynamicViewerComponent<T = any>
     this.host = host;
     this.htmlContainerRef = new ElementRef(document.createElement('div'));
     const container = this.htmlContainerRef.nativeElement;
-    this.content = new LiveHtml(container, (html) => confine(html, (action) => this.isTrustedAction(action)));
+    this.content = new LiveHtml(container, (html) => confine(html, container, (action) => this.isTrustedAction(action)));
     host.appendChild(this.htmlContainerRef.nativeElement);
   }
 

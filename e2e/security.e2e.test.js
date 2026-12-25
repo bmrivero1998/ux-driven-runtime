@@ -187,6 +187,21 @@ test('una sección que no se puede preparar no envía su formulario, llegue como
   assert.deepEqual([page.url(), stolen], [`${siteUrl}/`, []]);
 });
 
+test('una sección no pulsa, abre ni cierra nada de la página, tampoco al actualizarse', async () => {
+  await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', `<dialog id="dlg">d</dialog><div id="pop" popover>p</div><button id="btn" onclick="window.PWN = 'pulsado'">x</button>`));
+  const html = '<button commandfor="dlg" command="show-modal">1</button><button popovertarget="pop">2</button><label for="btn">3</label>';
+  const own = '<label for="mio">4</label><input id="mio" type="checkbox">';
+  const attack = () => page.evaluate(() => {
+    document.querySelectorAll('#viewer button, #viewer label').forEach((element) => element.click());
+    return [document.getElementById('dlg').open, document.getElementById('pop').matches(':popover-open'), window.PWN, document.getElementById('mio').checked];
+  });
+  await show({ renderType: 'dynamic', htmlComponent: html + own });
+  assert.deepEqual(await attack(), [false, false, undefined, true]);
+  await show({ renderType: 'dynamic', htmlComponent: `<button>1</button><button>2</button><label>3</label>${own}` });
+  await show({ renderType: 'dynamic', htmlComponent: html + own });
+  assert.deepEqual(await attack(), [false, false, undefined, false]);
+});
+
 test('go no ejecuta un "javascript:" que venga en la URL, en una app ni en un visor suelto', async () => {
   const back = encodeURIComponent("javascript:void(document.title='EJECUTADO')");
   for (const isApp of [true, false]) {
