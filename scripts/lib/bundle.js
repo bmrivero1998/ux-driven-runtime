@@ -44,6 +44,23 @@ function listFiles(app, out, folder = '') {
   });
 }
 
+/**
+ * Las rutas de `createApp` con `() => import(...)`, sacadas del código ya compilado, que siempre se escribe igual.
+ * Las que no se reconozcan, y `*`, se descargan al abrirlas. `filesOf`: lo que necesita una pantalla.
+ */
+function routesIn(code, base, filesOf) {
+  const found = [...code.matchAll(/["'](\/[^"']*)["']:(?:\{[^{}]*?\bscreen:)?\(\)=>import\(["']([^"']+)["']\)/g)];
+  const params = (route) => route.split('/:').length;
+  return found
+    .map(([, route, url]) => ({ route, files: filesOf(url.slice(base.length + 1)) }))
+    .filter(({ files }) => files.length > 0)
+    .sort((a, b) => params(a.route) - params(b.route)) // como el router: gana la que tiene menos partes variables
+    .map(({ route, files }) => {
+      const segments = route.split('/').filter(Boolean).map((part) => (part.startsWith(':') ? '[^/]+' : encodeURI(part).replace(/[.+?^${}()|[\]\\*]/g, '\\$&')));
+      return [`^${[base, ...segments].join('/')}/?$`, files.map((file) => `${base}/${file}`)];
+    });
+}
+
 /** Un error de esbuild (o nuestro) como `{ text, file, line, column, code }`. */
 function toProblem({ text, location }) {
   const missing = /^No matching export in "(.+)" for import "(.+)"$/.exec(text);
@@ -235,6 +252,7 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
   const names = `${HASHED}/[name]-[hash]`;
   const inputs = new Set();
   const preloads = new Map(); // entrada -> los trozos que importa
+  const routes = new Map(); // entrada -> lo que descarga cada una de sus rutas: [[expresión, urls]]
   if (entries.size > 0) {
     const result = await esbuild
       .build({
@@ -281,10 +299,13 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
       return seen;
     };
     for (const [name, { entryPoint, inputs: from }] of Object.entries(built)) {
-      const source = entryPoint ?? (CODE.test(name) || name.endsWith('.map') ? null : Object.keys(from)[0]);
+      const source = entryPoint ?? (CODE.test(name) || name.endsWith('.map') ? null : Object.keys(from)[0]?.replace(/[?#].*$/, '')); // `url(fuente.woff2?v=1)`
       if (!source) continue;
       published.set(source, `${base}/${name}`);
-      if (entryPoint && name.endsWith('.js')) preloads.set(source, [...chunksOf(name)].map((chunk) => `${base}/${chunk}`));
+      if (!entryPoint || !name.endsWith('.js')) continue;
+      const chunks = [...chunksOf(name)];
+      preloads.set(source, chunks.map((chunk) => `${base}/${chunk}`));
+      if (entries.has(source)) routes.set(source, routesIn([name, ...chunks].map((file) => String(outputs.get(file))).join('\n'), base, (screen) => (built[screen] ? [screen, ...chunksOf(screen)].filter((file) => !chunks.includes(file)) : [])));
     }
   }
 
@@ -309,7 +330,7 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
   }
 
   if (problems.length > 0) throw new BuildError(problems);
-  return { app, all, pages, inputs, outputs, published, preloads, referenced, warnings, entryOf, localName, add };
+  return { app, all, pages, inputs, outputs, published, preloads, routes, referenced, warnings, entryOf, localName, add };
 }
 
 module.exports = { BuildError, CODE, HASHED, WIDGET_URL, bundleApp, formatProblem, languageFile, slash, toProblem };

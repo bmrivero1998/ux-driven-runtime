@@ -6,6 +6,18 @@ const { CODE, HASHED, bundleApp, slash } = require('./bundle');
 const { injectHead, rewriteTags } = require('./html');
 const { isFile } = require('./http');
 
+const FONT = /\.(woff2?|ttf|otf|eot)$/i;
+/** Lo que puede nombrar un archivo. */
+const TEXT = /\.(json|webmanifest|svg|xml|txt|md)$/i;
+
+/**
+ * Adelanta la descarga de la pantalla de la URL abierta: sin esto, el navegador no sabe cuál es hasta que ejecuta
+ * `index.js`. Va en el HTML, que es el mismo para todas las rutas.
+ */
+const preloadRoute = (routes) =>
+  `<script>for(const[r,f]of ${JSON.stringify(routes).replaceAll('<', '\\u003c')})if(new RegExp(r).test(location.pathname)){` +
+  `for(const u of f){const l=document.createElement('link');l.rel='modulepreload';l.href=u;document.head.append(l)}break}</script>`;
+
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
 
 /**
@@ -23,7 +35,7 @@ async function buildApp(options) {
   }
 
   const bundle = await bundleApp(options);
-  const { app, all, pages, inputs, outputs, published, preloads, referenced, warnings } = bundle;
+  const { app, all, pages, inputs, outputs, published, preloads, routes, referenced, warnings } = bundle;
   const copied = new Map();
   const read = (name) => fs.readFileSync(path.join(app, name));
   const plainUrl = (name) => `${base}/${encodeURI(name)}`;
@@ -33,7 +45,7 @@ async function buildApp(options) {
   const publicUrl = (url, page, hashed) => {
     const name = bundle.localName(url, page);
     if (!name || name === (options.widgetUrl ?? '/ux-driven-viewer.js')) return null;
-    return ((hashed && published.get(name)) || plainUrl(name)) + (/#.*$/.exec(url)?.[0] ?? '');
+    return ((hashed && published.get(name)) || plainUrl(name)) + (/[?#].*$/.exec(url)?.[0] ?? '');
   };
   const cssUrls = (css, page) =>
     css.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g, (code, quote, url) => {
@@ -41,8 +53,15 @@ async function buildApp(options) {
       return target ? `url(${quote}${target}${quote})` : code;
     });
 
+  /** Las rutas que abre una página, si su código llama a `createApp`. */
+  const routesOf = (page) => {
+    const found = [];
+    rewriteTags(page.html, (tag) => void found.push(...(routes.get(bundle.entryOf(tag, page)?.key) ?? [])));
+    return found;
+  };
+
   for (const page of pages) {
-    const html = rewriteTags(page.html, (tag) => {
+    const change = (tag) => {
       const { name, attributes, content } = tag;
       const entry = bundle.entryOf(tag, page);
       if (entry?.kind === 'widget') {
@@ -70,6 +89,19 @@ async function buildApp(options) {
         if (url && url !== value) changes[key] = url;
       }
       return Object.keys(changes).length > 0 ? { attributes: changes } : null;
+    };
+
+    // Una política escrita en la página no dejaría ejecutar el script.
+    const lazy = routesOf(page);
+    let early = lazy.length > 0 && !/http-equiv=["']?content-security-policy/i.test(page.html);
+    const hasImportMap = /type=["']?importmap/i.test(page.html);
+    const html = rewriteTags(page.html, (tag) => {
+      const result = change(tag);
+      // Antes de la primera hoja de estilos, que lo haría esperar. Pero nada se puede descargar antes de un importmap.
+      const isPlace = hasImportMap ? routes.has(bundle.entryOf(tag, page)?.key) : /^(script|style)$/.test(tag.name) || (tag.name === 'link' && /stylesheet/i.test(tag.attributes.rel ?? ''));
+      if (!early || !isPlace) return result;
+      early = false;
+      return { ...result, before: preloadRoute(lazy) + (result?.before ?? '') };
     });
     copied.set(page.name, Buffer.from(base ? injectHead(html, `<meta name="ux-base" content="${base}">`) : html));
   }
@@ -95,6 +127,14 @@ async function buildApp(options) {
       const { folder, text } = pending[i];
       if (isLoose && (text.includes(name) || text.includes(path.posix.relative(folder, name)))) copyCode(name);
     }
+  }
+
+  // Una fuente de un CSS ya va en `immutable/`: con su nombre, solo si algo más la pide.
+  const mentions = [...pending.map(({ text }) => text), ...[...copied].filter(([name]) => TEXT.test(name)).map(([, content]) => String(content))];
+  for (const name of [...copied.keys()]) {
+    if (!FONT.test(name) || !published.has(name) || [...referenced].some((other) => name.startsWith(other))) continue;
+    const file = path.basename(name);
+    if (!mentions.some((text) => text.includes(file) || text.includes(encodeURI(file)))) copied.delete(name);
   }
 
   const unused = code.filter((name) => !inputs.has(name) && !copied.has(name));

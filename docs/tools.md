@@ -86,11 +86,14 @@ Solo existe en desarrollo: lo compilado no lo lleva.
 
 `npm run build` lee los `.html` de la app y, a partir de ellos:
 
-- Une y minifica el JavaScript. **Cada pantalla con `() => import(...)` sigue en su archivo** y se descarga al abrirla; lo que comparten va aparte. `index.html` adelanta la descarga (`modulepreload`) de lo que `index.js` necesita siempre.
+- Une y minifica el JavaScript. **Cada pantalla con `() => import(...)` sigue en su archivo** y se descarga al abrirla; lo que comparten va aparte. `index.html` adelanta la descarga (`modulepreload`) de lo que `index.js` necesita siempre y, con un pequeño script, la de la pantalla de la URL abierta.
 - Une y minifica las hojas de estilo, con sus `@import` y las imágenes y fuentes de sus `url()`.
 - Pone en el nombre de cada uno un hash de su contenido, lo guarda en `immutable/` y cambia las rutas en el HTML.
 - Copia lo demás con su nombre: imágenes, `robots.txt`, datos…
+- Publica una sola vez las fuentes de los `url()`: en `immutable/`, y con su nombre solo si algo más las nombra.
 - Muestra el tamaño de cada archivo.
+
+Ese script reconoce las rutas escritas como `'/ruta': () => import('./pantalla.js')`; las demás se descargan al abrirlas. Si tu servidor envía una `Content-Security-Policy` que no permite scripts en línea, el navegador lo bloquea y todo funciona igual, sin ese adelanto. Si la política está en un `<meta>`, no se añade.
 
 Las URL externas (un CDN), los comentarios y los scripts en línea sin `import` no se tocan. Un script o una hoja de estilos del HTML que no esté en la carpeta se deja igual, por si lo genera tu servidor, y se avisa. Los archivos ocultos no se publican, salvo `.well-known`, y un `.js` que nadie usa tampoco: se avisa.
 
