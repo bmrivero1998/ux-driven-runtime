@@ -376,6 +376,39 @@ test('reset devuelve cada campo a lo que trae el HTML, con otros valores si se p
   assert.deepEqual(await sent(), [{ nombre: 'Berta', correo: 'b@b.co', edad: null, mensaje: '', pais: 'mx', acepto: false, plan: 'gratis', g: ['1'] }]);
 });
 
+for (const kind of ['con `fields`', 'a mano']) {
+  test(`tras ${kind === 'a mano' ? 'un reset, campos a mano' : 'un reset, con `fields`'}: ningún error hasta volver a tocar un campo, con el ratón y con Enter`, async () => {
+    await page.evaluate((isNative) =>
+      open_({
+        data: { lista: [] },
+        ...(isNative ? {} : { fields: { nombre: { label: 'Nombre', required: true }, correo: { label: 'Correo', type: 'email', required: true } } }),
+        template: ({ fields, lista }) => html`${isNative ? html`<input name="nombre" required><input name="correo" type="email" required>` : [fields.nombre, fields.correo]}
+          <button type="submit">Enviar</button><button type="button" @click="limpiar">Limpiar</button><p>${lista.join(',')}</p>`,
+        actions: { submit({ data, values, reset }) { data.lista.push(values.nombre); reset(); }, limpiar: ({ reset }) => reset() },
+      }), kind === 'a mano');
+    const errors = () => page.evaluate(() => [[...document.querySelectorAll('.ux-field-error')].map((e) => e.textContent).join(''), document.querySelectorAll('[aria-invalid]').length]);
+    for (const [name, send] of [['Ana', () => page.click('button', { delay: 60 })], ['Berta', () => page.click('button')], ['Carla', () => page.keyboard.press('Enter')]]) {
+      await page.click('[name=nombre]');
+      await page.keyboard.type(name);
+      await page.click('[name=correo]');
+      await page.keyboard.type('a@b.co');
+      await send();
+      await page.waitForFunction((name) => $('p').textContent.endsWith(name), name);
+      await page.waitForTimeout(200);
+      assert.deepEqual(await errors(), ['', 0], name);
+    }
+    // Sin haber escrito nada tampoco.
+    await page.click('[name=nombre]');
+    await page.getByText('Limpiar').click({ delay: 60 });
+    await page.waitForTimeout(100);
+    assert.deepEqual(await errors(), ['', 0]);
+    if (kind === 'a mano') return;
+    await page.click('[name=nombre]');
+    await page.click('[name=correo]');
+    await page.getByText('Este campo es obligatorio.').waitFor();
+  });
+}
+
 test('dos pantallas seguidas: ni valores, ni errores, ni envíos de la anterior', async () => {
   await contact();
   await page.fill('[name=nombre]', 'Ana');

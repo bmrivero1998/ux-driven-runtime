@@ -155,7 +155,14 @@ export class FormDomValueSyncService {
       listeners.push(
         this.renderer.listen(el, 'blur', () => {
           // El mensaje de error mueve lo que hay debajo: quizá, el botón que se está pulsando.
-          if (!control.touched) afterPress(() => control.markAsTouched());
+          if (control.touched) return;
+          // Si lo que se pulsa vacía el formulario, el campo queda como recién abierto.
+          let isReset = false;
+          const changes = control.valueChanges.subscribe(() => (isReset = control.pristine));
+          afterPress(() => {
+            changes.unsubscribe();
+            if (!isReset) control.markAsTouched();
+          });
         }),
       );
     });
