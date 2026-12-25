@@ -1,5 +1,5 @@
-import { FormControl } from '@ux-driven-viewer/core';
-import { HttpTestingController, TestBed, fakeAsync, tick , provideHttpClientTesting } from '@ux-driven-viewer/core/testing';
+import { FormControl } from '@uxdriven/core';
+import { HttpTestingController, TestBed, fakeAsync, tick , provideHttpClientTesting } from '@uxdriven/core/testing';
 import { DynamicValidationService } from './dynamic-validation.service';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
 import { AsyncValidatorConfig } from '../../models/form-field-mapping.model';

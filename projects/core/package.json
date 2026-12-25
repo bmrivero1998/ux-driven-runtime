@@ -1,5 +1,5 @@
 {
-  "name": "@ux-driven-viewer/core",
+  "name": "@uxdriven/core",
   "version": "1.0.0",
   "description": "Núcleo de ux-driven-viewer: inyección de dependencias, componentes, formularios reactivos y HTTP, sin framework.",
   "license": "MIT",

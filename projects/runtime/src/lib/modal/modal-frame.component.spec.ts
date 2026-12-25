@@ -1,7 +1,7 @@
-import { FormControl, FormGroup, Validators } from '@ux-driven-viewer/core';
-import { ComponentFixture, TestBed } from '@ux-driven-viewer/core/testing';
+import { FormControl, FormGroup, Validators } from '@uxdriven/core';
+import { ComponentFixture, TestBed } from '@uxdriven/core/testing';
 import { ModalFrameComponent } from './modal-frame.component';
-import { ApiDrivenContent } from '@ux-driven-viewer/engine';
+import { ApiDrivenContent } from '@uxdriven/engine';
 
 /**
  * DynamicViewerComponent y sus colaboradores son todos `providedIn: 'root'`

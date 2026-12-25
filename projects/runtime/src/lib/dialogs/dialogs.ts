@@ -1,4 +1,4 @@
-import { ScreenContext, ScreenModule } from '@ux-driven-viewer/engine';
+import { ScreenContext, ScreenModule } from '@uxdriven/engine';
 import { rememberControl } from '../screen/keep-focus';
 import { standaloneContext } from '../screen/screen-instance';
 import { state } from './state';

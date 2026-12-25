@@ -1,5 +1,5 @@
-import { FormControl, FormGroup, HttpErrorResponse, SimpleChange, SimpleChanges, Validators } from '@ux-driven-viewer/core';
-import { ComponentFixture, TestBed, fakeAsync, provideHttpClientTesting, tick } from '@ux-driven-viewer/core/testing';
+import { FormControl, FormGroup, HttpErrorResponse, SimpleChange, SimpleChanges, Validators } from '@uxdriven/core';
+import { ComponentFixture, TestBed, fakeAsync, provideHttpClientTesting, tick } from '@uxdriven/core/testing';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
 import { ModalService } from '../modal/modal.service';
 import { Subject, of, throwError } from 'rxjs';

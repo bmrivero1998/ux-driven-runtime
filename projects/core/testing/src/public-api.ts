@@ -1,5 +1,5 @@
 /*
- * Utilidades de prueba de @ux-driven-viewer/core: un inyector por prueba,
+ * Utilidades de prueba de @uxdriven/core: un inyector por prueba,
  * componentes montados en la página, peticiones HTTP simuladas y tiempo
  * simulado. No forma parte del widget.
  */

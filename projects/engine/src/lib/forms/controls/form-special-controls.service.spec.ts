@@ -1,5 +1,5 @@
-import { FormControl } from '@ux-driven-viewer/core';
-import { HttpTestingController, TestBed, fakeAsync, flushMicrotasks, provideHttpClientTesting, tick } from '@ux-driven-viewer/core/testing';
+import { FormControl } from '@uxdriven/core';
+import { HttpTestingController, TestBed, fakeAsync, flushMicrotasks, provideHttpClientTesting, tick } from '@uxdriven/core/testing';
 import { FormSpecialControlsService } from './form-special-controls.service';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';

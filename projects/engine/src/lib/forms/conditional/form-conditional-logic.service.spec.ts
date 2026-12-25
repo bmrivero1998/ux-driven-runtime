@@ -1,5 +1,5 @@
-import { FormControl, FormGroup, Validators } from '@ux-driven-viewer/core';
-import { TestBed, fakeAsync, tick } from '@ux-driven-viewer/core/testing';
+import { FormControl, FormGroup, Validators } from '@uxdriven/core';
+import { TestBed, fakeAsync, tick } from '@uxdriven/core/testing';
 import { FormConditionalLogicService } from './form-conditional-logic.service';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';

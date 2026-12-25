@@ -1,4 +1,4 @@
-import { SafeHtml } from '@ux-driven-viewer/core';
+import { SafeHtml } from '@uxdriven/core';
 import { UIComponent } from './component.model';
 import {
   ButtonConfig,

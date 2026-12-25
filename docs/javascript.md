@@ -152,7 +152,7 @@ Regístralo como componente solo si quieres usarlo también desde un JSON, o que
 Estas funciones no usan el navegador. El servidor puede escribir la pantalla en JavaScript y responder el JSON:
 
 ```js
-import { section, input, button } from '@ux-driven-viewer/engine/authoring';
+import { section, input, button } from '@uxdriven/engine/authoring';
 
 app.get('/api/pantalla', (req, res) => res.json([section('alta', input('nombre'), button('Guardar'))]));
 ```

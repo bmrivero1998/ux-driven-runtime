@@ -1,4 +1,4 @@
-import { AbstractControl, FormGroup, Renderer2, RendererFactory2, inject } from '@ux-driven-viewer/core';
+import { AbstractControl, FormGroup, Renderer2, RendererFactory2, inject } from '@uxdriven/core';
 import { Subscription, debounceTime } from 'rxjs';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';

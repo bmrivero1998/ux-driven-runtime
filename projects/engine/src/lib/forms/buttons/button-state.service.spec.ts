@@ -1,5 +1,5 @@
-import { AbstractControl, FormControl, FormGroup, Validators } from '@ux-driven-viewer/core';
-import { TestBed } from '@ux-driven-viewer/core/testing';
+import { AbstractControl, FormControl, FormGroup, Validators } from '@uxdriven/core';
+import { TestBed } from '@uxdriven/core/testing';
 import { Subject } from 'rxjs';
 import { ButtonStateService } from './button-state.service';
 

@@ -54,7 +54,7 @@ async function buildLibs() {
       target: 'es2022',
       charset: 'utf8',
       sourcemap: true,
-      external: ['rxjs', 'rxjs/*', 'dompurify', ...(name === 'engine' ? ['@ux-driven-viewer/core'] : [])],
+      external: ['rxjs', 'rxjs/*', 'dompurify', ...(name === 'engine' ? ['@uxdriven/core'] : [])],
     });
     fs.cpSync(path.join(types, name, 'src'), path.join(out, 'types'), { recursive: true });
     for (const file of ['package.json', 'README.md']) fs.copyFileSync(from('projects', name, file), path.join(out, file));

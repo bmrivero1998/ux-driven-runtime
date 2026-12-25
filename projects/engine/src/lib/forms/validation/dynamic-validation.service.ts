@@ -1,4 +1,4 @@
-import { AbstractControl, AsyncValidatorFn, HttpClient, ValidationErrors, inject } from '@ux-driven-viewer/core';
+import { AbstractControl, AsyncValidatorFn, HttpClient, ValidationErrors, inject } from '@uxdriven/core';
 import { Observable, of, timer } from 'rxjs';
 import { catchError, map, switchMap, first } from 'rxjs/operators';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';

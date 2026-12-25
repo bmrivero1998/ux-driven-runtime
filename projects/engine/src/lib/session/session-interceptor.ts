@@ -1,4 +1,4 @@
-import { HttpErrorResponse, HttpEvent, HttpEventType, HttpInterceptor, HttpRequest } from '@ux-driven-viewer/core';
+import { HttpErrorResponse, HttpEvent, HttpEventType, HttpInterceptor, HttpRequest } from '@uxdriven/core';
 import { Observable, catchError, defer, from, of, switchMap, tap, throwError } from 'rxjs';
 import { HttpError, OutgoingRequest, Pass, SessionHook, addOwnHeaders, http, isOwn, setHeaders, shared } from '../http/http';
 

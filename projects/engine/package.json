@@ -1,5 +1,5 @@
 {
-  "name": "@ux-driven-viewer/engine",
+  "name": "@uxdriven/engine",
   "version": "1.0.0",
   "description": "Motor de UI dinámica (Backend-Driven UI): renderiza HTML/CSS descrito en JSON y lo sincroniza con formularios reactivos. Sin framework.",
   "license": "MIT",
@@ -11,7 +11,7 @@
     "./authoring": { "types": "./types/authoring.d.ts", "default": "./authoring.js" }
   },
   "peerDependencies": {
-    "@ux-driven-viewer/core": "^1.0.0",
+    "@uxdriven/core": "^1.0.0",
     "rxjs": "^7.8.0"
   },
   "dependencies": {

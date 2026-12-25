@@ -1,4 +1,4 @@
-import { ScreenContext } from '@ux-driven-viewer/engine';
+import { ScreenContext } from '@uxdriven/engine';
 
 interface DialogState {
   /** La app abierta: sus ventanas usan sus mismos `shared`, `stores` y rutas. */

@@ -1,5 +1,5 @@
-import { HttpEventType } from '@ux-driven-viewer/core';
-import { HttpTestingController, TestBed, provideHttpClientTesting } from '@ux-driven-viewer/core/testing';
+import { HttpEventType } from '@uxdriven/core';
+import { HttpTestingController, TestBed, provideHttpClientTesting } from '@uxdriven/core/testing';
 import { registerUploader } from '../../extensions/registry';
 import { FileUploader } from '../../models/form-field-mapping.model';
 import { DYNAMIC_CONFIG, DynamicLibraryConfig } from '../../config/dynamic-config.token';

@@ -1,4 +1,4 @@
-import { ActionContext, ActionHandler, DynamicClickPayload, HttpError, ScreenContext, sessionControl } from '@ux-driven-viewer/engine';
+import { ActionContext, ActionHandler, DynamicClickPayload, HttpError, ScreenContext, sessionControl } from '@uxdriven/engine';
 
 export interface ActionHost extends Omit<ScreenContext, 'setTitle' | 'stores'> {
   viewer: HTMLElement;

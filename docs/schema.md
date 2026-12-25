@@ -93,7 +93,7 @@ El engine trae además `validateSchema(json)`, sin dependencias, que comprueba l
 - Tipos de validador y condiciones de botón desconocidos, `value` ausente o de tipo incorrecto, expresiones regulares inválidas.
 
 ```ts
-import { validateSchema, formatSchemaIssue } from '@ux-driven-viewer/engine';
+import { validateSchema, formatSchemaIssue } from '@uxdriven/engine';
 
 const issues = validateSchema(json);
 issues.forEach((i) => console.log(i.severity, formatSchemaIssue(i)));

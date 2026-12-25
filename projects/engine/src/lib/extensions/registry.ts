@@ -1,4 +1,4 @@
-import { AbstractControl } from '@ux-driven-viewer/core';
+import { AbstractControl } from '@uxdriven/core';
 import { UIComponent } from '../models/component.model';
 import { FileUploader } from '../models/form-field-mapping.model';
 

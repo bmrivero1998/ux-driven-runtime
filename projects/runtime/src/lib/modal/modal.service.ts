@@ -1,7 +1,7 @@
-import { ComponentFactory, ComponentRef } from '@ux-driven-viewer/core';
+import { ComponentFactory, ComponentRef } from '@uxdriven/core';
 import { Observable, Subject, Subscription } from 'rxjs';
 import { DynamicContentService } from '../content/dynamic-content.service';
-import { ApiDrivenContent, DynamicClickPayload, expandComponents } from '@ux-driven-viewer/engine';
+import { ApiDrivenContent, DynamicClickPayload, expandComponents } from '@uxdriven/engine';
 import { ModalFrameComponent } from './modal-frame.component';
 
 export class ModalService {

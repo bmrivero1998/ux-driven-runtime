@@ -1,4 +1,4 @@
-# @ux-driven-viewer/core
+# @uxdriven/core
 
 El núcleo de [`<ux-driven-viewer>`](../../README.md): lo que el motor necesita de un framework, sin depender de uno. Ocupa unos 19 kB minificado; su única dependencia es `rxjs`.
 
@@ -15,7 +15,7 @@ El núcleo de [`<ux-driven-viewer>`](../../README.md): lo que el motor necesita 
 No hay plantillas ni compilador: `createView` construye el DOM una vez y `updateView` lo pone al día.
 
 ```ts
-import { ComponentDef, EventEmitter, Injector, ROOT_PROVIDERS, View, createCustomElement } from '@ux-driven-viewer/core';
+import { ComponentDef, EventEmitter, Injector, ROOT_PROVIDERS, View, createCustomElement } from '@uxdriven/core';
 
 class SaludoComponent implements View {
   static readonly component: ComponentDef<SaludoComponent> = {

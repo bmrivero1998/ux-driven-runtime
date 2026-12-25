@@ -1,4 +1,4 @@
-import { FormControl, Renderer2, ValidationErrors } from '@ux-driven-viewer/core';
+import { FormControl, Renderer2, ValidationErrors } from '@uxdriven/core';
 import { Observable, Subscription } from 'rxjs';
 import { FileUploadChange, FileUploadConfig } from '../../models/form-field-mapping.model';
 import { FileUploadService } from './file-upload.service';

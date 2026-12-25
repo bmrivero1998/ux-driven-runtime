@@ -1,4 +1,4 @@
-import { FormGroup } from '@ux-driven-viewer/core';
+import { FormGroup } from '@uxdriven/core';
 
 export interface FormFieldMapping {
   controlName: string; // Nombre del FormControl en tu FormGroup (ej. 'username')

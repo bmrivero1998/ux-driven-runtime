@@ -15,7 +15,7 @@ npm run playground    # ejemplos y visor de eventos en http://localhost:4200
 | Carpeta | Qué es | Puede importar de |
 |---|---|---|
 | `projects/core` | Inyección, componentes, formularios y HTTP propios. No sabe nada del JSON. | Nada del repo. |
-| `projects/engine` | El motor de render y formularios. | `core`, siempre vía `@ux-driven-viewer/core`. |
+| `projects/engine` | El motor de render y formularios. | `core`, siempre vía `@uxdriven/core`. |
 | `projects/runtime` | El custom element `<ux-driven-viewer>`: widget, carga de contenido, modal. | `core` y `engine`, por su nombre de paquete. |
 | `projects/playground` | Página host para desarrollar y probar. | `runtime`. |
 | `app` | Plantilla de una app con rutas. Es lo que levanta `npm start`. | Nada: usa el global `UXDriven`. |
@@ -86,7 +86,7 @@ El servidor de desarrollo, la compilación y la vista previa están en `scripts/
 
 `scripts/test.js` empaqueta los `*.spec.ts` y los corre con Jasmine en Chromium, los tres proyectos a la vez. Para algunas: `node scripts/test.js engine --filter "texto del nombre"`.
 
-- `@ux-driven-viewer/core/testing` da `TestBed`, `HttpTestingController`, `fakeAsync` y `tick`.
+- `@uxdriven/core/testing` da `TestBed`, `HttpTestingController`, `fakeAsync` y `tick`.
 - `zone.js` es dependencia **solo de las pruebas**: hace posible `fakeAsync`. El widget no la incluye.
 - Si tu Chromium está en otra ruta, define `PW_CHROMIUM_PATH=/ruta/al/chromium`.
 

@@ -1,5 +1,5 @@
-import { FormControl, FormGroup, Validators } from '@ux-driven-viewer/core';
-import { TestBed } from '@ux-driven-viewer/core/testing';
+import { FormControl, FormGroup, Validators } from '@uxdriven/core';
+import { TestBed } from '@uxdriven/core/testing';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';
 import { FormStepper, StepChange, StepperState } from './form-stepper';
 import { FormStepperService } from './form-stepper.service';

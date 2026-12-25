@@ -1,4 +1,4 @@
-import { AbstractControl, FormGroup } from '@ux-driven-viewer/core';
+import { AbstractControl, FormGroup } from '@uxdriven/core';
 import { ButtonConfig } from '../../models/form-field-mapping.model';
 
 /**

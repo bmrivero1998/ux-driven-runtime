@@ -1,4 +1,4 @@
-import { FormControl, FormGroup, inject } from '@ux-driven-viewer/core';
+import { FormControl, FormGroup, inject } from '@uxdriven/core';
 import { Subscription } from 'rxjs';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';
 import { FormConditionalLogicService } from '../conditional/form-conditional-logic.service';

@@ -1,4 +1,4 @@
-import { FormControl, HttpClient, Injector, Renderer2, RendererFactory2, inject } from '@ux-driven-viewer/core';
+import { FormControl, HttpClient, Injector, Renderer2, RendererFactory2, inject } from '@uxdriven/core';
 import { Observable, catchError, debounceTime, defer, distinctUntilChanged, from, map, of, switchMap, throwError } from 'rxjs';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
 import {

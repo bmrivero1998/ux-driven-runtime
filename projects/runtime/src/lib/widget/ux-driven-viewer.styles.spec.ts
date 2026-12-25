@@ -1,5 +1,5 @@
-import { ComponentFixture, TestBed, provideHttpClientTesting } from '@ux-driven-viewer/core/testing';
-import { DYNAMIC_CONFIG, DynamicLibraryConfig } from '@ux-driven-viewer/engine';
+import { ComponentFixture, TestBed, provideHttpClientTesting } from '@uxdriven/core/testing';
+import { DYNAMIC_CONFIG, DynamicLibraryConfig } from '@uxdriven/engine';
 import { STYLESHEET_MARK } from '../styles/stylesheet-loader';
 import { UXDrivenViewerWidgetComponent } from './ux-driven-viewer.component';
 

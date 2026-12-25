@@ -1,5 +1,5 @@
-import { DOCUMENT, Renderer2, RendererFactory2 } from '@ux-driven-viewer/core';
-import { TestBed } from '@ux-driven-viewer/core/testing';
+import { DOCUMENT, Renderer2, RendererFactory2 } from '@uxdriven/core';
+import { TestBed } from '@uxdriven/core/testing';
 import { DynamicInyectCssService } from './dynamic-inyect-css.service';
 
 describe('DynamicInyectCssService', () => {

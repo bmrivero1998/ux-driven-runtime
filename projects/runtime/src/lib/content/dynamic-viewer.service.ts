@@ -1,4 +1,4 @@
-import { DomSanitizer } from '@ux-driven-viewer/core';
+import { DomSanitizer } from '@uxdriven/core';
 import { BehaviorSubject, map, Observable } from 'rxjs';
 import {
   ApiDrivenContent,
@@ -7,7 +7,7 @@ import {
   expandComponents,
   formatSchemaIssue,
   validateSchema,
-} from '@ux-driven-viewer/engine';
+} from '@uxdriven/engine';
 import { DynamicContentService } from './dynamic-content.service';
 import { ERROR_PAGE_ID, buildErrorPage, classifyLoadError } from './error-pages';
 

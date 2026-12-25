@@ -1,4 +1,4 @@
-import { InjectionToken, Injector, inject } from '@ux-driven-viewer/core';
+import { InjectionToken, Injector, inject } from '@uxdriven/core';
 
 class Service {}
 class Consumer {

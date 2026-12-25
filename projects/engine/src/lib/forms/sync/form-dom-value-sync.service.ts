@@ -1,4 +1,4 @@
-import { AbstractControl, FormControl, Renderer2, RendererFactory2, ValidationErrors, inject } from '@ux-driven-viewer/core';
+import { AbstractControl, FormControl, Renderer2, RendererFactory2, ValidationErrors, inject } from '@uxdriven/core';
 import { Subscription } from 'rxjs';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';

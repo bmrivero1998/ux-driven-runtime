@@ -1,5 +1,5 @@
-import { FormControl, FormGroup, HttpEventType, Validators } from '@ux-driven-viewer/core';
-import { HttpTestingController, TestBed, provideHttpClientTesting } from '@ux-driven-viewer/core/testing';
+import { FormControl, FormGroup, HttpEventType, Validators } from '@uxdriven/core';
+import { HttpTestingController, TestBed, provideHttpClientTesting } from '@uxdriven/core/testing';
 import { DomInteractionsContext, DomInteractionsService } from './dom-interactions.service';
 import { FileUploadChange, FormFieldMapping } from '../models/form-field-mapping.model';
 

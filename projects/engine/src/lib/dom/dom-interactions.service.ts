@@ -1,4 +1,4 @@
-import { FormControl, FormGroup, Injector, Renderer2, RendererFactory2 } from '@ux-driven-viewer/core';
+import { FormControl, FormGroup, Injector, Renderer2, RendererFactory2 } from '@uxdriven/core';
 import { ReplaySubject } from 'rxjs';
 import { DynamicClickPayload } from '../models/dynamic-content.model';
 import { FormFieldMapping, FilePayload, FileUploadChange, FileUploadConfig } from '../models/form-field-mapping.model';

@@ -1,6 +1,6 @@
 /*
  * API para escribir pantallas y extensiones en JavaScript.
- * No usa el DOM: también se puede importar en Node (`@ux-driven-viewer/engine/authoring`).
+ * No usa el DOM: también se puede importar en Node (`@uxdriven/engine/authoring`).
  */
 export { button, checkbox, column, component, css, file, html, input, radio, row, section, select, step, steps, table, text } from './lib/authoring/authoring';
 export type { SectionOptions, TableOptions } from './lib/authoring/authoring';

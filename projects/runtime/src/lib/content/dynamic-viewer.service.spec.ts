@@ -1,7 +1,7 @@
-import { DomSanitizer, HttpErrorResponse } from '@ux-driven-viewer/core';
-import { TestBed } from '@ux-driven-viewer/core/testing';
+import { DomSanitizer, HttpErrorResponse } from '@uxdriven/core';
+import { TestBed } from '@uxdriven/core/testing';
 import { of, Subject } from 'rxjs';
-import { ApiDrivenContent } from '@ux-driven-viewer/engine';
+import { ApiDrivenContent } from '@uxdriven/engine';
 import { ContentChange, DynamicViewerService } from './dynamic-viewer.service';
 import { DynamicContentService } from './dynamic-content.service';
 

@@ -1,5 +1,5 @@
-import { HttpErrorResponse } from '@ux-driven-viewer/core';
-import { ApiDrivenContent } from '@ux-driven-viewer/engine';
+import { HttpErrorResponse } from '@uxdriven/core';
+import { ApiDrivenContent } from '@uxdriven/engine';
 import { RETRY_LOAD_ACTION } from '../actions/action-names';
 
 /** `id_DocumentHTMLCSS` de la sección que se pinta cuando falla la primera carga. */
