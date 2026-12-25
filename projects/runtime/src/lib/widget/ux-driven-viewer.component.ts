@@ -449,7 +449,10 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     ref.setInput('parentForm', this.formGroup);
     ref.setInput('scrollOffset', this.scrollOffset);
     ref.setInput('allowedOrigins', this.trustedOrigins);
-    if (section.id_DocumentHTMLCSS === this.activeScreen?.id) ref.setInput('validate', this.activeScreen.validate);
+    if (section.id_DocumentHTMLCSS === this.activeScreen?.id) {
+      ref.setInput('validate', this.activeScreen.validate);
+      ref.setInput('screen', this.activeScreen);
+    }
     ref.detectChanges();
   }
 
