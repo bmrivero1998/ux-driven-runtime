@@ -1,5 +1,5 @@
 import { isPromise } from '../actions/run-action';
-import { ActionHandler, ApiDrivenContent, OWN_FORM, Observer, SCREEN_NAMES, ScreenContext, ScreenForm, ScreenModule, copyData, hasMember, methodNames, reactive, sameValue, screen, screenId, screenTitle, t } from '@uxdriven/engine';
+import { ActionHandler, ApiDrivenContent, OWN_FORM, Observer, SCREEN_NAMES, ScreenContext, ScreenForm, ScreenModule, copyData, hasMember, instanceProblem, methodNames, reactive, sameValue, screen, screenId, screenTitle, t } from '@uxdriven/engine';
 
 /** Una pantalla abierta: su copia de `data`, lo último que pintó y de qué datos dependía. */
 export class ScreenInstance implements ScreenForm {
@@ -34,19 +34,27 @@ export class ScreenInstance implements ScreenForm {
     this.validation = new Observer(revalidate);
     this.id = screenId(module);
     this.formId = module.formId || this.id;
+    const problem = instanceProblem(module.data);
+    if (problem) throw new Error(`"data" ${problem}.`);
+    const badActions = instanceProblem(module.actions);
+    if (badActions) console.warn(`[UXWidget] En la pantalla "${this.id}", "actions" ${badActions}.`);
     // Una copia: el módulo se comparte entre visores y no debe cambiar.
     this.data = reactive(copyData(module.data ?? {}));
     const unknown = Object.keys(module).filter((name) => !SCREEN_NAMES.includes(name));
     if (unknown.length > 0) {
       console.warn(`[UXWidget] La pantalla "${this.id}" exporta ${unknown.join(', ')}, que no se usa. Los nombres son: ${SCREEN_NAMES.join(', ')}.`);
     }
-    if (typeof module.actions === 'function') console.warn(`[UXWidget] La pantalla "${this.id}" exporta "actions" como clase, y hace falta una instancia: new ${module.actions.name}().`);
   }
 
   /** También un método heredado, y con su `this`. El nombre puede venir de un JSON: solo vale lo que escribió la app. */
   action(name: string): ActionHandler | undefined {
     const actions = this.module.actions as Record<string, ActionHandler> | undefined;
     return typeof actions === 'object' && hasMember(actions, name) && typeof actions[name] === 'function' ? (context, ...args) => actions[name](context, ...args) : undefined;
+  }
+
+  /** `actions` no sirve, y ya se avisó. */
+  get hasBadActions(): boolean {
+    return typeof this.module.actions === 'function';
   }
 
   /** Los nombres de `actions`, también los heredados, o `undefined` si no exporta ninguna. */

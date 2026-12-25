@@ -1,5 +1,5 @@
 import { StoreStorage, browserStorage } from '../util/browser-storage';
-import { reactive, watch } from './reactive';
+import { instanceProblem, reactive, watch } from './reactive';
 
 export interface StoreOptions {
   /**
@@ -23,6 +23,8 @@ export interface StoreOptions {
  * También admite una instancia de una clase: `store(new Carrito())`.
  */
 export function store<T extends object>(initial: T & ThisType<T>, options: StoreOptions = {}): T {
+  const problem = instanceProblem(initial);
+  if (problem) throw new Error(`store: lo que recibe ${problem.replace(/new .*/, 'store($&)')}.`);
   if (typeof initial !== 'object' || initial === null) throw new Error('store necesita un objeto con los datos, o una instancia: store(new Carrito()).');
   const data = reactive(initial) as T;
   if (options.save) persist(data, options.save);

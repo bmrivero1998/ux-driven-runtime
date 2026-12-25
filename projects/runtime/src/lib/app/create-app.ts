@@ -63,13 +63,18 @@ const NOT_FOUND: ScreenModule = {
   title: '{{ t.ux.app.notFound }}',
   template: '<h1>{{ t.ux.app.notFound }}</h1><p><a href="/">{{ t.ux.app.home }}</a></p>',
 };
-const LOAD_FAILED: ScreenModule = {
+/** No hubo respuesta. Lo demás es un fallo del código, y revisar la conexión no lo arregla. */
+const isOffline = (error: unknown): boolean =>
+  error instanceof HttpError
+    ? error.status === 0
+    : error instanceof TypeError && /^(Failed to fetch|error loading dynamically|Importing a module script failed|NetworkError|Load failed)/i.test(error.message);
+const loadFailed = (error: unknown): ScreenModule => ({
   title: '{{ t.ux.app.loadFailed }}',
   template:
-    '<h1>{{ t.ux.app.loadFailed }}</h1><p>{{ t.ux.app.checkConnection }}</p><button type="button" data-dynamic-action="retry">{{ t.ux.retry }}</button>',
+    '<h1>{{ t.ux.app.loadFailed }}</h1><p>{{ t.ux.app.' + (isOffline(error) ? 'checkConnection' : 'actionFailed') + ' }}</p><button type="button" data-dynamic-action="retry">{{ t.ux.retry }}</button>',
   // Se recarga todo: el navegador puede recordar un import() fallido.
   actions: { retry: () => location.reload() },
-};
+});
 
 /** Los mensajes de `HttpError` son para el usuario; los de otros errores, para quien programa. */
 const showError = (error: unknown) => toast(error instanceof HttpError ? error.message : frameworkText('app.actionFailed'), { type: 'error' });
@@ -184,7 +189,7 @@ export function createApp(config: AppConfig): App {
       }
     } catch (error) {
       console.error(error);
-      module = LOAD_FAILED;
+      module = loadFailed(error);
       isRight = false;
     }
     if (languageReady) await languageReady; // para no enseñar las claves de los textos

@@ -136,6 +136,41 @@ test('una clase con #privados en data: un solo mensaje claro', async () => {
   assert.ok(logs.some((text) => text.includes('Una clase con campos #privados no se puede observar: usa _campo')), logs.join('\n'));
 });
 
+test('una clase sin `new`: un solo mensaje, con lo que hay que escribir', async () => {
+  for (const [name, type] of [['data', 'Datos'], ['actions', 'Acciones']]) {
+    await page.reload();
+    logs.length = 0;
+    await page.evaluate(([name, type]) => {
+      const types = { Datos: class Datos { n = 1; }, Acciones: class Acciones { sumar() {} } };
+      UXDriven.createApp({ template: '<h1>Hola</h1><button type="button" @click="sumar">Sumar</button>', [name]: types[type] });
+    }, [name, type]);
+    await page.waitForFunction(() => document.querySelector('ux-driven-viewer'));
+    await page.waitForTimeout(150);
+    if (name === 'actions') await press('Sumar');
+    const about = logs.filter((text) => /instancia|caller|bind|sumar/.test(text));
+    assert.ok(about.length > 0 && about.length <= 2 && about.every((text) => text.includes(`"${name}" es una clase, y hace falta una instancia: new ${type}()`)), logs.join('\n'));
+  }
+  assert.match(await failure('UXDriven.store(class Carrito {})'), /hace falta una instancia: store\(new Carrito\(\)\)/);
+  assert.match(await failure('UXDriven.store(() => ({}))'), /es una función, y hace falta un objeto/);
+});
+
+test('un archivo de pantalla que falla al cargar no es un problema de conexión; uno que no llega, sí', async () => {
+  const failed = async (body) => {
+    await page.goto(server.url);
+    await page.route('**/rota.js', (route) => (body === null ? route.abort() : route.fulfill({ contentType: 'text/javascript', body })));
+    await page.evaluate(() => { UXDriven.createApp({ routes: { '/': () => import('/rota.js') } }); });
+    await heading('No se pudo abrir la página');
+    const text = await page.locator('ux-driven-viewer').innerText();
+    await page.unroute('**/rota.js');
+    return text;
+  };
+  for (const body of ["throw new Error('ay');", 'UXDriven.store(class Carrito {}); export const template = "";', 'export const = 1;', 'null.x;']) {
+    const text = await failed(body);
+    assert.ok(text.includes('Algo salió mal') && !text.includes('conexión'), `${body}: ${text}`);
+  }
+  assert.ok((await failed(null)).includes('Revisa tu conexión.'));
+});
+
 test('una sola pantalla, escrita en createApp o en su archivo', async () => {
   await page.evaluate(() => {
     UXDriven.createApp({

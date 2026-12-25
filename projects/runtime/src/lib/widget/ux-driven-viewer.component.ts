@@ -896,7 +896,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     if (globalThis.UX_DEV !== false) {
       const screen = this.activeScreen;
       const names = screen?.actionNames ?? (this.screenContext ? [] : undefined);
-      if (screen && names) warnUnknownAction(payload, screen.id, names);
+      if (screen && names && !screen.hasBadActions) warnUnknownAction(payload, screen.id, names);
     }
   }
 

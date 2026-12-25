@@ -232,6 +232,10 @@ export function methodNames(object: object): string[] {
   return [...names];
 }
 
+/** Qué decir de `data = Datos`, sin `new`: el error del navegador no lo explica. `undefined` si está bien. */
+export const instanceProblem = (value: unknown): string | undefined =>
+  typeof value !== 'function' ? undefined : /^class\b/.test(String(value)) ? `es una clase, y hace falta una instancia: new ${value.name}()` : 'es una función, y hace falta un objeto';
+
 /** Las clases de las que ya se avisó. */
 const warned = new WeakSet<object>();
 
