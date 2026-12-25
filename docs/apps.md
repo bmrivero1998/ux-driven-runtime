@@ -36,7 +36,7 @@ UXDriven.createApp({
 | `stores` | Los [`store`](state.md) que usan las plantillas, por su nombre: `{ carrito }`. |
 | `shared` | Datos sueltos comunes a todas las pantallas. Se pierden al recargar la página. |
 | `stylesheets` | Hojas de estilo que se cargan al arrancar, por ejemplo la de Bootstrap. |
-| `base` | Si la app no está en la raíz del sitio, su carpeta: `/mi-app`. |
+| `base` | Si la app no está en la raíz del sitio, su carpeta: `/mi-app`. No hace falta si la [compilas con `BASE`](tools.md#en-una-carpeta-del-sitio). |
 
 ## Dónde va la lógica
 
@@ -92,17 +92,26 @@ Los botones Atrás y Adelante funcionan, y recuperan la posición del scroll. Si
 
 En la plantilla puedes usar `{{ route.params.id }}` y `{{ shared.nombre }}`.
 
+## Cuando algo falla
+
+Con `npm start`, los errores se ven en la propia página, con el archivo y la línea: un fallo de sintaxis, un `import` que no existe, un `{{ dato }}` mal escrito o una acción que falla. Al corregirlo y guardar, el aviso desaparece. Más detalle en [Herramientas](tools.md#errores-en-pantalla).
+
 ## Llamar a tu API
 
-Durante el desarrollo, las peticiones a `/api/...` se envían a `http://localhost:3001`. En producción, sirve `/api` desde el mismo dominio o usa la URL completa de tu API.
+Usa la que quieras, con las rutas y el formato que tenga: las peticiones las haces tú, en `services/`. Tampoco es obligatorio tener una.
+
+Durante el desarrollo, las peticiones a `/api/...` se envían a `http://localhost:3001`. Otra ruta, otro servidor o respuestas inventadas: ver [`proxy`](tools.md#proxy). En producción, sirve tu API desde el mismo dominio o usa su URL completa.
 
 ## Publicar
 
 ```bash
-npm run build:app
+npm run build:app    # genera dist/app
+npm run preview      # lo abre como en producción: http://localhost:4300
 ```
 
-Genera `dist/app`: archivos estáticos que puedes subir a cualquier servidor. Como cada pantalla tiene su URL, el servidor debe responder `index.html` cuando la ruta no es un archivo; casi todos lo tienen como opción ("SPA" o "single-page app"). Sin eso, recargar en `/contacto` da 404.
+`dist/app` son archivos estáticos que puedes subir a cualquier servidor. Como cada pantalla tiene su URL, el servidor debe responder `index.html` cuando la ruta no es un archivo; casi todos lo tienen como opción ("SPA" o "single-page app"). Sin eso, recargar en `/contacto` da 404.
+
+Para publicarla en una carpeta del sitio: `BASE=/mi-app npm run build:app`. Qué hace la compilación y cómo configurar la caché: [Herramientas](tools.md#compilar).
 
 ---
 

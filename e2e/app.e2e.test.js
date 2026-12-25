@@ -5,38 +5,39 @@
 const { test, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
-const http = require('http');
+const os = require('os');
 const path = require('path');
 const { chromium } = require('playwright');
-const { serveApp } = require('../scripts/static');
+const { buildApp } = require('../scripts/lib/build-app');
+const { startPreview } = require('../scripts/lib/preview');
 
-const APP = path.resolve(__dirname, '..', 'dist', 'app');
-let server, browser, baseUrl, context, page, errors;
+const ROOT = path.resolve(__dirname, '..');
+const APP = path.join(ROOT, 'dist/app');
+let server, folderServer, temporary, browser, baseUrl, folderUrl, context, page, errors;
 
 before(async () => {
-  assert.ok(fs.existsSync(path.join(APP, 'ux-driven-viewer.js')), 'Falta dist/app: ejecuta `npm run build`.');
-  // La misma app en la raíz y publicada en una carpeta (`base`).
-  server = http.createServer((req, res) => {
-    if (req.url.startsWith('/carpeta')) {
-      req.url = req.url.slice('/carpeta'.length) || '/';
-      if (!path.extname(new URL(req.url, 'http://x').pathname)) {
-        const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8').replace('src="/index.js"', 'src="/carpeta/index.js"');
-        return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html);
-      }
-      if (req.url === '/index.js') {
-        const js = fs.readFileSync(path.join(APP, 'index.js'), 'utf8').replace("root: '#app',", "root: '#app', base: '/carpeta',");
-        return res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' }).end(js);
-      }
-    }
-    serveApp(APP, req, res);
-  });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  baseUrl = `http://127.0.0.1:${server.address().port}`;
+  assert.ok(fs.existsSync(path.join(APP, 'index.html')), 'Falta dist/app: ejecuta `npm run build`.');
+  server = await startPreview({ out: APP, port: 0 });
+  baseUrl = server.url;
+
+  // La misma app, compilada para una carpeta y con la opción `base` de createApp.
+  temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'ux-app-'));
+  const app = path.join(temporary, 'app');
+  const out = path.join(temporary, 'dist');
+  fs.cpSync(path.join(ROOT, 'app'), app, { recursive: true });
+  const index = fs.readFileSync(path.join(app, 'index.js'), 'utf8');
+  assert.ok(index.includes("root: '#app',"));
+  fs.writeFileSync(path.join(app, 'index.js'), index.replace("root: '#app',", "root: '#app', base: '/carpeta',"));
+  await buildApp({ app, out, widget: path.join(ROOT, 'dist/elements/ux-driven-viewer.js'), base: '/carpeta', log() {} });
+  folderServer = await startPreview({ out, port: 0 });
+  folderUrl = folderServer.url;
   browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
 });
 after(async () => {
   await browser?.close();
-  await new Promise((resolve) => server?.close(resolve));
+  await server?.close();
+  await folderServer?.close();
+  fs.rmSync(temporary, { recursive: true, force: true });
 });
 beforeEach(async () => {
   context = await browser.newContext();
@@ -152,7 +153,7 @@ test('pantallas con el mismo id y los mismos campos no se mezclan; un archivo qu
 });
 
 test('publicada en una carpeta, con base', async () => {
-  await page.goto(`${baseUrl}/carpeta/producto/1`);
+  await page.goto(`${folderUrl}/producto/1`);
   await heading('Café');
   await page.getByRole('link', { name: '← Volver' }).click();
   await heading('Productos');

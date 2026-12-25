@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node scripts/serve.js app",
     "playground": "node scripts/serve.js playground",
+    "preview": "node scripts/preview.js",
     "build": "npm run typecheck && node scripts/build.js",
     "build:libs": "node scripts/build.js libs",
     "build:app": "node scripts/build.js app",
@@ -16,7 +17,7 @@
     "test:runtime": "node scripts/test.js runtime",
     "test:ci": "node scripts/test.js",
     "mock-api": "node scripts/mock-api.js",
-    "test:e2e": "node --test e2e/viewer.e2e.test.js e2e/app.e2e.test.js"
+    "test:e2e": "node --test e2e/viewer.e2e.test.js e2e/app.e2e.test.js e2e/tools.e2e.test.js"
   },
   "private": true,
   "dependencies": {
