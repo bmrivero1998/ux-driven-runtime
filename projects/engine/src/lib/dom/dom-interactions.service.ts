@@ -24,6 +24,8 @@ export interface DomInteractionsContext {
   dynamicForm: FormGroup;
   formMappings?: FormFieldMapping[];
   isForm: boolean;
+  /** La sección no se pudo preparar: no se envía nada desde ella. */
+  isBroken?: boolean;
   /** Sus `<form>` con `action` los envía el navegador, aunque `isForm`. */
   keepsAction?: boolean;
   formId: string;
@@ -75,8 +77,14 @@ export class DomInteractionsService {
     this.prepareForms(ctx, onError);
     const listener = (event: SubmitEvent) => {
       const form = event.target as HTMLFormElement;
+      if (!ctx.container.contains(form)) return;
+      if (ctx.isBroken) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
       // Si conserva su `action`, lo envía el navegador.
-      if (!ctx.container.contains(form) || form.hasAttribute('action')) return;
+      if (form.hasAttribute('action')) return;
       event.preventDefault();
 
       const button = event.submitter;

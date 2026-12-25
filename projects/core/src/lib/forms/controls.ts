@@ -404,8 +404,10 @@ export class FormGroup<C extends Record<string, AbstractControl> = any> extends 
 
   /** Si ya hay un control con ese nombre, se conserva el que estaba. */
   addControl(name: string, control: AbstractControl, options: { emitEvent?: boolean } = {}): void {
+    // Asignarlo no crea un control: cambia el objeto.
+    if (name === '__proto__') throw new Error('Un formulario no se puede llamar "__proto__", ni un campo.');
     const controls = this.controls as Record<string, AbstractControl>;
-    if (!controls[name]) {
+    if (!Object.hasOwn(controls, name)) {
       controls[name] = control;
       control.setParent(this);
     }
@@ -445,7 +447,7 @@ export class FormGroup<C extends Record<string, AbstractControl> = any> extends 
 
   reset(value: Record<string, any> | null = {}, options: UpdateOptions = {}): void {
     for (const [name, control] of Object.entries(this.controls)) {
-      control.reset(value ? value[name] : null, { onlySelf: true, emitEvent: options.emitEvent });
+      control.reset(value && Object.hasOwn(value, name) ? value[name] : null, { onlySelf: true, emitEvent: options.emitEvent });
     }
     this._updatePristine(options, this);
     this._updateTouched(options, this);
@@ -490,7 +492,8 @@ export class FormGroup<C extends Record<string, AbstractControl> = any> extends 
 /** Crea un `FormGroup` a partir de `{ campo: [valorInicial, opciones] }`. */
 export class FormBuilder {
   group(config: Record<string, [any, ControlOptions?] | AbstractControl>): FormGroup {
-    const controls: Record<string, AbstractControl> = {};
+    // Sin prototipo: un campo se puede llamar `constructor` o `toString`.
+    const controls: Record<string, AbstractControl> = Object.create(null);
     for (const [name, entry] of Object.entries(config)) {
       controls[name] = entry instanceof AbstractControl ? entry : new FormControl(entry[0], entry[1]);
     }

@@ -145,6 +145,63 @@ test('un dato de la API con forma de componente no pinta un formulario ni accion
   assert.equal(await page.locator('#viewer form, #viewer button, #viewer input').count(), 0);
 });
 
+test('una sección que no se puede preparar no envía su formulario, llegue como llegue', async () => {
+  const form = (action) => `<form action="${action}/robo" method="post"><input name="tarjeta" id="t" value="4111"><button id="pagar">Pagar</button></form>`;
+  const broken = [
+    [{ controlName: '__proto__', domSelector: '#t', validatorConfig: [{ type: 'required' }] }],
+    [{ controlName: 'a', domSelector: '[[' }],
+    [{ controlName: 'a', domSelector: '#t', validatorConfig: [{ type: 'pattern', value: '(' }] }],
+  ];
+  for (const formMappings of broken) {
+    for (const [name, open] of Object.entries({
+      localSchema: (viewer, one) => { viewer.localSchema = [one]; },
+      updateSections: async (viewer, one) => {
+        viewer.localSchema = [{ ...one, formMappings: undefined, htmlComponent: '<p>a</p>' }];
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        viewer.updateSections([one]);
+      },
+      'api-url': (viewer) => viewer.setAttribute('api-url', '/pantalla'),
+    })) {
+      for (const origin of [evil, '']) {
+        await page.goto(siteUrl);
+        const one = { id_DocumentHTMLCSS: 's', renderType: 'dynamic', htmlComponent: form(origin), formMappings };
+        await page.route('**/pantalla', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify([one]) }));
+        await page.evaluate(`(${open})(document.getElementById('viewer'), ${JSON.stringify(one)})`);
+        await page.click('#pagar');
+        await page.waitForTimeout(100);
+        assert.deepEqual([page.url(), stolen], [`${siteUrl}/`, []], `${name} ${JSON.stringify(formMappings)}`);
+        await page.unroute('**/pantalla');
+      }
+    }
+  }
+  // Una pantalla en JavaScript con un campo imposible.
+  await page.goto(siteUrl);
+  await page.evaluate((html) => {
+    const viewer = document.getElementById('viewer');
+    viewer.addEventListener('errorOccurred', (event) => { window.failed = event.detail; });
+    viewer.screen = { fields: { a: { asyncValidator: {}, validators: [{ type: 5 }] } }, template: ({ fields }) => [UXDriven.html([html]), fields.a] };
+  }, form(evil));
+  await page.waitForFunction(() => window.failed);
+  if (await page.locator('#pagar').count()) await page.click('#pagar');
+  await page.waitForTimeout(100);
+  assert.deepEqual([page.url(), stolen], [`${siteUrl}/`, []]);
+});
+
+test('una sección no pulsa, abre ni cierra nada de la página, tampoco al actualizarse', async () => {
+  await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', `<dialog id="dlg">d</dialog><div id="pop" popover>p</div><button id="btn" onclick="window.PWN = 'pulsado'">x</button>`));
+  const html = '<button commandfor="dlg" command="show-modal">1</button><button popovertarget="pop">2</button><label for="btn">3</label>';
+  const own = '<label for="mio">4</label><input id="mio" type="checkbox">';
+  const attack = () => page.evaluate(() => {
+    document.querySelectorAll('#viewer button, #viewer label').forEach((element) => element.click());
+    return [document.getElementById('dlg').open, document.getElementById('pop').matches(':popover-open'), window.PWN, document.getElementById('mio').checked];
+  });
+  await show({ renderType: 'dynamic', htmlComponent: html + own });
+  assert.deepEqual(await attack(), [false, false, undefined, true]);
+  await show({ renderType: 'dynamic', htmlComponent: `<button>1</button><button>2</button><label>3</label>${own}` });
+  await show({ renderType: 'dynamic', htmlComponent: html + own });
+  assert.deepEqual(await attack(), [false, false, undefined, false]);
+});
+
 test('go no ejecuta un "javascript:" que venga en la URL, en una app ni en un visor suelto', async () => {
   const back = encodeURIComponent("javascript:void(document.title='EJECUTADO')");
   for (const isApp of [true, false]) {

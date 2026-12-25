@@ -1,5 +1,5 @@
 import { ComponentFixture, HttpTestingController, TestBed, provideHttpClientTesting } from '@uxdriven/core/testing';
-import { ActionContext, ScreenModule, action, html, store } from '@uxdriven/engine';
+import { ActionContext, ScreenModule, action, button as makeButton, html, store } from '@uxdriven/engine';
 import { state as dialogState } from '../dialogs/state';
 import { UXDrivenViewerWidgetComponent } from './ux-driven-viewer.component';
 
@@ -45,7 +45,7 @@ describe('pantallas: acciones y formularios', () => {
     const screen: Partial<ScreenModule> = {
       data: { extra: false, n: 0 },
       fields: ({ extra }) => ({ monto: { label: 'Monto', value: '5' }, ...(extra ? { motivo: { label: 'Motivo' } } : {}) }),
-      template: ({ fields, n }) => [fields.monto, fields.motivo, `n: ${n}`, { type: 'button', text: 'Guardar', action: 'guardar' }, { type: 'button', text: 'Enviar' }],
+      template: ({ fields, n }) => [fields.monto, fields.motivo, `n: ${n}`, makeButton('Guardar', { action: 'guardar' }), makeButton('Enviar')],
       actions: { guardar: keep, submit: keep },
     };
 
@@ -118,7 +118,7 @@ describe('pantallas: acciones y formularios', () => {
   });
 
   describe('acciones en marcha', () => {
-    const template = [1, 2].map((id) => ({ type: 'button', text: `${id}`, action: 'guardar', params: { id } }) as const);
+    const template = [1, 2].map((id) => makeButton(`${id}`, { action: 'guardar', params: { id } }));
 
     it('una asíncrona no se repite hasta que termina, también si falla; con otros parámetros, en paralelo', async () => {
       spyOn(console, 'error');
@@ -152,7 +152,7 @@ describe('pantallas: acciones y formularios', () => {
       let finish!: (value?: unknown) => void;
       const submitted = jasmine.createSpy('formSubmit');
       const submit = jasmine.createSpy('submit').and.callFake(() => new Promise((resolve) => (finish = resolve)));
-      await open({ data: { n: 0 }, fields: { monto: { label: 'Monto' } }, template: ({ fields, n }) => [`n: ${n}`, fields.monto, { type: 'button', text: 'Enviar' }], actions: { submit } });
+      await open({ data: { n: 0 }, fields: { monto: { label: 'Monto' } }, template: ({ fields, n }) => [`n: ${n}`, fields.monto, makeButton('Enviar')], actions: { submit } });
       fixture.componentInstance.formSubmit.subscribe(submitted);
       const send = () => host.querySelector('form')!.requestSubmit();
       host.querySelector('button')!.click();
@@ -195,7 +195,7 @@ describe('pantallas: acciones y formularios', () => {
 
   describe('validate', () => {
     const fields = { monto: { label: 'Monto', value: '50' } };
-    const submitButton = { type: 'button', text: 'Enviar' } as const;
+    const submitButton = makeButton('Enviar');
 
     it('impide enviar, y se vuelve a comprobar si cambian los datos o los stores que lee', async () => {
       const cuenta = store({ saldo: 10 });
@@ -398,7 +398,7 @@ describe('pantallas: acciones y formularios', () => {
 
   describe('la acción de la pantalla con ese nombre exacto gana a las palabras integradas', () => {
     const names = ['submitOrder', 'cancel_order', 'resetAll', 'reset', 'close'];
-    const buttons = (list: string[]) => list.map((name) => ({ type: 'button', text: name, action: name }) as const);
+    const buttons = (list: string[]) => list.map((name) => makeButton(name, { action: name }));
 
     it('si existe, solo se ejecuta ella', async () => {
       const calls: string[] = [];
@@ -453,7 +453,7 @@ describe('pantallas: acciones y formularios', () => {
 
   it('un formulario válido sin acción "submit" avisa: se perdería sin decir nada', async () => {
     const warn = spyOn(console, 'warn');
-    await open({ id: 'sin-envio', fields: { nombre: { label: 'Nombre' } }, template: ({ fields }) => [fields.nombre, { type: 'button', text: 'Enviar' }], actions: { otra: keep } });
+    await open({ id: 'sin-envio', fields: { nombre: { label: 'Nombre' } }, template: ({ fields }) => [fields.nombre, makeButton('Enviar')], actions: { otra: keep } });
     for (let i = 0; i < 2; i++) button('submit_form').click();
     expect(warn.calls.allArgs().map(([message]) => message)).toEqual([jasmine.stringContaining('"sin-envio" envió su formulario, pero no tiene la acción "submit"')]);
   });
@@ -593,7 +593,7 @@ describe('pantallas: acciones y formularios', () => {
         id: 'contacto',
         formId: 'form_tracking',
         fields: { name: { id: 'form_tracking_name', label: 'Nombre', required: true } },
-        template: ({ fields }) => [fields.name, { type: 'button', text: 'Enviar', id: 'btn_tracking_enviar' }],
+        template: ({ fields }) => [fields.name, makeButton('Enviar', { id: 'btn_tracking_enviar' })],
         actions: { submit: ({ values, reset }: ActionContext) => { log.push(['acción', values['name']]); reset(); } },
       });
       fixture.componentInstance.formSubmit.subscribe((detail) => sent.push(detail));
@@ -633,7 +633,7 @@ describe('pantallas: acciones y formularios', () => {
   });
 
   describe('clases, donde va un objeto', () => {
-    const saludar = { type: 'button', text: 'Saludar', action: 'saludar' } as const;
+    const saludar = makeButton('Saludar', { action: 'saludar' });
 
     it('acciones: heredadas, con `this`, super y #privados; un JSON no puede nombrar lo que traen todos los objetos', async () => {
       const calls: string[] = [];
@@ -647,7 +647,7 @@ describe('pantallas: acciones y formularios', () => {
         override saludar() { this.#veces++; super.saludar(); calls.push(`${this.#veces}`); }
       }
       const names = ['constructor', '__proto__', 'toString', 'valueOf', 'hasOwnProperty', '__defineSetter__'];
-      await open({ template: () => [saludar, ...names.map((action) => ({ type: 'button', text: action, action }) as const)], actions: new Acciones() });
+      await open({ template: () => [saludar, ...names.map((action) => makeButton(action, { action }))], actions: new Acciones() });
       host.querySelectorAll('button').forEach((element) => element.click());
       expect(calls).toEqual(['load', 'base Ana', '1']);
       expect(errors).toEqual([]);

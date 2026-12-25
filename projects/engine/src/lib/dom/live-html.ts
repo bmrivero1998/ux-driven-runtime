@@ -22,7 +22,8 @@ export class LiveHtml {
   /** `isEqualNode` no mira dentro de un `<template>`. */
   private hasTemplates = false;
 
-  constructor(container: Element) {
+  /** `prepare` recibe el HTML nuevo, ya saneado, antes de que llegue a la página. */
+  constructor(container: Element, private readonly prepare: (html: DocumentFragment) => void = () => undefined) {
     this.live.set(this.tree, container);
   }
 
@@ -32,7 +33,9 @@ export class LiveHtml {
     this.hasTemplates = /<template/i.test(this.html + html);
     this.html = html;
     this.changes = { added: [], removed: [], updated: new Set() };
-    this.children(this.tree, sanitizeToFragment(html));
+    const next = sanitizeToFragment(html);
+    this.prepare(next);
+    this.children(this.tree, next);
     return this.changes;
   }
 

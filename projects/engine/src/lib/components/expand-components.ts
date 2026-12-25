@@ -19,6 +19,7 @@ import {
   escapeHtml as escape,
   isSubmitAction,
   isComponent,
+  isMade,
   made,
   toComponents,
 } from '../extensions/registry';
@@ -192,9 +193,12 @@ function renderCustom(component: CustomComponent, context: Context): string {
 
   context.depth++;
   try {
-    const template = definition.template(propsOf(component, definition));
+    const props = propsOf(component, definition);
+    const template = definition.template(props);
     if (globalThis.UX_DEV !== false) warnMissingHtml(template);
-    const content = renderAll(toComponents(template), context);
+    // Lo que escribe la plantilla es un componente; lo que solo devuelve de sus propiedades puede ser un dato.
+    const accept = (value: unknown): value is UIComponent => (contains(props, value) ? isMade(value) : isComponent(value));
+    const content = renderAll(toComponents(template, accept), context);
     if (definition.css) context.css.set(component.type, definition.css);
     if (!definition.field) return content;
     const field = component as unknown as CustomField;
@@ -205,6 +209,12 @@ function renderCustom(component: CustomComponent, context: Context): string {
   } finally {
     context.depth--;
   }
+}
+
+/** Si `value` es uno de los objetos que hay dentro de `data`, a cualquier profundidad. */
+function contains(data: unknown, value: unknown): boolean {
+  if (typeof data !== 'object' || data === null || typeof value !== 'object') return false;
+  return Object.values(data).some((item) => item === value || contains(item, value));
 }
 
 function propsOf(component: CustomComponent, definition: ComponentDefinition): Record<string, unknown> & { children: UIComponent[] } {

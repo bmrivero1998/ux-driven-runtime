@@ -96,6 +96,10 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - `go` rechaza un destino `javascript:`.
 - `npm start` y `npm run preview` rechazan un dominio que no sea `localhost`, una IP o su `host`: así una web ajena no puede leer tu código ni tu API.
 - El JSON ya no puede dejar sin valor las variables globales de la página, y las hojas de Quill y Flatpickr solo se piden a su CDN si la página usa la librería y no puso la suya.
+- Una sección mal escrita ya no queda a medias: no envía nada y se informa. Tampoco impide pintar las demás. El `action` hacia otro origen se quita antes de poner el HTML en la página.
+- Un dato con forma de componente tampoco se inserta si la plantilla lo devuelve directamente, en una lista o como contenido de un componente. **Una plantilla que devuelve `{ type: 'button', … }` escrito a mano debe usar `button(…)`.**
+- `<label for>`, `popovertarget` y `commandfor` solo pueden apuntar a un elemento de su propia sección.
+- Un hueco suelto en una etiqueta de `` html`...` `` solo admite el nombre de un atributo u otra plantilla.
 
 ### Corregido
 
@@ -124,6 +128,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - Un archivo rechazado en un campo opcional ya no deja el formulario bloqueado: `clearSelector` también descarta el error.
 - Ocultar y volver a mostrar un campo de archivo durante su subida ya no permite enviar el formulario antes de que termine.
 - Una `uploadUrl` o una URL de sugerencias como `/\otro.com/x`, que el navegador lee como `//otro.com/x`, ya no pasa por ruta propia: se rechaza si ese origen no está permitido. Tampoco recibe el token `XSRF-TOKEN`.
+- Un campo o un `formId` se pueden llamar `constructor` o `toString`: antes fallaba la sección, o no se validaba.
 - `{{ cliente.nombre }}` con `cliente` en `null` queda vacío en lugar de avisar de un error.
 - Con un `FormGroup` de una aplicación Angular en `externalForm`, `formStateChanged` ya informa de los cambios de `touched` y `dirty`.
 

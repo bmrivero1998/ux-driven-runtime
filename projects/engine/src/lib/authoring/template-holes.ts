@@ -2,11 +2,13 @@ import { Content, escapeHtml, isMade } from '../extensions/registry';
 import { placeInCall, writeInCall } from '../dom/template-events';
 import { warnOnce } from '../util/warn-once';
 
-/** Un `${valor}` de `html` que está en un atributo. */
+/** Un `${valor}` de `html` que está dentro de una etiqueta. */
 export interface Hole {
   name: string;
   /** Es todo su valor: el atributo entero lo escribe `attribute`, que también puede quitarlo. */
   whole: boolean;
+  /** No está en el valor de un atributo, sino suelto (`<b ${x}>`) o pegado a un nombre (`<h${x}>`). */
+  inTag?: 'loose' | 'glued';
   /** En `@click="…"`, qué parte de la llamada es. */
   call?: ReturnType<typeof placeInCall>;
 }
@@ -14,7 +16,7 @@ export interface Hole {
 export interface Template {
   /** Lo escrito entre los huecos, con comillas en los atributos que no las traían. */
   texts: string[];
-  /** Uno por hueco; `undefined` si no está en un atributo. */
+  /** Uno por hueco; `undefined` si está en el texto. */
   holes: Array<Hole | undefined>;
 }
 
@@ -122,6 +124,8 @@ function analyze(strings: readonly string[]): Template {
           out = `${out.slice(0, valueAt)}"${out.slice(valueAt)}`;
           quoted = true;
         }
+      } else if (state === 'tag') {
+        hole = { name, whole: false, inTag: text ? (/[\s"']$/.test(text) ? 'loose' : 'glued') : (holes[index - 1]?.inTag ?? 'loose') };
       }
       holes.push(hole);
     }
@@ -144,6 +148,22 @@ export function attribute({ name, whole, call }: Hole, value: Content): string {
   if (!whole || isWrong(value)) return textOf(name, value);
   if (BOOLEAN.test(name)) return value ? `${name.replace('?', '')}="${textOf(name, value)}"` : '';
   return `${name}="${typeof value === 'boolean' && TRUE_OR_FALSE.test(name) ? value : textOf(name, value)}"`;
+}
+
+/**
+ * Lo que se escribe en `<b ${x}>`: el nombre de un atributo, sin valor, u otra plantilla.
+ * Con cualquier texto, un dato podría añadir atributos con su valor, como un `@click`.
+ */
+export function inTag(hole: Hole, value: Content): string {
+  if (Array.isArray(value)) return value.map((item) => inTag(hole, item)).join(' ');
+  if (isMadeHtml(value)) return value.html;
+  if (value === null || value === undefined || typeof value === 'boolean') return '';
+  const text = String(value);
+  if (!text.trim() || /^\s*(?!on)[a-z][\w-]*\s*$/i.test(text) || (hole.inTag === 'glued' && /^[\w-]+$/.test(text))) return text;
+  if (globalThis.UX_DEV !== false) {
+    warnOnce('[html] Un ${…} suelto dentro de una etiqueta solo admite el nombre de un atributo: ${activo ? \'disabled\' : \'\'}. Escribe el atributo con su valor: disabled="${activo}", title="${titulo}".');
+  }
+  return '';
 }
 
 const isWrong = (value: unknown): boolean => typeof value === 'function' || (typeof value === 'object' && !Array.isArray(value) && String(value) === '[object Object]' && !isMadeHtml(value));

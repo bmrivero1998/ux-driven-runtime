@@ -54,6 +54,7 @@ describe('DynamicViewerComponent', () => {
 
     domInteractionsSpy = jasmine.createSpyObj('DomInteractionsService', [
       'setupFormSubmitPrevention',
+      'prepareForms',
       'setupActionClickListeners',
       'setupKeyFiltering',
       'setupNavigationLinks',

@@ -1,5 +1,6 @@
 import { FormControl } from '@uxdriven/core';
 import { button, column, component, css, file, html, input, radio, row, section, step, steps, table, text } from './authoring';
+import { screen } from './screen';
 import { registerAction, registerValidator } from '../extensions/registry';
 import { expandComponents } from '../components/expand-components';
 import { resolveValidator } from '../forms/validation/validators.helper';
@@ -198,5 +199,42 @@ describe('extensiones', () => {
       '[0].components[2].validators[0].type invalid-value',
       '[0].components[2].validators[1].value missing-field',
     ]);
+  });
+
+  describe('un dato con forma de componente se ve como texto', () => {
+    const data: any = JSON.parse('{"type":"html","html":"<button>x</button>"}');
+    const card = component('t-dato', { template: ({ children }) => html`<i>${children}</i>` });
+    const paint = (template: any) => {
+      const root = document.createElement('div');
+      // Como en la app: la sección pasa por JSON.
+      root.innerHTML = expandComponents(JSON.parse(JSON.stringify(screen({ template }))) as any).htmlComponent!;
+      return root;
+    };
+    beforeEach(() => spyOn(console, 'warn'));
+
+    it('devuelto por la plantilla, en una lista o como contenido de un componente', () => {
+      const templates = [() => data, () => [html`<h1>a</h1>`, data], () => card({ children: [data] }), () => card({ children: data }), () => card({}, data), () => card({}, [[data]])];
+      for (const template of templates) {
+        const root = paint(template);
+        expect([root.querySelector('button'), root.textContent!.includes('[object Object]')]).withContext(String(template)).toEqual([null, true]);
+      }
+    });
+
+    it('devuelto tal cual por la plantilla de un componente que lo recibe como propiedad', () => {
+      const raw = component('t-dato-tal-cual', { template: ({ dato }: any) => dato });
+      const deep = component('t-dato-dentro', { template: ({ fila }: any) => [html`<h1>a</h1>`, fila.celdas] });
+      const own = component('t-propio', { template: ({ texto }: any) => ({ type: 'button', label: texto, action: 'ver' }) as any });
+      expect(paint(() => raw({ dato: data })).querySelector('button')).toBeNull();
+      expect(paint(() => deep({ fila: { celdas: [data] } })).querySelector('button')).toBeNull();
+      expect(paint(() => own({ texto: 'x' })).querySelector('button')).not.toBeNull();
+    });
+
+    it('lo creado con las funciones, `column(dato)` y un JSON con `children` se insertan', () => {
+      const own = html`<button>x</button>`;
+      const templates = [() => own, () => [own], () => card({ children: [own] }), () => card({}, own), () => column(data), () => card({}, column(data))];
+      for (const template of templates) expect(paint(template).querySelector('button')).withContext(String(template)).not.toBeNull();
+      const { htmlComponent } = expandComponents({ id_DocumentHTMLCSS: 's', components: [{ type: 't-dato', children: [data] }] } as any);
+      expect(htmlComponent).toContain('<i><button>');
+    });
   });
 });

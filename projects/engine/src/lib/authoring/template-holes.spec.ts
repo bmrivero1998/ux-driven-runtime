@@ -139,4 +139,23 @@ describe('html: avisos', () => {
     paint(html`<p data-dato="${new Date(0) as any}">x</p>`);
     expect(warnings).toEqual([]);
   });
+
+  it('suelto en una etiqueta, un dato solo puede ser el nombre de un atributo', () => {
+    const tags = (value: any) => [html`<b ${value}>x</b>`, html`<b title="a" ${value}>x</b>`, html`<b${value}>x</b>`, html`<b ${''}${value}>x</b>`];
+    const bad = ['title=1 data-dynamic-action=borrar', '@click="borrar(9)"', 'onclick', ' ONclick', 'a/b=1', '><i>', '9', { type: 'html', html: 'title="1"' }];
+    for (const value of bad) for (const content of tags(value)) {
+      const root = paint(content, (clean) => clean);
+expect(root.innerHTML.replace(/ (title="a"|(?=>))/g, '')).withContext(String(value)).toMatch(/^<(b\w*)>x<\/\1>$/);
+    }
+    expect(warnings).toContain(jasmine.stringContaining('disabled="${activo}"'));
+  });
+
+  it('siguen valiendo un nombre, una plantilla y una etiqueta con su número', () => {
+    for (const value of ['disabled', ' disabled', html`disabled=""`, ['disabled', false]] as any[]) expect(attributesOf(html`<input ${value}>`)).toEqual({ disabled: '' });
+    for (const value of [false, true, null, undefined, '']) expect(attributesOf(html`<input ${value}>`)).toEqual({});
+    expect(attributesOf(html`<input${' hidden'}>`)).toEqual({ hidden: '' });
+    expect(attributesOf(html`<p data-${'a-1'}="${2}">x</p>`)).toEqual({ 'data-a-1': '2' });
+    expect(paint(html`<h${2}>x</h${2}>`).querySelector('h2')).not.toBeNull();
+    expect(warnings).toEqual([]);
+  });
 });
