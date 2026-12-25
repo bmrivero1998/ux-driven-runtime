@@ -25,7 +25,7 @@
         "cssLinks": { "type": "array", "items": { "type": "string" }, "description": "Hojas de estilo externas (Bootstrap, Tailwind compilado...). Solo se cargan si son relativas o de un origen de confianza." },
         "configuracion": { "type": "string" },
         "dynamicContentId": { "type": "string" },
-        "formId": { "type": "string", "description": "Identificador del formulario de la sección." },
+        "formId": { "type": "string", "description": "Identificador del formulario de la sección. Con components, también el id de su <form>." },
         "formMappings": { "type": "array", "items": { "$ref": "#/definitions/formFieldMapping" } },
         "formInitialData": { "type": "object", "description": "Valores iniciales por controlName." },
         "validators": { "type": "array" },
@@ -97,6 +97,7 @@
       "properties": {
         "type": {"const": "input"},
         "name": {"$ref": "#/definitions/fieldName"},
+        "id": {"type": "string", "pattern": "^\\S+$"},
         "label": {"type": "string"},
         "help": {"type": "string"},
         "required": {"type": "boolean"},
@@ -132,6 +133,7 @@
       "properties": {
         "type": {"const": "select"},
         "name": {"$ref": "#/definitions/fieldName"},
+        "id": {"type": "string", "pattern": "^\\S+$"},
         "label": {"type": "string"},
         "help": {"type": "string"},
         "required": {"type": "boolean"},
@@ -155,6 +157,7 @@
       "properties": {
         "type": {"const": "checkbox"},
         "name": {"$ref": "#/definitions/fieldName"},
+        "id": {"type": "string", "pattern": "^\\S+$"},
         "label": {"type": "string"},
         "help": {"type": "string"},
         "required": {"type": "boolean"},
@@ -176,6 +179,7 @@
       "properties": {
         "type": {"const": "radio"},
         "name": {"$ref": "#/definitions/fieldName"},
+        "id": {"type": "string", "pattern": "^\\S+$"},
         "label": {"type": "string"},
         "help": {"type": "string"},
         "required": {"type": "boolean"},
@@ -200,6 +204,7 @@
       "properties": {
         "type": {"const": "file"},
         "name": {"$ref": "#/definitions/fieldName"},
+        "id": {"type": "string", "pattern": "^\\S+$"},
         "label": {"type": "string"},
         "help": {"type": "string"},
         "required": {"type": "boolean"},
@@ -306,6 +311,7 @@
       "additionalProperties": false,
       "properties": {
         "type": {"const": "button"},
+        "id": {"type": "string", "pattern": "^\\S+$"},
         "text": {"type": "string"},
         "action": {"type": "string", "minLength": 1, "description": "Por defecto submit_form."},
         "variant": {"enum": ["primary", "secondary"]},

@@ -19,7 +19,7 @@ En vez de escribir el HTML de una sección, puedes declararla con `components`. 
 Al enviar, el host recibe `{ "contacto": { "correo": "ana@ejemplo.com" } }` en `formSubmit`, igual que con un formulario escrito a mano.
 
 - Una sección usa `components` **o** `htmlComponent`. En la misma pantalla puede haber secciones de los dos tipos.
-- Si hay algún campo, los componentes van dentro de un `<form>`: no hace falta declararlo. `formId` y `formInitialData` funcionan igual que siempre.
+- Si hay algún campo, los componentes van dentro de un `<form>`: no hace falta declararlo. `formId` y `formInitialData` funcionan igual que siempre, y el `formId` es además el `id` del `<form>`.
 - También se admiten en los modales.
 
 Ejemplos completos: [`componentes.json`](../examples/schemas/componentes.json) y, con pasos, archivos y una tabla, [`solicitud.json`](../examples/schemas/solicitud.json).
@@ -92,10 +92,11 @@ Muestra los archivos elegidos, el avance, los errores y un botón para quitarlos
 | Opción | Qué hace |
 |---|---|
 | `text` | **Obligatorio.** |
+| `id` | El `id` del botón, para tus scripts o tu CSS. |
 | `action` | Nombre de la acción que recibe el host en `actionTriggered`. Por defecto `submit_form`, que valida y envía. |
 | `variant` | `primary` o `secondary`. Por defecto, `primary` si envía. |
 | `params` | Datos para la acción: `{ "id": 7 }` se escribe como `data-id="7"`. |
-| `disableWhen` | Condición de [`buttonConfigs`](schema.md#buttonconfigs--habilitardeshabilitar-botones), por ejemplo `"formIsInvalid"`. |
+| `disableWhen` | Condición de [`buttonConfigs`](schema.md#buttonconfigs--habilitardeshabilitar-botones), por ejemplo `"formIsInvalid"`. En un botón escrito en HTML, `data-disable-when="formIsInvalid"`. |
 
 ### `steps` y `step`
 
@@ -189,6 +190,7 @@ Agrupa otros componentes en `children`. Con `direction: "row"` los reparte en fi
 | Opción | Qué hace |
 |---|---|
 | `name` | **Obligatorio.** Nombre en los datos enviados, único en el formulario. Sin puntos ni espacios. |
+| `id` | El `id` del `<input>`, `<select>`… (en `radio`, el del grupo), para tus scripts o tu CSS. La etiqueta, la ayuda y el error lo siguen. Por defecto, `<id de la sección>-<name>`: `contacto-correo`. |
 | `label`, `help` | Etiqueta y texto de ayuda. |
 | `required` | Obligatorio. Un campo oculto por una condición no bloquea el envío. |
 | `messages` | Mensajes propios por regla: `required`, `email`, `minLength`, `maxLength`, `pattern`, `min`, `max`, `matches`. Las que falten usan el mensaje por defecto. |
@@ -206,7 +208,7 @@ Para personalizar:
 - `class` agrega clases al elemento exterior, e `inputClass` al campo. Sirven las de Tailwind.
 - En el `cssComponent` de la sección puedes usar `.ux-field`, `.ux-label`, `.ux-input`, `.ux-help`, `.ux-field-error`, `.ux-button`, `.ux-button-primary`, `.ux-container`, `.ux-row`, `.ux-options`, `.ux-files`, `.ux-progress`, `.ux-steps-nav`, `.ux-step` y `.ux-table`.
 
-El `id` de cada campo es `<id de la sección>-<name>`, por ejemplo `contacto-correo`.
+Una lista de componentes se separa 16 px. Una plantilla (un solo `html`, o el `template` de una [pantalla](javascript.md#archivo-de-pantalla)) se pinta como la escribiste: solo llevan separación los campos que estén sueltos en ella.
 
 ## Errores
 

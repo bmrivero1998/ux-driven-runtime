@@ -37,6 +37,8 @@ export interface TextComponent extends BaseComponent {
 interface FieldComponent extends BaseComponent {
   /** Nombre del campo en los datos del formulario. */
   name: string;
+  /** El `id` del `<input>`, `<select>`..., para tus scripts o tu CSS. En `radio`, el del grupo. Por defecto `<sección>-<name>`. */
+  id?: string;
   /** El texto que lo presenta. */
   label?: string;
   /** Ayuda que se muestra bajo el campo. */
@@ -135,6 +137,7 @@ export interface FileComponent
 export interface ButtonComponent extends BaseComponent {
   type: 'button';
   text: string;
+  id?: string;
   /** Nombre de la acción que recibe el host. Por defecto `submit_form`: valida y envía. */
   action?: string;
   /** Por defecto `primary` si envía el formulario y `secondary` si no. */

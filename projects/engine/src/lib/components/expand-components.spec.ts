@@ -41,6 +41,50 @@ describe('expandComponents', () => {
     expect(expand(nested, { formId: 'f' }).find('form').dataset['dynamicForm']).toBe('f');
   });
 
+  it('el id de un campo, de un botón y del formulario se puede elegir, y todo lo que lo nombra lo sigue', () => {
+    const { section, root, find } = expand(
+      [
+        { type: 'input', name: 'name', id: 'form_tracking_name', label: 'Nombre', help: 'Completo' },
+        { type: 'radio', name: 'pago', id: 'pago:"1"', label: 'Pago', options: ['a', 'b'] },
+        { type: 'file', name: 'foto', id: 'foto', label: 'Foto' },
+        { type: 'button', text: 'Enviar', id: 'btn_enviar', disableWhen: 'formIsInvalid' },
+      ],
+      { formId: 'form_tracking' },
+    );
+    expect([find('form').id, find('form').dataset['dynamicForm'], find('[type=submit]').id]).toEqual(['form_tracking', 'form_tracking', 'btn_enviar']);
+    expect(find(section.buttonConfigs[0].selector).id).toBe('btn_enviar');
+    const [name, pago, foto] = section.formMappings;
+    expect(find(name.domSelector).id).toBe('form_tracking_name');
+    expect(find<HTMLLabelElement>('label').htmlFor).toBe('form_tracking_name');
+    expect(find('#form_tracking_name').getAttribute('aria-describedby')).toBe('form_tracking_name-help form_tracking_name-error');
+    expect(find(name.errorDisplaySelector).id).toBe('form_tracking_name-error');
+    // En un grupo es el del grupo; las opciones siguen unidas por su `name`.
+    expect(find('[role=radiogroup]').id).toBe('pago:"1"');
+    expect(find(`[id="${find('[role=radiogroup]').getAttribute('aria-labelledby')!.replace(/"/g, '\\"')}"]`).textContent).toBe('Pago');
+    expect([...root.querySelectorAll<HTMLInputElement>(pago.domSelector)].map((option) => option.name)).toEqual(['s-pago', 's-pago']);
+    expect(find(pago.errorDisplaySelector)).not.toBeNull();
+    expect(find(foto.fileUploadConfig.clearSelector).id).toBe('foto-clear');
+  });
+
+  it('un id que el saneado quitaría no deja el campo sin conectar: se usa el de siempre', () => {
+    const { section, find } = expand([{ type: 'input', name: 'a', id: 'nodeName' }, { type: 'input', name: 'b', id: 'dos palabras' }, { type: 'button', text: 'x', id: 'submit' }], { formId: 'cookie' });
+    expect(section.formMappings.map((mapping: any) => find(mapping.domSelector).id)).toEqual(['s-a', 's-b']);
+    expect([find('button').id, find('form').hasAttribute('id'), find('form').dataset['dynamicForm']]).toEqual(['s-button-1', false, 'cookie']);
+  });
+
+  it('el id del formulario no repite uno que ya usa la plantilla, y sin formId no hay ninguno', () => {
+    const contacto = [{ type: 'html', html: '<section id="contacto"><!--ux-slot--></section>', children: [{ type: 'input', name: 'a' }] }];
+    expect(expand(contacto, { formId: 'contacto' }).find('form').hasAttribute('id')).toBeFalse();
+    expect(expand(contacto).find('form').hasAttribute('id')).toBeFalse();
+  });
+
+  it('una plantilla decide su propio reparto; una lista de componentes se separa', () => {
+    const html = { type: 'html', html: '<section>Uno</section><section>Dos</section>' };
+    expect(expand([html]).root.firstElementChild!.className).toBe('ux-content');
+    expect(expand([html, { type: 'text', text: 'Hola' }]).root.firstElementChild!.className).toBe('ux-container');
+    expect(expand([{ type: 'input', name: 'a' }]).find('form').className).toBe('ux-container');
+  });
+
   it('un select empieza vacío salvo que tenga valor inicial', () => {
     const options = ['Rojo', { value: 2, label: 'Dos' }];
     const values = (component: object) =>
