@@ -17,7 +17,7 @@ export const otros = { acepto: { type: 'checkbox', label: 'Acepto' } };
 
 export const styles = css`.caja { padding: ${16}px; }`;
 
-/** @type {UXDriven.Template<typeof data, typeof import('./tienda.js')>} */
+/** @type {UXDriven.Template<typeof data, typeof import('./tienda.js'), typeof fields>} */
 export const template = ({ estado, intentos, fields, tienda, route, session }) => html`
   <h1>${estado.toUpperCase()} ${intentos.toFixed()} ${tienda.total.toFixed()} ${route.params.id} ${session.user?.nombre}</h1>
   ${fields.correo} ${input('otro')} ${[1, null, false]}
@@ -38,5 +38,7 @@ export const mal2 = /** @satisfies {UXDriven.Fields} */ ({ correo: { inputType: 
 export const mal3 = /** @satisfies {UXDriven.Fields} */ ({ pais: { type: 'select' } });
 // @ts-expect-error el dato no existe
 export const mal4 = /** @type {UXDriven.Template<typeof data, {}>} */ (({ stado }) => stado);
+// @ts-expect-error el campo no existe
+export const mal6 = /** @type {UXDriven.Template<{}, {}, typeof fields>} */ (({ fields }) => fields.corro);
 // @ts-expect-error el campo no existe
 export const mal5 = /** @satisfies {UXDriven.Actions<typeof data, typeof fields>} */ ({ submit: ({ values }) => values.corro });

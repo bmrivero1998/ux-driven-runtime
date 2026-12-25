@@ -31,6 +31,21 @@ test('mockHttp: parámetros, consulta, cuerpo, estados y peticiones hechas', asy
   assert.throws(() => mockHttp({ '/sin-metodo': 1 }), /"GET \/productos"/);
 });
 
+test('mockHttp: acentos, sin conexión, y una petición que se cancela', async () => {
+  mockHttp({ 'GET /categorías/:id': ({ params }) => params, 'GET /caída': () => { throw new Error('sin red'); }, 'GET /lento': () => new Promise(() => {}) });
+  assert.deepEqual(await http.get('/categorías/té verde'), { id: 'té verde' });
+  await assert.rejects(http.get('/caída'), { kind: 'network' });
+  await assert.rejects(http.get('/lento', { timeout: 10 }), { kind: 'timeout' });
+  const cancelada = () => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 10);
+    return controller.signal;
+  };
+  await assert.rejects(http.get('/lento', { signal: cancelada() }), { kind: 'aborted' });
+  // Como la red, deja de esperar: si no, Node tardaría en terminar lo que dure el tiempo límite.
+  await assert.rejects(http.config.fetch('http://localhost/lento', { signal: cancelada() }), { name: 'AbortError' });
+});
+
 test('mockHttp: una petición sin respuesta dice cuál es', async (t) => {
   const { mock } = t.mock.method(console, 'error', () => {});
   mockHttp({ 'GET /a': 1 });
@@ -108,6 +123,19 @@ test('una sesión abierta en una prueba no llega a la siguiente', async () => {
   const despues = mockHttp({ 'GET /yo': {} });
   await http.get('/yo');
   assert.equal(despues.requests[0].headers.get('Authorization'), null);
+});
+
+test('reset borra también la sesión guardada, sin avisar al servidor', async () => {
+  const guardado = new Map();
+  const storage = { get: () => guardado.get('s'), set: (texto) => guardado.set('s', texto), remove: () => guardado.delete('s') };
+  const { requests } = mockHttp({ 'POST /login': { token: 't' }, 'POST /logout': null });
+  session.configure({ login: '/login', logout: '/logout', storage });
+  await session.login({ clave: 'x' });
+  assert.equal(guardado.size, 1);
+  reset();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(guardado.size, 0);
+  assert.equal(requests.length, 1);
 });
 
 test('waitFor lanza el último error, y renderScreen explica que necesita un DOM', async () => {

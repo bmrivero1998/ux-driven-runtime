@@ -94,6 +94,35 @@ test('radios, un campo que depende de otro y lo que devuelve la ventana', async 
   assert.deepEqual(result.closedWith, [{ envio: 'A domicilio', direccion: 'Calle 1', pago: 'Efectivo' }]);
 });
 
+test('botones escritos en HTML sin `type`, y valores que el campo no admite', async () => {
+  const result = await page.evaluate(async () => {
+    const actions = { sumar: ({ go }) => go('/sumar'), submit: ({ values, close }) => close(values) };
+    const fields = { pais: { type: 'select', label: 'País', options: ['México'] }, fecha: { inputType: 'date', label: 'Fecha' }, nota: { label: 'Nota', value: 'x' } };
+    const pantalla = await renderScreen({ fields, actions, template: '{{ fields.pais }}{{ fields.fecha }}{{ fields.nota }}<button data-dynamic-action="restar">-</button><button data-dynamic-action="sumar">+</button><button>Enviar</button>' });
+    const wrong = [];
+    for (const values of [{ pais: 'Narnia' }, { fecha: '2/1/2024' }]) await pantalla.fill(values).catch((error) => wrong.push(error.message));
+    await pantalla.fill({ pais: 'México', fecha: '2024-01-02', nota: null });
+    await pantalla.click('sumar');
+    await pantalla.click('submit');
+    return { wrong, visited: pantalla.visited, closedWith: pantalla.closedWith };
+  });
+  assert.deepEqual(result.wrong, ['"pais" no admite "Narnia".', '"fecha" no admite "2/1/2024".']);
+  assert.deepEqual(result.visited, ['/sumar']);
+  assert.deepEqual(result.closedWith, [{ pais: 'México', fecha: '2024-01-02', nota: '' }]);
+});
+
+test('reset cierra las ventanas y los avisos de verdad', async () => {
+  const result = await page.evaluate(async () => {
+    const count = () => document.querySelectorAll('dialog, .ux-toast').length;
+    UXDriven.toast('Listo');
+    const answer = UXDriven.confirm('¿Seguro?');
+    const open = await waitFor(() => count() === 2 && count());
+    reset();
+    return { open, answer: await answer, left: count() };
+  });
+  assert.deepEqual(result, { open: 2, answer: false, left: 0 });
+});
+
 test('una pantalla que habla con la API y con la sesión', async () => {
   const result = await page.evaluate(async () => {
     const { requests } = mockHttp({ 'POST /login': ({ body }) => (body.clave === 'demo' ? { token: 't', user: { nombre: 'Eva' } } : Response.json({ message: 'La clave no es esa.' }, { status: 401 })) });

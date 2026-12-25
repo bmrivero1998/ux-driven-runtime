@@ -112,15 +112,15 @@ Para buscar por etiqueta, rol o texto usa Testing Library con `within(element)`,
 | Función | Qué hace |
 |---|---|
 | `createContext({ data, values, params, route, shared… })` | Lo que recibe una acción. Copia `data`. Lo que la acción pidió queda en `visited` (rutas de `go`) y `closedWith` (lo que pasó a `close`). |
-| `mockHttp(rutas, config?)` | Responde a `UXDriven.http`. Cada respuesta es un dato (JSON), una `Response` o una función que recibe `{ method, url, params, query, body, headers }`. Devuelve `requests`. Una petición sin respuesta falla y dice cuál es. |
+| `mockHttp(rutas, config?)` | Responde a `UXDriven.http`. Cada respuesta es un dato (JSON), una `Response` o una función que recibe `{ method, url, params, query, body, headers }`. Si la función lanza un error, es como no tener conexión. Devuelve `requests`. Una petición sin respuesta falla y dice cuál es. |
 | `mockDialogs({ confirm, modal })` | Responde por el usuario, con un valor o una función. Devuelve `toasts` y `confirms`. |
 | `waitFor(fn, { timeout })` | Espera a que `fn` devuelva algo verdadero, 1 segundo por defecto. Con aserciones, termina con `return true`. |
 | `renderScreen(pantalla, { data, route, shared, stores })` | Abre la pantalla. Devuelve `element`, `fill`, `click`, `errors`, `visited` y `closedWith`. |
-| `reset()` | Devuelve los stores a sus datos iniciales, cierra la sesión y quita pantallas, respuestas y configuración de `http`. |
+| `reset()` | Devuelve los stores a sus datos iniciales, borra la sesión y quita pantallas, ventanas, avisos, respuestas y configuración de `http`. |
 
 - `mockHttp` sustituye la configuración de `http`. Si tus servicios dependen de ella, pásala: `mockHttp({ ... }, { parse: 'data' })`. No interviene en un `UXDriven.createHttp` propio ni en `fetch` directo; al primero puedes darle tu `fetch`.
 - Las rutas de `mockHttp` van sin `baseUrl`, y `*` vale por cualquier texto: `'GET *productos.json'`. Para otro servidor, la dirección completa: `'GET https://otra.com/v1/precios'`.
-- `click(acción, params)` pulsa el botón de esa acción; `params` elige entre varios iguales. `click('submit')` envía el formulario.
+- `click(acción, params)` pulsa el botón de esa acción; `params` elige entre varios iguales. `click('submit')` envía el formulario, y `click('next_step')` pasa al paso siguiente.
 - `fill` rellena en orden y espera a que aparezcan los campos con `showIf`. Un archivo se pasa como `new File(...)`.
 - `reset` no olvida los componentes, validadores y acciones registrados: cada archivo los registra una sola vez, al importarse.
 
@@ -129,7 +129,7 @@ Para buscar por etiqueta, rol o texto usa Testing Library con `within(element)`,
 Comprobado con Vitest 5, jsdom 31 y happy-dom 21:
 
 - **jsdom**: pintar, formularios, validación, `showIf`, acciones, stores, sesión y avisos. No tiene `<dialog>`: usa `mockDialogs` para `confirm` y `modal`. Tampoco calcula tamaños ni posiciones.
-- **jsdom con `node:test`**: evítalo. Los eventos de Node y los de jsdom se mezclan y el widget falla. Vitest prepara el entorno entero.
+- **jsdom con `node:test`**: evítalo. Los eventos de Node y los de jsdom se mezclan y el widget falla. Vitest prepara el entorno entero. Usa un solo ejecutor: con Vitest, cambia también `node:test` por `vitest` en `carrito.test.js`.
 - **Jest**: con módulos (`NODE_OPTIONS=--experimental-vm-modules`) y, para las pantallas, el entorno `jest-fixed-jsdom`. Al suyo, `jest-environment-jsdom`, le faltan `Response` y `structuredClone`.
 - **happy-dom**: no sirve por ahora. No deja cambiar el selector de una regla CSS, que es como se limitan los `styles` a su pantalla.
 - **Navegador** (Playwright, o el modo navegador de Vitest): todo.

@@ -10,7 +10,7 @@ export const fields = {
   pago: { type: 'radio', label: '¿Cómo pagas?', required: true, options: ['Tarjeta', 'Efectivo'] },
 };
 
-/** @type {UXDriven.Template<{}, typeof import('../stores/carrito.js')>} */
+/** @type {UXDriven.Template<{}, typeof import('../stores/carrito.js'), typeof fields>} */
 export const template = ({ carrito, fields }) =>
   steps(
     { submitText: `Pagar $${carrito.importe}` },

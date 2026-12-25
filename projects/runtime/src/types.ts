@@ -21,7 +21,7 @@ declare global {
     type Fields = api.Fields;
     type HttpConfig = api.HttpConfig;
     type SessionConfig = api.SessionConfig;
-    type Template<D extends object = Record<string, any>, S extends object = Record<string, any>> = api.Template<D, S>;
+    type Template<D extends object = Record<string, any>, S extends object = Record<string, any>, F extends object = Record<string, any>> = api.Template<D, S, F>;
   }
 
   interface HTMLElementTagNameMap {

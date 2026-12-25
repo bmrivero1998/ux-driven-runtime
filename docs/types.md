@@ -10,13 +10,14 @@ En un proyecto creado con la plantilla ya está listo: lo activa `jsconfig.json`
     "target": "ES2022",
     "module": "ES2022",
     "moduleResolution": "bundler",
+    "strict": false,
     "noImplicitThis": true,
     "types": ["@uxdriven/runtime"]
   }
 }
 ```
 
-`types` hace visible el `UXDriven` global y `noImplicitThis` completa `this` en los [stores](state.md). Si cargas el widget con una etiqueta `<script>`, instala el paquete solo para el editor: `npm install -D @uxdriven/runtime`.
+`types` hace visible el `UXDriven` global, `strict: false` evita que un arreglo vacío (`pedidos: []`) quede sin tipo útil, y `noImplicitThis` completa `this` en los [stores](state.md). Si cargas el widget con una etiqueta `<script>`, instala el paquete solo para el editor: `npm install -D @uxdriven/runtime`.
 
 ## En los archivos de pantalla
 
@@ -31,7 +32,7 @@ export const fields = {
   correo: { label: 'Correo', inputType: 'email', required: true },
 };
 
-/** @type {UXDriven.Template<typeof data, typeof import('../stores/carrito.js')>} */
+/** @type {UXDriven.Template<typeof data, typeof import('../stores/carrito.js'), typeof fields>} */
 export const template = ({ estado, fields, carrito }) => UXDriven.html`...`;
 
 export * as actions from '../controllers/contacto.js';
@@ -48,7 +49,7 @@ export async function submit({ data, values, go }) {
 | Tipo | Para |
 |---|---|
 | `Fields` | `fields`. Con `@satisfies`, el editor recuerda además qué campos hay. |
-| `Template<typeof data, Stores>` | La función `template`. El segundo es opcional: lo que exporta el archivo de tus stores. |
+| `Template<typeof data, Stores, typeof fields>` | La función `template`. Todos son opcionales: escribe `{}` en el que no uses. `Stores` es lo que exporta el archivo de tus stores. |
 | `ContextOf<typeof import('...')>` | Lo que recibe una acción, con los `data` y `fields` de esa pantalla. |
 | `Actions<typeof data, typeof fields>` | `actions`, si las escribes en la propia pantalla. |
 | `ActionContext<Data>` | Lo que recibe una acción que sirve a varias pantallas. |

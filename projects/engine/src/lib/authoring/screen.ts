@@ -34,16 +34,18 @@ export type ContextOf<S extends object> = ActionContext<
 >;
 
 /**
- * `template` como función. `Template<typeof data, { carrito: typeof carrito }>`
- * completa los datos de la pantalla y los `stores` que use.
+ * `template` como función. `Template<typeof data, { carrito: typeof carrito }, typeof fields>`
+ * completa los datos de la pantalla, los `stores` que use y sus campos.
  */
-export type Template<D extends object = Record<string, any>, S extends object = Record<string, any>> = (scope: TemplateScope<D, S>) => Content;
+export type Template<D extends object = Record<string, any>, S extends object = Record<string, any>, F extends object = Record<string, any>> = (
+  scope: TemplateScope<D, S, F>,
+) => Content;
 
 /** Lo que recibe la plantilla: `data`, los `stores` y esto. */
-export type TemplateScope<D extends object = Record<string, any>, S extends object = Record<string, any>> = D &
+export type TemplateScope<D extends object = Record<string, any>, S extends object = Record<string, any>, F extends object = Record<string, any>> = D &
   S & {
     /** Los campos, listos para colocarlos: `${fields.correo}`. */
-    fields: Record<string, UIComponent>;
+    fields: { [Name in keyof F]: UIComponent };
     route: ScreenRoute;
     /** Datos comunes a todas las pantallas. */
     shared: Record<string, any>;

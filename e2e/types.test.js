@@ -43,6 +43,11 @@ for (const [name, resolution] of Object.entries({
   });
 }
 
+test('docs/types.md muestra el jsconfig.json de la plantilla', () => {
+  const docs = fs.readFileSync(path.join(ROOT, 'docs/types.md'), 'utf8');
+  assert.deepEqual(JSON.parse(/```json\n(.*?)```/s.exec(docs)[1]), JSON.parse(fs.readFileSync(path.join(ROOT, 'app/jsconfig.json'), 'utf8')));
+});
+
 test('la plantilla no tiene errores de tipos con su jsconfig.json', () => {
   const folder = path.join(project.folder, 'app');
   const node = path.join(project.folder, 'node.d.ts'); // en lugar de @types/node
@@ -106,7 +111,10 @@ test('el editor completa las acciones y la plantilla', () => {
   const actions = `${screen}/** @type {UXDriven.Actions<typeof data, typeof fields>} */\nexport const actions = `;
   offers(`${actions}{ submit: ({ data }) => { data.| } };`, 'estado');
   offers(`${actions}{ submit: ({ values }) => { values.| } };`, 'correo');
-  offers(`${screen}/** @type {UXDriven.Template<typeof data, typeof import('../stores/carrito.js')>} */\nexport const template = ({ | }) => '';`, 'estado', 'fields', 'carrito', 'shared', 'session', 'route');
+  const template = `${screen}/** @type {UXDriven.Template<typeof data, typeof import('../stores/carrito.js'), typeof fields>} */\nexport const template = `;
+  offers(`${template}({ | }) => '';`, 'estado', 'fields', 'carrito', 'shared', 'session', 'route');
+  offers(`${template}({ fields }) => fields.|`, 'correo');
+  offers(`${screen}fields.correo.|`, 'label');
 });
 
 test('el editor completa un controlador en su propio archivo', () => {

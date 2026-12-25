@@ -6,8 +6,10 @@
  * No forma parte del widget: se publica como `dist/runtime-testing/index.js`.
  */
 import * as authoring from '@ux-driven-viewer/engine/authoring';
-import type { ActionContext, HttpConfig, ScreenModule, ScreenRoute } from '@ux-driven-viewer/engine/authoring';
+import type { ActionContext, HttpConfig, ScreenModule, ScreenRoute, SessionConfig } from '@ux-driven-viewer/engine/authoring';
 import type * as api from './api';
+import { isSubmitAction } from './lib/actions/action-names';
+import { state as dialogState } from './lib/dialogs/state';
 import type { UXDrivenViewerElement } from './lib/widget/viewer-element';
 
 type Api = typeof api;
@@ -141,7 +143,8 @@ export function mockHttp(routes: Record<string, MockReply>, config: HttpConfig =
   const table = Object.entries(routes).map(([route, reply]) => {
     const [, method, path] = /^([A-Z]+) (\S+)$/.exec(route) ?? [];
     if (!method) throw new Error(`mockHttp: "${route}" debe ser un método y una ruta, como "GET /productos".`);
-    const pattern = path.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*').replace(/:([A-Za-z_]\w*)/g, '(?<$1>[^/]+)');
+    // Como la escribe la URL: `/categorías` llega como `/categor%C3%ADas`.
+    const pattern = path.replace(/[^\x00-\x7f]+/g, encodeURI).replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*').replace(/:([A-Za-z_]\w*)/g, '(?<$1>[^/]+)');
     return { method, pattern: new RegExp(`^${pattern}$`), reply };
   });
 
@@ -174,7 +177,9 @@ export function mockHttp(routes: Record<string, MockReply>, config: HttpConfig =
         throw new Error(message);
       }
       for (const [name, value] of Object.entries(found.pattern.exec(path)!.groups ?? {})) request.params[name] = decodeURIComponent(value);
-      const reply = typeof found.reply === 'function' ? await found.reply(request) : found.reply;
+      // Como la red: una petición cancelada deja de esperar su respuesta.
+      const aborted = new Promise<never>((_, reject) => init.signal?.addEventListener('abort', () => reject(init.signal!.reason)));
+      const reply = typeof found.reply === 'function' ? await Promise.race([found.reply(request), aborted]) : found.reply;
       if (reply instanceof Response) return reply.clone();
       return reply === undefined ? new Response(null, { status: 204 }) : Response.json(reply);
     },
@@ -228,12 +233,27 @@ export function reset(): void {
   cleanups.splice(0).reverse().forEach((undo) => undo());
   dialogs = null;
   stores.forEach((restore) => restore());
+  closeDialogs();
   const { session } = authoring;
-  const shared = (globalThis as Record<symbol, unknown>)[Symbol.for('ux-driven-viewer.http')] as { hook: unknown };
+  const shared = (globalThis as Record<symbol, unknown>)[Symbol.for('ux-driven-viewer.http')] as { hook: { config: SessionConfig } | null };
   if (shared.hook) {
+    // Se borra también lo guardado, sin avisar al servidor: por eso queda solo el almacén.
+    const { storage, key } = shared.hook.config;
+    session.configure({ storage, key });
+    void session.logout();
     session.configure({});
     shared.hook = null; // como si nunca se hubiera configurado
-  } else if (session.isLoggedIn) void session.logout();
+  } else void session.logout();
+}
+
+/** Las ventanas y los avisos de verdad que dejó abiertos la prueba, si no usó `mockDialogs`. */
+function closeDialogs(): void {
+  const { open, toasts } = dialogState;
+  open.forEach((cancel) => cancel()); // cada una deja sus avisos en la página
+  toasts.forEach(({ timer }) => clearTimeout(timer));
+  toasts.clear();
+  dialogState.region?.remove();
+  dialogState.region = dialogState.returnFocus = dialogState.hovering = undefined;
 }
 
 // --- Pantallas ----------------------------------------------------------------
@@ -304,7 +324,12 @@ export async function renderScreen(module: ScreenModule, options: RenderOptions 
           if (input.checked !== (input.type === 'radio' || value)) input.click();
         } else {
           if (input.type === 'file') Object.defineProperty(input, 'files', { configurable: true, value: [value].flat() });
-          else input.value = String(value);
+          else {
+            const text = String(value ?? '');
+            input.value = text;
+            // El navegador deja vacío lo que no admite: una opción que no existe, una fecha mal escrita...
+            if (text && !input.value) throw new Error(`"${name}" no admite "${text}".`);
+          }
           for (const type of ['input', 'change', 'blur']) input.dispatchEvent(new Event(type, { bubbles: type !== 'blur' }));
         }
         await pause();
@@ -312,9 +337,8 @@ export async function renderScreen(module: ScreenModule, options: RenderOptions 
     },
     async click(action, params = {}) {
       const button = await find(() => {
-        const buttons = all<HTMLButtonElement>('[data-dynamic-action], button[type="submit"]');
-        const nameOf = ({ dataset, type }: HTMLButtonElement) => (type === 'submit' ? 'submit' : dataset['dynamicAction']);
-        const button = buttons.find((candidate) => nameOf(candidate) === action && Object.entries(params).every(([name, value]) => candidate.dataset[name] === String(value)));
+        const buttons = all<HTMLButtonElement>('button, input[type="submit"]').filter((button) => nameOf(button));
+        const button = buttons.find((candidate) => nameOf(candidate) === nameOfAction(action) && Object.entries(params).every(([name, value]) => candidate.dataset[name] === String(value)));
         if (!button) throw new Error(`La pantalla no tiene ese botón: "${action}" ${JSON.stringify(params)}. Hay: ${buttons.map(nameOf).join(', ') || 'ninguno'}.`);
         if (button.disabled) throw new Error(`El botón de "${action}" está desactivado.`);
         return button;
@@ -330,6 +354,9 @@ export async function renderScreen(module: ScreenModule, options: RenderOptions 
 /** Con un margen: lo que depende de otro campo (`showIf`) tarda un momento en aparecer. */
 const find = <T>(check: () => T): Promise<T> => waitFor(check, { timeout: 200 });
 const pause = (ms = 0) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** Todas las acciones que envían el formulario (`submit_form`...) son `submit`, como para la pantalla. */
+const nameOfAction = (action: string) => (isSubmitAction(action) ? 'submit' : action);
+const nameOf = ({ dataset, type }: HTMLButtonElement) => nameOfAction(dataset['dynamicAction'] ?? (type === 'submit' ? type : ''));
 const routeOf = (route?: Partial<ScreenRoute>): ScreenRoute => ({ path: '/', params: {}, query: {}, ...route });
 
 /** Los datos de un `store`, sin sus funciones ni sus valores calculados. */
