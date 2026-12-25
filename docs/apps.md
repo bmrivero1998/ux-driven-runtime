@@ -9,7 +9,7 @@ Crea un proyecto con una tienda de ejemplo ([detalles](getting-started.md#un-pro
 ```
 app/
 ├── index.html      La página. Lo que va fuera de #app (menú, pie) se ve en todas las pantallas.
-├── index.js        La configuración: rutas, datos compartidos, estilos.
+├── index.js        La configuración: rutas, stores, estilos.
 ├── styles.css      Estilos de toda la app.
 ├── screens/        Lo que se ve: plantilla, estilos, campos y datos iniciales.
 ├── controllers/    La lógica de cada pantalla.
@@ -31,23 +31,36 @@ UXDriven.createApp({
     '/producto/:id': () => import('./screens/producto.js'),
     '*': () => import('./screens/no-encontrada.js'),
   },
-  shared: { nombre: '' },
+  stores: { carrito },
 });
 ```
 
 | Opción | Qué es |
 |---|---|
-| `routes` | **Obligatoria.** Cada URL con su [archivo de pantalla](javascript.md#archivo-de-pantalla). `:id` es una parte variable y `*`, lo que no coincide con ninguna. Con `() => import(...)` cada pantalla se descarga al abrirla. Una ruta puede ser [privada](session.md#rutas-privadas): `{ screen: () => import(...), auth: true }`. |
+| `routes` | Cada URL con su [archivo de pantalla](javascript.md#archivo-de-pantalla). `:id` es una parte variable y `*`, lo que no coincide con ninguna. Con `() => import(...)` cada pantalla se descarga al abrirla. Una ruta puede ser [privada](session.md#rutas-privadas): `{ screen: () => import(...), auth: true }`. |
 | `root` | Dónde se pinta. Por defecto, `#app`. |
 | `title` | Nombre de la app. Se une al `title` de cada pantalla en la pestaña. |
 | `stores` | Los [`store`](state.md) que usan las plantillas, por su nombre: `{ carrito }`. |
-| `shared` | Datos sueltos comunes a todas las pantallas. Se pierden al recargar la página. |
 | `http` | Tu API: `{ baseUrl: '/api' }`. Ver [Llamar a tu API](http.md), también con [varias](http.md#varias-apis). |
 | `session` | Cómo entra el usuario. Ver [Sesión y rutas privadas](session.md). |
 | `i18n` | El idioma y los textos. Ver [Idiomas](i18n.md). |
 | `onError` | Qué hacer si una acción falla. Por defecto, un aviso. Ver [Cuando algo falla](#cuando-algo-falla). |
 | `stylesheets` | Hojas de estilo que se cargan al arrancar, por ejemplo la de Bootstrap. |
 | `base` | Si la app no está en la raíz del sitio, su carpeta: `/mi-app`. No hace falta si la [compilas con `BASE`](tools.md#en-una-carpeta-del-sitio). |
+
+### Una sola pantalla
+
+Sin `routes`, escribe la pantalla ahí mismo:
+
+```js
+UXDriven.createApp({
+  data: { n: 0 },
+  template: `<p>{{ n }}</p><button type="button" data-dynamic-action="sumar">Sumar</button>`,
+  actions: { sumar({ data }) { data.n++; } },
+});
+```
+
+O en su archivo: `createApp({ screen: () => import('./screens/inicio.js') })`. Las demás opciones son las mismas.
 
 ## Dónde va la lógica
 
@@ -81,12 +94,11 @@ Dos nombres son especiales:
 - **`load`** se ejecuta al abrir la pantalla. Es el sitio para pedir datos. Mientras tanto se ve la pantalla con su `data` inicial.
 - **`submit`** se ejecuta al enviar el formulario, solo si es válido.
 
-El resto las llama el botón con ese `data-dynamic-action`. Al cambiar `data`, `shared` o un [`store`](state.md), la pantalla se actualiza sola.
+El resto las llama el botón con ese `data-dynamic-action`. Al cambiar `data` o un [`store`](state.md), la pantalla se actualiza sola.
 
 | Recibe | Qué es |
 |---|---|
 | `data` | Los datos de la pantalla. Empiezan de cero cada vez que se abre. |
-| `shared` | Los datos comunes a toda la app. |
 | `values`, `valid` | Lo escrito en el formulario, y si es válido. |
 | `params` | Los `data-*` del botón pulsado, siempre como texto. |
 | `route` | La URL actual: `route.params.id`, `route.query.pagina` (siempre texto), `route.path`. |
@@ -181,7 +193,7 @@ No lo pases a las que cambian algo en el servidor: cancelar la espera no deshace
 
 Los botones Atrás y Adelante funcionan, y recuperan la posición del scroll. Si el usuario cambia de pantalla antes de que termine una acción, su `go` ya no tiene efecto.
 
-En la plantilla puedes usar `{{ route.params.id }}` y `{{ shared.nombre }}`.
+En la plantilla puedes usar `{{ route.params.id }}`.
 
 ## Cuando algo falla
 

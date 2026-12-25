@@ -16,7 +16,10 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - **Más componentes**: `radio`, `file`, `steps` / `step` y `table` (con formatos de número, dinero y fecha, y acciones por fila), en JSON, con funciones y en `fields`. Al volver a pintar una pantalla se conservan el paso, los archivos con su subida en curso y el desplazamiento de las tablas.
 - **Subida de archivos a cualquier servidor**: `headers`, `data`, `bodyType`, `resultPath`, `errorPath`, el método `PATCH`, y una función propia con `upload` o `UXDriven.uploader`. `clearSelector` conecta un botón para quitar lo elegido. Ver `docs/file-upload.md`.
 - **Pantallas en JavaScript**: `UXDriven.section`, `input`, `row`, `` html`...` ``, `` css`...` ``… devuelven el mismo JSON. También en Node, con `@uxdriven/engine/authoring`. Ver `docs/javascript.md`.
-- **Apps de varias pantallas**: `UXDriven.createApp({ routes })`, con URL propia, parámetros, botón Atrás, título y datos compartidos. Las acciones reciben `route`, `shared` y `go`, y `load` se ejecuta al abrir la pantalla. Ver `docs/apps.md`.
+- **Apps de varias pantallas**: `UXDriven.createApp({ routes })`, con URL propia, parámetros, título y botón Atrás. Las acciones reciben `route` y `go`, y `load` se ejecuta al abrir la pantalla. Ver `docs/apps.md`.
+- **Apps de una sola pantalla**: `UXDriven.createApp({ data, template, fields, actions })` o `createApp({ screen })`, sin rutas.
+- **Clases, donde va un objeto**: `store(new Carrito())`, `actions = new MisAcciones()` e instancias en `data`, con métodos, `get`, herencia y `super`. Son opcionales. Los campos `#privados` no se pueden observar, y el error lo dice. Ver `docs/state.md`.
+- **Opciones mal escritas**: una ruta con una opción que no existe (`requiresAuth`, `canActivate`…) impide arrancar y dice la correcta (`auth`, `roles`, `guard`); una función de ruta que no devuelve nada explica que sobran las llaves; y `createApp` avisa en la consola de una opción que no conoce.
 - **Llamar a tu API**: `UXDriven.http` y `UXDriven.createHttp`, sin suponer nada del backend: URL, cabeceras, sobres, errores, cuerpos y hasta el transporte se configuran. Con reintentos, tiempo límite, cancelación y mensajes de error que se pueden mostrar. Ver `docs/http.md`.
 - **Sesión**: `UXDriven.session`, con cookies, JWT, API key, OAuth o el SDK de un tercero. Renueva la credencial una sola vez para todas las peticiones, la recupera al recargar, la comparte entre pestañas y solo la envía a tu API; también en las peticiones del propio widget (contenido, sugerencias, validadores y subidas), que llevan además las cabeceras y el CSRF de `http`. Ver `docs/session.md`.
 - **Una sesión por API**: `UXDriven.createHttp({ baseUrl, session })` da a ese cliente su propia `session`, independiente de la de la app: ninguna credencial sale por otro cliente, tampoco entre dos APIs del mismo dominio. Con `session: false` no lleva ninguna. `session.whenReady()` espera a saber si había sesión. Si caduca durante una acción, el usuario ve un aviso y la sesión de la app sigue. Ver `docs/http.md`.
@@ -45,10 +48,12 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Cambiado
 
+- `createApp({ shared })`, de las versiones de prueba, ya no existe: da un error que lleva a `UXDriven.store`.
+- Una instancia de una clase dentro de un `store` o de `data` también se observa. `Date`, `Map`, `Set` y lo demás del navegador siguen intactos.
 - `npm start` levanta la app de `app/`; el playground pasa a `npm run playground`. Solo escuchan en este equipo; con `HOST=0.0.0.0`, también en la red.
 - **`@uxdriven/core`**: inyección de dependencias, componentes, formularios reactivos, HTTP y custom element propios, con la misma API y el mismo comportamiento que las piezas de Angular que se usaban.
 - Los mensajes por defecto de longitud, mínimo y máximo dicen el límite: "Escribe al menos 8 caracteres.".
-- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 272 kB (91 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
+- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 276 kB (92 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
 - El script del widget ya admite `type="module"`, y no modifica las funciones globales del navegador (era cosa de `zone.js`).
 - Desarrollo: esbuild y Playwright sustituyen a Angular CLI, ng-packagr, webpack y Karma. `npm run build:engine` pasa a ser `npm run build:libs`.
 

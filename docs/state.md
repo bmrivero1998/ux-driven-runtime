@@ -3,10 +3,9 @@
 | Dónde guardar un dato | Cuándo |
 |---|---|
 | `data` de la [pantalla](javascript.md#archivo-de-pantalla) | Solo lo usa esa pantalla. Empieza de cero al abrirla. |
-| `store` | Lo usan varias pantallas, o tiene sus propias funciones. |
-| `shared` de [`createApp`](apps.md#indexjs) | Un dato suelto que pasa de una pantalla a otra. |
+| `store` | Lo usan varias pantallas, pasa de una a otra, o tiene sus propias funciones. |
 
-Los tres funcionan igual: **cambias el dato y se actualiza todo lo que lo usa**, lo cambies desde una acción, un temporizador o un WebSocket.
+Los dos funcionan igual: **cambias el dato y se actualiza todo lo que lo usa**, lo cambies desde una acción, un temporizador o un WebSocket.
 
 ## `store`
 
@@ -85,6 +84,26 @@ export async function load({ data }) {
 }
 ```
 
+## Con clases
+
+No hacen falta, pero **donde va un objeto puedes poner una clase**: en `store`, en `data` y en `actions`. Con sus métodos, `get`, herencia y `super`:
+
+```js
+class Lista {
+  items = [];
+  get total() { return this.items.length; }
+  agregar(item) { this.items.push(item); }
+}
+class Carrito extends Lista {
+  agregar(item) { super.agregar({ ...item, cantidad: 1 }); }
+}
+export const carrito = UXDriven.store(new Carrito(), { save: 'carrito' });
+```
+
+- Se pasa la instancia, con `new`. En una pantalla: `export const actions = new MisAcciones();`.
+- En `store` y en `data`, usa `_campo` en vez de `#campo`: los campos `#privados` no se pueden observar.
+- Ahí escribe métodos normales, `agregar() { }`, y no `agregar = () => { }`: una función flecha cambia el objeto original y la pantalla no se entera.
+
 ## `watch`
 
 Para *hacer algo* cuando cambia un dato. Para mostrarlo no hace falta.
@@ -109,7 +128,7 @@ precios$.subscribe((precio) => { tienda.precio = precio; });
 
 ## Detalles
 
-- Se observan objetos y listas normales, a cualquier profundidad. Con `Date`, `Map`, `Set` o instancias de clases, asigna uno nuevo en vez de modificarlo.
+- Se observan objetos, listas e instancias de tus clases, a cualquier profundidad. Con `Date`, `Map` o `Set`, asigna uno nuevo en vez de modificarlo.
 - Al cambiar un dato se repinta la pantalla que lo usa, no solo el texto exacto. Se conservan lo escrito y el foco. En pantallas con miles de elementos, pagina la lista.
 - Una plantilla no debe cambiar datos: ordena una copia, `[...items].sort()`.
 - Un [componente propio](javascript.md#componentes) debe recibir los datos por sus props, no leer el `store` por su cuenta.

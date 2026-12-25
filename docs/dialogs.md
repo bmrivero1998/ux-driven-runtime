@@ -105,7 +105,7 @@ export const actions = {
 
 ## Con la navegación
 
-En una [app con rutas](apps.md), la ventana ve lo mismo que la pantalla de debajo: `shared`, `stores`, `route` y [`session`](session.md). Cambiar de pantalla, con un enlace, con el botón Atrás o con el `go` de sus acciones, cierra las que haya abiertas como si se cancelaran. Si después quien la abrió llama a `go`, ya no tiene efecto: el usuario se queda donde quiso ir.
+En una [app con rutas](apps.md), la ventana ve lo mismo que la pantalla de debajo: `stores`, `route` y [`session`](session.md). Cambiar de pantalla, con un enlace, con el botón Atrás o con el `go` de sus acciones, cierra las que haya abiertas como si se cancelaran. Si después quien la abrió llama a `go`, ya no tiene efecto: el usuario se queda donde quiso ir.
 
 También las cierra salir de la sesión, o que caduque. Entrar, no: la pantalla de entrar puede ser una ventana (`await session.login(values); close(true)`), salvo sobre una ruta con `guard`, que se vuelve a abrir.
 

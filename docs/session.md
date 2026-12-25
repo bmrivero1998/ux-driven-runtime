@@ -180,7 +180,9 @@ routes: {
 |---|---|
 | `auth: true` | Sin sesión, va a `loginRoute`. |
 | `roles` | Sin sesión, va a `loginRoute`. Con ella, debe tener ese rol (`'admin'`) o alguno de esos (`['admin', 'ventas']`): si no, se ve la pantalla `403` (hay una por defecto). |
-| `guard({ route, session, shared })` | `true` para entrar, otra ruta para ir a ella, y cualquier otra cosa para "sin permiso". Puede ser `async`. |
+| `guard({ route, session })` | `true` para entrar, otra ruta para ir a ella, y cualquier otra cosa para "sin permiso". Puede ser `async`. |
+
+Con otro nombre (`requiresAuth`, `canActivate`…) la app no arranca y dice cuál es el correcto: así una pantalla privada nunca queda abierta por error.
 
 Si no puede entrar, la pantalla no se descarga. Al recargar en una privada, la app espera a saber si hay sesión: no se ve la pantalla de entrar por un momento.
 

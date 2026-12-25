@@ -86,8 +86,12 @@ export const validate = ({ values, data }) => ({
 - Un valor vacío (`false`, `''`, `null`…) es que no hay error. Si no hay ninguno, el formulario se puede enviar.
 - Se comprueba cada vez que cambia un campo, o un dato o [`store`](state.md) que lea. No cambies nada dentro, ni la hagas `async`: lo que decide el servidor va en [`setErrors`](apps.md#errores-de-un-formulario).
 - Los errores se ven [como los de los demás validadores](validators.md#cuándo-se-muestran-los-errores): al tocar el campo o al intentar enviar. Los de un campo que tiene además un error propio esperan a que ese se corrija.
-- Recibe `values`, `data`, `route`, `shared`, `t` y los `stores` de la app, por su nombre.
+- Recibe `values`, `data`, `route`, `t` y los `stores` de la app, por su nombre.
 - Un error con un nombre que no es de un campo (`total: 'Elige algo'`) también impide enviar, y sale en un aviso al intentarlo.
+
+### Con clases
+
+Donde va un objeto puedes poner una clase: `export const actions = new MisAcciones()`, con `this`, herencia y `super`. Ver [Con clases](state.md#con-clases).
 
 ### Pasar datos desde la página
 
@@ -260,7 +264,7 @@ UXDriven.action('agregar', async ({ params, values, viewer }) => {
 |---|---|
 | `params` | Los `data-*` del botón, siempre como texto. |
 | `data` | Los datos del [archivo de pantalla](#archivo-de-pantalla), si se usa uno. |
-| `route`, `shared`, `go` | La URL, los datos comunes y el cambio de pantalla, en una [app con rutas](apps.md). |
+| `route`, `go` | La URL y el cambio de pantalla, en una [app con rutas](apps.md). |
 | `close` | Cierra la ventana y devuelve un resultado, si la pantalla se abrió con [`UXDriven.modal`](dialogs.md#modal). |
 | `values`, `valid` | Valores del formulario de la sección, y si es válido. |
 | `setErrors`, `reset` | Mostrar errores en los campos y vaciar el formulario. Ver [Errores de un formulario](apps.md#errores-de-un-formulario). |
