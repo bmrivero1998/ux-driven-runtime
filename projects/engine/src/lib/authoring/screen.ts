@@ -4,6 +4,7 @@ import { ActionContext, ActionHandler, Content, FormValues, ScreenRoute, made, t
 import { Session } from '../session/session';
 import { Translate, t } from '../i18n/i18n';
 import { html } from './authoring';
+import { warnMissingHtml } from './template-holes';
 
 type FieldOptions<T> = Omit<T, 'name' | 'type'>;
 
@@ -118,6 +119,7 @@ export function screen(
     fields[name] = made({ type: 'input', ...options, name } as UIComponent);
   }
   const content = typeof template === 'function' ? template(scope) : interpolate(template, scope, onError);
+  warnMissingHtml(content);
 
   return {
     id_DocumentHTMLCSS: screenId(module),

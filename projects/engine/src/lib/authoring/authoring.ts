@@ -27,6 +27,7 @@ import {
   registerComponent,
   toComponents,
 } from '../extensions/registry';
+import { attribute, templateOf, warnMissingHtml } from './template-holes';
 
 /**
  * Funciones para escribir pantallas en JavaScript. Cada una devuelve un objeto
@@ -126,11 +127,16 @@ export function table<T extends object = any>(options: TableOptions<T>): TableCo
  * las listas se insertan en su sitio:
  *
  *     html`<ul>${items.map((item) => html`<li>${item.nombre}</li>`)}</ul>`
+ *
+ * En un atributo, `disabled="${false}"` lo quita. Ver `template-holes.ts`.
  */
 export function html(strings: TemplateStringsArray, ...values: Content[]): HtmlComponent {
   const children: UIComponent[] = [];
   const insert = (value: Content): string => {
-    if (Array.isArray(value)) return value.map(insert).join('');
+    if (Array.isArray(value)) {
+      warnMissingHtml(value);
+      return value.map(insert).join('');
+    }
     if (value === null || value === undefined || typeof value === 'boolean') return '';
     if (!isMade(value)) return escapeHtml(value);
     if (value.type === 'html') {
@@ -140,7 +146,11 @@ export function html(strings: TemplateStringsArray, ...values: Content[]): HtmlC
     children.push(value);
     return SLOT;
   };
-  const markup = strings.reduce((result, part, i) => result + insert(values[i - 1]) + part);
+  const { texts, holes } = templateOf(strings);
+  const markup = texts.reduce((result, part, i) => {
+    const hole = holes[i - 1];
+    return result + (hole ? attribute(hole, values[i - 1]) : insert(values[i - 1])) + part;
+  });
   return made({ type: 'html', html: markup.trim(), ...(children.length > 0 ? { children } : {}) });
 }
 
