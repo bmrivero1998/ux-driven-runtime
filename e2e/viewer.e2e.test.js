@@ -295,6 +295,46 @@ test('modal: se abre al asignar modalSchema por primera vez y se cierra', async 
   assert.equal(await page.locator('app-modal-frame').count(), 0);
 });
 
+test('modal del JSON: con teclado y lector de pantalla', async () => {
+  await open();
+  await load([{ id_DocumentHTMLCSS: 'fondo', renderType: 'static', components: [{ type: 'button', text: 'Editar', action: 'editar' }] }]);
+  await page.evaluate(() => {
+    const el = document.getElementById('viewer');
+    el.addEventListener('actionTriggered', () => {
+      el.modalSchema = [{
+        id_DocumentHTMLCSS: 'editar', renderType: 'dynamic', formId: 'f',
+        dataBindings: [{ selector: '#modal-title-display', value: 'Editar cliente' }],
+        components: [{ type: 'input', name: 'nombre', label: 'Nombre' }, { type: 'radio', name: 'tipo', label: 'Tipo', options: ['a', 'b'] }],
+      }];
+    });
+  });
+  const opener = page.getByRole('button', { name: 'Editar' });
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Editar cliente' });
+  assert.equal(await dialog.getAttribute('aria-modal'), 'true');
+  const focused = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') || document.activeElement.name || document.activeElement.tagName);
+  assert.equal(await focused(), 'nombre');
+  const seen = [];
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab');
+    seen.push(await focused());
+  }
+  assert.deepEqual(seen, ['editar-tipo', 'Cerrar', 'nombre', 'editar-tipo']);
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await focused(), 'editar-tipo');
+
+  await page.keyboard.press('Escape');
+  assert.equal(await dialog.count(), 0);
+  assert.equal(await opener.evaluate((button) => button === document.activeElement), true);
+
+  // Sin campos, el foco va a la ventana: se lee su título.
+  await page.evaluate(() => (document.getElementById('viewer').modalSchema = [{ id_DocumentHTMLCSS: 'aviso', renderType: 'dynamic', htmlComponent: '<p>Hola</p>' }]));
+  assert.equal(await page.getByRole('dialog').evaluate((one) => one === document.activeElement), true);
+});
+
 test('el bundle no toca la página: sin zone.js, y legible aunque el host no declare UTF-8', () => {
   const bundle = fs.readFileSync(path.resolve(__dirname, '..', 'dist', 'elements', 'ux-driven-viewer.js'), 'utf8');
   assert.ok(!bundle.includes('__zone_symbol__'));

@@ -20,6 +20,9 @@ export interface ModalActions {
   scope: ActionScope;
   form: () => DynamicViewerComponent | undefined;
 }
+/** Para que cada título tenga su propio `id`. */
+let count = 0;
+
 export type ModalAction = (payload: DynamicClickPayload, modal: ModalActions) => void;
 
 export class ModalFrameComponent implements View, OnInit, OnDestroy {
@@ -55,6 +58,7 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
 
   private readonly components = inject(ComponentFactory);
   private readonly injector = inject(Injector);
+  private dialogElement!: HTMLElement;
   private titleElement!: HTMLElement;
   private bodyElement!: HTMLElement;
   private viewer: ComponentRef<DynamicViewerComponent> | null = null;
@@ -63,22 +67,48 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
   createView(host: HTMLElement): void {
     host.innerHTML = `
       <div class="modal-backdrop fade show"></div>
-      <div class="modal fade show d-block" tabindex="-1" role="dialog">
+      <span tabindex="0"></span>
+      <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="ux-modal-title-${++count}">
         <div class="modal-dialog modal-dialog-centered">
           <div class="modal-content">
             <div class="modal-header">
-              <h5 class="modal-title"></h5>
+              <h5 class="modal-title" id="ux-modal-title-${count}"></h5>
               <button type="button" class="btn-close"></button>
             </div>
             <div class="modal-body"></div>
           </div>
         </div>
-      </div>`;
+      </div>
+      <span tabindex="0"></span>`;
+    this.dialogElement = host.querySelector('[role="dialog"]')!;
     this.titleElement = host.querySelector('.modal-title')!;
     this.bodyElement = host.querySelector('.modal-body')!;
     host.querySelector('.modal-backdrop')!.addEventListener('click', () => this.onClose());
     localize(host.querySelector<HTMLElement>('.btn-close')!, 'close', 'uxLabel');
     host.querySelector('.btn-close')!.addEventListener('click', () => this.onClose());
+    host.addEventListener('keydown', (event) => {
+      // Esc también cierra una lista de sugerencias o cancela un acento a medias.
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) this.onClose();
+    });
+    // El tabulador no sale a la página de debajo: al pasar del final vuelve al principio, y al revés.
+    const [first, last] = host.querySelectorAll<HTMLElement>(':scope > span');
+    const controls = () => [...this.dialogElement.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex="0"]')];
+    first.addEventListener('focus', () => this.focusOneOf(controls().reverse()));
+    last.addEventListener('focus', () => this.focusOneOf(controls()));
+  }
+
+  /** Al abrirse: el foco va al primer campo o, si no hay, a la ventana. */
+  focus(): void {
+    this.focusOneOf(this.bodyElement.querySelectorAll('input, select, textarea'));
+  }
+
+  /** El primero que admita el foco: puede haber campos ocultos o desactivados. */
+  private focusOneOf(controls: Iterable<HTMLElement>): void {
+    for (const control of controls) {
+      control.focus();
+      if (control === document.activeElement) return;
+    }
+    this.dialogElement.focus();
   }
 
   /** Ejecuta la acción registrada por el host, si la hay. */

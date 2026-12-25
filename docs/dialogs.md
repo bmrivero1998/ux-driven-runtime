@@ -132,7 +132,7 @@ Las ventanas son claras u oscuras según el `color-scheme` de la página. Si el 
 
 ## Los modales del JSON
 
-`modal-schema` y `modal-endpoint` ([atributos](getting-started.md)) siguen igual: abren un modal descrito en JSON, con las clases de Bootstrap, y avisan con `modalResult`. Si escribes la pantalla en JavaScript, usa `UXDriven.modal`.
+`modal-schema` y `modal-endpoint` ([atributos](getting-started.md)) siguen igual: abren un modal descrito en JSON, con las clases de Bootstrap, y avisan con `modalResult`. El foco entra en el primer campo, no sale a la página con el tabulador y vuelve al botón al cerrar; Esc cierra. Si escribes la pantalla en JavaScript, usa `UXDriven.modal`.
 
 ---
 

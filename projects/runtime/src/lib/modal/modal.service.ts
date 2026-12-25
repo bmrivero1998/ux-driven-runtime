@@ -2,6 +2,7 @@ import { ComponentFactory, ComponentRef } from '@uxdriven/core';
 import { Observable, Subject, Subscription } from 'rxjs';
 import { DynamicContentService } from '../content/dynamic-content.service';
 import { ApiDrivenContent, Observer, expandComponents, languageVersion } from '@uxdriven/engine';
+import { rememberControl } from '../screen/keep-focus';
 import { ModalAction, ModalFrameComponent } from './modal-frame.component';
 
 export class ModalService {
@@ -15,6 +16,9 @@ export class ModalService {
   // pero es una fuga de memoria real y, si algo (test o no) reutiliza la
   // instancia, provoca que el mismo evento se procese más de una vez.
   private activeComponentSubscriptions = new Subscription();
+
+  /** Lo que tenía el foco al abrir: lo recupera al cerrar. */
+  private opener: () => HTMLElement | null = () => null;
 
   static readonly deps = [ComponentFactory, DynamicContentService];
 
@@ -83,6 +87,8 @@ export class ModalService {
 
   private attachModalComponent(contentConfig: ApiDrivenContent, onAction?: ModalAction) {
     const componentRef = this.components.create(ModalFrameComponent);
+    const active = document.activeElement;
+    this.opener = active instanceof HTMLElement ? rememberControl(active) : () => null;
 
     // Guardamos la referencia globalmente
     this.activeComponentRef = componentRef;
@@ -107,6 +113,7 @@ export class ModalService {
 
     document.body.appendChild(componentRef.element);
     componentRef.detectChanges();
+    componentRef.instance.focus();
   }
 
   /**
@@ -121,8 +128,11 @@ export class ModalService {
     // 2. DESTRUIR EL COMPONENTE VISUAL
     this.activeComponentSubscriptions.unsubscribe();
     if (this.activeComponentRef) {
+        const active = document.activeElement;
+        const hadFocus = !active || active === document.body || this.activeComponentRef.element.contains(active);
         this.activeComponentRef.destroy();
         this.activeComponentRef = null; // Limpiar referencia
+        if (hadFocus) this.opener()?.focus({ preventScroll: true });
     }
   }
 }
