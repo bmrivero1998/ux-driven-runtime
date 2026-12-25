@@ -153,7 +153,7 @@ function storage<T>(use: (store: Storage) => T): T | undefined {
   }
 }
 
-/** `isChoice`: lo eligió el usuario. Si no se puede, sigue con el que tenía; al empezar no hay ninguno, y se usa `fallback`. */
+/** `isChoice`: lo eligió el usuario. Si no se puede, sigue con el que tenía; al empezar no hay ninguno, y se usa `fallback` o el primero que haya. */
 function change(wanted: string, isChoice = false): void {
   const locale = canonical(wanted);
   if (!locale) throw new Error(`"${wanted}" no es un idioma. Se escribe como "es", "en-US" o "ar".`);
@@ -170,12 +170,13 @@ function change(wanted: string, isChoice = false): void {
       console.error(`[i18n] No se pudieron cargar los textos de "${name}".`, error);
     }
   };
+  const hasTexts = (name?: string) => !!name && !chain(name).some((part) => failed.has(part));
   const apply = () => {
-    if (mine !== state.request) return;
-    const isMissing = chain(locale).some((name) => failed.has(name));
-    if (isMissing && isChoice) return;
+    // Cuenta el último que se pidió, salvo que aún no haya ninguno: sin textos se verían las claves.
+    if (mine !== state.request && state.view.locale) return;
+    if (isChoice && !hasTexts(locale)) return;
     if (Object.keys(messages).length > 0 && !isAvailable(locale)) warnOnce(`no:${locale}`, `No hay textos en "${locale}": falta en "messages".`);
-    show(isMissing ? (fallback ?? locale) : locale);
+    show([locale, fallback, Object.keys(tables)[0]].find(hasTexts) ?? locale);
     if (remember && isChoice) storage((store) => store.setItem(remember, locale));
   };
 

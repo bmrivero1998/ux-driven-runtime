@@ -82,6 +82,12 @@ describe('i18n', () => {
     expect([i18n.locale, t('hola')]).toEqual(['es', 'Hola']);
   });
 
+  it('si la descarga falla al empezar y no hay `fallback`, usa los textos que ya tenga', async () => {
+    spyOn(console, 'error');
+    await configure({ locale: 'en', messages: { fr: () => ({}), es: { hola: 'Hola' }, en: () => Promise.reject(new Error('sin red')) } });
+    expect([i18n.locale, t('hola')]).toEqual(['es', 'Hola']);
+  });
+
   it('`auto` usa el primero del navegador que tenga la app', async () => {
     spyOnProperty(navigator, 'languages').and.returnValue(['fr-FR', 'en-GB', 'es']);
     await configure({ locale: 'auto', messages: { es: {}, en: { a: 'x' } } });

@@ -77,6 +77,18 @@ export default {
   app: 'Shop', menu: { inicio: 'Home' }, hola: 'Hello <b>{nombre}</b>', productos: { one: '{n} product', other: '{n} products' }, nombre: 'Name', datos: 'Data', foto: 'Photo',
 };`,
   'idiomas/ar.js': `export default { app: 'متجر', menu: { inicio: 'الرئيسية' }, nombre: 'الاسم', datos: 'بيانات', foto: 'صورة', hola: 'مرحبا {nombre}', productos: { zero: 'لا شيء', two: 'اثنان', few: '{n} قليل', other: '{n} منتج' } };`,
+  'cruce.html': htmlPage('Cruce', `<div id="app"></div><script type="module">
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+UXDriven.createApp({
+  i18n: { locale: 'en', messages: {
+    en: () => wait(50).then(() => ({ hola: 'Hello' })),
+    fr: () => wait(150).then(() => ({ hola: 'Salut' })),
+    it: () => wait(150).then(() => { throw new Error('sin red'); }),
+  } },
+  routes: { '*': { template: '<h1>{{ t.hola }}</h1>' } },
+});
+UXDriven.i18n.locale = location.hash.slice(1);
+</script>`),
   'visor.html': htmlPage('Visor', '<ux-driven-viewer></ux-driven-viewer>'),
 };
 
@@ -192,6 +204,18 @@ test('si un idioma no se puede descargar, sigue el que había; de varios cambios
   await page.waitForTimeout(200);
   assert.equal((await html()).lang, 'es');
   await heading('Inicio');
+});
+
+test('elegir otro idioma mientras se descarga el primero: nunca se ven las claves, aunque falle', async () => {
+  await page.goto(`${server.url}/cruce.html#fr`);
+  await heading('Hello');
+  await heading('Salut');
+  await page.goto('about:blank');
+  await page.goto(`${server.url}/cruce.html#it`);
+  await heading('Hello');
+  await page.waitForTimeout(200);
+  assert.deepEqual([(await html()).lang, await page.locator('h1').textContent()], ['en', 'Hello']);
+  assert.deepEqual(logs.filter((text) => text.includes('Falta el texto')), []);
 });
 
 test('de derecha a izquierda: la página, los componentes, las ventanas y los plurales', async () => {
