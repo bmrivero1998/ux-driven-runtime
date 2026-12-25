@@ -15,6 +15,10 @@ export const es = {
   loadingForm: 'Cargando formulario...',
   backToTop: 'Volver arriba',
 
+  online: 'En línea',
+  busy: 'Ocupado',
+  offline: 'Sin conexión',
+
   steps: 'Pasos',
   previous: 'Atrás',
   next: 'Siguiente',

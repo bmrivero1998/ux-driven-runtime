@@ -1,7 +1,7 @@
 import { FormControl } from '@uxdriven/core';
 import { button, column, component, css, file, html, input, radio, row, section, step, steps, table, text } from './authoring';
 import { screen } from './screen';
-import { registerAction, registerValidator } from '../extensions/registry';
+import { registerAction, registerValidator, use } from '../extensions/registry';
 import { expandComponents } from '../components/expand-components';
 import { resolveValidator } from '../forms/validation/validators.helper';
 import { validateSchema } from '../schema/validate-schema';
@@ -235,6 +235,113 @@ describe('extensiones', () => {
       for (const template of templates) expect(paint(template).querySelector('button')).withContext(String(template)).not.toBeNull();
       const { htmlComponent } = expandComponents({ id_DocumentHTMLCSS: 's', components: [{ type: 't-dato', children: [data] }] } as any);
       expect(htmlComponent).toContain('<i><button>');
+    });
+  });
+
+  describe('componentes de una librería', () => {
+    const block = (name: string, extra: object = {}) =>
+      component(name as 't-x', {
+        json: false,
+        props: { size: { type: 'string', values: ['small', 'large'], default: 'small' }, icon: 'icon', footer: 'content', on: 'boolean' },
+        css: ['.comun { color: red; }', `.${name} { color: blue; }`],
+        template: ({ size, icon, footer = [], on, children }: any) => html`<b class="${size}" data-on="${on}">${icon && icon.body}</b><i>${children}</i><u>${footer}</u>`,
+        ...extra,
+      });
+    const problems = (components: unknown[]): string[] => validateSchema([{ id_DocumentHTMLCSS: 's', renderType: 'dynamic', components }]).map(({ path, message }) => `${path}: ${message}`);
+
+    it('desde código se usa sin más; un JSON lo puede nombrar después de `use`', () => {
+      const own = block('t-libreria');
+      expect(paint(own({ size: 'large' })).find('b').className).toBe('large');
+      const json: any = { type: 't-libreria' };
+      expect(paint(json).root.querySelector('b')).toBeNull();
+      expect(problems([json])[0]).toContain('no está registrado');
+      expect(problems([own()])).toEqual([]);
+      use(own);
+      expect(paint(json).find('b').className).toBe('small');
+      expect(problems([json])).toEqual([]);
+      // Lo que lo permite en código es una función: en un JSON no puede venir.
+      expect(paint(JSON.parse('{"type":"t-otra-libreria","~definition":"x"}')).root.querySelector('b')).toBeNull();
+    });
+
+    it('explica cómo permitir uno de @uxdriven/ui, y un icono', () => {
+      expect(problems([{ type: 'ui-date-picker' }])[0]).toContain("UXDriven.use(DatePicker), con import { DatePicker } from '@uxdriven/ui'");
+      const own = block('t-con-icono');
+      expect(problems([own({ icon: 'mi-dibujo' })])[0]).toContain("UXDriven.use(MiDibujoIcon), con import { MiDibujoIcon } from '@uxdriven/ui/icons'");
+      expect(paint(own({ icon: 'mi-dibujo' })).find('b').textContent).toBe('');
+      use({ name: 'mi-dibujo', body: 'dibujo' });
+      expect(problems([own({ icon: 'mi-dibujo' }), own({ icon: { name: 'x', body: 'y' } }), own({ icon: false })])).toEqual([]);
+      expect(paint(own({ icon: 'mi-dibujo' })).find('b').textContent).toBe('dibujo');
+      expect(() => use('ui-button' as any)).toThrowError(/UXDriven.use/);
+    });
+
+    it('un valor que no está en `values` se avisa con los que valen, y se usa el de siempre', () => {
+      const own = block('t-valores');
+      expect(problems([own({ size: 'grande' })])).toEqual(['[0].components[0].size: Valor no permitido "grande". Opciones: small, large.']);
+      expect(paint(own({ size: 'grande' })).find('b').className).toBe('small');
+    });
+
+    it('el CSS que comparten dos va una vez', () => {
+      const section = expandComponents({ id_DocumentHTMLCSS: 's', components: [block('t-uno')(), block('t-dos')()] } as any);
+      expect(section.cssComponent!.match(/comun|t-uno|t-dos/g)).toEqual(['comun', 't-uno', 't-dos']);
+    });
+
+    it('al describir una pantalla, en `children` y en una lista propia van componentes escritos tal cual', async () => {
+      const warn = spyOn(console, 'warn');
+      const own = block('t-lleno');
+      const text = { type: 'text', text: '{{ dato }}' };
+      const list = () => [own({ children: [text, 'suelto'], footer: [text], on: '{{ si }}' })];
+      const painted = (components: unknown) => paint(...json(screen({ data: { dato: 'Hola', si: true }, components } as any)).components!).root;
+      use(own);
+      for (const components of [list(), JSON.parse(JSON.stringify([{ type: 't-lleno', children: [text], footer: [text], on: '{{ si }}' }]))]) {
+        const root = painted(components);
+        expect([root.querySelector('i p')!.textContent, root.querySelector('u p')!.textContent, root.querySelector('b')!.dataset['on']]).toEqual(['Hola', 'Hola', 'true']);
+      }
+      expect(painted(() => [own({ children: [{ type: 'button', text: 'Ok' }] })]).querySelector('i button')!.textContent).toBe('Ok');
+      await Promise.resolve();
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('`items`: objetos con su icono y sus componentes, desde código y desde un JSON', async () => {
+      const warn = spyOn(console, 'warn');
+      const own = component('t-partes', {
+        json: false,
+        props: { items: 'items' },
+        template: ({ items = [] }: any) => html`${items.map(({ title, icon, on, children }: any) => html`<section title="${title}" data-on="${on}"><b>${icon?.body}</b>${children}</section>`)}`,
+      });
+      const text = { type: 'text', text: '{{ dato }}' };
+      const items = [{ title: '{{ dato }}', on: '{{ si }}', icon: 'mi-punto', children: [text] }, false, [{ title: 'dos', children: 'suelto' }]];
+      const seen = (components: unknown) => {
+        const { root } = paint(...json(screen({ data: { dato: 'Hola', si: true }, components } as any)).components!);
+        return Array.from(root.querySelectorAll('section'), (part) => [part.title, part.dataset['on'], part.textContent]);
+      };
+      use(own, { name: 'mi-punto', body: '.' });
+      const all = [['Hola', 'true', '.Hola'], ['dos', undefined, 'suelto']];
+      expect(seen([own({ items })])).toEqual(all as any);
+      expect(seen(JSON.parse(JSON.stringify([{ type: 't-partes', items: [items[0]] }])))).toEqual([all[0]] as any);
+      await Promise.resolve();
+      expect(warn).not.toHaveBeenCalled();
+      expect(problems([{ type: 't-partes', items: [{ icon: 'otro-punto', children: [{ type: 'nada' }] }, 'x'] }]).map((problem) => problem.split(':')[0])).toEqual([
+        '[0].components[0].items[0].icon', '[0].components[0].items[0].children[0].type', '[0].components[0].items[1]',
+      ]);
+      // En una plantilla, un dato con forma de componente sigue siendo un texto.
+      const { root } = paint(html`${own({ items: [{ title: 'x', children: [JSON.parse('{"type":"html","html":"<button>x</button>"}')] }] })}`);
+      expect([root.querySelector('button'), root.textContent!.includes('[object Object]')]).toEqual([null, true]);
+    });
+
+    it('en una plantilla, un dato en `children` o en una lista propia se ve como texto, y se avisa', async () => {
+      const warn = spyOn(console, 'warn');
+      const own = block('t-datos');
+      const data: any = JSON.parse('{"type":"html","html":"<button>x</button>"}');
+      const { root } = paint(html`${own({ children: [data], footer: data })}`);
+      expect(root.querySelector('button')).toBeNull();
+      expect(root.textContent).toContain('[object Object]');
+      await Promise.resolve();
+      expect(warn).toHaveBeenCalled();
+    });
+
+    it('`disabled` en un campo propio lo desactiva', () => {
+      const own = component('t-apagado', { field: true, template: () => html`<input type="checkbox">` });
+      expect(expandComponents({ id_DocumentHTMLCSS: 's', components: [own({ name: 'a', disabled: true })] } as any).formMappings![0].alwaysDisabled).toBeTrue();
     });
   });
 });

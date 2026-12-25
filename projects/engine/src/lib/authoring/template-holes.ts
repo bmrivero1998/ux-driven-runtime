@@ -31,7 +31,8 @@ export function templateOf(strings: readonly string[]): Template {
 
 /** Recorre el HTML como el navegador, para saber en qué sitio cae cada hueco. */
 function analyze(strings: readonly string[]): Template {
-  const braces = globalThis.UX_DEV !== false && /\{\{\s*([^{}]*?)\s*\}\}/.exec(strings.join('…'));
+  // En una plantilla que es un texto (`isFilled`), los que quedan son `\{{`.
+  const braces = globalThis.UX_DEV !== false && !('isFilled' in strings) && /\{\{\s*([^{}]*?)\s*\}\}/.exec(strings.join('…'));
   if (braces) warnOnce(`[html] "{{ ${braces[1]} }}" solo vale en un "template" que es un texto. En html escribe \${${braces[1]}}.`);
 
   const texts: string[] = [];

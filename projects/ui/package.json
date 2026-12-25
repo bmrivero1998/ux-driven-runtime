@@ -1,0 +1,14 @@
+{
+  "name": "@uxdriven/ui",
+  "description": "Bloques listos para UXDriven: botones, tarjetas, avisos, pestañas, menús, ventanas y más, con iconos y tema.",
+  "keywords": ["uxdriven", "ui", "components", "design-system"],
+  "type": "module",
+  "module": "index.js",
+  "types": "types/public-api.d.ts",
+  "exports": {
+    ".": { "types": "./types/public-api.d.ts", "default": "./index.js" },
+    "./icons": { "types": "./types/icons.d.ts", "default": "./icons.js" }
+  },
+  "files": ["index.js", "icons.js", "types", "LICENCIAS-DE-TERCEROS.txt"],
+  "sideEffects": false
+}

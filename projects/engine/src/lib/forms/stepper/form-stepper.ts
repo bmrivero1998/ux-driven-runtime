@@ -1,3 +1,4 @@
+import { focusField } from '../../dom/reveal';
 import { AbstractControl, FormGroup, Renderer2 } from '@uxdriven/core';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';
 
@@ -225,7 +226,7 @@ export class FormStepper {
     if (!mapping) return;
 
     const field = this.options.container.querySelector(mapping.domSelector) as HTMLElement | null;
-    field?.focus?.();
+    if (field) focusField(field);
   }
 
   // ---------------------------------------------------------------------------

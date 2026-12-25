@@ -196,7 +196,8 @@ export interface ContainerComponent extends BaseComponent {
   type: 'container';
   /** Su etiqueta. Por defecto `div`. */
   as?: 'div' | 'section' | 'article' | 'header' | 'footer' | 'nav' | 'main' | 'aside' | 'ul' | 'ol' | 'li';
-  children: UIComponent[];
+  /** Sin nada, está vacío. */
+  children?: UIComponent[];
   /** `column` (por defecto) apila; `row` reparte en fila y baja de línea si no caben. */
   direction?: 'column' | 'row';
   id?: string;

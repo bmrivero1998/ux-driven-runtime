@@ -62,7 +62,7 @@ Si lo que quieres es poner contenido dinámico en una página que ya existe, sig
 </html>
 ```
 
-El script está en el paquete `@uxdriven/runtime`. Los CDN de npm lo sirven en `https://cdn.jsdelivr.net/npm/@uxdriven/runtime@2.0.0-beta.2` y `https://unpkg.com/@uxdriven/runtime@2.0.0-beta.2`. También lo puedes copiar a tu servidor: es un solo archivo.
+El script está en el paquete `@uxdriven/runtime`. Los CDN de npm lo sirven en `https://cdn.jsdelivr.net/npm/@uxdriven/runtime@2.0.0-beta.3` y `https://unpkg.com/@uxdriven/runtime@2.0.0-beta.2`. También lo puedes copiar a tu servidor: es un solo archivo.
 
 ## Atributos del elemento
 

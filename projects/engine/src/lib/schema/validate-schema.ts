@@ -12,7 +12,7 @@
  * Solo informa: nunca lanza ni modifica el contenido.
  */
 
-import { ComponentDefinition, customComponent, customUploader, customValidator } from '../extensions/registry';
+import { ComponentDefinition, DEFINITION, customIcon, customUploader, definitionOf, customValidator } from '../extensions/registry';
 import { describedScreen } from '../authoring/description';
 import { screen } from '../authoring/screen';
 import { isSafeName } from '../dom/safe-names';
@@ -80,9 +80,9 @@ const CONTROL_CONDITIONS = [
   'controlsDoNotMatch',
 ];
 
-type Kind = 'string' | 'nonEmptyString' | 'number' | 'integer' | 'boolean' | 'object' | 'array' | 'any';
+type Kind = 'string' | 'nonEmptyString' | 'number' | 'integer' | 'boolean' | 'object' | 'array' | 'any' | 'icon' | 'content' | 'items' | 'css';
 /** `orFunction`: una pantalla escrita en JavaScript puede poner ahí una función. */
-type FieldSpec = Kind | { kind: Kind; enum?: string[]; min?: number; nullable?: boolean; orFunction?: boolean };
+type FieldSpec = Kind | { kind: Kind; enum?: readonly string[]; min?: number; nullable?: boolean; orFunction?: boolean };
 type Spec = Record<string, FieldSpec>;
 
 const SECTION_SPEC: Spec = {
@@ -108,6 +108,7 @@ const SECTION_SPEC: Spec = {
 const DESCRIPTION_SPEC: Spec = {
   title: { kind: 'string', nullable: true },
   data: { kind: 'object', nullable: true },
+  styles: { kind: 'css', nullable: true },
   components: { kind: 'array', nullable: true },
   template: { kind: 'string', nullable: true },
   sections: { kind: 'array', nullable: true },
@@ -251,7 +252,7 @@ const COMPONENT_SPECS: Record<string, { spec: Spec; required: string[] }> = {
       id: 'string',
       class: 'string',
     },
-    required: ['children'],
+    required: [],
   },
   html: { spec: { type: 'string', html: 'string', children: 'array' }, required: ['html'] },
   steps: {
@@ -616,7 +617,7 @@ function validateComponent(
     return;
   }
   const type = component['type'];
-  const custom = customComponent(type);
+  const custom = definitionOf(component);
   const definition = custom
     ? customSpec(custom)
     : typeof type === 'string' && Object.hasOwn(COMPONENT_SPECS, type)
@@ -628,7 +629,7 @@ function validateComponent(
       type === undefined
         ? 'Falta el campo obligatorio "type".'
         : String(type).includes('-')
-          ? `El componente "${String(type)}" no está registrado; no se pinta. Regístralo con UXDriven.component antes de cargar la pantalla.`
+          ? `El componente "${String(type)}" no está registrado; no se pinta. ${howToAllow(String(type))} antes de cargar la pantalla.`
           : `Componente desconocido "${String(type)}"; no se pinta. Los válidos son: ${Object.keys(COMPONENT_SPECS).join(', ')}.`,
       type === undefined ? 'missing-field' : 'invalid-value',
     );
@@ -638,6 +639,19 @@ function validateComponent(
 
   if (Array.isArray(component['children'])) {
     validateComponents(component['children'], `${path}.children`, ctx, seenControls, add);
+  }
+  for (const [name, spec] of Object.entries(custom ? definition.spec : {})) {
+    const list = component[name];
+    const kind = typeof spec === 'string' ? spec : spec.kind;
+    if (!Array.isArray(list)) continue;
+    if (kind === 'content') validateComponents(list, `${path}.${name}`, ctx, seenControls, add);
+    if (kind !== 'items') continue;
+    list.forEach((item, i) => {
+      const at = `${path}.${name}[${i}]`;
+      if (!isObject(item)) return add(at, 'Debe ser un objeto.', 'not-object');
+      checkFields(item, { ...Object.fromEntries(Object.keys(item).map((key) => [key, 'any' as const])), icon: 'icon', children: 'array' }, at, [], add);
+      if (Array.isArray(item['children'])) validateComponents(item['children'], `${at}.children`, ctx, seenControls, add);
+    });
   }
   if (type === 'button') {
     checkId(component['id'], 'button', `${path}.id`, add);
@@ -719,6 +733,15 @@ function validateComponent(
   }
 }
 
+const nameInCode = (name: string): string => name.replace(/(?:^|-)(\w)/g, (_, letter) => letter.toUpperCase());
+
+/** Los de `@uxdriven/ui` ya están hechos: solo falta permitirlos. */
+function howToAllow(type: string): string {
+  if (!type.startsWith('ui-')) return 'Regístralo con UXDriven.component';
+  const name = nameInCode(type.slice(3));
+  return `Es de @uxdriven/ui: permítelo con UXDriven.use(${name}), con import { ${name} } from '@uxdriven/ui',`;
+}
+
 function validateTable(table: Record<string, unknown>, path: string, ctx: SectionContext, seenControls: Map<string, string>, add: Add): void {
   const each = (name: string, check: (item: Record<string, unknown>, itemPath: string) => void) => {
     if (!Array.isArray(table[name])) return;
@@ -753,9 +776,9 @@ function checkUploader(upload: unknown, path: string, add: Add): void {
 /** Lo que acepta un componente registrado por la página, según sus `props`. */
 function customSpec(definition: ComponentDefinition): { spec: Spec; required: string[] } {
   const props = Object.entries(definition.props ?? {});
-  const declared = Object.fromEntries(props.map(([name, prop]) => [name, typeof prop === 'string' ? prop : prop.type]));
+  const declared: Spec = Object.fromEntries(props.map(([name, prop]) => [name, typeof prop === 'string' ? prop : { kind: prop.type, enum: prop.values }]));
   return {
-    spec: { ...(definition.field ? { ...FIELD_SPEC, value: 'any' } : {}), type: 'string', children: 'array', ...declared },
+    spec: { ...(definition.field ? { ...FIELD_SPEC, value: 'any' } : {}), type: 'string', children: 'array', [DEFINITION]: 'any', ...declared },
     required: [
       ...(definition.field ? ['name'] : []),
       ...props.filter(([, prop]) => typeof prop === 'object' && prop.required).map(([name]) => name),
@@ -1014,6 +1037,17 @@ function checkFields(
       case 'object':
         if (!isObject(value)) bad('un objeto');
         break;
+      case 'css':
+        if (![value].flat().every((css) => typeof css === 'string')) bad('un texto con CSS, o una lista de textos');
+        break;
+      case 'icon':
+        if (typeof value === 'string' && !customIcon(value)) {
+          const name = `${nameInCode(value)}Icon`;
+          add(fieldPath, `El icono "${value}" no se pinta: permítelo con UXDriven.use(${name}), con import { ${name} } from '@uxdriven/ui/icons'.`, 'invalid-value');
+        } else if (value && !['string', 'object'].includes(typeof value)) bad('un icono, o su nombre');
+        break;
+      case 'content':
+      case 'items':
       case 'array':
         if (!Array.isArray(value)) bad('un arreglo');
         break;

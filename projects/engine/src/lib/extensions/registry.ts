@@ -12,16 +12,27 @@ import { FileUploader } from '../models/form-field-mapping.model';
 /** Lo que puede devolver una plantilla: componentes, texto (se escapa) o listas. Lo vacío y los booleanos se omiten. */
 export type Content = UIComponent | string | number | boolean | null | undefined | Content[];
 
-export type PropType = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'any';
-export type PropDefinition = PropType | { type: PropType; required?: boolean; default?: unknown };
+/**
+ * `icon`: un icono, o el nombre de uno permitido con `use`. `content`: una lista de componentes, además de `children`.
+ * `items`: una lista de objetos, `[{ title, icon, children }]`; en cada uno, `icon` es un icono y `children`, componentes.
+ */
+export type PropType = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'any' | 'icon' | 'content' | 'items';
+/** `values`: los únicos valores que admite; con otro se avisa y se usa `default`. */
+export type PropDefinition = PropType | { type: PropType; required?: boolean; default?: unknown; values?: readonly string[] };
+
+/** Un dibujo: su nombre y lo que va dentro de `<svg viewBox="0 0 24 24">`. */
+export interface Icon {
+  name: string;
+  body: string;
+}
 
 export type ComponentProps = Record<string, any>;
 
 export interface ComponentDefinition<P extends object = ComponentProps> {
   /** Datos que acepta. Sirven para los valores por defecto y para que `validateSchema` avise de errores. */
   props?: Record<string, PropDefinition>;
-  /** CSS del componente. Se agrega, una sola vez y aislado, a cada sección que lo usa. */
-  css?: string;
+  /** CSS del componente. Se agrega, una sola vez y aislado, a cada sección que lo usa. En una lista, lo que comparten varios va una vez. */
+  css?: string | readonly string[];
   /** Debe devolver siempre lo mismo para los mismos datos: se puede ejecutar varias veces. */
   template: (props: P & { children: UIComponent[] }) => Content;
   /**
@@ -29,6 +40,15 @@ export interface ComponentDefinition<P extends object = ComponentProps> {
    * control y el motor pone etiqueta, ayuda, error, validación y condiciones.
    */
   field?: boolean;
+  /** `false`: un JSON no lo puede nombrar hasta que la página lo permita con `use`. Para los componentes de una librería. */
+  json?: boolean;
+}
+
+/** La función que usa un componente. Con `type` y `definition`, `use` lo permite en un JSON. */
+export interface ComponentFactory<P extends object = ComponentProps> {
+  (props?: P, ...children: Content[]): UIComponent;
+  type: string;
+  definition: ComponentDefinition<any>;
 }
 
 /**
@@ -116,6 +136,7 @@ interface Registry {
   validators: Map<string, CustomValidator>;
   actions: Map<string, ActionHandler>;
   uploaders: Map<string, FileUploader>;
+  icons: Map<string, Icon>;
 }
 
 // En `globalThis` para que el script del widget y el paquete npm compartan
@@ -126,6 +147,7 @@ const registry: Registry = ((globalThis as Record<symbol, unknown>)[KEY] ??= {
   validators: new Map(),
   actions: new Map(),
   uploaders: new Map(),
+  icons: new Map(),
 } satisfies Registry) as Registry;
 
 // El guion separa los nombres propios de los del motor, como en los custom
@@ -142,6 +164,20 @@ export function registerComponent(name: string, definition: ComponentDefinition<
   checkName('componente', name);
   if (typeof definition?.template !== 'function') throw new Error(`El componente "${name}" necesita una función "template".`);
   registry.components.set(name, definition);
+}
+
+/**
+ * Permite que un JSON use por su nombre los componentes e iconos de una librería:
+ *
+ *     UXDriven.use(Button, CartIcon); // { "type": "ui-button", "icon": "cart" }
+ */
+export function use(...items: Array<Icon | { type: string; definition: ComponentDefinition<any> }>): void {
+  for (const item of items) {
+    const { type, definition, name, body } = Object(item);
+    if (definition) registerComponent(type, definition);
+    else if (name && typeof body === 'string') registry.icons.set(name, { name, body });
+    else throw new Error('UXDriven.use recibe componentes e iconos ya importados: UXDriven.use(Button, CartIcon).');
+  }
 }
 
 /** Registra un validador para usarlo por su nombre en `validators` o en `validatorConfig`. */
@@ -168,6 +204,26 @@ export function registerUploader(name: string, upload: FileUploader): void {
 }
 
 export const customComponent = (name: unknown): ComponentDefinition | undefined => registry.components.get(name as string);
+export const customIcon = (name: string): Icon | undefined => registry.icons.get(name);
+
+/** Dónde lleva un componente su propia definición, si no está registrado. Es una función: en un JSON no puede venir. */
+export const DEFINITION = '~definition';
+export function definitionOf(component: unknown): ComponentDefinition | undefined {
+  const { type, [DEFINITION]: own } = (component ?? {}) as Record<string, unknown>;
+  return typeof own === 'function' ? own() : customComponent(type);
+}
+
+/** Las opciones de un componente que son una lista de componentes. */
+export const contentNames = (definition: ComponentDefinition<any> | undefined): string[] => ['children', ...propNames(definition, 'content')];
+
+/** Las que son de ese tipo. */
+export const propNames = (definition: ComponentDefinition<any> | undefined, type: PropType): string[] =>
+  Object.entries(definition?.props ?? {}).filter(([, prop]) => (typeof prop === 'object' ? prop.type : prop) === type).map(([name]) => name);
+
+/** Los objetos de una opción `items`, con `map` y `condición && {…}` a cualquier profundidad, y los `children` de cada uno pasados por `change`. */
+export const itemsOf = (list: unknown, change: (children: any) => unknown): Array<Record<string, unknown>> =>
+  [list].flat(Infinity).filter((item) => typeof item === 'object' && item !== null).map((item: any) => (item.children === undefined ? item : { ...item, children: change(item.children) }));
+
 export const customValidator = (name: string): CustomValidator | undefined => registry.validators.get(name.toLowerCase());
 export const customUploader = (name: string): FileUploader | undefined => registry.uploaders.get(name);
 export const customAction = (name: string): ActionHandler | undefined => registry.actions.get(name);
@@ -190,11 +246,33 @@ export const made = <T extends UIComponent>(component: T): T => ({ ...component,
 /** Avisa si es un dato con forma de componente: se muestra como texto, porque podría haberlo escrito un usuario. */
 export function isMade(value: unknown): value is UIComponent {
   if (!isComponent(value) || (value as unknown as Record<symbol, unknown>)[MADE]) return isComponent(value);
+  warnData(value);
+  return false;
+}
+
+function warnData(value: UIComponent): void {
   console.warn(
     `Un dato con forma de componente ({ type: "${value.type}" }) se muestra como texto. ` +
       'Si es una pantalla que envía tu servidor, insértalo con column(dato). Ver docs/javascript.md.',
   );
-  return false;
+}
+
+/** En un texto: devuelve el objeto que se escribió ahí. Un símbolo, para que no pueda venir en un JSON ni salga en él. */
+export const SOURCE = Symbol('source');
+
+/**
+ * `children: [{ type: 'input', … }]` de un componente propio. Como dato, se ve como texto; en una pantalla que se
+ * describe es un componente más, y `listComponents` lo recupera de `SOURCE`.
+ */
+export function contentOf(content: Content): UIComponent[] {
+  const plain = new Set<unknown>();
+  const isPlain = (value: unknown) => isComponent(value) && !(value as unknown as Record<symbol, unknown>)[MADE] && !!plain.add(value);
+  return toComponents(content, (value): value is UIComponent => isPlain(value) || isComponent(value)).map((component) => {
+    if (!plain.has(component)) return component;
+    let isUsed = false;
+    queueMicrotask(() => isUsed || warnData(component));
+    return { type: 'text', as: 'span', text: String(component), [SOURCE]: () => ((isUsed = true), component) } as UIComponent;
+  });
 }
 
 /**
