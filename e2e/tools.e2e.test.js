@@ -282,6 +282,17 @@ export const actions = {
     if (address) await assert.rejects(get(server.url.replace('localhost', address), '/'));
   });
 
+  test('un dominio ajeno que apunta a este equipo no puede leer el código ni la API', async () => {
+    const { port } = new URL(server.url);
+    const ask = (host, route = '/index.js') =>
+      new Promise((resolve, reject) => {
+        http.get({ host: '127.0.0.1', port, path: route, headers: { host } }, (res) => resolve(res.statusCode) ?? res.resume()).on('error', reject);
+      });
+    for (const route of ['/index.js', '/api/ciudades?q=x', '/__dev.js']) assert.equal(await ask(`rebind.test:${port}`, route), 403, route);
+    for (const host of [`localhost:${port}`, `app.localhost:${port}`, `192.168.1.20:${port}`, `[::1]:${port}`]) assert.equal(await ask(host), 200, host);
+    for (const host of ['localhost.rebind.test', '127.0.0.1.rebind.test', 'milocalhost']) assert.equal(await ask(host), 403, host);
+  });
+
   test('un puerto ocupado se explica', async () => {
     const { port } = new URL(server.url);
     await assert.rejects(start('serve.js', ['app'], folder, { PORT: port }), new RegExp(`Terminó con 1: El puerto ${port} está ocupado`));

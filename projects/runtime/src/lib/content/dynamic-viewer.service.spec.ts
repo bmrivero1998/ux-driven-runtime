@@ -506,6 +506,34 @@ describe('DynamicViewerService', () => {
       expect(content.htmlComponent).toContain('button');
     });
 
+    it('procesar la tabla no ejecuta el HTML de la sección ni el de las celdas, y los atributos se escapan', async () => {
+      const page = window as unknown as Record<string, unknown>;
+      const image = '<img src="data:x" onerror="window.PWN = true">';
+      const [table] = tableContent.tableBindings!;
+      service.setLocalContent([
+        {
+          ...tableContent,
+          htmlComponent: `${image}<div id="myTable"></div>`,
+          tableBindings: [{ ...table, data: [{ id: '" onclick="PWN=1', name: image }], actions: [{ label: 'Ver', action: '"><i>', cssClass: '"><b>' }] }],
+        },
+      ]);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(page['PWN']).toBeUndefined();
+
+      const template = document.createElement('template');
+      template.innerHTML = service.getContentValue()[0].htmlComponent!;
+      const button = template.content.querySelector('button')!;
+      expect(button.getAttributeNames()).toEqual(['type', 'class', 'data-dynamic-action', 'data-row-id']);
+      expect(button.dataset['rowId']).toBe('" onclick="PWN=1');
+      expect(template.content.querySelector('i, b')).toBeNull();
+    });
+
+    it('las celdas, el encabezado y el texto de una acción admiten HTML', () => {
+      const [table] = tableContent.tableBindings!;
+      service.setLocalContent([{ ...tableContent, tableBindings: [{ ...table, data: [{ id: 1, name: '<b>John</b>' }] }] }]);
+      expect(service.getContentValue()[0].htmlComponent).toContain('<td><b>John</b></td>');
+    });
+
     it('actualiza los datos de la tabla de una sección dynamic', () => {
       service.setLocalContent([tableContent]);
 

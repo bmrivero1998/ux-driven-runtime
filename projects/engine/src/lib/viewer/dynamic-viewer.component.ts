@@ -18,7 +18,6 @@ import {
   inject,
 } from '@uxdriven/core';
 import { COMPONENT_STYLES } from '../components/component-styles';
-import DOMPurify from 'dompurify';
 import { Subscription, filter } from 'rxjs';
 
 import { DataBinding, DynamicClickPayload } from '../models/dynamic-content.model';
@@ -44,6 +43,7 @@ export interface ControlChangeEvent {
 import { FormFieldMapping, ButtonConfig, FilePayload, FileUploadChange } from '../models/form-field-mapping.model';
 import { DynamicInyectCssService } from '../dom/dynamic-inyect-css.service';
 import { scopeClassFor } from '../dom/css-scoper';
+import { extractStyles, sanitizeHtml } from '../dom/sanitize-html';
 import { FormStepper, STEPPER_NEXT_ACTION, STEPPER_PREVIOUS_ACTION, StepChange, StepperState } from '../forms/stepper/form-stepper';
 import { isSubmitAction } from '../extensions/registry';
 import { FileFieldState } from '../forms/controls/file-field';
@@ -240,10 +240,7 @@ export class DynamicViewerComponent<T = any>
     let needsFullRebuild = false;
 
     if (changes['htmlContentString']) {
-      const clean = DOMPurify.sanitize(this.htmlContentString, {
-        ADD_ATTR: ['data-dynamic-action', 'data-dynamic-form'],
-      });
-      this.safeHtmlContent = this.sanitizer.bypassSecurityTrustHtml(clean);
+      this.safeHtmlContent = this.sanitizer.bypassSecurityTrustHtml(sanitizeHtml(this.htmlContentString));
       needsFullRebuild = true;
     }
     if (changes['formMappings']) {
@@ -557,7 +554,10 @@ export class DynamicViewerComponent<T = any>
     this.buildAndInitializeForm();
 
     this.timers.safeTimeout(
-      () => this.initializeInjectedContentInteractions(),
+      () => {
+        this.injectCss(); // el HTML nuevo borró el <style>, que va dentro
+        this.initializeInjectedContentInteractions();
+      },
       0,
       (e) => this.emitError(String(e))
     );
@@ -600,7 +600,7 @@ export class DynamicViewerComponent<T = any>
       if (this.validate) validators.push(() => (this.formErrors[map.controlName] ? { form: this.formErrors[map.controlName] } : null));
 
       const asyncValidators = map.asyncValidator
-        ? [this.validationService.createAsyncValidator(map.asyncValidator)]
+        ? [this.validationService.createAsyncValidator(map.asyncValidator, this.allowedOrigins, (message) => this.emitError(`${map.controlName}: ${message}`))]
         : [];
 
       groupConfig[map.controlName] = [map.defaultValue ?? '', { validators, asyncValidators }];
@@ -722,19 +722,20 @@ export class DynamicViewerComponent<T = any>
           this.dynamicForm,
           this.htmlContainerRef.nativeElement,
           this.formMappings,
-          this.allowedOrigins
+          this.allowedOrigins,
+          (message) => this.emitError(message),
         );
         // Aquí los campos ya tienen el valor que trae el HTML.
         this.captureInitialValues();
         this.validateForm();
 
-        this.domListeners.push(
-          ...this.domInteractions.setupFormSubmitPrevention(ctx, () => this.onNativeSubmit()),
-        );
-
         this.domListeners.push(...this.domInteractions.setupKeyFiltering(ctx));
         this.domInteractions.syncDomAttributes(ctx);
       }
+      // También sin `formMappings`: un <form> suelto enviaría los datos adonde diga el JSON.
+      this.domListeners.push(
+        ...this.domInteractions.setupFormSubmitPrevention(ctx, () => this.onNativeSubmit(), (message) => this.emitError(message)),
+      );
       // Aunque ya no quede ningún campo: cancela las subidas de los que había antes.
       this.domListeners.push(
         ...this.domInteractions.setupFileInputs(
@@ -921,27 +922,29 @@ export class DynamicViewerComponent<T = any>
     if (this.styleId && this.htmlContainerRef) {
       this.cssInjector.removeCss(this.styleId, this.htmlContainerRef.nativeElement);
     }
-    if (this.cssContentString && this.contentId && this.htmlContainerRef) {
+    const css = [this.cssContentString, extractStyles(this.htmlContentString)].filter(Boolean).join('\n');
+    if (css && this.contentId && this.htmlContainerRef) {
       this.styleId = this.cssInjector.generateStyleId(`viewer-${this.contentId}`);
-      this.cssInjector.injectCss(this.cssContentString, this.styleId, this.htmlContainerRef.nativeElement, {
+      this.cssInjector.injectCss(css, this.styleId, this.htmlContainerRef.nativeElement, {
         scopeClass: this.scopeClass,
       });
     }
   }
 
+  /** Los estilos de Quill y Flatpickr, solo si la página cargó la librería y no puso ya su hoja. */
   private checkAndLoadExternalDependencies(): void {
     this.formMappings?.forEach((mapping) => {
       if (mapping.richTextConfig?.editorType === 'quill') {
-        this.loadCss('https://cdn.quilljs.com/1.3.6/quill.snow.css');
+        this.loadCss('Quill', 'https://cdn.quilljs.com/1.3.6/quill.snow.css');
       }
       if (mapping.dateTimeConfig?.pickerType === 'flatpickr') {
-        this.loadCss('https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css');
+        this.loadCss('flatpickr', 'https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css');
       }
     });
   }
 
-  private loadCss(href: string): void {
-    if (document.querySelector(`link[href="${href}"]`)) return;
+  private loadCss(library: 'Quill' | 'flatpickr', href: string): void {
+    if (!(library in window) || document.querySelector(`link[href*="${library}" i]`)) return;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = href;

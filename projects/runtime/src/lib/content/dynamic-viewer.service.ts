@@ -4,6 +4,7 @@ import {
   ApiDrivenContent,
   DisplayableInAppComponent,
   TableBindingColumn,
+  escapeHtml,
   expandComponents,
   formatSchemaIssue,
   frameworkText,
@@ -460,13 +461,14 @@ export class DynamicViewerService {
     });
   }
 
+  /** `header`, `label` y las celdas admiten HTML, que se sanea con el resto. */
   private _processTableBindings(content: ApiDrivenContent): ApiDrivenContent {
     if (!content.tableBindings || !content.htmlComponent) return content;
-    let finalHtml = content.htmlComponent;
-    const container = document.createElement('div');
-    container.innerHTML = finalHtml;
+    // Inerte: en un `div` suelto las imágenes se cargan y su `onerror` se ejecuta, antes de sanear.
+    const template = document.createElement('template');
+    template.innerHTML = content.htmlComponent;
     content.tableBindings.forEach((tableBinding) => {
-      const tableElement = container.querySelector(tableBinding.tableSelector);
+      const tableElement = template.content.querySelector(tableBinding.tableSelector);
       if (tableElement) {
         let theadHtml = '<thead><tr>';
         tableBinding.columns.forEach((col) => (theadHtml += `<th scope="col">${col.header}</th>`));
@@ -482,8 +484,8 @@ export class DynamicViewerService {
             tbodyHtml += '<td>';
             tableBinding.actions.forEach((action) => {
               tbodyHtml += `<button type="button" class="${
-                action.cssClass || 'btn btn-sm'
-              }" data-dynamic-action="${action.action}" data-row-id="${row.id || ''}">${action.label}</button> `;
+                escapeHtml(action.cssClass || 'btn btn-sm')
+              }" data-dynamic-action="${escapeHtml(action.action)}" data-row-id="${escapeHtml(row.id || '')}">${action.label}</button> `;
             });
             tbodyHtml += '</td>';
           }
@@ -503,7 +505,7 @@ export class DynamicViewerService {
           tableElement.tagName === 'TABLE' ? theadHtml + tbodyHtml : `<table>${theadHtml}${tbodyHtml}</table>`;
       }
     });
-    return { ...content, htmlComponent: container.innerHTML };
+    return { ...content, htmlComponent: template.innerHTML };
   }
 
   /**

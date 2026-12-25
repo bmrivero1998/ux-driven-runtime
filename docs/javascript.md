@@ -154,6 +154,7 @@ El contenido puede ser un componente, un texto o una lista. `null`, `undefined`,
 
 - Los valores **se escapan**: un texto con etiquetas se muestra tal cual.
 - Puedes insertar otras plantillas, listas y componentes: `` html`<div class="caja">${input('correo')}</div>` ``.
+- Un objeto de tu API con forma de componente (`{ "type": "button", … }`) se muestra como texto: podría haberlo escrito un usuario. Si es tu servidor quien envía esos componentes, insértalos con `column`: `` html`<div>${column(data.bloques)}</div>` ``.
 - Pon siempre comillas en los atributos: `` html`<a href="${url}">` ``.
 - El resultado pasa además por el saneado del motor: no admite `<script>` ni atributos como `onclick`. Para reaccionar a un clic usa una [acción](#acciones).
 

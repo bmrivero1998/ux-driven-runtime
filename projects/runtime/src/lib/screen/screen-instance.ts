@@ -106,8 +106,15 @@ export class ScreenInstance {
 export const standaloneContext = (): ScreenContext => ({
   route: { path: location.pathname, params: {}, query: Object.fromEntries(new URLSearchParams(location.search)) },
   shared: reactive({}),
-  go: (path) => location.assign(path),
+  go: visit,
 });
+
+/** Sale a otra página. El destino puede venir de la URL (`?volver=`), y con `javascript:` ejecutaría código. */
+export function visit(to: string): void {
+  const url = new URL(to, document.baseURI);
+  if (url.protocol === 'javascript:') throw new Error(`go: "${to}" no es la dirección de una página.`);
+  location.assign(url.href);
+}
 
 /** El módulo se comparte entre visores y no debe cambiar: cada uno trabaja sobre su copia. */
 function copy(data: Record<string, any>): Record<string, any> {

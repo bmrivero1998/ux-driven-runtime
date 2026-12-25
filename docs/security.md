@@ -1,26 +1,41 @@
 # Seguridad
 
-Todo `htmlComponent` pasa por `DOMPurify.sanitize()` antes de renderizarse (con `data-dynamic-action` y `data-dynamic-form` permitidos explícitamente vía `ADD_ATTR`). Aun así, trata cualquier fuente de JSON como no confiable por default — el sanitizado es una capa de defensa, no una licencia para aceptar HTML de fuentes no verificadas sin revisión.
+Todo `htmlComponent` pasa por DOMPurify antes de renderizarse. Aun así, trata cualquier fuente de JSON como no confiable por default — el sanitizado es una capa de defensa, no una licencia para aceptar HTML de fuentes no verificadas sin revisión.
+
 ## Qué se sanitiza
 
-- **HTML.** Se eliminan `<script>`, manejadores inline (`onclick=`, `onerror=`…) y URLs `javascript:`. Por eso el HTML del JSON no puede ejecutar código: la interacción se declara con `data-dynamic-action` y la decide el host.
+- **HTML.** Se eliminan `<script>`, manejadores inline (`onclick=`, `onerror=`…) y URLs `javascript:`. Por eso el HTML del JSON no puede ejecutar código: la interacción se declara con `data-dynamic-action` y la decide el host. Lo mismo vale para las tablas de `tableBindings`, un campo con `valueProperty: "innerHTML"` y el valor de un editor Quill.
+- **`valueProperty`.** En un elemento del navegador solo escribe propiedades de valor (`value`, `checked`, `textContent`…). Otra, como `srcdoc` u `onclick`, se ignora y se informa con `errorOccurred`.
+- **Datos en una pantalla JavaScript.** Se escapan en `{{ }}` y en `` html`...` ``. Un objeto con forma de componente que venga de tu API también se muestra como texto: ver [plantillas `html`](javascript.md#plantillas-html).
 - **Expresiones `showIf` / `hideIf`.** No se ejecutan como JavaScript: las analiza y evalúa un intérprete propio con un lenguaje reducido (sin asignaciones, llamadas arbitrarias ni acceso a `constructor`/`prototype`), así que no requieren `unsafe-eval` en tu Content Security Policy. Ver [conditional-logic.md](conditional-logic.md).
-- **CSS.** El `cssComponent` queda aislado a su sección y se le elimina `@import` (ver [Estilos](styling.md)), de modo que no puede estilizar la página host ni cargar hojas externas. Su contenido, en cambio, no se filtra: una regla puede seguir usando `url(...)` para pedir imágenes o fuentes de otro origen.
+- **CSS.** El `cssComponent`, y los `<style>` del `htmlComponent`, quedan aislados a su sección y se les elimina `@import` (ver [Estilos](styling.md)), de modo que no puede estilizar la página host, comprobar lo que hay en ella ni cargar hojas externas. Su contenido, en cambio, no se filtra: una regla puede seguir usando `url(...)` para pedir imágenes o fuentes de otro origen.
 
 ## A dónde se pueden enviar datos
 
-Hay dos cosas que el JSON puede pedir que se manden a una URL suya: los **archivos** de un campo (`fileUploadConfig.uploadUrl`, o el `uploadUrl` de un componente `file`) y lo que el usuario **escribe** en un campo con autocompletado (`autoCompleteConfig.sourceUrl`). No se confía en esa URL para mandar datos del usuario a cualquier sitio:
+El JSON puede pedir que se manden a una URL suya:
+
+- los **archivos** de un campo: `fileUploadConfig.uploadUrl`, o el `uploadUrl` de un componente `file`;
+- lo que el usuario **escribe** en un campo: `autoCompleteConfig.sourceUrl` y `asyncValidator.endpoint`, que se comprueba también con el valor inicial;
+- un **formulario** escrito a mano sin `formMappings`: el `action` de su `<form>`. Con `formMappings`, o sin `action`, lo envía el motor con `formSubmit`.
+
+No se confía en esa URL para mandar datos del usuario a cualquier sitio:
 
 - Una URL **relativa** se resuelve contra `DYNAMIC_CONFIG.apiUrl` (motor como librería) o contra la página.
 - Una URL **absoluta** solo se acepta si su origen es el de la página, el de `api-url` del widget, los de [`http`](http.md#configuración), el de `DYNAMIC_CONFIG.apiUrl` o uno declarado en `allowed-origins` / `DYNAMIC_CONFIG.allowedOrigins`.
-- Cualquier otra (`https://otro.com/...`, `//otro.com/...`, `javascript:`, `data:`, `ftp:`) falla **sin hacer ninguna petición**.
+- Cualquier otra (`https://otro.com/...`, `//otro.com/...`, `javascript:`, `data:`, `ftp:`) falla **sin hacer ninguna petición** y se informa con `errorOccurred` (el autocompletado, en la consola).
 
 ```html
 <ux-driven-viewer api-url="https://api.mi-sitio.com/pantalla"
                   allowed-origins="https://files.mi-sitio.com, https://cdn.mi-sitio.com"></ux-driven-viewer>
 ```
 
+**El JSON puede pedir cosas a tu API en nombre del usuario**: un validador, unas sugerencias o una subida llevan su [sesión](session.md). No cargues un JSON de quien no pueda hacer esas peticiones él mismo.
+
 Ver [Subida de archivos](file-upload.md#a-dónde-se-puede-subir) y [Autocompletado](validators.md#autocompleteconfig-sugerencias-mientras-se-escribe).
+
+## Quill y Flatpickr
+
+Si tu página carga una de estas librerías y no su hoja de estilos, el motor la pide a su CDN. Para evitarlo, pon tú el `<link>`.
 
 ## Sesión y tokens
 

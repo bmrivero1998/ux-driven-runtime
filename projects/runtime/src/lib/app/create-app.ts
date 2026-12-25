@@ -4,6 +4,7 @@ import { state as dialogState } from '../dialogs/state';
 import { toast } from '../dialogs/toast';
 import { FORBIDDEN, GuardedRoute, RouteTarget, afterLogin, checkAccess, isLogin, isPrivate, loginUrl, toGuarded } from './access';
 import { logErrors } from '../widget/log-errors';
+import { visit } from '../screen/screen-instance';
 import { UXDrivenViewerElement } from '../widget/viewer-element';
 import { RouteTable } from './routes';
 
@@ -156,10 +157,7 @@ export function createApp(config: AppConfig): App {
 
   function go(to: string, options: { replace?: boolean } = {}): void {
     const url = new URL(to, location.href);
-    if (url.origin !== location.origin) {
-      location.assign(url.href);
-      return;
-    }
+    if (url.origin !== location.origin) return visit(url.href);
     if (base && !url.pathname.startsWith(`${base}/`)) url.pathname = base + url.pathname;
     clearTimeout(scrollTimer);
     if (options.replace || url.href === location.href) {
@@ -180,7 +178,7 @@ export function createApp(config: AppConfig): App {
   /** Sale de la pantalla sin dejarla en el historial. La de entrar puede ser del servidor, no de la app. */
   function leave(to: string): void {
     const url = new URL(to, location.href);
-    if (isLogin(url.pathname) && !routes.match(url.pathname)) location.assign(url.href);
+    if (isLogin(url.pathname) && !routes.match(url.pathname)) visit(url.href);
     else go(to, { replace: true });
   }
 

@@ -101,7 +101,7 @@ async function startDevServer({ app, out, widget, widgetUrl = WIDGET_URL, port =
     const file = pathname === widgetUrl ? widget : languageFile(pathname, widget);
     if (file) return sendFile(res, file);
     if (!useProxy(proxy, req, res)) serveApp(app, req, res, { html });
-  });
+  }, host);
 
   await check();
   const address = await listen(server, port, host);

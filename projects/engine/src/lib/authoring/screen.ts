@@ -1,6 +1,6 @@
 import { InputComponent, SelectComponent, CheckboxComponent, FileComponent, RadioComponent, UIComponent } from '../models/component.model';
 import { ApiDrivenContent } from '../models/dynamic-content.model';
-import { ActionContext, ActionHandler, Content, FormValues, ScreenRoute, toComponents } from '../extensions/registry';
+import { ActionContext, ActionHandler, Content, FormValues, ScreenRoute, made, toComponents } from '../extensions/registry';
 import { Session } from '../session/session';
 import { Translate, t } from '../i18n/i18n';
 import { html } from './authoring';
@@ -115,7 +115,7 @@ export function screen(
   const fields: Record<string, UIComponent> = {};
   const scope: Record<string, unknown> = { t, ...data, fields };
   for (const [name, options] of Object.entries((typeof module.fields === 'function' ? module.fields(scope) : module.fields) ?? {})) {
-    fields[name] = { type: 'input', ...options, name } as UIComponent;
+    fields[name] = made({ type: 'input', ...options, name } as UIComponent);
   }
   const content = typeof template === 'function' ? template(scope) : interpolate(template, scope, onError);
 

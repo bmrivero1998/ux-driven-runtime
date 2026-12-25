@@ -8,6 +8,7 @@ import {
   MultiSelectConfig,
 } from '../../models/form-field-mapping.model';
 import { text as uxText } from '../../i18n/i18n';
+import { sanitizeHtml } from '../../dom/sanitize-html';
 import { resolveTrustedUrl } from './trusted-url';
 
 /** Un datalist con cientos de opciones es inusable; se muestran las primeras. */
@@ -162,8 +163,10 @@ export class FormSpecialControlsService {
     if (mapping.richTextConfig) {
       const instance = externalInstances.get(`${mapping.controlName}-editor`);
       if (instance && mapping.richTextConfig.editorType === 'quill') {
+        // Si es lo que ya hay, viene del editor: reescribirlo movería el cursor.
         if (instance.root.innerHTML !== value) {
-          instance.root.innerHTML = value || '';
+          const clean = sanitizeHtml(value);
+          if (instance.root.innerHTML !== clean) instance.root.innerHTML = clean;
         }
       }
     }
@@ -219,7 +222,7 @@ export class FormSpecialControlsService {
         });
 
         if (control.value) {
-          quill.root.innerHTML = control.value;
+          quill.root.innerHTML = sanitizeHtml(control.value);
         }
 
         quill.on('text-change', () => {

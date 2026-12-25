@@ -28,7 +28,7 @@ export default {
 | `app` | `app` | Carpeta de la app, con su `index.html`. |
 | `out` | `dist/app` | Dónde se genera la compilación. Se vacía cada vez. |
 | `port` | `4200` | Puerto de `npm start`. |
-| `host` | `127.0.0.1` | Quién puede entrar: solo este equipo. `0.0.0.0`, toda la red. |
+| `host` | `127.0.0.1` | Quién puede entrar: solo este equipo. `0.0.0.0`, toda la red, con la IP. Para entrar con otro nombre que no sea `localhost`, ponlo aquí: los demás se rechazan. |
 | `base` | — | [Carpeta del sitio](#en-una-carpeta-del-sitio) donde se publica. |
 | `sourcemap` | `false` | Genera los [mapas de código](#mapas-de-código). |
 | `proxy` | `/api` a `http://localhost:3001` | A dónde van las peticiones a [tu API](#proxy). |

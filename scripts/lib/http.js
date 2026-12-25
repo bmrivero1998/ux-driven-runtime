@@ -2,6 +2,7 @@
 const fs = require('fs');
 const http = require('http');
 const https = require('https');
+const net = require('net');
 const path = require('path');
 
 const TYPES = {
@@ -99,10 +100,31 @@ function useProxy(proxy, req, res) {
   return true;
 }
 
-/** Un servidor al que una petición que falla no lo detiene. */
-function createServer(handle) {
+/**
+ * ¿Se entró por el nombre de este equipo? Una web ajena puede hacer que su dominio apunte a 127.0.0.1 y leer así
+ * el código y la API. El navegador manda siempre ese dominio en `Host`; una IP no se puede falsear de ese modo.
+ */
+function isOwnHost(header, host) {
+  if (!header) return true; // no es un navegador
+  const name = decodeHost(header);
+  return name === host || /(^|\.)localhost$/.test(name) || net.isIP(name.replace(/^\[|\]$/g, '')) > 0;
+}
+
+function decodeHost(header) {
+  try {
+    return new URL(`http://${header}`).hostname;
+  } catch {
+    return '';
+  }
+}
+
+/** Un servidor al que una petición que falla no lo detiene. `host` es la dirección en la que se publica. */
+function createServer(handle, host) {
   return http.createServer((req, res) => {
     try {
+      if (!isOwnHost(req.headers.host, host)) {
+        return sendText(res, 403, `"${decodeHost(req.headers.host)}" no es el nombre de este servidor. Entra con localhost o con la IP; si ese es el nombre de tu equipo, arranca con --host ${decodeHost(req.headers.host)}.`);
+      }
       handle(req, res);
     } catch (error) {
       console.error(error);

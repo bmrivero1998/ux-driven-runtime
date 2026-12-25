@@ -5,6 +5,7 @@ import { FormFieldMapping, FilePayload, FileUploadChange, FileUploadConfig } fro
 import { InputMaskingService } from '../forms/controls/input-masking.service';
 import { FileUploadService } from '../forms/controls/file-upload.service';
 import { FileUploadTransferService, UploadState } from '../forms/controls/file-upload-transfer.service';
+import { resolveTrustedUrl } from '../forms/controls/trusted-url';
 import { FileFieldState, bindFileField } from '../forms/controls/file-field';
 
 /**
@@ -48,9 +49,28 @@ export class DomInteractionsService {
     this.renderer = rendererFactory.createRenderer(null, null);
   }
 
-  public setupFormSubmitPrevention(ctx: DomInteractionsContext, onSubmit: () => void): Array<() => void> {
+  /**
+   * El envío lo hace el motor. Solo un formulario sin `formMappings` puede usar
+   * su `action`, y hacia un origen de confianza (ver `resolveTrustedUrl`).
+   */
+  public setupFormSubmitPrevention(
+    ctx: DomInteractionsContext,
+    onSubmit: () => void,
+    onError: (message: string) => void = (message) => console.warn(message),
+  ): Array<() => void> {
     const listeners: Array<() => void> = [];
     ctx.container.querySelectorAll('form').forEach((form) => {
+      const action = form.getAttribute('action');
+      if (action && !ctx.isForm) {
+        try {
+          resolveTrustedUrl(action, null, ctx.allowedOrigins ?? [], 'envío');
+          return;
+        } catch (error) {
+          onError((error as Error).message);
+        }
+      }
+      form.removeAttribute('action');
+
       // La validación la hace el motor. Sin `novalidate`, el navegador
       // bloquea el submit de un campo `required` vacío con su propio globo y
       // el evento `submit` nunca llega, así que no se pintarían los errores.
@@ -85,7 +105,7 @@ export class DomInteractionsService {
       if (!action) return;
 
       // El navegador enviaría también el formulario, y la acción pudo haberlo quitado ya de la página.
-      if (ctx.isForm && button.type === 'submit') event.preventDefault();
+      if (button.type === 'submit') event.preventDefault();
 
       onActionClicked({
         action,

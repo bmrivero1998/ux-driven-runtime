@@ -92,7 +92,7 @@ El resto las llama el botón con ese `data-dynamic-action`. Al cambiar `data`, `
 | `values`, `valid` | Lo escrito en el formulario, y si es válido. |
 | `params` | Los `data-*` del botón pulsado. |
 | `route` | La URL actual: `route.params.id`, `route.query.pagina`, `route.path`. |
-| `go(ruta)` | Cambia de pantalla. Con `{ replace: true }` no deja la actual en el historial. |
+| `go(ruta)` | Cambia de pantalla. Con `{ replace: true }` no deja la actual en el historial. También sale a otro sitio, con su URL completa: si el destino viene de fuera (`?volver=`), comprueba antes que sea tuyo. |
 | `setErrors({ campo: mensaje })` | Muestra en sus campos los [errores del servidor](#errores-de-un-formulario). |
 | `reset(valores?)` | Devuelve el formulario a sus valores iniciales, sin errores ni archivos, y al primer paso. Con `valores`, cambia los que indiques. |
 | `signal` | Un `AbortSignal` que [se cancela al salir](#acciones-que-tardan) de la pantalla. |

@@ -36,6 +36,7 @@ Reglas clave:
 - El `cssComponent` queda aislado a su sección automáticamente, sin importar si `renderType` es `"static"` o `"dynamic"`. No hace falta prefijar los selectores (si ya vienen con `.dynamic-` + `id_DocumentHTMLCSS`, se respetan). Ver [Estilos](styling.md).
 - `cssLinks` (opcional) es una lista de hojas de estilo externas que necesita la sección (Bootstrap, Tailwind compilado...). Solo se cargan si son relativas o de un origen de confianza. Ver [Estilos](styling.md#frameworks-css-bootstrap-tailwind-y-otros).
 - Puedes tener **múltiples forms independientes** en el mismo arreglo (cada uno con su propio `formId`) — todos se agregan al mismo `FormGroup` padre sin pisarse.
+- En `tableBindings`, las celdas, `header` y `label` admiten HTML, que se sanitiza. Para mostrar datos que escriben los usuarios usa el componente [`table`](components.md#table), que los escapa.
 - El HTML se sanitiza con `DOMPurify` antes de renderizarse — cualquier `<script>` u `onerror=`/`onclick=` inline se elimina. **No confíes en poder ejecutar JS arbitrario desde el HTML del JSON.**
 
 ## Convención de HTML esperada

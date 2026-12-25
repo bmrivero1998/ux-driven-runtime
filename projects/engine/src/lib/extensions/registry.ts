@@ -169,10 +169,32 @@ export const isSubmitAction = (name: string): boolean => /((^|[^a-z])s|S)ubmit(?
 export const isComponent = (value: unknown): value is UIComponent =>
   typeof value === 'object' && value !== null && typeof (value as UIComponent).type === 'string';
 
-/** Aplana lo que devuelve una plantilla. Los textos sueltos se vuelven componentes de texto. */
-export function toComponents(content: Content): UIComponent[] {
-  if (Array.isArray(content)) return content.flatMap(toComponents);
-  if (isComponent(content)) return [content];
+/**
+ * Distingue un componente creado con las funciones (`html`, `input`...) de un
+ * dato con la misma forma: ni un símbolo ni su copia con `...` pueden venir en
+ * un JSON. `Symbol.for`, para que valga entre el widget y el paquete npm.
+ */
+const MADE = Symbol.for('ux-driven-viewer.component');
+
+export const made = <T extends UIComponent>(component: T): T => ({ ...component, [MADE]: true });
+
+/** Avisa si es un dato con forma de componente: se muestra como texto, porque podría haberlo escrito un usuario. */
+export function isMade(value: unknown): value is UIComponent {
+  if (!isComponent(value) || (value as unknown as Record<symbol, unknown>)[MADE]) return isComponent(value);
+  console.warn(
+    `Un dato con forma de componente ({ type: "${value.type}" }) se muestra como texto. ` +
+      'Si es una pantalla que envía tu servidor, insértalo con column(dato). Ver docs/javascript.md.',
+  );
+  return false;
+}
+
+/**
+ * Aplana lo que devuelve una plantilla. Los textos sueltos se vuelven componentes
+ * de texto. `accept` decide qué objetos son componentes: con datos, `isMade`.
+ */
+export function toComponents(content: Content, accept: typeof isComponent = isComponent): UIComponent[] {
+  if (Array.isArray(content)) return content.flatMap((item) => toComponents(item, accept));
+  if (accept(content)) return [content];
   if (content === null || content === undefined || typeof content === 'boolean' || content === '') return [];
   return [{ type: 'text', as: 'span', text: String(content) }];
 }

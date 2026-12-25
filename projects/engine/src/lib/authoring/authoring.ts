@@ -22,6 +22,8 @@ import {
   SLOT,
   escapeHtml,
   isComponent,
+  isMade,
+  made,
   registerComponent,
   toComponents,
 } from '../extensions/registry';
@@ -56,33 +58,27 @@ export function section(id: string, ...content: Array<SectionOptions | Content>)
 }
 
 /** Un texto. `as` es la etiqueta con la que se pinta: `text('Contacto', { as: 'h1' })`. */
-export const text = (value: string, options: Options<TextComponent> = {}): TextComponent => ({ ...options, type: 'text', text: value });
+export const text = (value: string, options: Options<TextComponent> = {}): TextComponent => made({ ...options, type: 'text', text: value });
 
 /** Un campo de texto, número, fecha... o de varias líneas: `input('correo', { label: 'Correo', inputType: 'email' })`. */
-export const input = (name: string, options: Options<InputComponent> = {}): InputComponent => ({ ...options, type: 'input', name });
+export const input = (name: string, options: Options<InputComponent> = {}): InputComponent => made({ ...options, type: 'input', name });
 
 /** Una lista desplegable: `select('pais', { options: ['México', 'España'] })`. */
-export const select = (name: string, options: Options<SelectComponent>): SelectComponent => ({ ...options, type: 'select', name });
+export const select = (name: string, options: Options<SelectComponent>): SelectComponent => made({ ...options, type: 'select', name });
 
 /** Una casilla: su valor es `true` o `false`. */
-export const checkbox = (name: string, options: Options<CheckboxComponent> = {}): CheckboxComponent => ({
-  ...options,
-  type: 'checkbox',
-  name,
-});
+export const checkbox = (name: string, options: Options<CheckboxComponent> = {}): CheckboxComponent =>
+  made({ ...options, type: 'checkbox', name });
 
 /** Una opción entre varias, todas a la vista: `radio('pago', { options: ['Tarjeta', 'Efectivo'] })`. */
-export const radio = (name: string, options: Options<RadioComponent>): RadioComponent => ({ ...options, type: 'radio', name });
+export const radio = (name: string, options: Options<RadioComponent>): RadioComponent => made({ ...options, type: 'radio', name });
 
 /** Uno o varios archivos: `file('foto', { accept: 'image/*', maxSize: '5MB' })`. */
-export const file = (name: string, options: Options<FileComponent> = {}): FileComponent => ({ ...options, type: 'file', name });
+export const file = (name: string, options: Options<FileComponent> = {}): FileComponent => made({ ...options, type: 'file', name });
 
 /** Un botón. Sin `action` valida y envía el formulario: `button('Borrar', { action: 'borrar', params: { id: 7 } })`. */
-export const button = (label: string, options: Options<ButtonComponent> = {}): ButtonComponent => ({
-  ...options,
-  type: 'button',
-  text: label,
-});
+export const button = (label: string, options: Options<ButtonComponent> = {}): ButtonComponent =>
+  made({ ...options, type: 'button', text: label });
 
 type ContainerOptions = Omit<Options<ContainerComponent>, 'direction'>;
 
@@ -94,7 +90,7 @@ export const column = (...content: Array<ContainerOptions | Content>): Container
 
 function container(direction: 'row' | 'column', content: Array<ContainerOptions | Content>): ContainerComponent {
   const [options, children] = splitOptions<ContainerOptions>(content);
-  return { ...options, type: 'container', direction, children };
+  return made({ ...options, type: 'container', direction, children });
 }
 
 type StepOptions = Omit<Options<StepComponent>, 'title'>;
@@ -102,13 +98,13 @@ type StepOptions = Omit<Options<StepComponent>, 'title'>;
 /** Un formulario por pasos: `steps(step('Datos', input('nombre')), step('Pago', ...))`. */
 export function steps(...content: Array<Options<StepsComponent> | Content>): StepsComponent {
   const [options, children] = splitOptions<Options<StepsComponent>>(content);
-  return { ...options, type: 'steps', children };
+  return made({ ...options, type: 'steps', children });
 }
 
 /** Un paso de `steps`. */
 export function step(title: string, ...content: Array<StepOptions | Content>): StepComponent {
   const [options, children] = splitOptions<StepOptions>(content);
-  return { ...options, type: 'step', title, children };
+  return made({ ...options, type: 'step', title, children });
 }
 
 export interface TableOptions<T extends object = any> extends Omit<TableComponent, 'type' | 'columns' | 'rows'> {
@@ -120,9 +116,9 @@ export interface TableOptions<T extends object = any> extends Omit<TableComponen
 /** Una tabla: `table({ columns: [{ key: 'nombre', label: 'Producto' }], rows })`. `cell` se ejecuta aquí mismo: el resultado sigue siendo JSON. */
 export function table<T extends object = any>(options: TableOptions<T>): TableComponent {
   const columns = options.columns.map(({ cell, ...column }) =>
-    cell ? { ...column, cells: (options.rows ?? []).map((row) => toComponents(cell(row))) } : column,
+    cell ? { ...column, cells: (options.rows ?? []).map((row) => toComponents(cell(row), isMade)) } : column,
   );
-  return { ...options, type: 'table', columns };
+  return made({ ...options, type: 'table', columns });
 }
 
 /**
@@ -136,7 +132,7 @@ export function html(strings: TemplateStringsArray, ...values: Content[]): HtmlC
   const insert = (value: Content): string => {
     if (Array.isArray(value)) return value.map(insert).join('');
     if (value === null || value === undefined || typeof value === 'boolean') return '';
-    if (!isComponent(value)) return escapeHtml(value);
+    if (!isMade(value)) return escapeHtml(value);
     if (value.type === 'html') {
       children.push(...(value.children ?? []));
       return value.html;
@@ -145,7 +141,7 @@ export function html(strings: TemplateStringsArray, ...values: Content[]): HtmlC
     return SLOT;
   };
   const markup = strings.reduce((result, part, i) => result + insert(values[i - 1]) + part);
-  return { type: 'html', html: markup.trim(), ...(children.length > 0 ? { children } : {}) };
+  return made({ type: 'html', html: markup.trim(), ...(children.length > 0 ? { children } : {}) });
 }
 
 /** CSS como texto. La etiqueta sirve para que el editor lo coloree. */
@@ -164,11 +160,8 @@ export function component<P extends object = ComponentProps>(
   definition: ComponentDefinition<P>,
 ): (props?: P, ...children: Content[]) => UIComponent {
   registerComponent(name, definition);
-  return (props, ...children) => ({
-    ...props,
-    type: name,
-    ...(children.length > 0 ? { children: toComponents(children) } : {}),
-  });
+  return (props, ...children) =>
+    made({ ...props, type: name, ...(children.length > 0 ? { children: toComponents(children) } : {}) });
 }
 
 /** Las opciones son opcionales: si lo primero ya es contenido, no hay. */

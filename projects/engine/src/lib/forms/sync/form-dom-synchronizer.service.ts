@@ -3,6 +3,7 @@ import { Subscription } from 'rxjs';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';
 import { FormConditionalLogicService } from '../conditional/form-conditional-logic.service';
 import { FormSpecialControlsService } from '../controls/form-special-controls.service';
+import { isValueProperty } from '../../dom/sanitize-html';
 import { FormDomValueSyncService } from './form-dom-value-sync.service';
 
 interface ManagedFormInstance {
@@ -42,6 +43,7 @@ export class FormDomSynchronizerService {
     formContainer: HTMLElement,
     fieldMappings: FormFieldMapping[],
     allowedOrigins: string[] = [],
+    onError: (message: string) => void = (message) => console.warn(message),
   ): void {
     this.disconnect(formInstanceId);
 
@@ -67,6 +69,10 @@ export class FormDomSynchronizerService {
           `SYNC_SVC (${formInstanceId} - ${mapping.controlName}): Elemento DOM no encontrado para el selector '${mapping.domSelector}'.`,
         );
         return;
+      }
+
+      if (mapping.valueProperty && !isValueProperty(elements[0], mapping.valueProperty)) {
+        onError(`${mapping.controlName}: "valueProperty" no puede ser "${mapping.valueProperty}" en <${elements[0].localName}>.`);
       }
 
       // 1. Inicializar controles especiales ANTES de los listeners

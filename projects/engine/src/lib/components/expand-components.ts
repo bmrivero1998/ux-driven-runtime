@@ -18,6 +18,8 @@ import {
   customComponent,
   escapeHtml as escape,
   isSubmitAction,
+  isComponent,
+  made,
   toComponents,
 } from '../extensions/registry';
 import { STEPPER_NEXT_ACTION, STEPPER_PREVIOUS_ACTION } from '../forms/stepper/form-stepper';
@@ -185,7 +187,7 @@ function propsOf(component: CustomComponent, definition: ComponentDefinition): R
   for (const [name, prop] of Object.entries(definition.props ?? {})) {
     if (props[name] === undefined && typeof prop === 'object') props[name] = prop.default;
   }
-  return { ...props, children: listOf(component.children) };
+  return { ...props, children: listOf(component.children).map((child) => (isComponent(child) ? made(child) : child)) };
 }
 
 function renderField(field: Field, context: Context): string {

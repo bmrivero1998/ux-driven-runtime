@@ -51,6 +51,16 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - El script del widget ya admite `type="module"`, y no modifica las funciones globales del navegador (era cosa de `zone.js`).
 - Desarrollo: esbuild y Playwright sustituyen a Angular CLI, ng-packagr, webpack y Karma. `npm run build:engine` pasa a ser `npm run build:libs`.
 
+### Seguridad
+
+- Un JSON ya no puede ejecutar código con `tableBindings` (tampoco sus filas), con `valueProperty` ni con el valor guardado de un editor Quill.
+- `asyncValidator.endpoint` y el `action` de un `<form>` siguen la regla de las demás URL del JSON: solo tu página, tu API y `allowed-origins`. Un `<form>` sin `formMappings` lo envía el motor.
+- El CSS del JSON ya no puede cambiar la página ni comprobar lo que hay en ella: los `<style>` del HTML se aíslan a su sección, y se quitan `@scope`, las reglas anidadas que salían de ella y selectores como `:is(body:has(…) *)`. Ver `docs/styling.md`.
+- Un dato de tu API con forma de componente se muestra como texto en `{{ }}`, en `` html`...` `` y en las celdas. Para insertar componentes que envía tu servidor, `column(dato)`.
+- `go` rechaza un destino `javascript:`.
+- `npm start` y `npm run preview` rechazan un dominio que no sea `localhost`, una IP o su `host`: así una web ajena no puede leer tu código ni tu API.
+- El JSON ya no puede dejar sin valor las variables globales de la página, y las hojas de Quill y Flatpickr solo se piden a su CDN si la página usa la librería y no puso la suya.
+
 ### Corregido
 
 - Cambiar de pantalla, cerrar una ventana o volver a pintar al pulsar un botón de envío con acción ya no deja en la consola "Form submission canceled because the form is not connected".

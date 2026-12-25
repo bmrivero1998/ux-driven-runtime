@@ -4,6 +4,7 @@ import { registerAction, registerValidator } from '../extensions/registry';
 import { expandComponents } from '../components/expand-components';
 import { resolveValidator } from '../forms/validation/validators.helper';
 import { validateSchema } from '../schema/validate-schema';
+import { reactive } from '../reactive/reactive';
 import { UIComponent } from '../models/component.model';
 
 const errors: string[] = [];
@@ -17,10 +18,13 @@ function paint(...components: UIComponent[]) {
 const issuesOf = (...components: unknown[]) =>
   validateSchema([{ id_DocumentHTMLCSS: 's', renderType: 'static', components }]).map((i) => `${i.path} ${i.code}`);
 
+/** Lo mismo que se enviaría desde un servidor. */
+const json = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
 describe('pantallas en JavaScript', () => {
   it('section produce JSON plano, con las opciones primero y opcionales', () => {
     const made = section('s', { css: css`a { color: ${'red'}; }`, values: { a: 1 } }, input('a', { required: true }), row('hola', false, null, [button('Ok')]));
-    expect(made as unknown).toEqual({
+    expect(json(made) as unknown).toEqual({
       id_DocumentHTMLCSS: 's',
       renderType: 'dynamic',
       cssComponent: 'a { color: red; }',
@@ -30,7 +34,6 @@ describe('pantallas en JavaScript', () => {
         { type: 'container', direction: 'row', children: [{ type: 'text', as: 'span', text: 'hola' }, { type: 'button', text: 'Ok' }] },
       ],
     });
-    expect(JSON.parse(JSON.stringify(made))).toEqual(made as any);
     expect(section('s', text('x')).components!.length).toBe(1);
     expect(column({ class: 'c' }, 'a').class).toBe('c');
   });
@@ -46,6 +49,34 @@ describe('pantallas en JavaScript', () => {
     expect(find('#p b input').getAttribute('name')).toBe('a');
   });
 
+  it('un dato con forma de componente se muestra como texto, salvo que se pida con column', () => {
+    const warn = spyOn(console, 'warn');
+    const fromApi = JSON.parse('{"type":"html","html":"<form><b>crudo</b></form>"}');
+    const { root } = paint(
+      html`<p>${fromApi}${[JSON.parse('{"type":"button","text":"Ver","action":"borrar"}')]}</p>`,
+      table({ columns: [{ label: 'Nota', cell: (fila) => fila.nota }], rows: [{ nota: fromApi }] }),
+    );
+    expect(root.querySelectorAll('form, b, button').length).toBe(0);
+    expect(warn).toHaveBeenCalledTimes(3);
+    expect(warn.calls.first().args[0]).toContain('column(dato)');
+
+    expect(paint(html`<p>${column(fromApi)}</p>`).find('b').textContent).toBe('crudo');
+  });
+
+  it('una copia de un componente, o uno guardado en los datos de la pantalla, sigue siendo un componente', () => {
+    const campo = input('a');
+    const data = reactive({ aviso: html`<b>ok</b>` });
+    const { find, root } = paint(html`<p>${{ ...campo, value: 'x' }}${data.aviso}</p>`);
+    expect(root.querySelector('input')).not.toBeNull();
+    expect(find('b').textContent).toBe('ok');
+  });
+
+  it('un componente propio puede colocar uno a uno los hijos que vienen en un JSON', () => {
+    component('t-lista', { template: ({ children }) => html`<ul>${children.map((child) => html`<li>${child}</li>`)}</ul>` });
+    const { find } = paint({ type: 't-lista', children: [{ type: 'button', text: 'Ok' }] });
+    expect(find('li button').textContent).toBe('Ok');
+  });
+
   it('un valor no puede hacerse pasar por el hueco de un componente', () => {
     const { root, find } = paint(html`<p title="${'<!--ux-slot-->'}">${'<!--ux-slot-->'}</p><i>${input('a')}</i>`);
     expect(find('i input')).not.toBeNull();
@@ -54,7 +85,7 @@ describe('pantallas en JavaScript', () => {
 
   it('steps y step aceptan opciones y contenido, como los demás contenedores', () => {
     const made = steps({ submitText: 'Pagar' }, step('Datos', radio('talla', { options: ['S'] })), step('Foto', { id: 'foto' }, file('foto'), 'Hola'));
-    expect(made).toEqual({
+    expect(json(made)).toEqual({
       type: 'steps',
       submitText: 'Pagar',
       children: [
@@ -72,9 +103,7 @@ describe('pantallas en JavaScript', () => {
       ],
       rows: [{ nombre: 'Café', precio: 5, cantidad: 2 }, { nombre: '<i>Té</i>', precio: 1, cantidad: 1 }],
     });
-    expect(JSON.parse(JSON.stringify(made))).toEqual(made as any);
-
-    const { root } = paint(made);
+    const { root } = paint(json(made));
     expect(Array.from(root.querySelectorAll('tbody tr'), (tr) => Array.from(tr.children, (cell) => cell.innerHTML))).toEqual([
       ['Café', '<b>10</b>'],
       ['&lt;i&gt;Té&lt;/i&gt;', '<b>1</b>'],

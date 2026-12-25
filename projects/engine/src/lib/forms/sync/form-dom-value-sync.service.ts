@@ -6,6 +6,7 @@ import { FormSpecialControlsService } from '../controls/form-special-controls.se
 import { InputMaskingService } from '../controls/input-masking.service';
 import { es } from '../../i18n/es';
 import { text } from '../../i18n/i18n';
+import { isValueProperty, sanitizeHtml } from '../../dom/sanitize-html';
 import { serverErrorOf } from '../validation/field-errors';
 
 /** Mensaje de último recurso, por la clave del error en minúsculas. Recibe lo que informa el validador: `{requiredLength}`, por ejemplo. */
@@ -371,7 +372,10 @@ export class FormDomValueSyncService {
     externalInstances: Map<string, any>,
   ): void {
     if (mapping.valueProperty) {
-      this.renderer.setProperty(el, mapping.valueProperty, value);
+      if (!isValueProperty(el, mapping.valueProperty)) return;
+      const safe = mapping.valueProperty === 'innerHTML' ? sanitizeHtml(value) : value;
+      // Reescribir el HTML movería el cursor de un `contenteditable`.
+      if (mapping.valueProperty !== 'innerHTML' || el.innerHTML !== safe) this.renderer.setProperty(el, mapping.valueProperty, safe);
     } else if (el instanceof HTMLInputElement && this.isMaskable(el, mapping)) {
       // El control guarda el valor limpio; el input muestra el formateado.
       const formatted = this.inputMasking.applyMask(String(value ?? ''), mapping.inputMask!).formatted;

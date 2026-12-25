@@ -3,7 +3,7 @@ import { Observable, of, timer } from 'rxjs';
 import { catchError, map, switchMap, first } from 'rxjs/operators';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
 import { AsyncValidatorConfig } from '../../models/form-field-mapping.model';
-
+import { resolveTrustedUrl } from '../controls/trusted-url';
 
 /**
  * Servicio para la creación de validadores asíncronos dinámicos.
@@ -52,6 +52,8 @@ export class DynamicValidationService {
    * El validador solo se activa cuando el control tiene un valor no vacío.
    * 
    * @param config - Configuración del validador asíncrono
+   * @param allowedOrigins - Orígenes de confianza para `endpoint` (ver `resolveTrustedUrl`): recibe lo que escribe el usuario
+   * @param onError - Recibe el motivo si `endpoint` no es de confianza; el validador no hace entonces ninguna petición
    * @return AsyncValidatorFn - Función validadora que puede ser asignada a un control
    * 
    * @throws Ninguna excepción explícita. Los errores HTTP son manejados internamente.
@@ -78,12 +80,20 @@ export class DynamicValidationService {
    *   errorKey: 'emailRegistered'
    * });
    */
-  createAsyncValidator(config: AsyncValidatorConfig): AsyncValidatorFn {
+  createAsyncValidator(
+    config: AsyncValidatorConfig,
+    allowedOrigins: string[] = [],
+    onError: (message: string) => void = (message) => console.warn(message),
+  ): AsyncValidatorFn {
+    let url: string;
+    try {
+      url = resolveTrustedUrl(config.endpoint, this.config, allowedOrigins, 'validación');
+    } catch (error) {
+      onError((error as Error).message);
+      return () => of(null);
+    }
     return (control: AbstractControl): Observable<ValidationErrors | null> => {
       if (!control.value) return of(null);
-
-      const baseUrl = this.config?.apiUrl || '';
-      const url = `${baseUrl}${config.endpoint}`;
 
       return timer(config.debounceTime || 500).pipe(
         switchMap(() => {

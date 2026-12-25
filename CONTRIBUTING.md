@@ -125,6 +125,7 @@ npm run test:e2e
 - `e2e/testing.e2e.test.js` prueba `renderScreen` con las pantallas de `app/`.
 - `e2e/integration.e2e.test.js` prueba las piezas juntas: sesión, ventanas, avisos, pasos, archivos y panel de errores.
 - `e2e/actions.e2e.test.js` prueba las acciones y los formularios: errores del servidor, vaciar, acciones en marcha, `signal`, `validate` y `onError`.
+- `e2e/security.e2e.test.js` prueba que un JSON o unos datos hostiles no ejecutan código, no envían nada a otro origen ni leen la página.
 - `e2e/packages.e2e.test.js` empaqueta `dist/core`, `engine`, `runtime` y `create`, y con esos archivos crea un proyecto fuera del repositorio y lo usa. No necesita red.
 - `e2e/server.js` sirve la página host (`e2e/host/index.html`), el bundle, `examples/schemas` y reutiliza `scripts/mock-api.js`; escucha en un puerto libre, no hay que arrancar nada aparte.
 - Si tu Chromium está en otra ruta, define `PW_CHROMIUM_PATH=/ruta/al/chromium`.

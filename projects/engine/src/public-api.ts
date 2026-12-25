@@ -21,7 +21,7 @@ export * from './authoring';
 export { SCREEN_NAMES, readPath, screenId, screenTitle } from './lib/authoring/screen';
 export { Observer, isReactive, reactive } from './lib/reactive/reactive';
 export { languageVersion, localize, text as frameworkText } from './lib/i18n/i18n';
-export { customAction } from './lib/extensions/registry';
+export { customAction, escapeHtml } from './lib/extensions/registry';
 export { messageOf } from './lib/forms/validation/field-errors';
 export { sessionControl } from './lib/session/session';
 export { sessionInterceptor } from './lib/session/session-interceptor';

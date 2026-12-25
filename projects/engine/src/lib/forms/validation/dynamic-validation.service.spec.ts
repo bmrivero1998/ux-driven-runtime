@@ -51,6 +51,24 @@ describe('DynamicValidationService', () => {
       httpMock.expectNone('https://api.example.com/test');
     });
 
+    it('no envía lo escrito a un origen que no es de confianza, y dice por qué', fakeAsync(() => {
+      const config = { method: 'POST', errorKey: 'err' } as AsyncValidatorConfig;
+      for (const endpoint of ['https://otro.com/robo', '//otro.com/robo', '.otro.com/robo']) {
+        const onError = jasmine.createSpy('onError');
+        const validator = service.createAsyncValidator({ ...config, endpoint }, ['https://amigo.com'], onError);
+        let result: unknown;
+        (validator(new FormControl('secreto')) as Observable<unknown>).subscribe((value) => (result = value));
+        tick(500);
+        if (endpoint.startsWith('.')) httpMock.expectOne('https://api.example.com/.otro.com/robo').flush({ isAvailable: true });
+        else expect(onError.calls.allArgs()).toEqual([['La URL de validación apunta a un origen no permitido.']]);
+        expect(result).toBeNull();
+      }
+      const friend = service.createAsyncValidator({ ...config, endpoint: 'https://amigo.com/libre' }, ['https://amigo.com']);
+      (friend(new FormControl('x')) as Observable<unknown>).subscribe();
+      tick(500);
+      httpMock.expectOne('https://amigo.com/libre').flush({ isAvailable: true });
+    }));
+
     // --- ESCENARIO 2: Validación GET Exitosa (Disponible) ---
     it('should perform GET request and return null when value is available', fakeAsync(() => {
       const config: AsyncValidatorConfig = {

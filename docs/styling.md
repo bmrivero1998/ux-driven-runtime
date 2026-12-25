@@ -67,10 +67,14 @@ Por debajo, cada selector se reescribe como `:where(.dynamic-compiled-123) .card
 | `.dynamic-<id> { … }` | Estila el propio contenedor de la sección. |
 | `body { … }`, `html { … }`, `:root { … }` | Significan "la raíz de la sección", no la página. Las variables CSS de `:root` quedan definidas solo para esa sección. |
 | `@media`, `@supports`, `@container`, `@layer { … }` | Sus reglas internas también se aíslan. |
-| CSS anidado (`.a { .b { … } }`) | Se aísla la regla exterior; las anidadas la heredan. |
+| CSS anidado (`.a { .b { … } }`) | Se aísla la regla exterior; las anidadas la heredan. Si usan `&` en otro sitio que al empezar (`.oscuro &`), también se aíslan. |
 | `@keyframes nombre` | Se renombra a `dynamic-<id>__nombre` y se actualizan `animation` / `animation-name`, así dos secciones pueden usar el mismo nombre sin pisarse. |
 | `@import` | **Se elimina.** Carga recursos externos y no se permite. |
+| `@scope` | **Se elimina.** Podría apuntar a la página. |
+| `:is()`, `:not()` o `:where()` con varios elementos y un atributo o `:has()` dentro: `:is(body:has([value^="a"]) *)` | **Se elimina.** Comprobaría datos de la página. `:is(.a > h2, .b h2)` y `:not(:has(img))` sí valen. |
 | `@font-face`, `@property`, `@page` | Se dejan tal cual: sus nombres son globales por definición y no se pueden aislar con selectores. Si dos secciones declaran la misma `font-family` con fuentes distintas, gana la última. |
+
+Los `<style>` del `htmlComponent` siguen las mismas reglas.
 
 Una regla cuyo selector el navegador no admite tras reescribirlo se descarta en lugar de dejarla sin aislar.
 

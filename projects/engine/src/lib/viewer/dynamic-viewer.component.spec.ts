@@ -149,7 +149,11 @@ describe('DynamicViewerComponent', () => {
       ];
       fixture.detectChanges();
 
-      expect(validationServiceSpy.createAsyncValidator).toHaveBeenCalledWith(component.formMappings![0].asyncValidator!);
+      expect(validationServiceSpy.createAsyncValidator).toHaveBeenCalledWith(
+        component.formMappings![0].asyncValidator!,
+        component.allowedOrigins,
+        jasmine.any(Function),
+      );
     });
   });
 
@@ -240,7 +244,8 @@ describe('DynamicViewerComponent', () => {
         component.dynamicForm,
         component.htmlContainerRef.nativeElement,
         component.formMappings!,
-        [] // orígenes de confianza para las URLs del JSON (sin allowedOrigins)
+        [], // orígenes de confianza para las URLs del JSON (sin allowedOrigins)
+        jasmine.any(Function),
       );
     });
 

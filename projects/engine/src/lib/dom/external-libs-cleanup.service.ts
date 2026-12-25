@@ -19,7 +19,6 @@ export class ExternalLibsCleanupService {
     this.cleanupSliders(container);
     this.cleanupBootstrapComponents(container);
     this.cleanupRecaptcha(container);
-    this.cleanupGenericWidgets(container);
   }
 
   private cleanupQuill(container: HTMLElement): void {
@@ -34,23 +33,10 @@ export class ExternalLibsCleanupService {
         }
       }
     });
-
-    container.querySelectorAll('[data-quill-instance]').forEach((el) => {
-      const instanceId = el.getAttribute('data-quill-instance');
-      if (instanceId && (window as any)[instanceId]) {
-        try {
-          (window as any)[instanceId].destroy();
-          (window as any)[instanceId] = null;
-          el.removeAttribute('data-quill-instance');
-        } catch (error) {
-          console.warn(`Error destruyendo Quill instance ${instanceId}:`, error);
-        }
-      }
-    });
   }
 
   private cleanupFlatpickr(container: HTMLElement): void {
-    container.querySelectorAll('.flatpickr-input, [data-fp-instance]').forEach((input) => {
+    container.querySelectorAll('.flatpickr-input').forEach((input) => {
       const fpInstance = (input as any)._flatpickr;
       if (fpInstance?.destroy) {
         try {
@@ -58,17 +44,6 @@ export class ExternalLibsCleanupService {
           (input as any)._flatpickr = null;
         } catch (error) {
           console.warn('Error destruyendo Flatpickr:', error);
-        }
-      }
-
-      const instanceId = input.getAttribute('data-fp-instance');
-      if (instanceId && (window as any)[instanceId]) {
-        try {
-          (window as any)[instanceId].destroy();
-          (window as any)[instanceId] = null;
-          input.removeAttribute('data-fp-instance');
-        } catch (error) {
-          console.warn(`Error destruyendo Flatpickr instance ${instanceId}:`, error);
         }
       }
     });
@@ -197,36 +172,6 @@ export class ExternalLibsCleanupService {
           console.warn('Error reseteando reCAPTCHA:', error);
         }
       }
-    });
-  }
-
-  private cleanupGenericWidgets(container: HTMLElement): void {
-    container.querySelectorAll('[data-widget-id]').forEach((el) => {
-      const widgetId = el.getAttribute('data-widget-id');
-      if (widgetId) {
-        const widget = (window as any)[`widget_${widgetId}`];
-        if (widget?.destroy) {
-          try {
-            widget.destroy();
-          } catch (error) {
-            console.warn(`Error destruyendo widget ${widgetId}:`, error);
-          }
-        }
-        (window as any)[`widget_${widgetId}`] = null;
-        el.removeAttribute('data-widget-id');
-      }
-
-      ['click', 'change', 'input', 'blur', 'focus'].forEach((key) => {
-        const listenerId = el.getAttribute(`data-listener-${key}`);
-        if (listenerId && (window as any)[listenerId]) {
-          try {
-            el.removeEventListener(key, (window as any)[listenerId]);
-            (window as any)[listenerId] = null;
-          } catch (error) {
-            console.warn(`Error removiendo listener ${listenerId}:`, error);
-          }
-        }
-      });
     });
   }
 }
