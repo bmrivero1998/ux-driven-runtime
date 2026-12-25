@@ -77,6 +77,8 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 | [Primeros pasos](docs/getting-started.md) | Instalación en un host, atributos del elemento, requisitos. |
 | [Formato del JSON](docs/schema.md) | Secciones, convención de HTML, `buttonConfigs`, `dataBindings`, navegación, JSON Schema y `validateSchema`. |
 | [Crear una app](docs/apps.md) | `index.js`, rutas, controladores y publicación. |
+| [Llamar a tu API](docs/http.md) | `http`: errores, reintentos y cómo adaptarlo a cualquier backend. |
+| [Sesión y rutas privadas](docs/session.md) | `session`: entrar, salir y renovar con cookies, JWT, OAuth, API key o un SDK. |
 | [Estado compartido](docs/state.md) | `store` y `watch`: datos que actualizan solos lo que los usa. |
 | [Componentes](docs/components.md) | Pantallas sin escribir HTML: textos, campos, botones y contenedores. |
 | [Pantallas en JavaScript y extensiones](docs/javascript.md) | Plantillas con `html` y `css`; componentes, validadores y acciones propios. |
@@ -123,7 +125,7 @@ npm run playground     # ejemplos y visor de eventos, en el mismo puerto
 npm run build:app      # dist/app, tu app lista para publicar
 npm run build          # librerías (dist/core, dist/engine) + widget (dist/elements/ux-driven-viewer.js)
 npm run test:ci        # todas las pruebas, una sola pasada
-npm run mock-api       # API de prueba para la subida de archivos (puerto 3001)
+npm run mock-api       # API de demostración (puerto 3001); `npm start` ya la incluye
 ```
 
 El playground carga los esquemas de `examples/schemas` y muestra en vivo los eventos que emite el widget.

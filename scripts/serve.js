@@ -2,13 +2,16 @@
  * Servidor de desarrollo con recarga automática, en http://localhost:4200
  *   npm start             tu app (carpeta `app/`)
  *   npm run playground    ejemplos y visor de eventos, para desarrollar el motor
- * Las peticiones a /api van a http://localhost:3001 (por ejemplo, `npm run mock-api`).
+ * Las peticiones a /api van a tu API en http://localhost:3001. Si ahí no hay
+ * nada, las responde la de demostración (scripts/mock-api.js).
  */
 const http = require('http');
+const net = require('net');
 const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
 const { widgetOptions } = require('./build');
+const { createServer: createDemoApi } = require('./mock-api');
 const { sendFile, serveApp } = require('./static');
 
 const PORT = Number(process.env.PORT) || 4200;
@@ -29,6 +32,24 @@ function reload() {
   timer = setTimeout(() => pages.forEach((page) => page.write('data: reload\n\n')), 50);
 }
 
+const demoApi = createDemoApi().listeners('request')[0];
+let demoNotice = false;
+
+/** A tu API si está encendida; si no, a la de demostración. */
+function serveApi(req, res) {
+  const probe = net.connect(API);
+  probe.once('connect', () => {
+    probe.destroy();
+    demoNotice = false;
+    forward(req, res);
+  });
+  probe.once('error', () => {
+    if (!demoNotice) console.log(`No hay una API en el puerto ${API.port}: responde la de demostración (scripts/mock-api.js).`);
+    demoNotice = true;
+    demoApi(req, res);
+  });
+}
+
 function forward(req, res) {
   const proxied = http.request({ ...API, path: req.url, method: req.method, headers: req.headers }, (response) => {
     res.writeHead(response.statusCode, response.headers);
@@ -36,7 +57,7 @@ function forward(req, res) {
   });
   proxied.on('error', () => {
     res.writeHead(502, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: `No hay una API en el puerto ${API.port}. La de prueba: npm run mock-api` }));
+    res.end(JSON.stringify({ error: `La API del puerto ${API.port} no respondió.` }));
   });
   req.pipe(proxied);
 }
@@ -74,7 +95,7 @@ function servePlayground(pathname, res) {
 
   const server = http.createServer((req, res) => {
     const { pathname } = new URL(req.url, 'http://localhost');
-    if (pathname.startsWith('/api/')) return forward(req, res);
+    if (pathname.startsWith('/api/')) return serveApi(req, res);
     if (pathname === '/__reload') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
       res.write('\n');

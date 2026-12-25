@@ -56,7 +56,7 @@ Si el usuario envía el formulario mientras algo sube, **no se envía** y se inf
 
 Una petición `multipart/form-data` **por archivo**, en paralelo, con el archivo en el campo `fieldName`. Con varios archivos, el avance es la suma de todos y, si uno falla, falla toda la subida y se cancelan las demás.
 
-El motor **no añade cabeceras**. Para autenticar, provee `HTTP_INTERCEPTORS` (solo usando el motor como librería, ver [su README](../projects/engine/README.md); el widget sube con las cookies del navegador).
+El motor **no añade cabeceras**. Para autenticar, configura la [sesión](session.md): la subida lleva su credencial si va a tu API. Otra opción es `HTTP_INTERCEPTORS` (solo usando el motor como librería, ver [su README](../projects/engine/README.md); el widget sube con las cookies del navegador).
 
 ### Mensajes de error
 

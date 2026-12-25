@@ -41,6 +41,7 @@ Dentro de `projects/engine/src/lib`:
 |---|---|
 | `viewer/` | `DynamicViewerComponent`, el orquestador. |
 | `reactive/` | Datos observables: `store` y `watch`. No usa el DOM. |
+| `http/`, `session/` | Cliente HTTP y sesión de las apps. No suponen nada del backend y funcionan sin DOM. Los tokens no salen del cierre de `createSession`. |
 | `authoring/`, `extensions/` | Funciones para escribir pantallas en JavaScript, y registro de componentes, validadores y acciones propios. No usan el DOM. |
 | `components/` | Convierte los `components` del JSON en HTML, mapeos y botones. |
 | `forms/sync/` | Sincronización DOM ↔ `FormGroup`. |
@@ -66,7 +67,7 @@ npm run test:engine        # pruebas del motor
 npm run test:runtime       # pruebas del runtime
 npm run test:ci            # las tres suites
 npm run test:e2e           # pruebas end-to-end con Playwright (requiere dist/ construido)
-npm run mock-api           # API de prueba para la subida de archivos del playground (puerto 3001)
+npm run mock-api           # API de demostración (puerto 3001); `npm start` y el playground la usan solos
 ```
 
 ### Cómo se empaqueta el widget
@@ -93,6 +94,7 @@ npm run test:e2e
 
 - Usa la librería `playwright` con el runner de Node (`node --test`), sin `@playwright/test` ni trazas. Los tests corren en serie.
 - `e2e/app.e2e.test.js` prueba `createApp` con la app de `app/`, compilada en `dist/app`.
+- `e2e/session.e2e.test.js` prueba `http`, `session` y las rutas privadas contra servidores locales, con un segundo origen.
 - `e2e/server.js` sirve la página host (`e2e/host/index.html`), el bundle, `examples/schemas` y reutiliza `scripts/mock-api.js`; escucha en un puerto libre, no hay que arrancar nada aparte.
 - Si tu Chromium está en otra ruta, define `PW_CHROMIUM_PATH=/ruta/al/chromium`.
 - Si cambias el código del widget, reconstruye (`npm run build`) antes de volver a ejecutarlas: si no, prueban el bundle viejo.

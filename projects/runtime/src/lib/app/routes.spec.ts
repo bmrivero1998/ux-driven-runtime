@@ -17,6 +17,7 @@ describe('RouteTable', () => {
     expect(table.match('/producto')).toBeNull();
     expect(table.match('/producto/1/2')).toBeNull();
     expect(table.fallback).toBe('nada');
+    expect(new RouteTable({ '403': 'prohibido' }).forbidden).toBe('prohibido');
     expect(() => new RouteTable({ contacto: 1 })).toThrowError(/empezar con/);
   });
 });

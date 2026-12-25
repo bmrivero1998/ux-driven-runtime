@@ -7,18 +7,20 @@ interface Pattern<T> {
 }
 
 /**
- * Tabla de rutas: `/`, `/contacto`, `/producto/:id` y `*` para lo que no
- * coincide con ninguna. El orden no importa: gana la que tenga menos `:param`,
+ * Tabla de rutas: `/`, `/contacto`, `/producto/:id`, `*` para lo que no
+ * coincide con ninguna y `403` para lo que el usuario no puede ver. El orden no importa: gana la que tenga menos `:param`,
  * así que `/producto/nuevo` se prefiere a `/producto/:id`.
  */
 export class RouteTable<T> {
   private readonly patterns: Pattern<T>[];
   readonly fallback?: T;
+  readonly forbidden?: T;
 
   constructor(routes: Record<string, T>) {
     this.fallback = routes['*'];
+    this.forbidden = routes['403'];
     this.patterns = Object.entries(routes)
-      .filter(([path]) => path !== '*')
+      .filter(([path]) => path !== '*' && path !== '403')
       .map(([path, target]) => {
         if (!path.startsWith('/')) throw new Error(`La ruta "${path}" debe empezar con "/".`);
         return { path, segments: split(path), target };

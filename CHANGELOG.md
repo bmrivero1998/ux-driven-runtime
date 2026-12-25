@@ -12,6 +12,10 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - **Componentes en el JSON**: una sección puede declarar `components` (`text`, `input`, `select`, `checkbox`, `button`, `container` y `html`) en lugar de `htmlComponent`. El motor genera el HTML, la validación, los mensajes y los estilos básicos. `validateSchema` y el JSON Schema los comprueban. Ver `docs/components.md`.
 - **Pantallas en JavaScript**: `UXDriven.section`, `input`, `row`, `` html`...` ``, `` css`...` ``… devuelven el mismo JSON. También en Node, con `@ux-driven-viewer/engine/authoring`. Ver `docs/javascript.md`.
 - **Apps de varias pantallas**: `UXDriven.createApp({ routes })`, con URL propia, parámetros, botón Atrás, título y datos compartidos. Las acciones reciben `route`, `shared` y `go`, y `load` se ejecuta al abrir la pantalla. Ver `docs/apps.md`.
+- **Llamar a tu API**: `UXDriven.http` y `UXDriven.createHttp`, sin suponer nada del backend: URL, cabeceras, sobres, errores, cuerpos y hasta el transporte se configuran. Con reintentos, tiempo límite, cancelación y mensajes de error que se pueden mostrar. Ver `docs/http.md`.
+- **Sesión**: `UXDriven.session`, con cookies, JWT, API key, OAuth o el SDK de un tercero. Renueva la credencial una sola vez para todas las peticiones, la recupera al recargar, la comparte entre pestañas y solo la envía a tu API; también en las peticiones del propio widget. Ver `docs/session.md`.
+- **Rutas privadas**: `{ screen, auth, roles, guard }` en `routes`, y `403` para la pantalla de "sin permiso".
+- `npm start` responde `/api` con una API de demostración si no hay otra en el puerto 3001, y la plantilla trae una pantalla de entrar y una privada.
 - **Estado compartido**: `UXDriven.store` (datos observables con funciones y valores calculados, que se pueden guardar en el navegador) y `UXDriven.watch`. Ver `docs/state.md`.
 - Carpeta `app/`, una plantilla con pantallas, controladores y servicios. `npm run build:app` la deja lista para publicar.
 - **Extensiones**: `UXDriven.component` (plantilla, props, CSS y campos propios), `UXDriven.validator` y `UXDriven.action`.
@@ -29,6 +33,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Corregido
 
+- `{{ cliente.nombre }}` con `cliente` en `null` queda vacío en lugar de avisar de un error.
 - Con un `FormGroup` de una aplicación Angular en `externalForm`, `formStateChanged` ya informa de los cambios de `touched` y `dirty`.
 
 ### Incompatible (solo si usas el motor como librería)
