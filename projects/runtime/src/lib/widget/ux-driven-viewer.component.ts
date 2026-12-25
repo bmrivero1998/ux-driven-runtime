@@ -967,7 +967,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
         // Lo que dijo el servidor era de lo que se envió antes.
         this.viewers.forEach((viewer) => viewer.setServerErrors({}));
         this.formSubmit.emit(this.formGroup.value);
-        const values = this.activeScreen && this.formGroup.value[this.activeScreen.formId];
+        const values = this.activeScreen && this.formGroup.contains(this.activeScreen.formId) && this.formGroup.value[this.activeScreen.formId];
         // En una app nadie más escucha: el formulario se perdería sin decir nada.
         if (this.screenContext && !this.activeScreen?.action('submit')) this.warnUnknown(pressed ?? { action: 'submit' });
         if (values) this.runCustomAction({ action: 'submit', formData: values, formIsValid: true });

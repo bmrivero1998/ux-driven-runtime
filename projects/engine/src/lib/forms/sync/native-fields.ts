@@ -101,7 +101,7 @@ export class NativeFields {
     const found = new Map<string, NativeControl[]>();
     for (const element of container.querySelectorAll<NativeControl>(CONTROLS)) {
       const { name } = element;
-      if (taken.has(element) || BUTTONS.includes(element.type)) continue;
+      if (taken.has(element) || BUTTONS.includes(element.type) || name === '__proto__') continue;
       if (!name) this.followChecked(element as HTMLInputElement);
       else if (!placed.has(name)) found.get(name)?.push(element) ?? found.set(name, [element]);
       if (globalThis.UX_DEV !== false && declared.includes(name)) this.warnRepeated(name, placed.has(name));

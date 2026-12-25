@@ -167,7 +167,7 @@ export class DynamicViewerComponent<T = any>
   private fileFields = new Map<string, FileFieldState>();
   private initial = new Map<string, InitialValue>();
   /** Lo último que dijo `validate`. */
-  private formErrors: Record<string, string> = {};
+  private formErrors: Record<string, string> = Object.create(null);
   private validating = false;
   /** Con qué se construyó el formulario: al llegar otro contenido se compara. */
   private built: { formId: string; mappings: FormFieldMapping[] } = { formId: '', mappings: [] };
@@ -443,13 +443,13 @@ export class DynamicViewerComponent<T = any>
     this.validating = true;
     try {
       const previous = this.formErrors;
-      this.formErrors = {};
+      this.formErrors = Object.create(null);
       for (const [name, error] of Object.entries(this.validate(this.dynamicForm.value))) {
         // `{ monto: valor > tope && 'Es demasiado' }`: sin error si no se cumple.
         if (error) this.formErrors[name] = messageOf(error) || text('form.invalidValue');
       }
       const changed = (name: string) => previous[name] !== this.formErrors[name];
-      const names = Object.keys({ ...previous, ...this.formErrors }).filter(changed);
+      const names = [...new Set([...Object.keys(previous), ...Object.keys(this.formErrors)])].filter(changed);
       names.forEach((name) => this.dynamicForm.get([name])?.updateValueAndValidity());
       // Los que no son de ningún campo invalidan el formulario.
       if (names.some((name) => !this.dynamicForm.get([name]))) this.dynamicForm.updateValueAndValidity();
@@ -659,6 +659,7 @@ export class DynamicViewerComponent<T = any>
     this.registerForm();
     this.subscribeMatchControlRevalidation();
     return true;
+    if (names.has('__proto__')) throw new Error('Un campo no se puede llamar "__proto__".');
   }
 
   /** ¿La sección es un formulario? Lo une a los demás de la página, o lo quita. */

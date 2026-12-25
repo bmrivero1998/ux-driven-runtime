@@ -96,4 +96,16 @@ describe('Formularios', () => {
     expect(errorsOf(Validators.maxLength(1), 'ab')).toEqual({ maxlength: { requiredLength: 1, actualLength: 2 } });
     expect(errorsOf(Validators.pattern('[a-z]+'), 'ab1')).toEqual({ pattern: { requiredPattern: '^[a-z]+$', actualValue: 'ab1' } });
   });
+
+  it('un control se puede llamar como una propiedad de los objetos, salvo `__proto__`', () => {
+    const child = new FormControl('a', Validators.required);
+    const group = new FormGroup<any>({});
+    group.addControl('constructor', child);
+    expect(group.get('constructor')).toBe(child);
+    group.reset();
+    expect(child.value).toBeNull();
+    expect(group.valid).toBeFalse();
+    expect(() => group.addControl('__proto__', new FormControl(''))).toThrowError(/__proto__/);
+    expect(new FormBuilder().group({}).controls['toString']).toBeUndefined();
+  });
 });
