@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { launchBrowser } = require('../scripts/browser');
 const { createE2eServer } = require('./server');
+const { replaceText, startIme } = require('./typing');
 
 let server, browser, context, page, crashes, warnings, url;
 
@@ -132,9 +133,12 @@ test('un campo mal: el navegador dice por qué, no se envía, y al corregirlo s�
   await page.fill('[name=correo]', 'no es un correo');
   await page.keyboard.press('Enter');
   [message, focus] = await problem('correo');
-  assert.match(message, /@/);
+  // El mismo que da el navegador, en su idioma, a un campo sin framework con ese texto.
+  const native = await page.evaluate(() => Object.assign(document.createElement('input'), { type: 'email', required: true, value: 'no es un correo' }).validationMessage);
+  assert.ok(native);
+  assert.equal(message, native);
   assert.equal(focus, 'correo');
-  await page.fill('[name=correo]', 'ana@ejemplo.com');
+  await replaceText(page.locator('[name=correo]'), 'ana@ejemplo.com');
   await page.fill('[name=edad]', '5');
   await page.keyboard.press('Enter');
   assert.equal((await problem('edad'))[1], 'edad');
@@ -198,13 +202,13 @@ test('una búsqueda en vivo con un teclado que compone (IME): no se corta lo que
     window.cuts = 0;
     $('[name=buscar]').addEventListener('compositionend', () => cuts++);
   });
-  const session = await context.newCDPSession(page);
   await page.keyboard.type('ni');
-  for (const text of ['~', 'ñ']) await session.send('Input.imeSetComposition', { text, selectionStart: 1, selectionEnd: 1 });
+  const ime = await startIme(page);
+  for (const text of ['~', 'ñ']) await ime.compose(text);
   await page.evaluate(() => wait());
   assert.deepEqual(await page.evaluate(() => [$('[name=buscar]').value, cuts]), ['niñ', 0]);
   assert.deepEqual(await texts('li'), ['Niño']);
-  await session.send('Input.insertText', { text: 'ño' });
+  await ime.commit('ño');
   assert.deepEqual(await page.evaluate(() => [$('[name=buscar]').value, cuts]), ['niño', 1]);
   assert.deepEqual(await texts('li'), ['Niño']);
 });
@@ -362,7 +366,7 @@ test('setErrors en un campo a mano: el navegador lo muestra, se quita al editar 
   assert.equal(await page.locator('.ux-toast-text').count(), 0);
   await page.click('button');
   assert.equal((await sent()).length, 2);
-  await page.fill('[name=correo]', 'ana2@ejemplo.com');
+  await replaceText(page.locator('[name=correo]'), 'ana2@ejemplo.com');
   assert.equal((await problem('correo'))[0], '');
   await page.evaluate(() => c.setErrors({ correo: 'Otra vez.' }));
   await page.evaluate(() => c.reset());

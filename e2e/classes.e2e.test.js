@@ -66,6 +66,11 @@ beforeEach(async () => {
   logs = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => logs.push(message.text()));
+  // Firefox no da a la prueba el mensaje de un `Error` que se escribe en la consola: se pasa a texto antes.
+  await page.addInitScript(() => {
+    const { error } = console;
+    console.error = (...args) => error(...args.map((arg) => (arg instanceof Error ? String(arg) : arg)));
+  });
   await page.goto(server.url);
 });
 afterEach(async () => {

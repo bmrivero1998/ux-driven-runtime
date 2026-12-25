@@ -132,6 +132,7 @@ npm run test:e2e
 - `e2e/security.e2e.test.js` prueba que un JSON o unos datos hostiles no ejecutan código, no envían nada a otro origen ni leen la página.
 - `e2e/packages.e2e.test.js` empaqueta `dist/core`, `engine`, `runtime` y `create`, y con esos archivos crea un proyecto fuera del repositorio y lo usa. No necesita red.
 - `e2e/server.js` sirve la página host (`e2e/host/index.html`), el bundle, `examples/schemas` y reutiliza `scripts/mock-api.js`; escucha en un puerto libre, no hay que arrancar nada aparte.
+- `e2e/typing.js` escribe como una persona en cualquier navegador: `replaceText` (en Firefox, `fill` no borra lo que ya tenía un campo `email` o `number`) y `startIme` (un teclado que compone).
 - Si tu Chromium está en otra ruta, define `PW_CHROMIUM_PATH=/ruta/al/chromium`.
 - Para probar en otro navegador, `PW_BROWSER=firefox npm run test:e2e` (también vale con `npm test`). Se instala con `npx playwright install firefox`, o se usa uno que ya tengas con `PW_FIREFOX_PATH=/ruta/al/firefox`. Los tests lanzan el navegador con `launchBrowser()`, de `scripts/browser.js`.
 - Si cambias el código del widget, reconstruye (`npm run build`) antes de volver a ejecutarlas: si no, prueban el bundle viejo.
