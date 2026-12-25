@@ -218,6 +218,24 @@ test('elegir otro idioma mientras se descarga el primero: nunca se ven las clave
   assert.deepEqual(logs.filter((text) => text.includes('Falta el texto')), []);
 });
 
+test('configurar otra vez con un idioma que se descarga: mientras tanto se ven los textos de antes, no las claves', async () => {
+  await page.goto(server.url);
+  await heading('Hola <b>Ana</b>');
+  const seen = await page.evaluate(async () => {
+    const title = () => document.querySelector('h1').textContent;
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const ready = UXDriven.i18n.configure({ locale: 'en', messages: { en: () => wait(80).then(() => ({ hola: 'Hello {nombre}', productos: { other: '{n} products' } })) } });
+    app.shared.otro = 1; // y algo que obliga a pintar a mitad de la descarga
+    app.viewer.refresh();
+    await wait(30);
+    const during = [title(), UXDriven.t('app')];
+    await ready;
+    await wait(30);
+    return [...during, title()];
+  });
+  assert.deepEqual(seen, ['Hola <b>Ana</b>', 'Tienda', 'Hello Ana']);
+});
+
 test('de derecha a izquierda: la página, los componentes, las ventanas y los plurales', async () => {
   await page.setViewportSize({ width: 380, height: 800 });
   await page.goto(server.url);
