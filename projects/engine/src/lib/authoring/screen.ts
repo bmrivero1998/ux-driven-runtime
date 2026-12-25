@@ -1,6 +1,6 @@
 import { InputComponent, SelectComponent, CheckboxComponent, FileComponent, RadioComponent, UIComponent } from '../models/component.model';
 import { ApiDrivenContent } from '../models/dynamic-content.model';
-import { ActionContext, ActionHandler, Content, FormValues, ScreenRoute, made, toComponents } from '../extensions/registry';
+import { ActionContext, ActionHandler, Content, FormValues, ScreenRoute, isMade, made, toComponents } from '../extensions/registry';
 import { hasMember } from '../reactive/reactive';
 import { Session } from '../session/session';
 import { Translate, t } from '../i18n/i18n';
@@ -136,7 +136,7 @@ export function screen(
     renderType: 'dynamic',
     ...(module.formId ? { formId: module.formId } : {}),
     ...(styles ? { cssComponent: styles } : {}),
-    components: toComponents(content),
+    components: toComponents(content, isMade),
   };
 }
 

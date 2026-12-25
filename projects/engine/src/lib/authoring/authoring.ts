@@ -170,8 +170,11 @@ export function component<P extends object = ComponentProps>(
   definition: ComponentDefinition<P>,
 ): (props?: P, ...children: Content[]) => UIComponent {
   registerComponent(name, definition);
-  return (props, ...children) =>
-    made({ ...props, type: name, ...(children.length > 0 ? { children: toComponents(children) } : {}) });
+  return (props, ...children) => {
+    // Pueden venir también en `props`. Aquí aún se sabe cuáles son un dato: al pasar a JSON se pierde la marca.
+    const content = children.length > 0 ? children : (props as { children?: Content } | undefined)?.children;
+    return made({ ...props, type: name, ...(content === undefined ? {} : { children: toComponents(content, isMade) }) });
+  };
 }
 
 /** Las opciones son opcionales: si lo primero ya es contenido, no hay. */
