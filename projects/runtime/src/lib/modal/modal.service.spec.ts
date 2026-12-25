@@ -1,5 +1,5 @@
-import { ComponentFactory, ComponentRef, EventEmitter } from '@ux-driven-viewer/core';
-import { TestBed, fakeAsync, tick } from '@ux-driven-viewer/core/testing';
+import { ComponentFactory, ComponentRef, EventEmitter } from '@uxdriven/core';
+import { TestBed, fakeAsync, tick } from '@uxdriven/core/testing';
 import { DynamicContentService } from '../content/dynamic-content.service';
 import { Subject, of } from 'rxjs';
 import { ModalFrameComponent } from './modal-frame.component';

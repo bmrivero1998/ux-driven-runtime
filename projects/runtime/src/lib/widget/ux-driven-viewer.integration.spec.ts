@@ -1,7 +1,7 @@
-import { HttpClient } from '@ux-driven-viewer/core';
-import { ComponentFixture, HttpTestingController, TestBed, provideHttpClientTesting } from '@ux-driven-viewer/core/testing';
+import { HttpClient } from '@uxdriven/core';
+import { ComponentFixture, HttpTestingController, TestBed, provideHttpClientTesting } from '@uxdriven/core/testing';
 import { firstValueFrom } from 'rxjs';
-import { ApiDrivenContent, http as apiClient } from '@ux-driven-viewer/engine';
+import { ApiDrivenContent, http as apiClient } from '@uxdriven/engine';
 import { ContentChange } from '../content/dynamic-viewer.service';
 import { ModalService } from '../modal/modal.service';
 import { UXDrivenViewerWidgetComponent } from './ux-driven-viewer.component';

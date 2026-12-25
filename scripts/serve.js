@@ -3,7 +3,7 @@
  *   npm start             tu app (carpeta `app/`)
  *   npm run playground    ejemplos y visor de eventos, para desarrollar el motor
  * Las peticiones a /api van a tu API en http://localhost:3001 o, si ahí no hay nada, a la de
- * demostración (`mock-api.js`). Se cambia en `ux.config.mjs`.
+ * demostración (`mock-api.js`). Se cambia en `ux.config.mjs`. Otro puerto: `npm start -- --port 5000`.
  *
  * El servidor está en `lib/dev-server.js`. Aquí solo se compila el widget desde su código TypeScript.
  */
@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
 const { widgetOptions } = require('./build');
+const { run } = require('./lib/cli');
 const { loadConfig } = require('./lib/config');
 const { startDevServer } = require('./lib/dev-server');
 const { findFile, sendFile } = require('./lib/http');
@@ -46,21 +47,20 @@ const save = {
   await context.rebuild();
   await context.watch();
 
-  const config = await loadConfig(undefined, { proxy: { '/api': apiOrDemo } });
+  const defaults = { proxy: { '/api': apiOrDemo } };
+  if (!isPlayground) return run(['dev', ...process.argv.slice(3)], { widget, defaults });
+
+  const config = await loadConfig(undefined, { defaults });
   const example = (req, res) => sendFile(res, findFile(path.join(root, 'examples'), req.url));
-  const { url } = await startDevServer(
-    isPlayground
-      ? {
-          ...config,
-          app: path.join(root, 'projects/playground/src'),
-          widget,
-          widgetUrl: '/main.js',
-          proxy: { ...config.proxy, '/schemas': example, '/screens': example },
-          overlay: false, // los ejemplos con errores están hechos a propósito
-        }
-      : { ...config, widget },
-  );
-  console.log(`${isPlayground ? 'Playground' : 'Tu app'} en ${url}`);
+  const { url } = await startDevServer({
+    ...config,
+    app: path.join(root, 'projects/playground/src'),
+    widget,
+    widgetUrl: '/main.js',
+    proxy: { ...config.proxy, '/schemas': example, '/screens': example },
+    overlay: false, // los ejemplos con errores están hechos a propósito
+  });
+  console.log(`Playground en ${url}`);
 })().catch((error) => {
   console.error(error.message);
   process.exit(1);

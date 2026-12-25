@@ -1,4 +1,4 @@
-import { ScreenModule, ScreenRoute, Session, session, sessionControl } from '@ux-driven-viewer/engine';
+import { ScreenModule, ScreenRoute, Session, session, sessionControl } from '@uxdriven/engine';
 
 /** Cómo importar una pantalla. Con `() => import(...)` se descarga solo al abrirla. */
 export type ScreenSource = ScreenModule | (() => ScreenModule | Promise<ScreenModule>);

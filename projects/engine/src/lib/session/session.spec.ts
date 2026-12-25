@@ -1,5 +1,5 @@
-import { HTTP_INTERCEPTORS, HttpBackend, HttpClient, HttpErrorResponse, Injector } from '@ux-driven-viewer/core';
-import { HttpTestingController, provideHttpClientTesting } from '@ux-driven-viewer/core/testing';
+import { HTTP_INTERCEPTORS, HttpBackend, HttpClient, HttpErrorResponse, Injector } from '@uxdriven/core';
+import { HttpTestingController, provideHttpClientTesting } from '@uxdriven/core/testing';
 import { Call, failure, fakeServer, json } from '../../../testing/fake-server';
 import { HttpConfig, HttpError, createHttp, http as appHttp, shared } from '../http/http';
 import { Session, SessionConfig, SessionControl, createSession } from './session';

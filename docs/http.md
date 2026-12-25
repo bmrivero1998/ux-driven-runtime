@@ -152,7 +152,7 @@ fetch: async (url, { method, body }) => Response.json([{ id: '1', nombre: 'Café
 
 ## En Node
 
-`import { createHttp } from '@ux-driven-viewer/engine/authoring'`. Ahí `baseUrl` debe ser una URL completa.
+`import { createHttp } from '@uxdriven/engine/authoring'`. Ahí `baseUrl` debe ser una URL completa.
 
 ---
 

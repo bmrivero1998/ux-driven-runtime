@@ -6,7 +6,18 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?logo=typescript&logoColor=white)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-green.svg)](LICENSE)
 
-## Uso rápido
+## Crear una app
+
+```bash
+npm create @uxdriven mi-app
+cd mi-app
+npm install
+npm start
+```
+
+En PowerShell, entre comillas: `npm create "@uxdriven" mi-app`. Requiere Node 20 o superior. Los paquetes `@uxdriven/*` **todavía no están publicados en npm**: hasta entonces, clona este repositorio y usa su carpeta [`app/`](#desarrollo), que es la misma plantilla. Sigue con [Primeros pasos](docs/getting-started.md).
+
+## Uso rápido en una página
 
 ```html
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
@@ -31,6 +42,8 @@
   viewer.addEventListener('actionTriggered', (e) => console.log(e.detail.action)); // "saludar"
 </script>
 ```
+
+`ux-driven-viewer.js` está en el paquete `@uxdriven/runtime`: `https://cdn.jsdelivr.net/npm/@uxdriven/runtime@2`, cuando esté publicado, o compílalo con `npm run build:runtime`.
 
 En lugar de `localSchema` puedes indicar `api-url="https://tu-api.com/pantalla"` y el widget pedirá el JSON por su cuenta. ¿Prefieres escribir la pantalla en un archivo `.js`, con plantilla y estilos? `<ux-driven-viewer screen="contacto.js">`: ver [Archivo de pantalla](docs/javascript.md#archivo-de-pantalla).
 
@@ -74,7 +87,7 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 
 | Tema | Contenido |
 |---|---|
-| [Primeros pasos](docs/getting-started.md) | Instalación en un host, atributos del elemento, requisitos. |
+| [Primeros pasos](docs/getting-started.md) | Crear un proyecto, instalación en un host, atributos del elemento, requisitos. |
 | [Formato del JSON](docs/schema.md) | Secciones, convención de HTML, `buttonConfigs`, `dataBindings`, navegación, JSON Schema y `validateSchema`. |
 | [Crear una app](docs/apps.md) | `index.js`, rutas, controladores y publicación. |
 | [Herramientas](docs/tools.md) | `npm start`, errores en pantalla, compilación, vista previa y `ux.config.mjs` (puerto, carpeta, API). |
@@ -104,6 +117,7 @@ projects/
 ├── engine/       El motor (render, formularios, validación).
 ├── runtime/      El custom element <ux-driven-viewer>: motor + carga de contenido,
 │                 modal. Produce ux-driven-viewer.js.
+├── create/       `npm create @uxdriven`.
 └── playground/   Página host para desarrollar y probar.
 app/              Plantilla de una app de varias pantallas: lo que levanta `npm start`.
 examples/         Esquemas JSON y hosts de ejemplo.
@@ -118,7 +132,7 @@ Las dependencias van en un solo sentido: `core ← engine ← runtime ← playgr
 
 ## Desarrollo
 
-Requiere Node 20 o superior.
+Para contribuir, o para probarlo antes de que esté en npm. Requiere Node 20 o superior.
 
 ```bash
 npm install
@@ -127,6 +141,7 @@ npm run playground     # ejemplos y visor de eventos, en el mismo puerto
 npm run build:app      # dist/app, tu app lista para publicar
 npm run preview        # sirve dist/app como en producción, en http://localhost:4300
 npm run build          # librerías (dist/core, dist/engine) + widget (dist/elements/ux-driven-viewer.js)
+npm run build:packages # los paquetes de npm: dist/core, engine, runtime y create
 npm run test:ci        # todas las pruebas, una sola pasada
 npm run mock-api       # API de demostración (puerto 3001); `npm start` ya la incluye
 ```

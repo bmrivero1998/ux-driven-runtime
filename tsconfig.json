@@ -6,10 +6,10 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["jasmine"],
     "paths": {
-      "@ux-driven-viewer/core": ["./projects/core/src/public-api.ts"],
-      "@ux-driven-viewer/core/testing": ["./projects/core/testing/src/public-api.ts"],
-      "@ux-driven-viewer/engine/authoring": ["./projects/engine/src/authoring.ts"],
-      "@ux-driven-viewer/engine": ["./projects/engine/src/public-api.ts"]
+      "@uxdriven/core": ["./projects/core/src/public-api.ts"],
+      "@uxdriven/core/testing": ["./projects/core/testing/src/public-api.ts"],
+      "@uxdriven/engine/authoring": ["./projects/engine/src/authoring.ts"],
+      "@uxdriven/engine": ["./projects/engine/src/public-api.ts"]
     },
     "noEmit": true,
     "strict": true,

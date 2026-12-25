@@ -1,4 +1,4 @@
-import { FormControl } from '@ux-driven-viewer/core';
+import { FormControl } from '@uxdriven/core';
 import { button, column, component, css, file, html, input, radio, row, section, step, steps, table, text } from './authoring';
 import { registerAction, registerValidator } from '../extensions/registry';
 import { expandComponents } from '../components/expand-components';

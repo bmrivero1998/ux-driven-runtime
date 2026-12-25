@@ -1,0 +1,3 @@
+/* Estilos de toda la app. Los de una pantalla van en su `styles`. */
+body { margin: 0; font-family: system-ui, sans-serif; color: #1f2933; }
+main { max-width: 720px; margin: 0 auto; padding: 24px; }

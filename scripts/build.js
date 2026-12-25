@@ -4,14 +4,15 @@
  *   node scripts/build.js runtime    dist/elements/ux-driven-viewer.js  (el widget, un solo script)
  *   node scripts/build.js app        dist/app                         (tu app con el widget, lista para publicar; ver docs/tools.md)
  *   node scripts/build.js libs       dist/core y dist/engine            (ES modules con tipos)
+ *   node scripts/build.js packages   los paquetes de npm: core, engine, runtime y create (ver docs/publishing.md)
  */
-const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const esbuild = require('esbuild');
-const { buildApp } = require('./lib/build-app');
-const { loadConfig } = require('./lib/config');
+const { version } = require('../package.json');
+const { run } = require('./lib/cli');
+const { buildCreatePackage, buildLibs, buildRuntimePackage } = require('./packages');
 
 const root = path.join(__dirname, '..');
 const from = (...parts) => path.join(root, ...parts);
@@ -28,40 +29,16 @@ const widgetOptions = {
   conditions: ['es2015', 'module'],
 };
 
+/** Devuelve los paquetes de node_modules que van dentro. */
 async function buildRuntime() {
   const outfile = from('dist/elements/ux-driven-viewer.js');
-  await esbuild.build({ ...widgetOptions, outfile, minify: true, legalComments: 'inline' });
+  const banner = { js: `/*! UXDriven ${version} | MIT | Incluye RxJS y DOMPurify (Apache-2.0) | github.com/bmrivero1998/ux-driven-runtime */` };
+  const { metafile } = await esbuild.build({ ...widgetOptions, outfile, banner, minify: true, legalComments: 'inline', metafile: true });
   const code = fs.readFileSync(outfile);
   const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
   console.log(`dist/elements/ux-driven-viewer.js  ${kb(code.length)}  (${kb(zlib.gzipSync(code).length)} con gzip)`);
-}
-
-async function buildLibs() {
-  const types = from('dist/.types');
-  execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'), '-p', from('tsconfig.libs.json')], { stdio: 'inherit' });
-
-  for (const name of ['core', 'engine']) {
-    const out = from('dist', name);
-    fs.rmSync(out, { recursive: true, force: true });
-    const entryPoints = { index: from('projects', name, 'src/public-api.ts') };
-    if (name === 'engine') entryPoints.authoring = from('projects/engine/src/authoring.ts');
-    await esbuild.build({
-      entryPoints,
-      tsconfig: from('tsconfig.json'),
-      outdir: out,
-      bundle: true,
-      format: 'esm',
-      target: 'es2022',
-      charset: 'utf8',
-      sourcemap: true,
-      external: ['rxjs', 'rxjs/*', 'dompurify', ...(name === 'engine' ? ['@ux-driven-viewer/core'] : [])],
-    });
-    fs.cpSync(path.join(types, name, 'src'), path.join(out, 'types'), { recursive: true });
-    for (const file of ['package.json', 'README.md']) fs.copyFileSync(from('projects', name, file), path.join(out, file));
-    fs.copyFileSync(from('LICENSE'), path.join(out, 'LICENSE'));
-    console.log(`dist/${name}`);
-  }
-  fs.rmSync(types, { recursive: true, force: true });
+  const used = Object.values(metafile.outputs).flatMap(({ inputs }) => Object.keys(inputs).filter((name) => inputs[name].bytesInOutput > 0));
+  return [...new Set(used.map((name) => /.*node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(name)?.[1]).filter(Boolean))].sort();
 }
 
 module.exports = { widgetOptions };
@@ -69,9 +46,15 @@ module.exports = { widgetOptions };
 if (require.main === module) {
   const target = process.argv[2];
   (async () => {
-    if (target !== 'libs') await buildRuntime();
-    if (!target || target === 'app') await buildApp({ ...(await loadConfig()), widget: from('dist/elements/ux-driven-viewer.js') });
-    if (!target || target === 'libs') await buildLibs();
+    const all = !target;
+    const packages = all || target === 'packages';
+    const bundled = target === 'libs' ? [] : await buildRuntime();
+    if (all || target === 'app') await run(['build', ...process.argv.slice(3)], { widget: from('dist/elements/ux-driven-viewer.js') });
+    if (packages || target === 'libs') await buildLibs();
+    if (packages) {
+      buildRuntimePackage(bundled);
+      buildCreatePackage();
+    }
   })().catch((error) => {
     console.error(error.message);
     process.exit(1);

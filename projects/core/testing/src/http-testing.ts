@@ -1,4 +1,4 @@
-import { HttpBackend, HttpErrorResponse, HttpEvent, HttpEventType, HttpRequest, Provider } from '@ux-driven-viewer/core';
+import { HttpBackend, HttpErrorResponse, HttpEvent, HttpEventType, HttpRequest, Provider } from '@uxdriven/core';
 import { Observable, Subscriber } from 'rxjs';
 
 /** Una petición capturada, a la espera de que la prueba la responda. */

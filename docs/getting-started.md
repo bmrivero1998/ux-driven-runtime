@@ -1,5 +1,36 @@
 # Primeros pasos
 
+## Un proyecto nuevo
+
+```bash
+npm create @uxdriven mi-app
+cd mi-app
+npm install
+npm start
+```
+
+Se abre en http://localhost:4200 y se recarga al guardar. Requiere Node 20 o superior; también sirven `pnpm create`, `yarn create` y `bun create`.
+
+En PowerShell, el nombre va entre comillas, porque `@` tiene ahí otro significado: `npm create "@uxdriven" mi-app`.
+
+> Los paquetes `@uxdriven/*` todavía no están publicados en npm. Hasta entonces, clona el [repositorio](https://github.com/bmrivero1998/ux-driven-runtime), ejecuta `npm install` y `npm start`, y edita su carpeta `app/`: es la misma plantilla. Cuando estén, clonarlo solo hace falta para [contribuir](../CONTRIBUTING.md).
+
+```
+mi-app/
+├── app/             Tu app: rutas, pantallas, controladores. Ver "Crear una app".
+├── ux.config.mjs    Puerto, carpetas y tu API. Ver "Herramientas".
+├── api-demo.mjs     Una API inventada, para empezar sin backend. Bórrala cuando tengas la tuya.
+└── package.json     npm start, npm run build y npm run preview.
+```
+
+Trae una tienda con varias pantallas, para ver cómo se hace cada cosa. Para empezar con una sola pantalla:
+
+```bash
+npm create @uxdriven mi-app -- --template minima
+```
+
+Sigue en [Crear una app](apps.md) y [Herramientas](tools.md). Si lo que quieres es poner contenido dinámico en una página que ya existe, sigue aquí.
+
 ## Instalación en un host
 
 ```html
@@ -27,13 +58,15 @@
 </html>
 ```
 
+El script está en el paquete `@uxdriven/runtime`. Cuando esté publicado, los CDN de npm lo sirven en `https://cdn.jsdelivr.net/npm/@uxdriven/runtime@2.0.0` y `https://unpkg.com/@uxdriven/runtime@2.0.0`. También lo puedes copiar a tu servidor: es un solo archivo.
+
 ## Atributos del elemento
 
 | Atributo HTML | Tipo | Default | Descripción |
 |---|---|---|---|
 | `api-url` | string | — | URL de tu API que devuelve el arreglo JSON (ver [schema.md](schema.md)). Se ignora si `local-schema` está seteado por JS. |
 | `local-schema` | *(solo por JS)* | — | El arreglo JSON directo, sin pegarle a ninguna API. Ver más abajo. Tiene prioridad sobre `api-url`. |
-| `external-form` | *(solo por JS)* | — | Un `FormGroup` externo (de `@ux-driven-viewer/core` o de Reactive Forms de Angular), si quieres que el widget se integre a un form padre existente en vez de crear el suyo. |
+| `external-form` | *(solo por JS)* | — | Un `FormGroup` externo (de `@uxdriven/core` o de Reactive Forms de Angular), si quieres que el widget se integre a un form padre existente en vez de crear el suyo. |
 | `initial-data` | *(solo por JS, objeto)* | — | `{campo: valor}` para precargar el form una vez construido. |
 | `screen` | texto u objeto | — | Un [archivo de pantalla](javascript.md#archivo-de-pantalla) `.js` del mismo origen, o el módulo ya importado (por JS). Tiene prioridad sobre los dos anteriores. |
 | `modal-schema` / `modal-endpoint` / `modal-context` | — | — | Igual que `local-schema`/`api-url` pero para abrir un modal. |

@@ -316,6 +316,10 @@ test('la API se configura: otra ruta, otro servidor, una función o ninguna', as
   await assert.rejects(loadConfig(project({ 'ux.config.mjs': 'export default { proxy: { "/api": "localhost:3001" } };' })), /"\/api" debe ser una función o una URL completa/);
   await assert.rejects(loadConfig(project({ 'ux.config.mjs': 'export default { proxy: { api: "http://localhost:3001" } };' })), /"api" debe empezar por "\/"/);
   await assert.rejects(loadConfig(project({ 'ux.config.mjs': 'export default { base: "https://cdn.com/x" };' })), /"base" debe ser una carpeta/);
+  // Lo que falla dentro del archivo, o de uno que importa, dice dónde.
+  await assert.rejects(loadConfig(project({ 'ux.config.mjs': 'export default {\n  port: 1\n  host: 2,\n};' })), /ux\.config\.mjs:3:3 {2}Error de sintaxis: /);
+  await assert.rejects(loadConfig(project({ 'ux.config.mjs': "import './api.mjs';", 'api.mjs': 'const const a;' })), /api\.mjs:1:7 {2}Error de sintaxis: /);
+  await assert.rejects(loadConfig(project({ 'ux.config.mjs': "throw new Error('Falta CLAVE');" })), /ux\.config\.mjs: Falta CLAVE/);
 });
 
 describe('compilación', () => {

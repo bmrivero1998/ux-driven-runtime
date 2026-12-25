@@ -1,0 +1,8 @@
+{
+  "name": "@uxdriven/create",
+  "description": "Crea una app con UXDriven: npm create @uxdriven mi-app",
+  "keywords": ["uxdriven", "create", "scaffold", "template", "framework"],
+  "bin": { "create-uxdriven": "create.js", "create": "create.js" },
+  "files": ["create.js", "templates"],
+  "preferUnplugged": true
+}

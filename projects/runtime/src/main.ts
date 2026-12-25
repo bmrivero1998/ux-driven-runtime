@@ -1,6 +1,6 @@
-import { DYNAMIC_CONFIG, http, sessionInterceptor } from '@ux-driven-viewer/engine';
-import * as authoring from '@ux-driven-viewer/engine/authoring';
-import { DEFAULT_XSRF, HTTP_INTERCEPTORS, Injector, ROOT_PROVIDERS, createCustomElement } from '@ux-driven-viewer/core';
+import { DYNAMIC_CONFIG, http, sessionInterceptor } from '@uxdriven/engine';
+import * as authoring from '@uxdriven/engine/authoring';
+import { DEFAULT_XSRF, HTTP_INTERCEPTORS, Injector, ROOT_PROVIDERS, createCustomElement } from '@uxdriven/core';
 import { createApp } from './lib/app/create-app';
 import { confirm, modal } from './lib/dialogs/dialogs';
 import { toast } from './lib/dialogs/toast';

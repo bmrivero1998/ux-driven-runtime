@@ -1,4 +1,4 @@
-import { Renderer2, RendererFactory2 } from '@ux-driven-viewer/core';
+import { Renderer2, RendererFactory2 } from '@uxdriven/core';
 import { FormStepper, FormStepperOptions } from './form-stepper';
 
 /**

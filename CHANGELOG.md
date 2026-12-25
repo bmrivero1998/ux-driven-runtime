@@ -9,10 +9,13 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Añadido
 
+- **`npm create @uxdriven mi-app`** crea un proyecto con la plantilla, listo para `npm start`; con `--template minima`, de una sola pantalla. Ver `docs/getting-started.md`.
+- **Paquetes de npm**: `@uxdriven/core`, `@uxdriven/engine`, `@uxdriven/runtime` (el script, también para un CDN, y el comando `uxdriven dev | build | preview`) y `@uxdriven/create`. Se montan con `npm run build:packages` y tienen una sola versión, la del `package.json` de la raíz. Cómo se publican: `docs/publishing.md`.
+- `npm start`, `build:app` y `preview` aceptan `--port`, `--host` y `--base`.
 - **Componentes en el JSON**: una sección puede declarar `components` (`text`, `input`, `select`, `checkbox`, `button`, `container` y `html`) en lugar de `htmlComponent`. El motor genera el HTML, la validación, los mensajes y los estilos básicos. `validateSchema` y el JSON Schema los comprueban. Ver `docs/components.md`.
 - **Más componentes**: `radio`, `file`, `steps` / `step` y `table` (con formatos de número, dinero y fecha, y acciones por fila), en JSON, con funciones y en `fields`. Al volver a pintar una pantalla se conservan el paso, los archivos con su subida en curso y el desplazamiento de las tablas.
 - **Subida de archivos a cualquier servidor**: `headers`, `data`, `bodyType`, `resultPath`, `errorPath`, el método `PATCH`, y una función propia con `upload` o `UXDriven.uploader`. `clearSelector` conecta un botón para quitar lo elegido. Ver `docs/file-upload.md`.
-- **Pantallas en JavaScript**: `UXDriven.section`, `input`, `row`, `` html`...` ``, `` css`...` ``… devuelven el mismo JSON. También en Node, con `@ux-driven-viewer/engine/authoring`. Ver `docs/javascript.md`.
+- **Pantallas en JavaScript**: `UXDriven.section`, `input`, `row`, `` html`...` ``, `` css`...` ``… devuelven el mismo JSON. También en Node, con `@uxdriven/engine/authoring`. Ver `docs/javascript.md`.
 - **Apps de varias pantallas**: `UXDriven.createApp({ routes })`, con URL propia, parámetros, botón Atrás, título y datos compartidos. Las acciones reciben `route`, `shared` y `go`, y `load` se ejecuta al abrir la pantalla. Ver `docs/apps.md`.
 - **Llamar a tu API**: `UXDriven.http` y `UXDriven.createHttp`, sin suponer nada del backend: URL, cabeceras, sobres, errores, cuerpos y hasta el transporte se configuran. Con reintentos, tiempo límite, cancelación y mensajes de error que se pueden mostrar. Ver `docs/http.md`.
 - **Sesión**: `UXDriven.session`, con cookies, JWT, API key, OAuth o el SDK de un tercero. Renueva la credencial una sola vez para todas las peticiones, la recupera al recargar, la comparte entre pestañas y solo la envía a tu API; también en las peticiones del propio widget (contenido, sugerencias, validadores y subidas), que llevan además las cabeceras y el CSRF de `http`. Ver `docs/session.md`.
@@ -33,7 +36,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 ### Cambiado
 
 - `npm start` levanta la app de `app/`; el playground pasa a `npm run playground`. Solo escuchan en este equipo; con `HOST=0.0.0.0`, también en la red.
-- **`@ux-driven-viewer/core`**: inyección de dependencias, componentes, formularios reactivos, HTTP y custom element propios, con la misma API y el mismo comportamiento que las piezas de Angular que se usaban.
+- **`@uxdriven/core`**: inyección de dependencias, componentes, formularios reactivos, HTTP y custom element propios, con la misma API y el mismo comportamiento que las piezas de Angular que se usaban.
 - `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 250 kB (83 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
 - El script del widget ya admite `type="module"`, y no modifica las funciones globales del navegador (era cosa de `zone.js`).
 - Desarrollo: esbuild y Playwright sustituyen a Angular CLI, ng-packagr, webpack y Karma. `npm run build:engine` pasa a ser `npm run build:libs`.
@@ -49,9 +52,10 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Incompatible (solo si usas el motor como librería)
 
+- `@ux-driven-viewer/core` y `@ux-driven-viewer/engine` pasan a ser `@uxdriven/core` y `@uxdriven/engine`. El elemento sigue siendo `<ux-driven-viewer>`.
 - `htmlComponent` pasa a ser opcional en el tipo `ApiDrivenContent`.
-- `@ux-driven-viewer/engine` **ya no es una librería Angular**: `<app-dynamic-viewer>` no se puede poner en una plantilla. En una aplicación Angular usa el custom element `<ux-driven-viewer>`, que sigue admitiendo un `FormGroup` de Angular en `externalForm`; o crea el componente a mano, ver `projects/engine/README.md`.
-- Los interceptores de Angular no se aplican a las peticiones del motor. El equivalente es `HTTP_INTERCEPTORS` de `@ux-driven-viewer/core`.
+- `@uxdriven/engine` **ya no es una librería Angular**: `<app-dynamic-viewer>` no se puede poner en una plantilla. En una aplicación Angular usa el custom element `<ux-driven-viewer>`, que sigue admitiendo un `FormGroup` de Angular en `externalForm`; o crea el componente a mano, ver `projects/engine/README.md`.
+- Los interceptores de Angular no se aplican a las peticiones del motor. El equivalente es `HTTP_INTERCEPTORS` de `@uxdriven/core`.
 
 ## [1.0.0] - 2026-11-16
 

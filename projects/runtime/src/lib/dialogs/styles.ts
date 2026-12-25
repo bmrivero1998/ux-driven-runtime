@@ -1,4 +1,4 @@
-import { COMPONENT_STYLES } from '@ux-driven-viewer/engine';
+import { COMPONENT_STYLES } from '@uxdriven/engine';
 
 /**
  * Aspecto de avisos y ventanas. Con `:where()`, como el de los componentes:

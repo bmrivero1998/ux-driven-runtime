@@ -15,7 +15,7 @@ import {
   ValidatorFn,
   View,
   inject,
-} from '@ux-driven-viewer/core';
+} from '@uxdriven/core';
 import { COMPONENT_STYLES } from '../components/component-styles';
 import DOMPurify from 'dompurify';
 import { Subscription, filter } from 'rxjs';

@@ -18,7 +18,7 @@ const WIDGET_URL = '/ux-driven-viewer.js';
 const CODE = /\.([cm]?[jt]s|css)$/;
 const EXTERNAL = /^([a-z][a-z\d+.-]*:|\/\/)/i;
 /** Lo que no es de la app cuando su carpeta es también la raíz del proyecto. */
-const PROJECT_FILES = /^(node_modules|package(-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|[jt]sconfig\.json|ux\.config\.m?js|[^/]*\.md)$/;
+const PROJECT_FILES = /^(node_modules|package(-lock)?\.json|yarn\.lock|pnpm-(lock|workspace)\.yaml|[jt]sconfig\.json|ux\.config\.m?js|[^/]*\.md)$/;
 
 const slash = (file) => file.replaceAll('\\', '/');
 const hashOf = (content) => crypto.createHash('sha256').update(content).digest('hex').slice(0, 8).toUpperCase();

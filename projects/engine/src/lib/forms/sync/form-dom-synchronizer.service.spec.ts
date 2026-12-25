@@ -1,5 +1,5 @@
-import { FormControl, FormGroup, Renderer2, RendererFactory2, Validators } from '@ux-driven-viewer/core';
-import { TestBed, fakeAsync, tick } from '@ux-driven-viewer/core/testing';
+import { FormControl, FormGroup, Renderer2, RendererFactory2, Validators } from '@uxdriven/core';
+import { TestBed, fakeAsync, tick } from '@uxdriven/core/testing';
 import { FormDomSynchronizerService } from './form-dom-synchronizer.service';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';

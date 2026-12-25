@@ -1,4 +1,4 @@
-import { ComponentFactory, ComponentRef, ComponentType, Injector, Provider, ProviderToken, ROOT_PROVIDERS } from '@ux-driven-viewer/core';
+import { ComponentFactory, ComponentRef, ComponentType, Injector, Provider, ProviderToken, ROOT_PROVIDERS } from '@uxdriven/core';
 
 /** Un componente montado en la página de pruebas. */
 export class ComponentFixture<T> {

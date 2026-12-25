@@ -1,5 +1,5 @@
-import { FormControl, FormGroup, Validators } from '@ux-driven-viewer/core';
-import { TestBed, fakeAsync, tick } from '@ux-driven-viewer/core/testing';
+import { FormControl, FormGroup, Validators } from '@uxdriven/core';
+import { TestBed, fakeAsync, tick } from '@uxdriven/core/testing';
 import { DomInteractionsService, DomInteractionsContext } from './dom-interactions.service';
 
 describe('DomInteractionsService', () => {

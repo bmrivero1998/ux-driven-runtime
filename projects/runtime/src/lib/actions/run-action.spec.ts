@@ -1,4 +1,4 @@
-import { HttpError, session, sessionControl } from '@ux-driven-viewer/engine';
+import { HttpError, session, sessionControl } from '@uxdriven/engine';
 import { runAction } from './run-action';
 
 describe('runAction', () => {

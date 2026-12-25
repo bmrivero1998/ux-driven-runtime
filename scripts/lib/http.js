@@ -116,7 +116,7 @@ function createServer(handle) {
 function listen(server, port, host) {
   return new Promise((resolve, reject) => {
     server.once('error', (error) => {
-      reject(error.code === 'EADDRINUSE' ? new Error(`El puerto ${port} está ocupado. Elige otro con la variable PORT, por ejemplo PORT=${port + 1}.`) : error);
+      reject(error.code === 'EADDRINUSE' ? new Error(`El puerto ${port} está ocupado. Elige otro con --port o con la variable PORT.`) : error);
     });
     server.listen(port, host, () => resolve(`http://${host === '127.0.0.1' || host === '0.0.0.0' ? 'localhost' : host.includes(':') ? `[${host}]` : host}:${server.address().port}`));
   });

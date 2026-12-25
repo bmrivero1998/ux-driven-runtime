@@ -1,4 +1,4 @@
-import { ScreenRoute } from '@ux-driven-viewer/engine';
+import { ScreenRoute } from '@uxdriven/engine';
 
 interface Pattern<T> {
   path: string;

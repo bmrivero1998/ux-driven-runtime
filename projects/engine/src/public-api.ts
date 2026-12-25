@@ -1,5 +1,5 @@
 /*
- * API pública de @ux-driven-viewer/engine.
+ * API pública de @uxdriven/engine.
  * Lo que no se exporta aquí es detalle interno y puede cambiar sin aviso.
  */
 

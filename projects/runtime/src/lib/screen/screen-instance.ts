@@ -1,4 +1,4 @@
-import { ActionHandler, ApiDrivenContent, Observer, SCREEN_NAMES, ScreenContext, ScreenModule, isReactive, reactive, screen, screenId, screenTitle } from '@ux-driven-viewer/engine';
+import { ActionHandler, ApiDrivenContent, Observer, SCREEN_NAMES, ScreenContext, ScreenModule, isReactive, reactive, screen, screenId, screenTitle } from '@uxdriven/engine';
 
 /** Una pantalla abierta: su copia de `data`, lo último que pintó y de qué datos dependía. */
 export class ScreenInstance {

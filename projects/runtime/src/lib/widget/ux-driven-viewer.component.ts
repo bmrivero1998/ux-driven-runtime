@@ -17,20 +17,20 @@ import {
   booleanAttribute,
   inject,
   numberAttribute,
-} from '@ux-driven-viewer/core';
+} from '@uxdriven/core';
 import { Observable, Subscription, filter, finalize, take, debounceTime } from 'rxjs';
 
 // Imports de tu librería
-import { DynamicViewerComponent, ControlChangeEvent, ViewerState, DYNAMIC_CONFIG, resolveTrustedUrl, UntrustedUrlError } from '@ux-driven-viewer/engine';
+import { DynamicViewerComponent, ControlChangeEvent, ViewerState, DYNAMIC_CONFIG, resolveTrustedUrl, UntrustedUrlError } from '@uxdriven/engine';
 import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
-import { ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@ux-driven-viewer/engine';
+import { ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@uxdriven/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
 import { isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD_ACTION } from '../actions/action-names';
 import { runAction } from '../actions/run-action';
 import { ScreenInstance, importScreen, standaloneContext } from '../screen/screen-instance';
 import { keepFocus } from '../screen/keep-focus';
 import { ModalService } from '../modal/modal.service';
-import { FilePayload, FileUploadChange, StepChange } from '@ux-driven-viewer/engine';
+import { FilePayload, FileUploadChange, StepChange } from '@uxdriven/engine';
 
 /** Snapshot del FormGroup completo, emitido en cada tick relevante. */
 export interface FormStateSnapshot {

@@ -15,9 +15,10 @@ npm run playground    # ejemplos y visor de eventos en http://localhost:4200
 | Carpeta | Qué es | Puede importar de |
 |---|---|---|
 | `projects/core` | Inyección, componentes, formularios y HTTP propios. No sabe nada del JSON. | Nada del repo. |
-| `projects/engine` | El motor de render y formularios. | `core`, siempre vía `@ux-driven-viewer/core`. |
+| `projects/engine` | El motor de render y formularios. | `core`, siempre vía `@uxdriven/core`. |
 | `projects/runtime` | El custom element `<ux-driven-viewer>`: widget, carga de contenido, modal. | `core` y `engine`, por su nombre de paquete. |
 | `projects/playground` | Página host para desarrollar y probar. | `runtime`. |
+| `projects/create` | `npm create @uxdriven`: copia una plantilla. La de la tienda es `app/`, que se añade al montar el paquete. | Nada. |
 | `app` | Plantilla de una app con rutas. Es lo que levanta `npm start`. | Nada: usa el global `UXDriven`. |
 | `examples` | Esquemas JSON y hosts de ejemplo. | — |
 | `docs` | Documentación de uso. | — |
@@ -62,6 +63,7 @@ npm run build:libs         # compila las librerías en dist/core y dist/engine
 npm run build:runtime      # compila el widget y genera dist/elements/ux-driven-viewer.js
 npm run build:app          # compila la app de app/ en dist/app
 npm run preview            # sirve dist/app como en producción (puerto 4300)
+npm run build:packages     # monta los paquetes de npm: dist/core, engine, runtime y create
 npm run build              # comprueba tipos y compila todo
 
 npm run test:core          # pruebas del núcleo
@@ -76,9 +78,11 @@ npm run mock-api           # API de demostración (puerto 3001); `npm start` y e
 
 `scripts/build.js` lo empaqueta con esbuild en un solo script que se registra al cargarse. Las librerías (`dist/core`, `dist/engine`) salen como módulos ES con sus tipos.
 
+`scripts/packages.js` monta los cuatro paquetes de npm. Todos toman la versión del `package.json` de la raíz; en los suyos, `workspace:^` significa esa versión. Cómo se publican: [docs/publishing.md](docs/publishing.md).
+
 ### Las herramientas de una app
 
-El servidor de desarrollo, la compilación y la vista previa están en `scripts/lib/` como funciones (`startDevServer`, `buildApp`, `startPreview`) que reciben la carpeta de la app, la de salida, el puerto y el archivo del widget. No saben nada de este repositorio: `scripts/serve.js`, `build.js` y `preview.js` solo les pasan sus rutas y, en desarrollo, compilan el widget desde TypeScript. Su uso está en [docs/tools.md](docs/tools.md).
+El servidor de desarrollo, la compilación y la vista previa están en `scripts/lib/` como funciones (`startDevServer`, `buildApp`, `startPreview`) que reciben la carpeta de la app, la de salida, el puerto y el archivo del widget. `cli.js` las convierte en `uxdriven dev`, `build` y `preview`. No saben nada de este repositorio, porque van tal cual en `@uxdriven/runtime`: `scripts/serve.js`, `build.js` y `preview.js` llaman a ese mismo `cli.js` y, en desarrollo, compilan el widget desde TypeScript. Su única dependencia es esbuild. Su uso está en [docs/tools.md](docs/tools.md).
 
 `scripts/lib/dev-client.js` es lo que muestra los errores en la página. Lo añade el servidor de desarrollo; no va en el widget ni en lo publicado. Si cambias el texto de un aviso del motor, revisa las expresiones con las que decide qué mostrar.
 
@@ -86,7 +90,7 @@ El servidor de desarrollo, la compilación y la vista previa están en `scripts/
 
 `scripts/test.js` empaqueta los `*.spec.ts` y los corre con Jasmine en Chromium, los tres proyectos a la vez. Para algunas: `node scripts/test.js engine --filter "texto del nombre"`.
 
-- `@ux-driven-viewer/core/testing` da `TestBed`, `HttpTestingController`, `fakeAsync` y `tick`.
+- `@uxdriven/core/testing` da `TestBed`, `HttpTestingController`, `fakeAsync` y `tick`.
 - `zone.js` es dependencia **solo de las pruebas**: hace posible `fakeAsync`. El widget no la incluye.
 - Si tu Chromium está en otra ruta, define `PW_CHROMIUM_PATH=/ruta/al/chromium`.
 
@@ -105,6 +109,7 @@ npm run test:e2e
 - `e2e/tools.e2e.test.js` prueba `npm start`, la compilación y `npm run preview` con copias de `app/` en una carpeta temporal.
 - `e2e/session.e2e.test.js` prueba `http`, `session` y las rutas privadas contra servidores locales, con un segundo origen.
 - `e2e/integration.e2e.test.js` prueba las piezas juntas: sesión, ventanas, avisos, pasos, archivos y panel de errores.
+- `e2e/packages.e2e.test.js` empaqueta `dist/core`, `engine`, `runtime` y `create`, y con esos archivos crea un proyecto fuera del repositorio y lo usa. No necesita red.
 - `e2e/server.js` sirve la página host (`e2e/host/index.html`), el bundle, `examples/schemas` y reutiliza `scripts/mock-api.js`; escucha en un puerto libre, no hay que arrancar nada aparte.
 - Si tu Chromium está en otra ruta, define `PW_CHROMIUM_PATH=/ruta/al/chromium`.
 - Si cambias el código del widget, reconstruye (`npm run build`) antes de volver a ejecutarlas: si no, prueban el bundle viejo.

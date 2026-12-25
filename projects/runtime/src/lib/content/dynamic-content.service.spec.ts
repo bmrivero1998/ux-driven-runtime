@@ -1,4 +1,4 @@
-import { provideHttpClientTesting, HttpTestingController, TestBed } from '@ux-driven-viewer/core/testing';
+import { provideHttpClientTesting, HttpTestingController, TestBed } from '@uxdriven/core/testing';
 import { DynamicContentService } from './dynamic-content.service';
 
 describe('DynamicContentService', () => {

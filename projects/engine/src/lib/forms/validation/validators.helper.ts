@@ -1,5 +1,5 @@
 import { CustomValidator, customValidator } from '../../extensions/registry';
-import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@ux-driven-viewer/core';
+import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@uxdriven/core';
 
 /**
  * Traduce un tipo de validador (string, viene del backend) a un ValidatorFn real.

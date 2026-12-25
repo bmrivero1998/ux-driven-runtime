@@ -1,4 +1,4 @@
-import { DEFAULT_XSRF, HTTP_INTERCEPTORS, HttpClient, HttpErrorResponse, HttpEventType, HttpInterceptor, HttpRequest, Injector } from '@ux-driven-viewer/core';
+import { DEFAULT_XSRF, HTTP_INTERCEPTORS, HttpClient, HttpErrorResponse, HttpEventType, HttpInterceptor, HttpRequest, Injector } from '@uxdriven/core';
 
 /** Un XMLHttpRequest que responde lo que diga la prueba. */
 class FakeXhr {

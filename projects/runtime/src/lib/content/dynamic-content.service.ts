@@ -1,9 +1,9 @@
-import { HttpClient } from '@ux-driven-viewer/core';
+import { HttpClient } from '@uxdriven/core';
 import { delay, map, Observable, of } from 'rxjs';
 import {
   ApiDrivenContent,
   DynamicApiResponse,
-} from '@ux-driven-viewer/engine';
+} from '@uxdriven/engine';
 
 export class DynamicContentService {
   //private readonly apiUrl = 'http://localhost:3000/api/html-css/';

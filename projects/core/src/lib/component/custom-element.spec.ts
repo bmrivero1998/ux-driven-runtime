@@ -8,7 +8,7 @@ import {
   booleanAttribute,
   createCustomElement,
   inject,
-} from '@ux-driven-viewer/core';
+} from '@uxdriven/core';
 
 let log: string[] = [];
 

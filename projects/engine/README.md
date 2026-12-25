@@ -1,4 +1,4 @@
-# @ux-driven-viewer/engine
+# @uxdriven/engine
 
 Motor de UI dinámica (Backend-Driven UI), sin framework. Renderiza HTML y CSS descritos en un JSON y los sincroniza con un formulario reactivo: validadores, máscaras, visibilidad condicional, estado de botones y acciones.
 
@@ -7,8 +7,8 @@ Es la librería que usa por dentro el custom element [`<ux-driven-viewer>`](../.
 ## Uso
 
 ```ts
-import { ComponentFactory, Injector, ROOT_PROVIDERS } from '@ux-driven-viewer/core';
-import { DYNAMIC_CONFIG, DynamicViewerComponent } from '@ux-driven-viewer/engine';
+import { ComponentFactory, Injector, ROOT_PROVIDERS } from '@uxdriven/core';
+import { DYNAMIC_CONFIG, DynamicViewerComponent } from '@uxdriven/engine';
 
 const injector = new Injector([
   ...ROOT_PROVIDERS,
@@ -35,7 +35,7 @@ viewer.detectChanges(); // después de cada tanda de setInput
 ## Agregar cabeceras a las peticiones
 
 ```ts
-import { HTTP_INTERCEPTORS, HttpInterceptor } from '@ux-driven-viewer/core';
+import { HTTP_INTERCEPTORS, HttpInterceptor } from '@uxdriven/core';
 
 const auth: HttpInterceptor = (request, next) => {
   request.headers.set('Authorization', `Bearer ${token}`);
@@ -46,7 +46,7 @@ const auth: HttpInterceptor = (request, next) => {
 { provide: HTTP_INTERCEPTORS, useValue: [auth] }
 ```
 
-Si usas `session` (ver `docs/session.md`), pon `sessionInterceptor`, de `@ux-driven-viewer/engine`: lleva la credencial y la renueva.
+Si usas `session` (ver `docs/session.md`), pon `sessionInterceptor`, de `@uxdriven/engine`: lleva la credencial y la renueva.
 
 ## Documentación
 

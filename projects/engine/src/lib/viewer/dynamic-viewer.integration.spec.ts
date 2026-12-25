@@ -1,5 +1,5 @@
-import { HttpEventType } from '@ux-driven-viewer/core';
-import { ComponentFixture, HttpTestingController, TestBed, fakeAsync, provideHttpClientTesting, tick } from '@ux-driven-viewer/core/testing';
+import { HttpEventType } from '@uxdriven/core';
+import { ComponentFixture, HttpTestingController, TestBed, fakeAsync, provideHttpClientTesting, tick } from '@uxdriven/core/testing';
 import { DynamicViewerComponent } from './dynamic-viewer.component';
 import { FormFieldMapping, ButtonConfig } from '../models/form-field-mapping.model';
 import { StepChange } from '../forms/stepper/form-stepper';

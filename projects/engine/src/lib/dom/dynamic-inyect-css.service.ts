@@ -1,4 +1,4 @@
-import { DOCUMENT, Renderer2, RendererFactory2 } from '@ux-driven-viewer/core';
+import { DOCUMENT, Renderer2, RendererFactory2 } from '@uxdriven/core';
 import { scopeCss } from './css-scoper';
 
 export interface InjectCssOptions {

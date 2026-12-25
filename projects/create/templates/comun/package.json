@@ -1,0 +1,14 @@
+{
+  "name": "mi-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "uxdriven dev",
+    "build": "uxdriven build",
+    "preview": "uxdriven preview"
+  },
+  "devDependencies": {
+    "@uxdriven/runtime": "workspace:^"
+  }
+}

@@ -9,7 +9,7 @@ import {
   ValidationErrors,
   Validators,
   ValueChangeEvent,
-} from '@ux-driven-viewer/core';
+} from '@uxdriven/core';
 import { Subject } from 'rxjs';
 
 const errorsOf = (validator: (c: AbstractControl) => ValidationErrors | null, value: unknown) => validator(new FormControl(value));

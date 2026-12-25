@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpEvent, HttpEventType, inject } from '@ux-driven-viewer/core';
+import { HttpClient, HttpErrorResponse, HttpEvent, HttpEventType, inject } from '@uxdriven/core';
 import { Observable, combineLatest, distinctUntilChanged, map, startWith, catchError, defer, of, switchMap, throwError } from 'rxjs';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
 import { customUploader } from '../../extensions/registry';

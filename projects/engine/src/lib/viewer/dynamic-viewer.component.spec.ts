@@ -1,5 +1,5 @@
-import { SimpleChange } from '@ux-driven-viewer/core';
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@ux-driven-viewer/core/testing';
+import { SimpleChange } from '@uxdriven/core';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@uxdriven/core/testing';
 import { DynamicViewerComponent } from './dynamic-viewer.component';
 import { DynamicInyectCssService } from '../dom/dynamic-inyect-css.service';
 import { FormDomSynchronizerService } from '../forms/sync/form-dom-synchronizer.service';

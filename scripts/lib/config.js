@@ -1,11 +1,13 @@
 /**
- * Configuración de las herramientas (`npm start`, `build:app`, `preview`).
- * Orden: valores por defecto, `ux.config.mjs` (o `.js`) junto a package.json, y variables de entorno.
+ * Configuración de las herramientas (`npm start`, `build`, `preview`).
+ * Orden: valores por defecto, `ux.config.mjs` (o `.js`) junto a package.json, variables de entorno y opciones del comando.
  * Guía: docs/tools.md
  */
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
+const esbuild = require('esbuild');
+const { BuildError, toProblem } = require('./bundle');
 
 const DEFAULTS = {
   app: 'app',
@@ -31,9 +33,21 @@ function normalizePort(port) {
   return number;
 }
 
-async function loadConfig(folder = process.cwd(), defaults = {}) {
+async function importConfig(file) {
+  try {
+    return (await import(pathToFileURL(file).href)).default ?? {};
+  } catch (error) {
+    // Node no dice en qué línea hay un error de sintaxis; esbuild sí, también en los archivos que importa.
+    const options = { absWorkingDir: path.dirname(file), entryPoints: [file], bundle: true, packages: 'external', platform: 'node', format: 'esm', write: false, logLevel: 'silent', tsconfigRaw: {} };
+    const errors = await esbuild.build(options).then(() => [], (failure) => failure.errors ?? []);
+    if (errors.length > 0) throw new BuildError(errors.map(toProblem));
+    throw new Error(`${path.basename(file)}: ${error.message}`, { cause: error });
+  }
+}
+
+async function loadConfig(folder = process.cwd(), { defaults, flags } = {}) {
   const file = ['ux.config.mjs', 'ux.config.js'].map((name) => path.join(folder, name)).find((name) => fs.existsSync(name));
-  const own = file ? ((await import(pathToFileURL(file).href)).default ?? {}) : {};
+  const own = file ? await importConfig(file) : {};
   const unknown = Object.keys(own).filter((name) => !(name in DEFAULTS));
   if (unknown.length > 0) {
     throw new Error(`${path.basename(file)}: no existe la opción ${unknown.join(', ')}. Las opciones son: ${Object.keys(DEFAULTS).join(', ')}.`);
@@ -45,7 +59,7 @@ async function loadConfig(folder = process.cwd(), defaults = {}) {
     }
   }
   const { PORT, HOST, BASE } = process.env;
-  const config = { ...DEFAULTS, ...defaults, ...own, ...(PORT ? { port: PORT } : {}), ...(HOST ? { host: HOST } : {}), ...(BASE === undefined ? {} : { base: BASE }) };
+  const config = { ...DEFAULTS, ...defaults, ...own, ...(PORT ? { port: PORT } : {}), ...(HOST ? { host: HOST } : {}), ...(BASE === undefined ? {} : { base: BASE }), ...flags };
   return {
     ...config,
     app: path.resolve(folder, config.app),

@@ -1,4 +1,4 @@
-import { HttpConfig, Observer, ScreenContext, ScreenModule, ScreenRoute, SessionConfig, http, reactive, readPath, session, sessionControl } from '@ux-driven-viewer/engine';
+import { HttpConfig, Observer, ScreenContext, ScreenModule, ScreenRoute, SessionConfig, http, reactive, readPath, session, sessionControl } from '@uxdriven/engine';
 import { closeDialogs } from '../dialogs/dialogs';
 import { state as dialogState } from '../dialogs/state';
 import { FORBIDDEN, GuardedRoute, RouteTarget, afterLogin, checkAccess, isLogin, isPrivate, loginUrl, toGuarded } from './access';

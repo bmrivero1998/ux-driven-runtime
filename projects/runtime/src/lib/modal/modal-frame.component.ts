@@ -9,10 +9,10 @@ import {
   OnInit,
   View,
   inject,
-} from '@ux-driven-viewer/core';
+} from '@uxdriven/core';
 import { isCloseAction, isSaveAction, isSubmitAction } from '../actions/action-names';
-import { DynamicViewerComponent, DynamicClickPayload } from '@ux-driven-viewer/engine';
-import { ApiDrivenContent, DynamicFormSubmited } from '@ux-driven-viewer/engine';
+import { DynamicViewerComponent, DynamicClickPayload } from '@uxdriven/engine';
+import { ApiDrivenContent, DynamicFormSubmited } from '@uxdriven/engine';
 
 export class ModalFrameComponent implements View, OnInit, OnDestroy {
   static readonly component: ComponentDef<ModalFrameComponent> = {

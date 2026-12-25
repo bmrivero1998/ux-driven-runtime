@@ -1,5 +1,5 @@
 /*
- * API pública de @ux-driven-viewer/core: lo que el motor necesita de un
+ * API pública de @uxdriven/core: lo que el motor necesita de un
  * framework (inyección, componentes, formularios, HTTP), sin depender de uno.
  */
 import { Provider } from './lib/di/injector';
