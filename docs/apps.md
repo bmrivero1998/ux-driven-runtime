@@ -48,6 +48,7 @@ UXDriven.createApp({
 | `session` | Cómo entra el usuario. Ver [Sesión y rutas privadas](session.md). |
 | `i18n` | El idioma y los textos. Ver [Idiomas](i18n.md). |
 | `onError` | Qué hacer si una acción falla. Por defecto, un aviso. Ver [Cuando algo falla](#cuando-algo-falla). |
+| `viewer` | Ajustes del visor donde se pintan las pantallas: `{ showBackToTop: true, scrollOffset: 72, successClass: '' }`. Son sus [propiedades](getting-started.md#atributos-del-elemento): también `backToTopThreshold`, `gridGap`, `errorClass`, `allowedOrigins`, `debug` y `formStateDebounce`. En una app, el botón "volver arriba" no sale si no lo pides. |
 | `stylesheets` | Hojas de estilo que se cargan al arrancar, por ejemplo la de Bootstrap. |
 | `base` | Si la app no está en la raíz del sitio, su carpeta: `/mi-app`. No hace falta si la [compilas con `BASE`](tools.md#en-una-carpeta-del-sitio). |
 
@@ -95,7 +96,8 @@ El resto las llama el botón con ese `data-dynamic-action`. Al cambiar `data`, `
 | `go(ruta)` | Cambia de pantalla. Con `{ replace: true }` no deja la actual en el historial. También sale a otro sitio, con su URL completa: si el destino viene de fuera (`?volver=`), comprueba antes que sea tuyo. |
 | `setErrors({ campo: mensaje })` | Muestra en sus campos los [errores del servidor](#errores-de-un-formulario). |
 | `reset(valores?)` | Devuelve el formulario a sus valores iniciales, sin errores ni archivos, y al primer paso. Con `valores`, cambia los que indiques. |
-| `signal` | Un `AbortSignal` que [se cancela al salir](#acciones-que-tardan) de la pantalla. |
+| `signal` | Un `AbortSignal` que [se cancela al salir](#al-salir-de-la-pantalla) de la pantalla. |
+| `updateSections([...])` | Cambia o añade [secciones](updating-content.md) en esta pantalla. Ya están pintadas en la línea siguiente. |
 | `close(resultado)` | Cierra la ventana, si la pantalla se abrió con [`UXDriven.modal`](dialogs.md#modal). |
 
 Para avisar, preguntar o abrir otra pantalla encima, usa `UXDriven.toast`, `confirm` y `modal`: ver [Avisos y ventanas](dialogs.md).
@@ -138,24 +140,46 @@ Si una acción devuelve una promesa (`async`), **no se repite mientras está en 
 
 El botón ocupado se ve más claro. Para cambiarlo: `[aria-busy='true'] { opacity: 1; }`.
 
-`signal` se cancela al salir de la pantalla o cerrar la ventana. Pásalo a las peticiones que ya no hagan falta entonces, sobre todo en `load`:
+## Al salir de la pantalla
+
+`signal` se cancela al salir de la pantalla o cerrar la ventana. Pásalo a lo que ya no haga falta entonces, sobre todo en `load`: peticiones y lo que escuches. Así no hay que limpiar nada a mano.
 
 ```js
 export async function load({ data, signal }) {
+  window.addEventListener('online', () => { data.conexion = true; }, { signal });
   data.pedidos = await http.get('/pedidos', { signal });
 }
 ```
 
-No lo pases a las que cambian algo en el servidor: cancelar la espera no deshace lo que ya recibió.
+Para lo que no lo admite: `signal.addEventListener('abort', () => clearInterval(reloj))`.
+
+No lo pases a las peticiones que cambian algo en el servidor: cancelar la espera no deshace lo que ya recibió.
 
 ## Navegar
 
 - Con un enlace normal: `<a href="/contacto">`. Funciona en las plantillas y en `index.html`. Los del menú que llevan a la pantalla abierta reciben `aria-current="page"`, para poder resaltarlos.
 - Desde la lógica: `go('/gracias')`.
 
-Los botones Atrás y Adelante funcionan, y recuperan la posición del scroll. Si el usuario cambia de pantalla antes de que termine una acción, su `go` ya no tiene efecto.
+Los botones Atrás y Adelante funcionan, y recuperan la posición del scroll. Si el usuario cambia de pantalla antes de que termine una acción, su `go` ya no tiene efecto, ni `setErrors`, `reset` y `updateSections`. En cambio, `viewer.updateSections` actúa sobre el visor, que es el mismo para todas: si la respuesta llega tarde, pondría la sección en la pantalla siguiente.
+
+- Un enlace a la pantalla que ya se ve no la vuelve a abrir: sube al principio y conserva lo escrito. `go` con su misma ruta sí la abre de nuevo.
+- Lo demás lo hace el navegador, como en cualquier página: otro sitio, `mailto:`, `tel:`, `download`, `target="_blank"` y abrir en otra pestaña con Ctrl o el botón central.
+- Los clics llegan a los demás scripts de la página, como los de analítica. Si uno llama a `preventDefault()`, la app no hace nada.
 
 En la plantilla puedes usar `{{ route.params.id }}` y `{{ shared.nombre }}`.
+
+### Anclas
+
+`<a href="#preguntas">` y `<a href="/ayuda#preguntas">` van al elemento con ese `id`, también desde otra pantalla, al abrir la página con esa URL y con `go('/ayuda#preguntas')`. Si el contenido llega más tarde, la página se coloca al llegar, salvo que el usuario ya se haya movido.
+
+En la misma pantalla el enlace es uno normal del navegador: no la vuelve a abrir, queda en el historial y el foco del teclado sigue desde ahí, así que un `<a href="#contenido">Saltar al contenido</a>` funciona. El aspecto se decide con CSS:
+
+```css
+html { scroll-padding-top: 72px; } /* lo que tapa un menú fijo */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+```
 
 ## Cuando algo falla
 

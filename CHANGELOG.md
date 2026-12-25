@@ -29,6 +29,10 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - **`validate`** en los archivos de pantalla: reglas entre varios campos, o con los datos y los stores. Ver `docs/javascript.md`.
 - **Una acción `async` no se repite mientras está en marcha**, y su botón lo muestra. Con otros `params` se ejecuta en paralelo.
 - `signal` en las acciones y en `load`: cancela las peticiones al salir de la pantalla o cerrar la ventana.
+- `updateSections` en las acciones y en `load`: pinta al momento y, si el usuario ya salió de la pantalla, no hace nada.
+- **Anclas en las apps**: `#faq` y `/ayuda#faq`, desde cualquier pantalla y al abrir la página, aunque el contenido llegue después. No vuelven a abrir la pantalla, quedan en el historial, mueven el foco del teclado y respetan `scroll-padding-top` y `scroll-behavior`. Atrás devuelve también la posición de una pantalla que carga sus datos. Ver `docs/apps.md`.
+- `createApp({ viewer })`: las opciones del visor, como `showBackToTop`, `scrollOffset` o `successClass`.
+- `target="_blank"` se conserva en los enlaces, siempre con `rel="noopener"`.
 - **Una acción que falla avisa al usuario** en las apps de `createApp`, con un mensaje que se puede mostrar. Se cambia o se quita con `onError`. El widget suelto sigue sin mostrar nada.
 - **Avisos y ventanas**: `UXDriven.toast`, `UXDriven.confirm` y `UXDriven.modal`, que abre un archivo de pantalla en una ventana y devuelve su resultado. Con `<dialog>` nativo, manejo del foco y cierre al navegar. Ver `docs/dialogs.md`.
 - **Autocompletado y tipos**: tipos de `UXDriven` y `<ux-driven-viewer>` para JavaScript y TypeScript, sacados del código, y `jsconfig.json` en la plantilla. Ver `docs/types.md`.
@@ -46,6 +50,12 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 ### Cambiado
 
 - `npm start` levanta la app de `app/`; el playground pasa a `npm run playground`. Solo escuchan en este equipo; con `HOST=0.0.0.0`, también en la red.
+- **Los clics en un enlace llegan a los demás scripts de la página**, también dentro de una pantalla o una ventana: antes no los veían ni un listener del propio enlace ni uno de `document`. Si uno llama a `preventDefault()`, se respeta.
+- El navegador abre los enlaces que no son del framework: otro sitio, `mailto:`, `tel:`, `download`, `target="_blank"` y los clics con Ctrl, Cmd o Mayús. Antes el widget suelto los cancelaba y emitía `navigate`; ya no lo emite para ellos, porque el host abriría el enlace dos veces. Una ruta de tu sitio (`/contacto`) sigue igual: la decide el host.
+- En una app, un enlace a la pantalla abierta ya no la vuelve a abrir, y `#ancla` cambia la URL y no emite `navigate`: su animación la decide el CSS. `go` con la misma ruta la sigue abriendo de nuevo.
+- En una app, el botón "volver arriba" ya no sale por defecto: `viewer: { showBackToTop: true }`. En el widget suelto, sí.
+- `error-class` y `success-class` con un texto vacío quitan la clase; antes se ignoraba.
+- La compilación adelanta la descarga de la pantalla abierta, que antes esperaba a que se ejecutara `index.js`, y no publica dos veces las fuentes de un CSS.
 - **`@uxdriven/core`**: inyección de dependencias, componentes, formularios reactivos, HTTP y custom element propios, con la misma API y el mismo comportamiento que las piezas de Angular que se usaban.
 - `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 267 kB (89 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
 - El script del widget ya admite `type="module"`, y no modifica las funciones globales del navegador (era cosa de `zone.js`).
