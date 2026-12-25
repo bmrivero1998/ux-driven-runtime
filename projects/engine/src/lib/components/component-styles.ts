@@ -6,6 +6,8 @@
  */
 export const COMPONENT_STYLES = `
 :where(.ux-container) { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+:where(.ux-content > .ux-field:not(.ux-check, :last-child)) { margin-bottom: 16px; }
+:where(.ux-content > .ux-check:not(:last-child)) { padding-bottom: 16px; }
 :where(.ux-row) { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
 :where(.ux-row > .ux-field, .ux-row > .ux-container) { flex: 1 1 200px; min-width: 0; }
 :where(.ux-container > button) { align-self: flex-start; }

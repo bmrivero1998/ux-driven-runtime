@@ -45,6 +45,7 @@ export * from './lib/forms/stepper/form-stepper.service';
 export { afterPress } from './lib/dom/after-press';
 export * from './lib/dom/dom-interactions.service';
 export * from './lib/dom/dynamic-inyect-css.service';
+export { type LocalLink, findAnchor, routeLinks, scrollToAnchor, smoothScroll } from './lib/dom/links';
 export { scopeCss, scopeClassFor } from './lib/dom/css-scoper';
 export * from './lib/dom/timer-manager.service';
 export * from './lib/dom/external-libs-cleanup.service';

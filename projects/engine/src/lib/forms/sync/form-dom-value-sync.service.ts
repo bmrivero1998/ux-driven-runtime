@@ -14,6 +14,13 @@ import { serverErrorOf } from '../validation/field-errors';
 const defaultMessage = (key: string, details?: unknown): string | undefined =>
   Object.hasOwn(es.errors, key) ? text(`errors.${key as keyof typeof es.errors}`, Object(details)) : undefined;
 
+/** Los que avisan con `change` y no con cada paso intermedio. */
+const CHANGES_AT_ONCE = ['checkbox', 'radio', 'file', 'date', 'datetime-local', 'month', 'week', 'time', 'color'];
+
+/** El evento con el que un elemento avisa de que el usuario cambió su valor. */
+export const changeEventOf = (element: Element): 'input' | 'change' =>
+  element instanceof HTMLInputElement && CHANGES_AT_ONCE.includes(element.type) ? 'change' : 'input';
+
 /**
  * Sincronización bidireccional de valores entre el DOM y un FormControl:
  * lee el valor del elemento nativo hacia el control (DOM -> Form), y aplica
@@ -30,10 +37,10 @@ export class FormDomValueSyncService {
   // Se leen en cada uso (no al construir): el widget puede cambiar las clases
   // (`error-class` / `success-class`) después de arrancar.
   private get ERROR_CLASSES(): string[] {
-    return (this.config?.errorClassName || 'is-invalid').split(/\s+/).filter(Boolean);
+    return (this.config?.errorClassName ?? 'is-invalid').split(/\s+/).filter(Boolean);
   }
   private get SUCCESS_CLASSES(): string[] {
-    return (this.config?.successClassName || 'is-valid').split(/\s+/).filter(Boolean);
+    return (this.config?.successClassName ?? 'is-valid').split(/\s+/).filter(Boolean);
   }
 
   static readonly deps = [RendererFactory2];
@@ -98,7 +105,7 @@ export class FormDomValueSyncService {
     const listeners: Array<() => void> = [];
 
     elements.forEach((el) => {
-      const eventToListen = mapping.eventType || this.determineDefaultEvent(el);
+      const eventToListen = mapping.eventType || changeEventOf(el);
 
       const unlisten = this.renderer.listen(el, eventToListen, (event: Event) => {
         // Un radio que se desmarca (perdió el check frente a otro del mismo
@@ -281,28 +288,6 @@ export class FormDomValueSyncService {
     }
 
     return clean;
-  }
-
-  private determineDefaultEvent(element: HTMLElement): string {
-    if (element instanceof HTMLInputElement) {
-      switch (element.type) {
-        case 'checkbox':
-        case 'radio':
-        case 'file':
-        case 'date':
-        case 'datetime-local':
-        case 'month':
-        case 'week':
-        case 'time':
-        case 'color':
-          return 'change';
-        case 'range':
-          return 'input';
-        default:
-          return 'input';
-      }
-    }
-    return 'input';
   }
 
   private getInputValue(input: HTMLInputElement, mapping: FormFieldMapping): any {

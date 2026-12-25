@@ -108,5 +108,10 @@ describe('UXDrivenViewerWidgetComponent (estilos)', () => {
       expect(config.errorClassName).toBe('is-invalid');
       expect(config.successClassName).toBe('is-valid');
     });
+
+    it('un texto vacío es ninguna clase', () => {
+      create({ errorClass: 'mal', successClass: '' });
+      expect(config).toEqual({ errorClassName: 'mal', successClassName: '' });
+    });
   });
 });

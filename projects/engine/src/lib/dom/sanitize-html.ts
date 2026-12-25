@@ -1,14 +1,72 @@
 import DOMPurify from 'dompurify';
+import { isSafeName, isTaken } from './safe-names';
+
+/** Una copia propia de DOMPurify: sus reglas no afectan a otra parte de la página que también lo use. Al primer uso, porque en Node no hay `window`. */
+let purifier: ReturnType<typeof DOMPurify> | undefined;
+
+const isLink = (node: Node): boolean => /^(a|area)$/i.test(node.nodeName);
+
+function createPurifier(): ReturnType<typeof DOMPurify> {
+  const purify = DOMPurify(window);
+  // `<input name="title">` o `<section id="links">` no tapan nada: ver safe-names.ts.
+  purify.addHook('uponSanitizeAttribute', (element, data) => {
+    if ((data.attrName !== 'id' && data.attrName !== 'name') || !isTaken(data.attrValue)) return;
+    if (isSafeName(data.attrValue, element.nodeName)) data.forceKeepAttr = true;
+    else data.keepAttr = false;
+  });
+  // De `target` solo vale abrir otra pestaña: con un nombre se cambiaría un marco o una ventana de la página.
+  purify.addHook('uponSanitizeAttribute', (element, data) => {
+    if (data.attrName !== 'target') return;
+    data.keepAttr = isLink(element) && /^_blank$/i.test(data.attrValue.trim());
+    data.attrValue = '_blank';
+  });
+  // Y la página que se abre no puede manejar esta.
+  purify.addHook('afterSanitizeAttributes', (element) => {
+    if (!isLink(element) || element.getAttribute('target') !== '_blank') return;
+    const rel = (element.getAttribute('rel') ?? '').split(/\s+/).filter((word) => word && !/^(no)?opener$/i.test(word));
+    element.setAttribute('rel', [...rel, 'noopener'].join(' '));
+  });
+  return purify;
+}
 
 /**
  * El único saneado del motor: todo HTML que viene del JSON o de los datos pasa por aquí.
  * Los `<style>` se quitan: el visor los aísla a su sección (ver `extractStyles`).
  */
-export const sanitizeHtml = (html: unknown): string =>
-  DOMPurify.sanitize(String(html ?? ''), {
-    ADD_ATTR: ['data-dynamic-action', 'data-dynamic-form'],
+export function sanitizeHtml(html: unknown): string {
+  purifier ??= createPurifier();
+  const clean = purifier.sanitize(String(html ?? ''), {
+    ADD_ATTR: ['data-dynamic-action', 'data-dynamic-form', 'target'],
     FORBID_TAGS: ['style'],
   });
+  reportRemoved(purifier.removed);
+  return clean;
+}
+
+/** De lo que ya se avisó: el mismo HTML se sanea en cada pintado. */
+const reported = new Set<string>();
+
+/** Lo que se quita no da ningún error: sin un aviso, quien escribe la pantalla no sabe por qué falta. */
+function reportRemoved(removed: typeof DOMPurify.removed): void {
+  const lost = new Set<string>();
+  let hint = '';
+  for (const item of removed) {
+    let what = '';
+    if ('element' in item) {
+      // Ni los comentarios ni los `<style>`, que sí se aplican.
+      if (item.element.nodeType === Node.ELEMENT_NODE && !/^(style|body)$/i.test(item.element.nodeName)) what = `<${item.element.nodeName.toString().toLowerCase()}>`;
+    } else if (item.attribute) {
+      const { name, value } = item.attribute;
+      const isName = name === 'id' || name === 'name';
+      what = `${name}${isName || name === 'target' ? `="${value}"` : ''} de <${item.from.nodeName.toString().toLowerCase()}>`;
+      if (isName && !reported.has(what)) hint = ' Ese nombre taparía una propiedad del formulario o de la página: usa otro.';
+    }
+    if (what && !reported.has(what)) lost.add(what);
+  }
+  if (lost.size === 0) return;
+  lost.forEach((what) => reported.add(what));
+  console.warn(`[UXDriven] Por seguridad se quitó del HTML: ${[...lost].join(', ')}.${hint} Ver docs/security.md.`);
+}
 
 /** El CSS de los `<style>` de un HTML sin sanear. */
 export function extractStyles(html: string): string {

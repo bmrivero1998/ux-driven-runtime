@@ -13,6 +13,7 @@
  */
 
 import { ComponentDefinition, customComponent, customUploader, customValidator } from '../extensions/registry';
+import { isSafeName } from '../dom/safe-names';
 import { INPUT_TYPES, TEXT_TAGS, bytesOf, expandComponents } from '../components/expand-components';
 
 export type SchemaIssueSeverity = 'error' | 'warning';
@@ -135,6 +136,7 @@ const MAPPING_SPEC: Spec = {
 const FIELD_SPEC: Spec = {
   type: 'string',
   name: 'nonEmptyString',
+  id: 'nonEmptyString',
   label: 'string',
   help: 'string',
   required: 'boolean',
@@ -205,6 +207,7 @@ const COMPONENT_SPECS: Record<string, { spec: Spec; required: string[] }> = {
     spec: {
       type: 'string',
       text: 'string',
+      id: 'nonEmptyString',
       action: 'nonEmptyString',
       variant: { kind: 'string', enum: ['primary', 'secondary'] },
       disableWhen: 'string',
@@ -443,6 +446,7 @@ export function validateSchema(json: unknown): SchemaIssue[] {
     };
 
     if (Array.isArray(section['components'])) {
+      checkId(section['formId'], 'form', `${path}.formId`, add, 'warning');
       validateComponents(section['components'], `${path}.components`, ctx, seenControls, add);
     }
     if (Array.isArray(section['formMappings'])) {
@@ -515,6 +519,15 @@ function validateMapping(
   validateConfigs(mapping, path, ctx, add);
 }
 
+/** Un `id` que el saneado quitaría no se pone. */
+function checkId(id: unknown, tag: string, path: string, add: Add, severity?: SchemaIssueSeverity): void {
+  if (typeof id !== 'string' || !id) return;
+  if (/\s/.test(id)) add(path, 'El id no puede tener espacios: se usa otro.', 'invalid-value', severity);
+  else if (typeof document !== 'undefined' && !isSafeName(id, tag)) {
+    add(path, `El id "${id}" taparía una propiedad del formulario o de la página: no se pone. Usa otro.`, 'invalid-value', severity);
+  }
+}
+
 function checkUniqueControl(
   name: unknown,
   path: string,
@@ -583,6 +596,7 @@ function validateComponent(
     validateComponents(component['children'], `${path}.children`, ctx, seenControls, add);
   }
   if (type === 'button') {
+    checkId(component['id'], 'button', `${path}.id`, add);
     checkDisableWhen(component['disableWhen'], `${path}.disableWhen`, ctx, add);
     return;
   }
@@ -596,6 +610,7 @@ function validateComponent(
   if (type === 'text' || type === 'html' || type === 'container' || type === 'steps' || type === 'step' || (custom && !custom.field)) return;
 
   // De aquí en adelante, campos de formulario.
+  checkId(component['id'], type === 'radio' ? 'div' : 'input', `${path}.id`, add);
   const name = component['name'];
   if (typeof name === 'string' && /[.\s]/.test(name)) {
     add(`${path}.name`, 'El nombre no puede tener puntos ni espacios.', 'invalid-value');

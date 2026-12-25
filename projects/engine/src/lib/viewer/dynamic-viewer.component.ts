@@ -776,7 +776,13 @@ export class DynamicViewerComponent<T = any>
       }
       // También sin `formMappings`: un <form> suelto enviaría los datos adonde diga el JSON.
       this.domListeners.push(
-        ...this.domInteractions.setupFormSubmitPrevention(ctx, () => this.onNativeSubmit(), (message) => this.emitError(message)),
+        ...this.domInteractions.setupFormSubmitPrevention(
+          ctx,
+          () => this.onNativeSubmit(),
+          (message) => this.emitError(message),
+          (payload) => this.handleAction(payload),
+          (button) => this.isReadyToSend(button),
+        ),
       );
       // Aunque ya no quede ningún campo: cancela las subidas de los que había antes.
       this.domListeners.push(
@@ -895,21 +901,33 @@ export class DynamicViewerComponent<T = any>
       this.stepper.previous();
       return;
     }
-    // Enter en un paso intermedio: el navegador pulsa el botón de envío aunque esté oculto.
-    if (this.stepper && !this.stepper.isLast() && isSubmitAction(payload.action) && payload.clickedElement?.closest('[data-step-hidden]')) {
+    if (this.stepper && isSubmitAction(payload.action) && this.onlyAdvances(payload.clickedElement)) {
       this.stepper.next();
       return;
     }
     this.actionClicked.emit(payload);
   }
 
+  /** Enter en un paso intermedio: el navegador pulsa el botón de envío aunque esté oculto. */
+  private onlyAdvances(button?: HTMLElement | null): boolean {
+    return !!this.stepper && !this.stepper.isLast() && (!button?.dataset['dynamicAction'] || !!button.closest('[data-step-hidden]'));
+  }
+
   /** Enter dentro de un paso intermedio avanza al siguiente; solo en el último envía. */
   private onNativeSubmit(): void {
-    if (this.stepper && !this.stepper.isLast()) {
+    if (this.stepper && this.onlyAdvances()) {
       this.stepper.next();
       return;
     }
     this.triggerSubmit();
+  }
+
+  /**
+   * ¿Se enviaría ahora? No si falta algo en cualquiera de los formularios que se
+   * envían juntos, si aún quedan pasos o si el envío anterior sigue en marcha.
+   */
+  private isReadyToSend(button: HTMLElement | null): boolean {
+    return !this.onlyAdvances(button) && (this.parentForm ?? this.dynamicForm).valid && button?.getAttribute('aria-disabled') !== 'true';
   }
 
   /**
@@ -923,14 +941,18 @@ export class DynamicViewerComponent<T = any>
   // --- BOTONES ---
 
   private updateButtonStates(): void {
-    if (!this.buttonConfigs || !this.dynamicForm) return;
-
-    this.buttonConfigs.forEach((config) => {
-      const button = this.buttonElements.get(config.selector);
+    if (!this.dynamicForm) return;
+    const update = (button: HTMLElement | null | undefined, config: ButtonConfig) => {
       if (!button) return;
-
       const isDisabled = this.buttonState.evaluate(this.dynamicForm, config, (msg) => this.emitError(msg));
       this.renderer.setProperty(button, 'disabled', isDisabled);
+    };
+
+    this.buttonConfigs?.forEach((config) => update(this.buttonElements.get(config.selector), config));
+    // Los que lo dicen en su propio HTML.
+    this.htmlContainerRef?.nativeElement.querySelectorAll<HTMLElement>('[data-disable-when]').forEach((button) => {
+      const disableWhen = button.dataset['disableWhen']!;
+      update(button, { selector: `[data-disable-when="${disableWhen}"]`, disableWhen });
     });
   }
 

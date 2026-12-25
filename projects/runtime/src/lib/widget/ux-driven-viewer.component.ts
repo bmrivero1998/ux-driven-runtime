@@ -21,11 +21,11 @@ import {
 import { Observable, Subscription, filter, finalize, take, debounceTime } from 'rxjs';
 
 // Imports de tu librería
-import { DynamicViewerComponent, ControlChangeEvent, ViewerState, DYNAMIC_CONFIG, Observer, afterPress, frameworkText, languageVersion, localize, resolveTrustedUrl, UntrustedUrlError } from '@uxdriven/engine';
+import { DynamicViewerComponent, ControlChangeEvent, ViewerState, DYNAMIC_CONFIG, Observer, afterPress, frameworkText, languageVersion, localize, resolveTrustedUrl, smoothScroll, UntrustedUrlError } from '@uxdriven/engine';
 import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
 import { ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@uxdriven/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
-import { isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD_ACTION } from '../actions/action-names';
+import { CHANGE_ACTION, isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD_ACTION } from '../actions/action-names';
 import { ActionScope } from '../actions/action-scope';
 import { showFieldErrors, showLooseErrors } from '../actions/field-errors';
 import { runAction } from '../actions/run-action';
@@ -35,7 +35,7 @@ import { keepFocus } from '../screen/keep-focus';
 import { toast } from '../dialogs/toast';
 import { ModalAction } from '../modal/modal-frame.component';
 import { ModalService } from '../modal/modal.service';
-import { FilePayload, FileUploadChange, StepChange } from '@uxdriven/engine';
+import { FilePayload, FileUploadChange, StepChange, changeEventOf } from '@uxdriven/engine';
 import { FormStateSnapshot, ViewerEvents, ViewerOutputs, ViewerProperties } from './viewer-element';
 
 /**
@@ -168,9 +168,9 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
    * así que no pasan por la regla de orígenes. Aplican a toda la página.
    */
   stylesheets: string[] = [];
-  /** Clases (separadas por espacio) para un campo inválido. Por defecto `is-invalid`; con Tailwind, por ejemplo, `border-red-500`. */
+  /** Clases (separadas por espacio) para un campo inválido. Por defecto `is-invalid`; con Tailwind, por ejemplo, `border-red-500`. Un texto vacío: ninguna. */
   errorClass?: string;
-  /** Clases (separadas por espacio) para un campo válido. Por defecto `is-valid`. */
+  /** Clases (separadas por espacio) para un campo válido. Por defecto `is-valid`. Un texto vacío: ninguna. */
   successClass?: string;
 
   // --------------------------------------------------------
@@ -283,8 +283,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   }
 
   public scrollToTop(): void {
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    window.scrollTo({ top: 0, behavior: smoothScroll() });
   }
 
   constructor(
@@ -315,8 +314,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
    */
   private applyValidationClasses(): void {
     if (!this.engineConfig) return;
-    if (this.errorClass?.trim()) this.engineConfig.errorClassName = this.errorClass.trim();
-    if (this.successClass?.trim()) this.engineConfig.successClassName = this.successClass.trim();
+    if (this.errorClass != null) this.engineConfig.errorClassName = this.errorClass.trim();
+    if (this.successClass != null) this.engineConfig.successClassName = this.successClass.trim();
   }
 
   /** Carga las `cssLinks` de las secciones. Las de un origen no permitido se informan y no se cargan. */
@@ -377,6 +376,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     }
     this.grid = document.createElement('div');
     host.appendChild(this.grid);
+    for (const type of ['input', 'change']) this.grid.addEventListener(type, (event) => this.onUserChange(event));
     window.addEventListener('scroll', this.scrollListener, { passive: true });
   }
 
@@ -736,7 +736,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
         this.applyChange(this.dws.setLocalContent(module['default']));
         return;
       }
-      const screen = new ScreenInstance(module as unknown as ScreenModule, context, (changed) => this.updateScreen(changed), () => this.viewerOf(screen.id)?.validateForm());
+      const screen = new ScreenInstance(module as unknown as ScreenModule, context, (changed) => this.updateScreen(changed), () => this.viewerOf(screen.formId)?.validateForm());
       const section = screen.render((message) => this.errorOccurred.emit(message));
       this.closeScreen();
       this.scope.close();
@@ -877,6 +877,22 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     this.runCustomAction(payload);
   }
 
+  /** El usuario cambió un campo, sea o no de `fields`: la acción `change` de la pantalla, si la tiene. */
+  private onUserChange({ target, type }: Event): void {
+    if (!this.activeScreen?.action(CHANGE_ACTION)) return;
+    const field = target as HTMLElement;
+    const viewer = this.viewers.find(({ htmlContainerRef }) => htmlContainerRef.nativeElement.contains(field));
+    if (!viewer || changeEventOf(field) !== type) return;
+    // El motor escucha en el propio campo: el formulario ya tiene el valor nuevo.
+    this.runCustomAction({
+      action: CHANGE_ACTION,
+      clickedElement: field,
+      formId: viewer.formId || viewer.contentId,
+      formData: viewer.getFormValues(),
+      formIsValid: viewer.dynamicForm.valid,
+    });
+  }
+
   /** Ejecuta la acción de la pantalla o, si no la tiene, la registrada con `UXDriven.action`. */
   private readonly runCustomAction = (payload: DynamicClickPayload, modal?: Parameters<ModalAction>[1]): void => {
     const screen = this.activeScreen;
@@ -884,11 +900,14 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     const context = this.screenContext ?? this.ownContext;
     const handler = screen?.action(payload.action) ?? customAction(payload.action);
     if (!handler) return;
+    // Cada cambio sustituye al anterior: lo que aún se estuviera buscando ya no sirve.
+    const isChange = !!screen?.action(payload.action) && payload.action === CHANGE_ACTION;
+    const signal = isChange ? scope.renew() : scope.signal;
     const onForm = (run: (form?: DynamicViewerComponent) => void) => {
       if (scope.signal.aborted) return; // ya se cambió de pantalla
       // Con los datos de ahora ya pintados: la acción pudo cambiar qué campos hay.
       if (screen) this.updateScreen(screen);
-      run(modal ? modal.form() : this.viewerOf(payload.formId ?? payload.sourceId ?? screen?.id));
+      run(modal ? modal.form() : this.viewerOf(payload.formId ?? payload.sourceId ?? screen?.formId));
     };
     const pending = runAction(handler, payload, {
       viewer: this.hostRef.nativeElement,
@@ -900,14 +919,19 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       go: (path, options) => {
         if (screen === this.activeScreen && !this.destroyed) context.go(path, options);
       },
-      signal: scope.signal,
+      signal,
+      updateSections: (sections) => {
+        if (signal.aborted) return;
+        this.updateSections(sections);
+        this.changeDetector.detectChanges();
+      },
       setErrors: (errors) => onForm((form) => showFieldErrors(form, errors)),
       reset: (values) => onForm((form) => form?.restart(values)),
       onError: (message) => this.errorOccurred.emit(message),
       tellUser: context.onError,
     });
     const isOpening = payload.action === 'load' && !payload.clickedElement;
-    if (pending && !isOpening) scope.run(payload, pending);
+    if (pending && !isOpening && !isChange) scope.run(payload, pending);
   };
 
   // --- LOGICA DEL MODAL ---
@@ -977,7 +1001,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
         // Lo que dijo el servidor era de lo que se envió antes.
         this.viewers.forEach((viewer) => viewer.setServerErrors({}));
         this.formSubmit.emit(this.formGroup.value);
-        const values = this.activeScreen && this.formGroup.value[this.activeScreen.id];
+        const values = this.activeScreen && this.formGroup.value[this.activeScreen.formId];
         if (values) this.runCustomAction({ action: 'submit', formData: values, formIsValid: true });
       } else {
         this.formGroup.markAllAsTouched();

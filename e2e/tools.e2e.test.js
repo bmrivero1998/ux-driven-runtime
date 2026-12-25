@@ -532,6 +532,46 @@ UXDriven.createApp`);
     assert.match(log, /No se publican, porque nada los usa: api\/index\.js/);
   });
 
+  test('el HTML adelanta la pantalla de la URL abierta, con lo que importa', async () => {
+    const { read, files, ...result } = await build(project(), { base: '/x' });
+    const html = read('index.html');
+    const script = /<script>(for\(const\[r,f\]of .*?)<\/script>/.exec(html)[1];
+    assert.ok(html.indexOf(script) < html.indexOf('rel="stylesheet"'), 'una hoja de estilos lo haría esperar');
+    /** Lo que pide el script en esa ruta, sin el hash. */
+    const preloaded = (pathname) => {
+      const asked = [];
+      const document = { createElement: () => ({}), head: { append: (link) => asked.push(link.href) } };
+      new Function('location', 'document', script)({ pathname }, document);
+      asked.forEach((url) => assert.ok(files.includes(url.slice('/x/'.length)), url));
+      return asked.map((url) => /immutable\/(.+)-\w{8}\.js$/.exec(url)[1]);
+    };
+    assert.deepEqual(preloaded('/x/producto/1'), ['producto', 'chunk']);
+    assert.deepEqual(preloaded('/x/'), ['inicio', 'chunk']);
+    assert.deepEqual(preloaded('/x/cuenta/'), ['cuenta']);
+    assert.deepEqual(preloaded('/x/nada'), []);
+    assert.deepEqual(preloaded('/producto/1'), []);
+
+    const folder = project();
+    edit(path.join(folder, 'app/index.html'), '<head>', `<head><meta http-equiv="Content-Security-Policy" content="script-src 'self'">`);
+    assert.ok(!(await build(folder)).read('index.html').includes('<script>for('), 'una política de la página no lo dejaría ejecutar');
+    assert.deepEqual(result.warnings, []);
+  });
+
+  test('una fuente de un CSS se publica una sola vez, salvo que algo más la pida por su nombre', async () => {
+    const folder = project();
+    const app = (name) => path.join(folder, 'app', name);
+    for (const name of ['una', 'dos', 'tres', 'libre']) write(app(`fuentes/${name}.woff2`), name);
+    edit(app('styles.css'), 'body {', `@font-face { font-family: a; src: url('./fuentes/una.woff2?v=1'), url(fuentes/dos.woff2), url(fuentes/tres.woff2) } body {`);
+    edit(app('index.html'), '<head>', '<head><link rel="preload" as="font" href="/fuentes/una.woff2?v=1" crossorigin>');
+    edit(app('index.js'), 'UXDriven.createApp', `new FontFace('b', 'url(/fuentes/dos.woff2)');\nUXDriven.createApp`);
+    const { files, read } = await build(folder);
+    assert.deepEqual(files.filter((name) => name.startsWith('fuentes/')).sort(), ['fuentes/dos.woff2', 'fuentes/libre.woff2']);
+    assert.equal(files.filter((name) => /immutable\/(una|dos|tres)-\w{8}\.woff2$/.test(name)).length, 3);
+    // La misma dirección que en el CSS: con otra, se descargaría dos veces.
+    const [preloaded] = /\/immutable\/una-\w{8}\.woff2\?v=1/.exec(read('index.html'));
+    assert.ok(read(files.find((name) => /styles-\w{8}\.css$/.test(name))).includes(preloaded));
+  });
+
   test('los mapas de código son opcionales', async () => {
     const folder = project();
     assert.ok(!(await build(folder)).files.some((name) => name.endsWith('.map')));

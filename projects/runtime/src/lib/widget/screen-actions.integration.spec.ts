@@ -318,4 +318,118 @@ describe('pantallas: acciones y formularios', () => {
     context.reset();
     expect(correo.value).toBe('ana@b.co');
   });
+
+  describe('change', () => {
+    const screen = (change: (context: ActionContext) => unknown): Partial<ScreenModule> => ({
+      data: { hallados: '' },
+      fields: { nombre: { label: 'Nombre', required: true }, acepta: { type: 'checkbox', label: 'Acepto' } },
+      template: `<input id="buscar">{{ fields.nombre }}{{ fields.acepta }}<p>{{ hallados }}</p>
+        <button id="plano" type="submit" data-disable-when="formIsInvalid" data-otro="1">Enviar</button>`,
+      actions: { change },
+    });
+
+    it('se ejecuta con cada cambio del usuario, con los valores ya puestos, también en un campo que no es de `fields`', async () => {
+      const seen: unknown[] = [];
+      await open(screen(({ element, values, valid }) => void seen.push([(element as HTMLInputElement).id, (element as HTMLInputElement).value, values['nombre'], values['acepta'], valid])));
+      type('nombre', 'Ana');
+      input('nombre').dispatchEvent(new Event('change', { bubbles: true })); // al salir del campo: no es otro cambio
+      input('acepta').click();
+      const search = host.querySelector<HTMLInputElement>('#buscar')!;
+      search.value = 'flauta';
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(seen).toEqual([
+        ['screen-nombre', 'Ana', 'Ana', false, true],
+        ['screen-acepta', 'on', 'Ana', true, true],
+        ['buscar', 'flauta', 'Ana', true, true],
+      ]);
+    });
+
+    it('cada cambio cancela lo que esperaba el anterior, que ya no pinta ni avisa', async () => {
+      const pending: Array<{ signal: AbortSignal; finish: (error?: Error) => void; context: ActionContext }> = [];
+      await open({ ...screen((context) => new Promise<void>((resolve, reject) => pending.push({ context, signal: context.signal, finish: (error) => (error ? reject(error) : resolve()) }))) });
+      type('nombre', 'a');
+      type('nombre', 'ab');
+      expect(pending.map(({ signal }) => signal.aborted)).toEqual([true, false]);
+      expect(host.querySelector('[aria-busy]')).toBeNull();
+      spyOn(console, 'error');
+      pending[0].context.updateSections([{ id_DocumentHTMLCSS: 'tarde', renderType: 'dynamic', htmlComponent: '<b>tarde</b>' }]);
+      pending[0].finish(new Error('de lo que ya no se busca'));
+      await wait();
+      expect([host.querySelector('b'), errors.length]).toEqual([null, 1]);
+      await open({ template: '<p>Otra</p>' });
+      expect(pending[1].signal.aborted).toBeTrue();
+    });
+
+    it('no se ejecuta al abrir, al vaciar ni con una acción registrada para toda la página', async () => {
+      const seen = jasmine.createSpy('change');
+      await open({ ...screen(seen), actions: { change: seen, guardar: keep }, template: '{{ fields.nombre }}<button type="button" data-dynamic-action="guardar">Guardar</button>' });
+      button().click();
+      context.reset({ nombre: 'Luis' });
+      await wait();
+      expect(input('nombre').value).toBe('Luis');
+      expect(seen).not.toHaveBeenCalled();
+    });
+
+    it('`data-disable-when` desactiva un botón escrito en la plantilla, y no llega como dato de la acción', async () => {
+      await open(screen(() => undefined));
+      const plain = () => host.querySelector<HTMLButtonElement>('#plano')!;
+      expect(plain().disabled).toBeTrue();
+      type('nombre', 'Ana');
+      expect(plain().disabled).toBeFalse();
+      type('nombre', '');
+      expect(plain().disabled).toBeTrue();
+      await open({ template: '<button type="button" data-dynamic-action="guardar" data-disable-when="neverDisable" data-otro="1">x</button>', actions: { guardar: keep } });
+      button().click();
+      expect(context.params).toEqual({ otro: '1' });
+    });
+  });
+
+  describe('el formulario y los demás scripts de la página', () => {
+    it('`formId` es el id del <form> y el nombre con que se envía; el evento submit solo se ve si se envía, y antes que la acción', async () => {
+      const log: unknown[] = [];
+      const watch = (event: Event) => log.push(['script', (event.target as HTMLElement).id, new FormData(event.target as HTMLFormElement).get('name')]);
+      document.addEventListener('submit', watch);
+      const sent: unknown[] = [];
+      await open({
+        id: 'contacto',
+        formId: 'form_tracking',
+        fields: { name: { id: 'form_tracking_name', label: 'Nombre', required: true } },
+        template: ({ fields }) => [fields.name, { type: 'button', text: 'Enviar', id: 'btn_tracking_enviar' }],
+        actions: { submit: ({ values, reset }: ActionContext) => { log.push(['acción', values['name']]); reset(); } },
+      });
+      fixture.componentInstance.formSubmit.subscribe((detail) => sent.push(detail));
+      const field = () => host.querySelector<HTMLInputElement>('#form_tracking_name')!;
+      const send = () => host.querySelector<HTMLButtonElement>('#btn_tracking_enviar')!;
+
+      send().click();
+      expect(log).toEqual([]);
+      expect(document.activeElement).toBe(field());
+      expect(field().getAttribute('aria-invalid')).toBe('true');
+      expect(document.getElementById(field().getAttribute('aria-describedby')!)!.textContent).toBe('Este campo es obligatorio.');
+
+      field().value = 'Ana';
+      field().dispatchEvent(new Event('input', { bubbles: true }));
+      send().click();
+      expect(log).toEqual([['script', 'form_tracking', 'Ana'], ['acción', 'Ana']]);
+      expect(sent).toEqual([{ form_tracking: { name: 'Ana' } }]);
+      expect(field().value).toBe('');
+      document.removeEventListener('submit', watch);
+    });
+
+    it('un segundo clic mientras se envía no es otro submit', async () => {
+      const seen = jasmine.createSpy('submit');
+      document.addEventListener('submit', seen);
+      let finish!: () => void;
+      await open({ fields: { a: { label: 'A' } }, template: '{{ fields.a }}<button type="submit">Enviar</button>', actions: { submit: () => new Promise<void>((resolve) => (finish = resolve)) } });
+      const send = () => host.querySelector('button')!.click();
+      send();
+      send();
+      expect(seen).toHaveBeenCalledTimes(1);
+      finish();
+      await wait();
+      send();
+      expect(seen).toHaveBeenCalledTimes(2);
+      document.removeEventListener('submit', seen);
+    });
+  });
 });

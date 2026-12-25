@@ -45,7 +45,7 @@ export interface HttpConfig {
   serializeBody?: (body: unknown) => BodyInit;
   /**
    * Qué parte de una respuesta correcta interesa: su ruta (`'data'`) o una función.
-   * Si la función lanza un `Error`, la petición falla con ese mensaje. La de la
+   * Si la función lanza un `Error`, la petición falla con ese mensaje, aunque haya `errorMessage`. La de la
    * configuración no se llama con una respuesta vacía.
    */
   parse?: string | ((body: any, response: Response) => unknown);
@@ -375,7 +375,9 @@ async function sendOnce(config: HttpConfig, hook: SessionHook | null, method: st
     } catch (error) {
       // Un `Error` es un aviso de `parse`; un TypeError y similares, un fallo suyo.
       if (!(error instanceof Error) || error.name !== 'Error') throw error;
-      throw fail({ kind: 'http', status, data, response, message: error.message || undefined });
+      const failure = fail({ kind: 'http', status, data, response });
+      if (error.message) failure.message = error.message; // dice qué pasó mejor que `errorMessage`
+      throw failure;
     }
   };
 

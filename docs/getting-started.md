@@ -72,13 +72,13 @@ El script está en el paquete `@uxdriven/runtime`. Cuando esté publicado, los C
 | `modal-schema` / `modal-endpoint` / `modal-context` | — | — | Igual que `local-schema`/`api-url` pero para abrir un modal. |
 | `scroll-offset` | number | `0` | Píxeles de compensación para el scroll suave de anchors (`#id`). Úsalo si tienes un navbar `fixed-top`. |
 | `grid-gap` | number | `0` | Gap en px entre secciones del grid estructural de 12 columnas. |
-| `show-back-to-top` | boolean | `true` | Muestra/oculta el botón flotante "volver arriba". |
+| `show-back-to-top` | boolean | `true` | Muestra/oculta el botón flotante "volver arriba". En una app de `createApp`, por defecto `false`. |
 | `back-to-top-threshold` | number | `400` | Píxeles de scroll antes de que aparezca el botón "volver arriba". |
 | `debug` | boolean | `false` | Si es `true`, loguea en consola cada evento interno (`controlChanged`, `formStateChanged`, `actionTriggered` crudo). Útil para debuggear en un host sin devtools cómodos. |
 | `form-state-debounce` | number | `150` | Debounce en ms del evento `formStateChanged`. `0` = emite en cada tecla. |
 | `allowed-origins` | texto | — | Orígenes, separados por coma, a los que el contenido puede enviar datos del usuario (subida de archivos, sugerencias de autocompletado) además del de la página y del de `api-url`. Ver [Seguridad](security.md#a-dónde-se-pueden-enviar-datos). |
 | `stylesheets` | texto | — | Hojas de estilo que carga el widget (separadas por espacio o coma): Bootstrap, Tailwind compilado, la de tu marca. Ver [Estilos](styling.md#frameworks-css-bootstrap-tailwind-y-otros). |
-| `error-class` / `success-class` | texto | `is-invalid` / `is-valid` | Clases (separadas por espacio) para un campo inválido / válido. Con Tailwind, por ejemplo `border-red-500`. |
+| `error-class` / `success-class` | texto | `is-invalid` / `is-valid` | Clases (separadas por espacio) para un campo inválido / válido. Con Tailwind, por ejemplo `border-red-500`. Con un texto vacío, ninguna. |
 | `show-error-page` | boolean | `true` | Si falla la primera carga por `api-url`, pinta una página de error. Con `"false"` solo se emite `errorOccurred`. Ver [Errores de carga](errors.md). |
 
 ## Métodos del elemento

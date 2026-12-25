@@ -25,6 +25,7 @@ import {
 import { STEPPER_NEXT_ACTION, STEPPER_PREVIOUS_ACTION } from '../forms/stepper/form-stepper';
 import { ButtonConfig, FileUploadConfig, FormFieldMapping } from '../models/form-field-mapping.model';
 import { text } from '../i18n/i18n';
+import { isSafeName } from '../dom/safe-names';
 import { valueAt } from '../util/value-at';
 import { formatterFor } from './format-value';
 
@@ -106,11 +107,15 @@ export function expandComponents<T extends ComponentSection>(
   const content = renderAll(section.components, context);
   const formMappings = [...context.mappings, ...listOf(section.formMappings)];
   const buttonConfigs = [...context.buttons, ...listOf(section.buttonConfigs)];
+  // Lo que es una plantilla de principio a fin ya decide cómo se reparte. Una lista de componentes, no.
+  const root = { class: section.components.length === 1 && isTemplate(section.components[0] ?? {}) ? 'ux-content' : 'ux-container' };
+  // El que se declara es también el `id` del <form>, salvo que la plantilla ya lo use para otra cosa.
+  const ownId = section.formId && !content.includes(` id="${escape(section.formId)}"`) ? usableId(section.formId, 'form') : undefined;
   // Un <form> hace que Enter envíe y que el navegador ofrezca autorrellenar.
   const htmlComponent =
     formMappings.length > 0
-      ? `<form${attributes({ class: 'ux-container', 'data-dynamic-form': section.formId || section.id_DocumentHTMLCSS })}>${content}</form>`
-      : `<div class="ux-container">${content}</div>`;
+      ? `<form${attributes({ id: ownId, ...root, 'data-dynamic-form': section.formId || section.id_DocumentHTMLCSS })}>${content}</form>`
+      : `<div${attributes(root)}>${content}</div>`;
 
   return {
     ...section,
@@ -120,6 +125,12 @@ export function expandComponents<T extends ComponentSection>(
     ...(formMappings.length > 0 ? { formMappings } : {}),
     ...(buttonConfigs.length > 0 ? { buttonConfigs } : {}),
   };
+}
+
+/** HTML escrito por la pantalla, directamente o en un componente suyo que no es un campo. */
+function isTemplate({ type }: UIComponent): boolean {
+  const custom = customComponent(type);
+  return type === 'html' || (!!custom && !custom.field);
 }
 
 function renderAll(components: unknown, context: Context): string {
@@ -191,14 +202,15 @@ function propsOf(component: CustomComponent, definition: ComponentDefinition): R
 }
 
 function renderField(field: Field, context: Context): string {
-  const id = `${context.prefix}-${toId(field.name)}`;
+  const ownName = `${context.prefix}-${toId(field.name)}`;
+  const id = usableId(field.id, field.type === 'radio' ? 'div' : 'input') ?? ownName;
   const errorId = `${id}-error`;
   const helpId = `${id}-help`;
 
   const mapping: FormFieldMapping = {
     controlName: field.name,
-    domSelector: `[id="${id}"]`,
-    errorDisplaySelector: `[id="${errorId}"]`,
+    domSelector: byId(id),
+    errorDisplaySelector: byId(errorId),
     validatorConfig: validatorsOf(field),
   };
   if (field.value !== undefined && field.value !== null) mapping.defaultValue = field.value;
@@ -224,7 +236,7 @@ function renderField(field: Field, context: Context): string {
     return `<div${attributes({ class: wrapper })}>${input}${label('ux-check-label form-check-label')}${footer}</div>`;
   }
   if (field.type === 'custom') return renderCustomField(field, shared, mapping, mark, footer);
-  if (field.type === 'radio') return renderRadio(field, shared, mapping, mark, footer);
+  if (field.type === 'radio') return renderRadio(field, { ...shared, name: ownName }, mapping, mark, footer);
   if (field.type === 'file') {
     return `<div${attributes({ class: classes('ux-field field-container', field.class) })}>${label('ux-label form-label')}${renderFile(field, shared, mapping)}${footer}</div>`;
   }
@@ -241,7 +253,7 @@ function renderCustomField(
   footer: string,
 ): string {
   const { id } = shared;
-  mapping.domSelector = `[data-ux-field="${id}"]`;
+  mapping.domSelector = byId(id, 'data-ux-field');
   const [control, isGroup] = connectControls(field.control, shared);
   const labelAttributes = isGroup ? { id: `${id}-label`, class: 'ux-label form-label' } : { for: id, class: 'ux-label form-label' };
   const tag = isGroup ? 'div' : 'label';
@@ -284,14 +296,15 @@ function renderSelect(field: SelectComponent, shared: Record<string, string>): s
 
 /** Las opciones van dentro de un grupo con nombre, ayuda y error propios; el teclado es el nativo. */
 function renderRadio(field: RadioComponent, shared: Record<string, string>, mapping: FormFieldMapping, mark: string, footer: string): string {
-  const { id } = shared;
   // El `name` nativo incluye la sección: dos con el mismo campo no comparten grupo.
-  mapping.domSelector = `[name="${id}"]`;
+  const { id, name } = shared;
+  mapping.domSelector = `[name="${name}"]`;
   const options = optionsOf(field).map(({ value, label }, i) => {
-    const input = attributes({ type: 'radio', id: `${id}-${i + 1}`, name: id, value, class: classes('ux-check-input form-check-input', field.inputClass) });
+    const input = attributes({ type: 'radio', id: `${id}-${i + 1}`, name, value, class: classes('ux-check-input form-check-input', field.inputClass) });
     return `<label class="ux-check form-check"><input${input}><span class="form-check-label">${escape(label)}</span></label>`;
   });
   const group = {
+    id: id === name ? undefined : id,
     class: classes('ux-field field-container', field.class),
     role: 'radiogroup',
     'aria-labelledby': field.label ? `${id}-label` : undefined,
@@ -306,7 +319,7 @@ function renderRadio(field: RadioComponent, shared: Record<string, string>, mapp
 /** El motor valida, sube y lista los archivos: ver `fileUploadConfig`. */
 function renderFile(field: FileComponent, shared: Record<string, string>, mapping: FormFieldMapping): string {
   const { id } = shared;
-  const find = (part: string) => `[id="${id}-${part}"]`;
+  const find = (part: string) => byId(`${id}-${part}`);
   const config: FileUploadConfig = { fileListSelector: find('files'), clearSelector: find('clear') };
   for (const option of FILE_OPTIONS) if (field[option] !== undefined) (config as Record<string, unknown>)[option] = field[option];
   const maxSize = bytesOf(field.maxSize);
@@ -427,8 +440,8 @@ function renderButton(button: ButtonComponent, context: Context, extra: Record<s
   const action = button.action || 'submit_form';
   const submits = isSubmitAction(action);
   const variant = button.variant ?? (submits ? 'primary' : 'secondary');
-  const id = `${context.prefix}-button-${++context.buttonCount}`;
-  if (button.disableWhen) context.buttons.push({ selector: `[id="${id}"]`, disableWhen: button.disableWhen });
+  const id = usableId(button.id, 'button') ?? `${context.prefix}-button-${++context.buttonCount}`;
+  if (button.disableWhen) context.buttons.push({ selector: byId(id), disableWhen: button.disableWhen });
 
   const style = variant === 'primary' ? 'ux-button ux-button-primary btn btn-primary' : 'ux-button btn btn-outline-secondary';
   return `<button${attributes({
@@ -476,6 +489,17 @@ const classes = (...names: Array<string | undefined>): string => names.filter(Bo
 
 /** Solo letras, números, `-` y `_`: el resultado se usa también dentro de selectores. */
 const toId = (value: unknown): string => String(value ?? '').replace(/[^\p{L}\p{N}_-]+/gu, '-');
+
+/**
+ * El `id` que pide la pantalla, o `undefined` si el saneado lo quitaría y el
+ * campo se quedaría sin conectar: entonces se usa el de siempre. `validateSchema` avisa.
+ */
+function usableId(id: unknown, tag: string): string | undefined {
+  if (typeof id !== 'string' || !id || /\s/.test(id)) return undefined;
+  return typeof document === 'undefined' || isSafeName(id, tag) ? id : undefined;
+}
+
+const byId = (id: string, attribute = 'id'): string => `[${attribute}="${id.replace(/["\\]/g, '\\$&')}"]`;
 
 function attributes(values: Record<string, unknown>): string {
   return Object.entries(values)

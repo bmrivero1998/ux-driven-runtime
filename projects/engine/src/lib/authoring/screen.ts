@@ -81,6 +81,8 @@ export interface ScreenModule {
   title?: string;
   /** Identifica la pantalla y su formulario. Por defecto `screen`. */
   id?: string;
+  /** El `id` del `<form>` y el nombre con que llega en `formSubmit`. Por defecto, el `<form>` no tiene `id` y se usa el de la pantalla. */
+  formId?: string;
   /** Los datos iniciales. Al cambiarlos desde una acción, la pantalla se actualiza sola. */
   data?: Record<string, any>;
   /** CSS que solo afecta a esta pantalla. */
@@ -91,11 +93,11 @@ export interface ScreenModule {
   fields?: Fields | ((scope: any) => Fields);
   /** Revisa el formulario entero con cada cambio: `({ values, data }) => (values.monto > data.saldo ? { monto: 'Supera tu saldo.' } : {})`. */
   validate?: (scope: any) => Record<string, unknown>;
-  /** Por el nombre del botón. `load` se ejecuta al abrir la pantalla y `submit`, al enviar un formulario válido. */
+  /** Por el nombre del botón. `load` se ejecuta al abrir la pantalla; `change`, cada vez que el usuario cambia un campo, y `submit`, al enviar un formulario válido. */
   actions?: Actions<any, any>;
 }
 
-export const SCREEN_NAMES = ['id', 'title', 'data', 'styles', 'template', 'fields', 'validate', 'actions'];
+export const SCREEN_NAMES = ['id', 'formId', 'title', 'data', 'styles', 'template', 'fields', 'validate', 'actions'];
 export const screenId = (module: ScreenModule): string => module.id || 'screen';
 
 /**
@@ -122,6 +124,7 @@ export function screen(
   return {
     id_DocumentHTMLCSS: screenId(module),
     renderType: 'dynamic',
+    ...(module.formId ? { formId: module.formId } : {}),
     ...(styles ? { cssComponent: styles } : {}),
     components: toComponents(content),
   };

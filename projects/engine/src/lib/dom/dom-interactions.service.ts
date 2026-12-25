@@ -7,6 +7,9 @@ import { FileUploadService } from '../forms/controls/file-upload.service';
 import { FileUploadTransferService, UploadState } from '../forms/controls/file-upload-transfer.service';
 import { resolveTrustedUrl } from '../forms/controls/trusted-url';
 import { FileFieldState, bindFileField } from '../forms/controls/file-field';
+import { isSubmitAction } from '../extensions/registry';
+import { isSafeName } from './safe-names';
+import { findAnchor, hasLinkRouter, localLink, scrollToAnchor } from './links';
 
 /**
  * Snapshot de lo que un DynamicViewerComponent necesita para cablear los
@@ -26,9 +29,6 @@ export interface DomInteractionsContext {
   /** El estado de cada campo de archivo, por su control. Lo guarda quien llama, para poder pasarlo a otro HTML. */
   fileFields?: Map<string, FileFieldState>;
 }
-
-/** Quien pidió menos animaciones no ve el desplazamiento. */
-const scrollBehavior = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
 /**
  * Cablea los listeners de interacción sobre el HTML inyectado dinámicamente
@@ -55,13 +55,54 @@ export class DomInteractionsService {
   /**
    * El envío lo hace el motor. Solo un formulario sin `formMappings` puede usar
    * su `action`, y hacia un origen de confianza (ver `resolveTrustedUrl`).
+   *
+   * Los demás scripts de la página ven el evento `submit` solo si se va a enviar
+   * de verdad (`isReady`), y antes que el motor: `onSubmit` puede vaciar el
+   * formulario. Que uno llame a `preventDefault()` no detiene el envío: es lo que
+   * hacen los que envían los datos por su cuenta.
    */
   public setupFormSubmitPrevention(
     ctx: DomInteractionsContext,
     onSubmit: () => void,
     onError: (message: string) => void = (message) => console.warn(message),
+    onAction: (payload: DynamicClickPayload) => void = () => undefined,
+    isReady: (button: HTMLElement | null) => boolean = () => true,
   ): Array<() => void> {
-    const listeners: Array<() => void> = [];
+    this.prepareForms(ctx, onError);
+    const listener = (event: SubmitEvent) => {
+      const form = event.target as HTMLFormElement;
+      // Si conserva su `action`, lo envía el navegador.
+      if (!ctx.container.contains(form) || form.hasAttribute('action')) return;
+      event.preventDefault();
+
+      const button = event.submitter;
+      let last: EventTarget = first;
+      const finish = () => {
+        clearTimeout(timer);
+        last.removeEventListener('submit', finish);
+        const action = button?.getAttribute('data-dynamic-action');
+        if (!action) onSubmit();
+        else if (isSubmitAction(action)) onAction(this.actionPayload(ctx, action, button!, event));
+      };
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      if (!isReady(button)) {
+        event.stopImmediatePropagation();
+        finish();
+        return;
+      }
+      if (!event.bubbles) last = form;
+      last.addEventListener('submit', finish);
+      timer = setTimeout(finish); // otro script detuvo el evento
+    };
+    // Lo primero que recorre el evento. Dentro de un shadow DOM no sale de él.
+    const root = ctx.container.getRootNode();
+    const first: EventTarget = root === document ? window : root;
+    first.addEventListener('submit', listener as EventListener, true);
+    return [() => first.removeEventListener('submit', listener as EventListener, true)];
+  }
+
+  /** Deja cada `<form>` del HTML listo para que lo envíe el motor. */
+  private prepareForms(ctx: DomInteractionsContext, onError: (message: string) => void): void {
     ctx.container.querySelectorAll('form').forEach((form) => {
       const action = form.getAttribute('action');
       if (action && !ctx.isForm) {
@@ -77,22 +118,9 @@ export class DomInteractionsService {
       // La validación la hace el motor. Sin `novalidate`, el navegador
       // bloquea el submit de un campo `required` vacío con su propio globo y
       // el evento `submit` nunca llega, así que no se pintarían los errores.
-      this.renderer.setAttribute(form, 'novalidate', '');
-
-      listeners.push(
-        this.renderer.listen(form, 'submit', (event: SubmitEvent) => {
-          event.preventDefault();
-
-          // Un botón con `data-dynamic-action` ya se reporta como acción (ver
-          // setupActionClickListeners). Si además disparara el submit nativo,
-          // el mismo click produciría dos eventos distintos.
-          if (event.submitter?.hasAttribute('data-dynamic-action')) return;
-
-          onSubmit();
-        }),
-      );
+      // Sin `formMappings` el motor no valida nada: lo sigue haciendo el navegador.
+      if (ctx.isForm) this.renderer.setAttribute(form, 'novalidate', '');
     });
-    return listeners;
   }
 
   public setupActionClickListeners(
@@ -107,20 +135,28 @@ export class DomInteractionsService {
       const action = button.getAttribute('data-dynamic-action');
       if (!action) return;
 
-      // El navegador enviaría también el formulario, y la acción pudo haberlo quitado ya de la página.
-      if (button.type === 'submit') event.preventDefault();
-
-      onActionClicked({
-        action,
-        sourceId: ctx.formId || ctx.contentId,
-        clickedElement: button,
-        originalEvent: event,
-        formData: ctx.isForm ? ctx.dynamicForm.getRawValue() : null,
-        formIsValid: ctx.isForm ? ctx.dynamicForm.valid : true,
-        formId: ctx.formId || ctx.contentId,
-      });
+      if (button.type === 'submit') {
+        const { form } = button;
+        // El que envía sigue el camino del navegador: su `submit` llega a `setupFormSubmitPrevention`, y los demás scripts lo ven.
+        if (isSubmitAction(action) && form?.isConnected && ctx.container.contains(form) && !form.hasAttribute('action')) return;
+        // El navegador enviaría también el formulario, y la acción pudo haberlo quitado ya de la página.
+        event.preventDefault();
+      }
+      onActionClicked(this.actionPayload(ctx, action, button, event));
     });
     return [unlisten];
+  }
+
+  private actionPayload(ctx: DomInteractionsContext, action: string, button: HTMLElement, event: Event): DynamicClickPayload {
+    return {
+      action,
+      sourceId: ctx.formId || ctx.contentId,
+      clickedElement: button,
+      originalEvent: event,
+      formData: ctx.isForm ? ctx.dynamicForm.getRawValue() : null,
+      formIsValid: ctx.isForm ? ctx.dynamicForm.valid : true,
+      formId: ctx.formId || ctx.contentId,
+    };
   }
 
   public setupKeyFiltering(ctx: DomInteractionsContext): Array<() => void> {
@@ -144,21 +180,15 @@ export class DomInteractionsService {
   }
 
   /**
-   * Intercepta todos los <a href="..."> del contenido inyectado.
+   * Los enlaces del contenido, salvo que la página tenga un router (`createApp`),
+   * que se encarga de todos:
+   * - `#seccion` va a ese elemento, esté en la sección que esté; `#`, arriba del todo.
+   * - Otra dirección de este sitio se deja al host: no navega y se informa con
+   *   `onActionClicked`, con `action: 'navigate'`.
+   * - Los demás son del navegador (ver `localLink`).
    *
-   * Convención: si el href empieza con "#" (ej. "#musica"), se interpreta
-   * como link de anclaje IN-PAGE y se hace scroll suave automáticamente al
-   * elemento con ese id — sin necesidad de configurar nada extra, porque el
-   * propio href="#seccion_id" ya es la fuente de verdad del mapeo
-   * link -> sección (misma convención que usa el navegador nativamente).
-   *
-   * Se busca con `document.getElementById` (no solo dentro de este
-   * contenedor) porque el menú y la sección destino suelen vivir en
-   * <app-dynamic-viewer> distintos — son componentes hermanos, no el mismo.
-   *
-   * Cualquier otro href (ruta real, URL externa) se sigue delegando al host
-   * vía `onActionClicked` con action: 'navigate', para que decida (router,
-   * window.location, etc.).
+   * Se escucha en el contenedor, así que el clic llega antes al enlace. Nunca se
+   * detiene: otros scripts de la página también lo reciben.
    */
   public setupNavigationLinks(
     ctx: DomInteractionsContext,
@@ -166,71 +196,30 @@ export class DomInteractionsService {
     onActionClicked: (payload: DynamicClickPayload) => void,
     onError: (message: string) => void,
   ): Array<() => void> {
-    const listeners: Array<() => void> = [];
+    const unlisten = this.renderer.listen(ctx.container, 'click', (event: MouseEvent) => {
+      const found = hasLinkRouter() ? null : localLink(event);
+      if (!found) return;
+      const { link, href } = found;
+      const isAnchor = href.startsWith('#');
+      event.preventDefault();
+      if (!href) return;
 
-    ctx.container.querySelectorAll('a').forEach((link) => {
-      if (!link.hasAttribute('href')) return;
+      const target = isAnchor ? findAnchor(href) : null;
+      // "Arriba" es arriba del todo: no cuenta `scrollOffset`.
+      if (target) scrollToAnchor(target, scrollOffset);
+      else if (isAnchor) onError(`No se encontró la sección con id "${href.slice(1)}" para hacer scroll.`);
 
-      listeners.push(
-        this.renderer.listen(link, 'click', (event: Event) => {
-          event.preventDefault();
-          const href = link.getAttribute('href');
-          if (!href) return;
-
-          let scrolled = false;
-          if (href === '#') {
-            // Convención estándar de HTML: href="#" (sin id) = volver al top
-            // absoluto de la página. Ignora `scrollOffset` a propósito, porque
-            // "top" significa top de verdad, no "top menos el navbar".
-            window.scrollTo({ top: 0, behavior: scrollBehavior() });
-            scrolled = true;
-          } else if (href.startsWith('#') && href.length > 1) {
-            scrolled = this.scrollToSection(href.slice(1), scrollOffset, onError);
-          }
-
-          onActionClicked({
-            action: 'navigate',
-            payload: { route: href, scrolled },
-            sourceId: ctx.contentId,
-            clickedElement: link,
-            originalEvent: event,
-            formData: ctx.isForm ? ctx.dynamicForm.getRawValue() : null,
-            formIsValid: ctx.isForm ? ctx.dynamicForm.valid : false,
-          });
-        }),
-      );
+      onActionClicked({
+        action: 'navigate',
+        payload: { route: href, scrolled: !!target },
+        sourceId: ctx.contentId,
+        clickedElement: link,
+        originalEvent: event,
+        formData: ctx.isForm ? ctx.dynamicForm.getRawValue() : null,
+        formIsValid: ctx.isForm ? ctx.dynamicForm.valid : false,
+      });
     });
-
-    return listeners;
-  }
-
-  /**
-   * Lleva la vista y el foco al elemento con el id dado, respetando
-   * `scrollOffset` (para headers sticky). Regresa `false` si no encontró el elemento, para
-   * que el caller pueda decidir (ej. loguear un warning si el id no existe).
-   */
-  private scrollToSection(sectionId: string, scrollOffset: number, onError: (message: string) => void): boolean {
-    const target = document.getElementById(sectionId);
-    if (!target) {
-      onError(`No se encontró la sección con id "${sectionId}" para hacer scroll.`);
-      return false;
-    }
-
-    // Como un enlace normal del navegador: el tabulador sigue desde ahí.
-    target.focus({ preventScroll: true });
-    if (document.activeElement !== target) {
-      target.setAttribute('tabindex', '-1');
-      target.focus({ preventScroll: true });
-    }
-
-    if (scrollOffset === 0) {
-      target.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
-      return true;
-    }
-
-    const top = target.getBoundingClientRect().top + window.scrollY - scrollOffset;
-    window.scrollTo({ top, behavior: scrollBehavior() });
-    return true;
+    return [unlisten];
   }
 
   /**
@@ -319,7 +308,7 @@ export class DomInteractionsService {
       const element = ctx.container.querySelector(mapping.domSelector) as HTMLElement;
       if (!element) return;
 
-      if (!element.getAttribute('name')) {
+      if (!element.getAttribute('name') && isSafeName(mapping.controlName, element.nodeName)) {
         this.renderer.setAttribute(element, 'name', mapping.controlName);
       }
       if (mapping.inputMask) {

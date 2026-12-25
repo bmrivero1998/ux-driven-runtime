@@ -10,6 +10,7 @@ const SUBMIT = 'submit';
  */
 export class ActionScope {
   private readonly controller = new AbortController();
+  private latest?: AbortController;
   private readonly running = new Set<string>();
   /** Los botones que se ven ocupados. */
   private readonly busy = new Set<Element>();
@@ -19,6 +20,14 @@ export class ActionScope {
 
   get signal(): AbortSignal {
     return this.controller.signal;
+  }
+
+  /** El `signal` de una acción en la que solo cuenta la última vez: cancela la anterior. */
+  renew(): AbortSignal {
+    this.latest?.abort();
+    this.latest = new AbortController();
+    if (this.signal.aborted) this.latest.abort();
+    return this.latest.signal;
   }
 
   isRunning({ action, clickedElement }: DynamicClickPayload): boolean {
@@ -56,6 +65,7 @@ export class ActionScope {
 
   close(): void {
     this.controller.abort();
+    this.latest?.abort();
   }
 }
 

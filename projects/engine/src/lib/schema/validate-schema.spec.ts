@@ -438,6 +438,16 @@ describe('validateSchema', () => {
       ]);
     });
 
+    it('avisa de un `id` que el saneado quitaría o que no sirve', () => {
+      expect(
+        check(
+          { type: 'input', name: 'a', id: 'form_tracking_a' },
+          { type: 'input', name: 'b', id: 'submit' },
+          { type: 'button', text: 'x', id: 'con espacios' },
+        ).map((issue) => issue.replace(/ .*? /, ' ')),
+      ).toEqual(['[1].id error', '[2].id error']);
+    });
+
     it('solo admite un formulario por pasos en cada sección', () => {
       const steps = (name: string) => ({ type: 'steps', children: [{ type: 'step', title: 'x', children: [{ type: 'input', name }] }] });
       expect(check(steps('a'), steps('b')).length).toBeGreaterThan(0);

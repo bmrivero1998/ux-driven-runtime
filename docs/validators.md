@@ -75,7 +75,9 @@ Por orden de prioridad: `formInitialData` de la sección, `defaultValue` del map
 
 ### Validación nativa del navegador
 
-El motor añade `novalidate` a cada `<form>` inyectado: la validación y los mensajes son siempre los del motor, no los globos del navegador.
+El motor añade `novalidate` a los `<form>` de una sección con `formMappings`: la validación y los mensajes son los del motor, no los globos del navegador. En una sin `formMappings` el motor no valida nada, así que lo sigue haciendo el navegador (`required`, `type="email"`…).
+
+Qué ven de los envíos los demás scripts de la página: [El evento `submit`](events.md#el-evento-submit-del-navegador).
 
 ### `keyFilter` (bloquea teclas mientras se escribe)
 

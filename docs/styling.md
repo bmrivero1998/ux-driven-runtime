@@ -93,7 +93,7 @@ El motor marca cada campo según su estado:
 | Estado | Clase por defecto |
 |---|---|
 | Inválido (tras interactuar) | `is-invalid` |
-| Válido (tras interactuar) | `is-valid` |
+| Válido (tras interactuar) | `is-valid`. En una [app](apps.md), ninguna. |
 | Deshabilitado | `disabled` |
 
 Son las clases de Bootstrap. Se cambian con `error-class` / `success-class` en el widget (ver arriba) o, usando el motor como librería, con `DYNAMIC_CONFIG` (`errorClassName`, `successClassName`).
