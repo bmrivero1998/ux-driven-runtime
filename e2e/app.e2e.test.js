@@ -183,6 +183,7 @@ test('store: actualiza pantallas y menú, sobrevive a recargar y llega a otra pe
   await page.getByText('Total: $240').waitFor();
   assert.equal(await page.title(), 'Carrito (2) · Mi tienda');
   await page.getByRole('button', { name: 'Quitar Café' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Quitar' }).click();
   await page.getByText('Está vacío').waitFor();
   await menu(page, 0);
 });

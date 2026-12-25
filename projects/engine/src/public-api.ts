@@ -14,6 +14,7 @@ export * from './lib/config/dynamic-viewer.constants';
 export * from './lib/models/form-field-mapping.model';
 export * from './lib/models/dynamic-content.model';
 export { expandComponents } from './lib/components/expand-components';
+export { COMPONENT_STYLES } from './lib/components/component-styles';
 
 // Pantallas en JavaScript y extensiones
 export * from './authoring';

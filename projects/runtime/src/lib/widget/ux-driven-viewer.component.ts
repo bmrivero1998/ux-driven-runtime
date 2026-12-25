@@ -767,6 +767,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
 
     if (isCloseAction(action)) {
       this.modalService.close();
+      // En una ventana de `UXDriven.modal`, salvo que la pantalla tenga su propia acción con ese nombre.
+      if (!this.activeScreen?.action(action)) this.screenContext?.close?.();
     }
 
     if (isResetAction(action)) {
@@ -799,6 +801,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       data: screen?.data ?? {},
       shared: context.shared,
       route: context.route,
+      close: context.close,
       // Una acción que termina cuando ya se cambió de pantalla no debe llevarse al usuario.
       go: (path, options) => {
         if (screen === this.activeScreen && !this.destroyed) context.go(path, options);

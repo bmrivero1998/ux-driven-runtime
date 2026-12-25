@@ -81,6 +81,8 @@ El resto las llama el botón con ese `data-dynamic-action`. Al cambiar `data`, `
 | `route` | La URL actual: `route.params.id`, `route.query.pagina`, `route.path`. |
 | `go(ruta)` | Cambia de pantalla. Con `{ replace: true }` no deja la actual en el historial. |
 
+Para avisar, preguntar o abrir otra pantalla encima, usa `UXDriven.toast`, `confirm` y `modal`: ver [Avisos y ventanas](dialogs.md).
+
 Deja las peticiones en `services/`: así dos controladores usan la misma y, si cambia tu API, se toca un solo archivo. Si una pantalla tiene poca lógica, puedes escribir `actions` en ella y ahorrarte el controlador.
 
 ## Navegar

@@ -16,7 +16,7 @@
     "test:runtime": "node scripts/test.js runtime",
     "test:ci": "node scripts/test.js",
     "mock-api": "node scripts/mock-api.js",
-    "test:e2e": "node --test e2e/viewer.e2e.test.js e2e/app.e2e.test.js"
+    "test:e2e": "node --test e2e/viewer.e2e.test.js e2e/app.e2e.test.js e2e/dialogs.e2e.test.js"
   },
   "private": true,
   "dependencies": {
