@@ -285,7 +285,7 @@ Una plantilla corta también puede ser un texto normal, sin `html`. Ahí los dat
 export const template = `<h1>{{ titulo }}</h1>`;
 ```
 
-Es también la forma de `title`. Solo admite el nombre de un dato: sin listas ni condiciones. Uno mal escrito se informa con `errorOccurred`. Dentro de `` html`...` `` no vale: ahí es `${titulo}`.
+Es también la forma de `title`. Solo admite el nombre de un dato: sin listas ni condiciones. Uno mal escrito se informa con `errorOccurred`. Para mostrar unas llaves tal cual, `\\{{`. Dentro de `` html`...` `` no vale: ahí es `${titulo}`.
 
 ### Validar el formulario entero
 

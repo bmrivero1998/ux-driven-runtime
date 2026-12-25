@@ -8,12 +8,13 @@
     "sections": { "type": "array", "items": { "$ref": "#/definitions/section" } },
     "description": {
       "type": "object",
-      "description": "Una pantalla descrita. Lleva components, template o sections: uno de los tres. En los textos de components y template, {{ dato }} es un valor de data.",
+      "description": "Una pantalla descrita. Lleva components, template o sections: uno de los tres. En los textos de components y template, {{ dato }} es un valor de data, y \\{{ un {{ tal cual.",
       "oneOf": [{ "required": ["components"] }, { "required": ["template"] }, { "required": ["sections"] }],
       "additionalProperties": false,
       "properties": {
         "title": { "type": "string", "description": "Título de la pestaña. Admite {{ dato }}." },
         "data": { "type": "object", "description": "Lo que muestran los {{ dato }}, y lo que reciben las acciones." },
+        "styles": { "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }], "description": "CSS que solo afecta a esta pantalla. Con sections no se usa." },
         "components": { "type": "array", "items": { "$ref": "#/definitions/component" } },
         "template": { "type": "string", "description": "HTML con {{ dato }}." },
         "sections": { "$ref": "#/definitions/sections" }
@@ -385,7 +386,6 @@
     },
     "containerComponent": {
       "type": "object",
-      "required": ["children"],
       "additionalProperties": false,
       "properties": {
         "type": {"const": "container"},

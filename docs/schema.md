@@ -10,7 +10,7 @@ Lo más sencillo es describir la pantalla, igual que en un [archivo](components.
 }
 ```
 
-Vale en una [ruta con `from`](apps.md#pantallas-que-describe-tu-servidor), en `api-url` y en `localSchema`. Las acciones registradas reciben `data`, y al cambiarlo la pantalla se actualiza. En lugar de `components` puede llevar `template` o `sections`. En el elemento, `title` no se usa.
+Vale en una [ruta con `from`](apps.md#pantallas-que-describe-tu-servidor), en `api-url` y en `localSchema`. Las acciones registradas reciben `data`, y al cambiarlo la pantalla se actualiza. En lugar de `components` puede llevar `template` o `sections`. Admite también [`styles`](apps.md#pantallas-que-describe-tu-servidor), con su CSS. Puedes crearla en otra ventana, como un `<iframe>`: vale igual. En el elemento, `title` no se usa.
 
 Para varias partes independientes, con su HTML, su CSS y su formulario, está el formato de **secciones**, que es lo que explica el resto de esta página. Es un **arreglo** de "secciones". Cada objeto:
 

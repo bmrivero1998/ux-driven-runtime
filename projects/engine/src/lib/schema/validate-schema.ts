@@ -80,7 +80,7 @@ const CONTROL_CONDITIONS = [
   'controlsDoNotMatch',
 ];
 
-type Kind = 'string' | 'nonEmptyString' | 'number' | 'integer' | 'boolean' | 'object' | 'array' | 'any' | 'icon' | 'content' | 'items';
+type Kind = 'string' | 'nonEmptyString' | 'number' | 'integer' | 'boolean' | 'object' | 'array' | 'any' | 'icon' | 'content' | 'items' | 'css';
 /** `orFunction`: una pantalla escrita en JavaScript puede poner ahí una función. */
 type FieldSpec = Kind | { kind: Kind; enum?: readonly string[]; min?: number; nullable?: boolean; orFunction?: boolean };
 type Spec = Record<string, FieldSpec>;
@@ -108,6 +108,7 @@ const SECTION_SPEC: Spec = {
 const DESCRIPTION_SPEC: Spec = {
   title: { kind: 'string', nullable: true },
   data: { kind: 'object', nullable: true },
+  styles: { kind: 'css', nullable: true },
   components: { kind: 'array', nullable: true },
   template: { kind: 'string', nullable: true },
   sections: { kind: 'array', nullable: true },
@@ -251,7 +252,7 @@ const COMPONENT_SPECS: Record<string, { spec: Spec; required: string[] }> = {
       id: 'string',
       class: 'string',
     },
-    required: ['children'],
+    required: [],
   },
   html: { spec: { type: 'string', html: 'string', children: 'array' }, required: ['html'] },
   steps: {
@@ -1035,6 +1036,9 @@ function checkFields(
         break;
       case 'object':
         if (!isObject(value)) bad('un objeto');
+        break;
+      case 'css':
+        if (![value].flat().every((css) => typeof css === 'string')) bad('un texto con CSS, o una lista de textos');
         break;
       case 'icon':
         if (typeof value === 'string' && !customIcon(value)) {

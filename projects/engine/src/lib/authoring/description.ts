@@ -2,15 +2,19 @@ import { UIComponent } from '../models/component.model';
 import { ApiDrivenContent } from '../models/dynamic-content.model';
 import { Content, SLOT, SOURCE, contentNames, definitionOf, isComponent, isMade, itemsOf, propNames, toComponents } from '../extensions/registry';
 import { isReactive } from '../reactive/reactive';
+import { fillBraces } from '../util/braces';
+import { isPlain } from '../util/is-plain';
 import { warnOnce } from '../util/warn-once';
 import type { ScreenModule } from './screen';
 
 /** Una pantalla descrita por un servidor: datos, nunca código. Lleva `components`, `template` o `sections`: uno de los tres. */
 export interface ScreenDescription {
-  /** Título de la pestaña. Admite `{{ dato }}`. */
+  /** Título de la pestaña. Admite `{{ dato }}`. En cualquier texto, `\{{` es un `{{` tal cual. */
   title?: string;
   /** Lo que muestran los `{{ dato }}`, y el `data` que reciben las acciones. */
   data?: Record<string, any>;
+  /** CSS que solo afecta a esta pantalla: un texto, o una lista de textos. */
+  styles?: string | string[];
   components?: UIComponent[];
   /** HTML con `{{ dato }}`. */
   template?: string;
@@ -28,11 +32,11 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 export function describedScreen(answer: unknown): DescribedScreen {
   if (!Array.isArray(answer) && !isObject(answer)) throw new Error('La descripción de una pantalla es un objeto: { "title", "data", "components" }.');
   // Muchos servidores mandan `null` en lo que no usan.
-  const { title, data, components, template, sections, ...rest } = Object.fromEntries(
+  const { title, data, styles, components, template, sections, ...rest } = Object.fromEntries(
     Object.entries(Array.isArray(answer) ? { sections: answer } : answer).filter(([, value]) => value !== null),
   ) as Record<string, any>;
   if (globalThis.UX_DEV !== false && Object.keys(rest).length > 0) {
-    warnOnce(`[UXDriven] La descripción de una pantalla trae ${Object.keys(rest).map((name) => `"${name}"`).join(', ')}, que no se usa. Puede llevar: title, data, components, template y sections.`);
+    warnOnce(`[UXDriven] La descripción de una pantalla trae ${Object.keys(rest).map((name) => `"${name}"`).join(', ')}, que no se usa. Puede llevar: title, data, styles, components, template y sections.`);
   }
   const found = Object.entries({ components, template, sections }).filter(([, value]) => value !== undefined);
   if (found.length !== 1) {
@@ -41,7 +45,9 @@ export function describedScreen(answer: unknown): DescribedScreen {
   const [[name, value]] = found;
   if (name === 'template' ? typeof value !== 'string' : !Array.isArray(value)) throw new Error(`En la descripción de la pantalla, "${name}" debe ser ${name === 'template' ? 'un texto' : 'una lista'}.`);
   if (data !== undefined && !isObject(data)) throw new Error('En la descripción de la pantalla, "data" debe ser un objeto.');
-  return { ...(title === undefined ? {} : { title: String(title) }), data, components, template, [DESCRIBED]: { sections } } as DescribedScreen;
+  if (styles !== undefined && ![styles].flat().every((css) => typeof css === 'string')) throw new Error('En la descripción de la pantalla, "styles" debe ser un texto con CSS, o una lista de textos.');
+  if (globalThis.UX_DEV !== false && styles !== undefined && sections) warnOnce('[UXDriven] La descripción de una pantalla trae "styles" con "sections", y no se usa: cada sección lleva su "cssComponent".');
+  return { ...(title === undefined ? {} : { title: String(title) }), data, ...(styles === undefined ? {} : { styles: [styles].flat().join('\n') }), components, template, [DESCRIBED]: { sections } } as DescribedScreen;
 }
 
 /** `{{ dato }}` como todo el texto. */
@@ -66,7 +72,7 @@ const textOf = (value: unknown): string => (value === null || value === undefine
 export function fillComponents(value: unknown, fill: Fill, key = '', isValue = VALUES.test(key)): unknown {
   if (typeof value === 'string') {
     const [, whole] = WHOLE.exec(value) ?? [];
-    if (whole === undefined) return value.replace(/\{\{(.*?)\}\}/gs, (_, path) => textOf(fill.read(path.trim())));
+    if (whole === undefined) return fillBraces(value, (path) => textOf(fill.read(path)));
     const found: unknown = fill.read(whole.trim());
     if (found === null || found === undefined || found === '') return LISTS.test(key) ? [] : OPTIONAL.test(key) || (isValue && !VALUES.test(key)) ? undefined : '';
     return typeof found === 'object' || (typeof found !== 'string' && isValue) ? found : textOf(found);
@@ -74,7 +80,7 @@ export function fillComponents(value: unknown, fill: Fill, key = '', isValue = V
   if (Array.isArray(value)) return value.map((item) => fillComponents(item, fill, key));
   const source = (value as { [SOURCE]?: () => unknown } | null)?.[SOURCE];
   if (source) return fillComponents(source(), fill);
-  if (!isObject(value) || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) return value;
+  if (!isPlain(value)) return value;
   // Un componente propio dice cuáles de sus opciones no son un texto.
   const definition = definitionOf(value);
   const props = definition?.props ?? {};

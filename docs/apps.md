@@ -96,6 +96,7 @@ Responde lo mismo que escribirías en un archivo, en JSON:
 | Puede llevar | Qué es |
 |---|---|
 | `title`, `data` | Como en un archivo de pantalla. |
+| `styles` | CSS que solo afecta a esta pantalla, y se va con ella: `"h1 { color: teal }"`, o una lista de textos. Tiene los mismos [límites](styling.md#alcance-del-csscomponent) que un `<style>` dentro de `html`. Con `sections` no se usa: cada una lleva su `cssComponent`. |
 | `components` | Los [componentes](components.md). O, en su lugar, `template` (un texto con HTML y `{{ dato }}`) o `sections` (el [JSON de secciones](schema.md)). Una respuesta que es un arreglo son sus `sections`. |
 
 - Se pide **en cada visita** con [`http`](http.md): con su `baseUrl`, su sesión y sus reintentos. Los `:id` se rellenan con los de la ruta. La búsqueda (`?pagina=2`) no se manda.

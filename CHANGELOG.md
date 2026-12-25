@@ -12,12 +12,16 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - En `component()`: `values`, los únicos valores que admite una opción; los tipos `icon`, `content` e `items`; `css` como lista, y `json: false`, para que un JSON no lo pueda nombrar hasta usar `use`. Ver `docs/javascript.md`.
 - Al describir una pantalla, los `children` de un componente propio usado como función admiten `{ type: 'input', … }` tal cual.
 - `disabled` en un campo propio.
+- `styles` en una pantalla descrita en JSON: un texto con CSS, o una lista, que solo afecta a esa pantalla. Ver `docs/apps.md`.
+- `\{{` en un texto muestra unas llaves tal cual, sin buscar el dato. En JSON, `"\\{{ nombre }}"`. Ver `docs/components.md`.
+- `children` es opcional en un `container`: sin él, está vacío.
 - Textos `ux.online`, `ux.busy` y `ux.offline`, los del estado de un `Avatar`.
 
 ### Corregido
 
 - Al enviar un formulario con un campo mal dentro de un `<details>` cerrado, no se veía cuál era: ahora se abre. Una parte tuya con `hidden="until-found"` recibe `beforematch` para abrirse.
 - `alwaysDisabled` de un `formMapping` no desactivaba el campo.
+- Una descripción creada en otra ventana, como un `<iframe>`, mostraba sus `{{ dato }}` sin rellenar.
 - En una opción propia que no es un texto, `"{{ dato }}"` conserva su tipo: `false` y `0` llegaban vacíos o como texto.
 
 ## [2.0.0-beta.2] - 2026-12-25

@@ -35,7 +35,7 @@ export const components = ({ estado, intentos, fields, tienda, route }) => [
 export const fija = [{ type: 'text', text: '{{ estado }}' }, { type: 'select', name: 'pais', options: ['México'] },
   { type: 'link', text: 'Ver', href: '/a', variant: 'primary', newTab: true }, { type: 'image', src: '/a.png', alt: '', width: 30, lazy: true },
   { type: 'piece', name: 'mapa', options: { zoom: 12 }, props: { lugares: [] }, action: 'elegir' }, { type: 'button', text: 'A', disabled: true },
-  { type: 'container', as: 'ul', children: [] }, { type: 'text', text: 'Listo', role: 'status' }];
+  { type: 'container', as: 'ul', children: [] }, { type: 'container' }, { type: 'text', text: 'Listo', role: 'status' }];
 // @ts-expect-error falta `alt`
 export const mal13 = /** @satisfies {UXDriven.UIComponent[]} */ ([{ type: 'image', src: '/a.png' }]);
 // @ts-expect-error `inputTipe` no existe

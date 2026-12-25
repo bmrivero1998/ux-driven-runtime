@@ -6,6 +6,7 @@ import { Session } from '../session/session';
 import { Translate, t } from '../i18n/i18n';
 import { html } from './authoring';
 import { INPUT_TYPES } from '../components/expand-components';
+import { fillBraces, splitBraces } from '../util/braces';
 import { warnOnce } from '../util/warn-once';
 import { fillComponents, listComponents } from './description';
 import { warnMissingHtml } from './template-holes';
@@ -183,18 +184,17 @@ function fieldOf(name: string, { type = 'input', ...options }: ScreenField): UIC
   return { ...options, type, name } as UIComponent;
 }
 
-/** Sustituye cada `{{ ruta.al.dato }}`. Solo rutas: para lógica está la plantilla como función. */
+/** Sustituye cada `{{ ruta.al.dato }}`; `\{{` es un `{{` tal cual. Solo rutas: para lógica está la plantilla como función. */
 function interpolate(template: string, scope: Record<string, unknown>, onError: (message: string) => void): UIComponent {
-  // Con un grupo de captura, `split` alterna texto y ruta.
-  const parts = template.split(/\{\{(.*?)\}\}/s);
+  const parts = splitBraces(template);
   const texts = parts.filter((_, i) => i % 2 === 0);
-  const values = parts.filter((_, i) => i % 2 === 1).map((path) => readPath(path.trim(), scope, onError));
-  return html(Object.assign(texts, { raw: texts }), ...values);
+  const values = parts.filter((_, i) => i % 2 === 1).map((path) => readPath(path, scope, onError));
+  return html(Object.assign(texts, { raw: texts, isFilled: true }), ...values);
 }
 
 /** El título con sus datos, como texto (no es HTML). */
 export const screenTitle = (module: ScreenModule, data: Record<string, unknown>): string =>
-  (module.title ?? '').replace(/\{\{(.*?)\}\}/gs, (_, path) => String(readPath(path.trim(), data, () => undefined) ?? ''));
+  fillBraces(module.title ?? '', (path) => String(readPath(path, data, () => undefined) ?? ''));
 
 /** El dato en `ruta.al.dato`: entre propiedades propias, y las que calcula su clase (`get total()`). `t.clave` es un texto de la app, salvo que haya un dato llamado `t`. */
 export function readPath(path: string, scope: Record<string, unknown>, onError: (message: string) => void): Content {

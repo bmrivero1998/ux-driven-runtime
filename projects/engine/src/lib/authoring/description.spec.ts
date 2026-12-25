@@ -1,4 +1,6 @@
-import { screen } from './screen';
+import { UIComponent } from '../models/component.model';
+import { isPlain } from '../util/is-plain';
+import { screen, screenTitle } from './screen';
 import { describedScreen } from './description';
 import { button, html, input, table, text } from './authoring';
 import { expandComponents } from '../components/expand-components';
@@ -116,9 +118,9 @@ describe('components en un archivo de pantalla', () => {
 describe('una descripción', () => {
   it('solo se toma lo que un servidor puede mandar', () => {
     const warn = spyOn(console, 'warn');
-    const described = describedScreen({ title: 'Hola', data: { a: 1 }, components: [], actions: { x: 1 }, auth: false, styles: 'x', sections: null });
+    const described = describedScreen({ title: 'Hola', data: { a: 1 }, components: [], actions: { x: 1 }, auth: false, css: 'x', sections: null });
     expect(Object.keys(described)).toEqual(['title', 'data', 'components', 'template']);
-    expect(warn.calls.mostRecent().args[0]).toContain('trae "actions", "auth", "styles", que no se usa');
+    expect(warn.calls.mostRecent().args[0]).toContain('trae "actions", "auth", "css", que no se usa');
     expect(describedScreen([{ a: 1 }])).toEqual(jasmine.objectContaining({ components: undefined }));
   });
 
@@ -127,6 +129,7 @@ describe('una descripción', () => {
       [null, /es un objeto/], ['hola', /es un objeto/], [{ title: 'x' }, /no dice qué pintar: falta "components"/],
       [{ components: [], sections: [] }, /trae "components" y "sections": deja solo uno/], [{ template: 3 }, /"template" debe ser un texto/],
       [{ components: {} }, /"components" debe ser una lista/], [{ components: [], data: [1] }, /"data" debe ser un objeto/],
+      [{ components: [], styles: 3 }, /"styles" debe ser un texto con CSS, o una lista de textos/], [{ components: [], styles: ['a{}', { b: 1 }] }, /"styles" debe ser/],
     ];
     for (const [answer, message] of wrong) expect(() => describedScreen(answer)).withContext(JSON.stringify(answer)).toThrowError(message);
   });
@@ -140,8 +143,102 @@ describe('una descripción', () => {
     expect(list({ components: [{ type: 'text', text: '{{ x }}' }] })).toEqual(['error ']);
     expect(list({ sections: [{ id_DocumentHTMLCSS: 'a', renderType: 'nada', htmlComponent: '' }] })).toEqual(['error sections[0].renderType']);
     expect(list({ components: 3 })).toEqual(['error components']);
+    expect([list({ components: [], styles: 'a{}' }), list({ components: [], styles: ['a{}', 'b{}'] }), list({ components: [], styles: null })]).toEqual([[], [], []]);
+    expect([list({ components: [], styles: 3 }), list({ components: [], styles: ['a{}', 3] })]).toEqual([['error styles'], ['error styles']]);
     expect(list({ components: [], template: '' })).toEqual(['error ']);
     expect(list({ foo: 1 })).toEqual(['error ']);
+  });
+});
+
+describe('styles en una descripción', () => {
+  it('un texto o una lista van al CSS de la sección, como los de un archivo', () => {
+    const cssOf = (styles: unknown) => screen(describedScreen({ components: [], styles })).cssComponent;
+    expect(cssOf('.a{}')).toBe(screen({ components: [], styles: '.a{}' }).cssComponent!);
+    expect([cssOf(['.a{}', '.b{}']), cssOf(null), cssOf([])]).toEqual(['.a{}\n.b{}', undefined, undefined]);
+  });
+
+  it('con sections avisa de que no se usan', () => {
+    const warn = spyOn(console, 'warn');
+    expect('styles' in describedScreen({ sections: [], styles: '.a{}' })).toBeTrue();
+    expect(warn.calls.mostRecent().args[0]).toContain('"styles" con "sections"');
+  });
+});
+
+describe('\\{{ en una descripción', () => {
+  const textOf = (components: unknown[], data = {}) => paint({ components }, data);
+
+  it('es un {{ tal cual, en cualquier texto', () => {
+    const warn = spyOn(console, 'warn');
+    const { root, errors, issues } = textOf([
+      { type: 'text', text: '\\{{ nombre }}' },
+      { type: 'text', text: '\\{{ nombre }} es {{ nombre }}, y \\{{{ nombre }}}' },
+      { type: 'text', text: 'a\\b \\ { \\{ x \\\\{{ y' },
+      { type: 'html', html: '<i title="\\{{ nombre }}">\\{{ nombre }} {{ nombre }}</i>' },
+      { type: 'input', name: 'x', label: '\\{{ nombre }}', placeholder: '\\{{ nombre }}' },
+    ], { nombre: 'Ana' });
+    expect([errors, issues]).toEqual([[], []]);
+    expect([...root.querySelectorAll('.ux-text')].map((element) => element.textContent)).toEqual(['{{ nombre }}', '{{ nombre }} es Ana, y {{{ nombre }}}', 'a\\b \\ { \\{ x \\{{ y']);
+    expect([root.querySelector('i')!.title, root.querySelector('i')!.textContent]).toEqual(['{{ nombre }}', '{{ nombre }} Ana']);
+    expect([root.querySelector('label')!.textContent, root.querySelector('input')!.placeholder]).toEqual(['{{ nombre }}', '{{ nombre }}']);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('también en el título y en template', () => {
+    expect(screenTitle({ title: '\\{{ a }} {{ a }}', template: '' }, { a: 1 })).toBe('{{ a }} 1');
+    expect(paint({ template: '<p>\\{{ a }} {{ a }}</p>' }, { a: 1 }).root.querySelector('p')!.textContent).toBe('{{ a }} 1');
+  });
+
+  it('un dato con {{ o \\{{ no se evalúa ni cambia', () => {
+    const data = { malo: '{{ secreto }} \\{{ x }}', secreto: 'TOKEN' };
+    const { root, errors } = textOf([
+      { type: 'text', text: '{{ malo }}' }, { type: 'text', text: '\\{{ {{ malo }} }}' }, { type: 'html', html: '<i title="{{ malo }}">{{ malo }}</i>' },
+      { type: 'container', children: '{{ hijos }}' },
+    ], { ...data, hijos: [{ type: 'text', text: '{{ secreto }}' }] });
+    expect(errors).toEqual([]);
+    expect(root.innerHTML).not.toContain('TOKEN');
+    expect([...root.querySelectorAll('.ux-text')].map((element) => element.textContent)).toEqual([data.malo, `{{ ${data.malo} }}`, '{{ secreto }}']);
+    expect([root.querySelector('i')!.title, root.querySelector('i')!.textContent]).toEqual([data.malo, data.malo]);
+    expect(screenTitle({ title: '{{ malo }}', template: '' }, data)).toBe(data.malo);
+  });
+});
+
+describe('objetos de otra ventana', () => {
+  let frame: HTMLIFrameElement;
+  let other: any;
+  beforeEach(() => {
+    frame = document.body.appendChild(document.createElement('iframe'));
+    other = frame.contentWindow;
+  });
+  afterEach(() => frame.remove());
+
+  it('una descripción creada en un iframe se rellena igual', () => {
+    const answer = other.JSON.parse('{"data":{"n":"Ana"},"styles":[".a{}"],"components":[{"type":"container","children":[{"type":"text","text":"Hola, {{ n }}"}]},{"type":"piece","name":"mapa","options":{"zona":"{{ n }}"}}]}');
+    expect(answer instanceof Object).toBeFalse();
+    const { root, errors, issues } = paint(describedScreen(answer));
+    expect([errors, issues, validateSchema(answer)]).toEqual([[], [], []]);
+    expect(root.querySelector('p')!.textContent).toBe('Hola, Ana');
+    expect(root.querySelector<HTMLElement>('[data-piece]')!.dataset['zona']).toBe('Ana');
+  });
+
+  it('isPlain: solo objetos sin clase, de aquí o de allí', () => {
+    class Own { a = 1; }
+    class Bare { static { Object.setPrototypeOf(this.prototype, null); } }
+    for (const w of [window, other]) {
+      for (const plain of ['{}', '({ a: 1 })', 'Object.create(null)', `JSON.parse('{"__proto__":{"a":1},"constructor":1}')`]) expect(isPlain(w.eval(`(${plain})`))).withContext(plain).toBeTrue();
+      for (const code of ['new Map()', 'new Set()', 'new Date()', '/a/', '[]', 'new (class A {})()', '(() => 1)', 'document.createElement("p")', 'document', 'new Error()', 'Promise.resolve()', 'Object.create({})', 'null', '1', '"a"']) {
+        expect(isPlain(w.eval(`(${code})`))).withContext(code).toBeFalse();
+      }
+    }
+    expect([isPlain(new Own()), isPlain(new Bare())]).toEqual([false, false]);
+  });
+
+  it('ni __proto__ ni constructor dan acceso a nada', () => {
+    const answer = other.JSON.parse('{"data":{"a":1},"components":[{"type":"text","text":"[{{ constructor }}{{ a.constructor }}{{ __proto__.x }}{{ toString }}]","__proto__":{"role":"alert"}}]}');
+    const { root, errors } = paint(describedScreen(answer));
+    expect(root.querySelector('p')!.textContent).toBe('[]');
+    expect(errors.length).toBe(4);
+    expect(root.querySelector('[role]')).toBeNull();
+    expect(({} as any).role).toBeUndefined();
   });
 });
 
@@ -190,6 +287,16 @@ describe('enlaces, imágenes, piezas y etiquetas', () => {
     expect(root.querySelector('ul.ux-container > li.ux-container > p')!.getAttribute('role')).toBe('alert');
     expect(root.querySelector('article')!.className).toBe('ux-container ux-row');
     expect(paint({ components: [{ type: 'container', as: 'script', children: [] }] }).root.querySelector('script')).toBeNull();
+  });
+
+  it('container sin children está vacío', () => {
+    const [without, empty] = [{ type: 'container', id: 'a' }, { type: 'container', id: 'a', children: [] }].map((component) => paint({ components: [component] }));
+    expect(without.issues).toEqual([]);
+    expect(without.root.innerHTML).toBe(empty.root.innerHTML);
+    expect(without.root.querySelector('#a')!.childNodes.length).toBe(0);
+    const typed: UIComponent = { type: 'container' };
+    expect(validateSchema([{ id_DocumentHTMLCSS: 'a', renderType: 'dynamic', components: [typed] }])).toEqual([]);
+    expect(validateSchema({ components: [{ type: 'container', children: 3 }] }).map(({ code }) => code)).toEqual(['invalid-type']);
   });
 
   it('piece: sus opciones, sus props y su acción', () => {

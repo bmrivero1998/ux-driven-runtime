@@ -256,7 +256,7 @@ test('si falla se puede reintentar; un 404 es la pantalla "*"; al irse, la que t
 
 test('lo que manda el servidor se sanea, no trae código y solo ve sus datos', async () => {
   api['/screens/promo'] = {
-    title: 'Promo', auth: false, actions: { load: 'alert(1)' }, styles: 'body { display: none }',
+    title: 'Promo', auth: false, actions: { load: 'alert(1)' }, styles: 'body, .page-nav { color: rgb(1, 2, 3) } @import "/api/robada.css";', css: 'x',
     data: { texto: '<img src=x onerror="window.bad=1">', bloque: { type: 'html', html: '<mark>no</mark>' } },
     components: [
       { type: 'text', as: 'h1', text: 'Promo' }, { type: 'text', text: '{{ texto }}' }, '{{ bloque }}',
@@ -270,10 +270,69 @@ test('lo que manda el servidor se sanea, no trae código y solo ve sus datos', a
   await page.getByLabel('Clave').fill('CLAVE');
   await button('Malo').click();
   await page.waitForTimeout(100);
-  const found = await page.evaluate(() => ({ bad: 'bad' in window, i: document.querySelector('#i').textContent, p: document.querySelector('#p').outerHTML, href: document.querySelector('#a').getAttribute('href'), tags: document.querySelectorAll('main script, main iframe, main img, main mark').length, shown: getComputedStyle(document.body).display }));
-  assert.deepEqual(found, { bad: false, i: '', p: '<p id="p">&lt;img src=x onerror="window.bad=1"&gt;</p>', href: null, tags: 0, shown: 'block' });
-  assert.match(logs.join('\n'), /trae "auth", "actions", "styles", que no se usa/);
+  const found = await page.evaluate(() => ({ bad: 'bad' in window, i: document.querySelector('#i').textContent, p: document.querySelector('#p').outerHTML, href: document.querySelector('#a').getAttribute('href'), tags: document.querySelectorAll('main script, main iframe, main img, main mark').length, shown: ['body', 'nav', '#p'].map((name) => getComputedStyle(document.querySelector(name)).color) }));
+  assert.deepEqual(found, { bad: false, i: '', p: '<p id="p">&lt;img src=x onerror="window.bad=1"&gt;</p>', href: null, tags: 0, shown: ['rgb(0, 0, 0)', 'rgb(0, 0, 0)', 'rgb(1, 2, 3)'] });
+  assert.ok(!asked.includes('GET /robada.css'));
+  assert.match(logs.join('\n'), /trae "auth", "actions", "css", que no se usa/);
   assert.match(logs.join('\n'), /\{\{ values\.clave \}\}" no existe/);
+});
+
+test('styles y \\{{ de una descripción: solo en su pantalla, y se van con ella', async () => {
+  api['/screens/promo'] = {
+    title: 'Promo', data: { n: 3 }, styles: ['h1, a { color: rgb(1, 2, 3) }', ':root { --x: 1 } .x:is(body:has([value]) *) { color: red } @keyframes ver { to { opacity: 1 } }'],
+    components: [{ type: 'text', as: 'h1', text: 'Promo' }, { type: 'text', text: '\\{{ n }} vale {{ n }}' }, { type: 'container', id: 'vacio' }],
+  };
+  await open({ 'inicio.js': HOME, 'index.js': screens(`'/promo': { from: '/screens/promo' }`) }, '/promo');
+  await heading('Promo');
+  await page.getByText('{{ n }} vale 3', { exact: true }).waitFor();
+  assert.equal(await page.locator('#vacio').evaluate((element) => element.childNodes.length), 0);
+  const look = () => page.evaluate(() => ({ h1: getComputedStyle(document.querySelector('h1')).color, link: getComputedStyle(document.querySelector('nav a')).color, css: [...document.querySelectorAll('style')].map((style) => style.textContent).join('').match(/rgb\(1, 2, 3\)|body:has|@keyframes [\w-]*ver/g) }));
+  const { link: color, ...shown } = await look();
+  assert.deepEqual(shown, { h1: 'rgb(1, 2, 3)', css: ['rgb(1, 2, 3)', '@keyframes dynamic-screen__ver'] });
+  assert.notEqual(color, 'rgb(1, 2, 3)');
+  await link('Inicio').click();
+  await heading('Inicio');
+  assert.deepEqual(await look(), { h1: 'rgb(0, 0, 0)', link: color, css: null });
+  assert.deepEqual(logs, []);
+
+  // En el elemento, y al cambiar solo el CSS.
+  await page.evaluate(() => {
+    window.viewer = document.createElement('ux-driven-viewer');
+    document.querySelector('#app').replaceChildren(viewer);
+    viewer.localSchema = { styles: 'h1 { color: rgb(1, 2, 3) }', components: [{ type: 'text', as: 'h1', text: 'Suelta' }] };
+  });
+  await heading('Suelta');
+  assert.equal((await look()).h1, 'rgb(1, 2, 3)');
+  await page.evaluate(() => { viewer.localSchema = { styles: 'h1 { color: rgb(4, 5, 6) }', components: [{ type: 'text', as: 'h1', text: 'Suelta' }] }; });
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('h1')).color === 'rgb(4, 5, 6)');
+  await page.evaluate(() => { window.failed = []; viewer.addEventListener('errorOccurred', ({ detail }) => failed.push(detail)); viewer.localSchema = { styles: 3, components: [] }; });
+  await page.waitForFunction(() => failed.length > 0);
+  assert.match(JSON.stringify(await page.evaluate(() => failed)), /"styles\\" debe ser un texto con CSS/);
+});
+
+test('una descripción y unas opciones creadas en otra ventana', async () => {
+  await open({ 'inicio.js': HOME, 'index.js': screens() });
+  await heading('Inicio');
+  await page.evaluate(() => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    window.other = frame.contentWindow;
+    window.viewer = document.createElement('ux-driven-viewer');
+    document.querySelector('#app').replaceChildren(viewer);
+    viewer.localSchema = other.eval(`({ data: { nombre: 'Ana', filas: [{ a: 'Uno' }] }, styles: ['h2 { color: rgb(1, 2, 3) }'], components: [
+      { type: 'text', as: 'h2', text: 'Hola, {{ nombre }}' }, { type: 'container', children: [{ type: 'text', text: 'Soy {{ nombre }}' }] },
+      { type: 'table', columns: [{ key: 'a', label: 'A' }], rows: '{{ filas }}' }] })`);
+  });
+  await heading('Hola, Ana');
+  await page.getByText('Soy Ana', { exact: true }).waitFor();
+  await page.getByText('Uno', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('h2')).color), 'rgb(1, 2, 3)');
+  await page.evaluate(() => { UXDriven.modal(other.eval(`({ title: 'Otra {{ n }}', data: { n: 1 }, components: [{ type: 'text', text: 'Van {{ n }}' }, { type: 'button', text: 'Más', action: 'mas' }], actions: { mas({ data }) { data.n++; } } })`), other.eval(`({ data: { n: 5 } })`)); });
+  await page.getByText('Van 5', { exact: true }).waitFor();
+  await button('Más').click();
+  await page.getByText('Van 6', { exact: true }).waitFor();
+  await page.evaluate(() => { UXDriven.createApp(other.eval(`({ data: { n: 7 }, components: [{ type: 'text', as: 'h1', text: 'App {{ n }}' }] })`)); });
+  await heading('App 7');
+  assert.deepEqual(logs, []);
 });
 
 test('una pieza de la app dentro de lo que describe el servidor, y un from mal escrito', async () => {
