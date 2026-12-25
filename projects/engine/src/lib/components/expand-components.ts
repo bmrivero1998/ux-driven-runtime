@@ -18,11 +18,14 @@ import {
 import {
   ComponentDefinition,
   SLOT,
-  customComponent,
+  DEFINITION,
+  customIcon,
+  definitionOf,
   escapeHtml as escape,
   isSubmitAction,
   isComponent,
   isMade,
+  itemsOf,
   made,
   toComponents,
 } from '../extensions/registry';
@@ -60,7 +63,7 @@ interface Context {
   buttonCount: number;
   stepCount: number;
   tableCount: number;
-  /** CSS de los componentes propios usados, una vez cada uno. */
+  /** CSS de los componentes propios usados, una vez cada trozo. */
   css: Map<string, string>;
   /** Cuántos componentes propios hay abiertos: corta los que se incluyen a sí mismos. */
   depth: number;
@@ -153,9 +156,9 @@ function hasForm(html: string, selector = 'form', hint = /<form[\s>]/i): boolean
 }
 
 /** HTML escrito por la pantalla, directamente o en un componente suyo que no es un campo. */
-function isTemplate({ type }: UIComponent): boolean {
-  const custom = customComponent(type);
-  return type === 'html' || (!!custom && !custom.field);
+function isTemplate(component: UIComponent): boolean {
+  const custom = definitionOf(component);
+  return component.type === 'html' || (!!custom && !custom.field);
 }
 
 function renderAll(components: unknown, context: Context): string {
@@ -203,7 +206,7 @@ function render(component: UIComponent, context: Context): string {
 }
 
 function renderCustom(component: CustomComponent, context: Context): string {
-  const definition = customComponent(component?.type);
+  const definition = definitionOf(component);
   if (!definition) return '';
   if (context.depth >= MAX_DEPTH) {
     context.onError(`El componente "${component.type}" se incluye a sí mismo sin fin.`);
@@ -218,7 +221,7 @@ function renderCustom(component: CustomComponent, context: Context): string {
     // Lo que escribe la plantilla es un componente; lo que solo devuelve de sus propiedades puede ser un dato.
     const accept = (value: unknown): value is UIComponent => (contains(props, value) ? isMade(value) : isComponent(value));
     const content = renderAll(toComponents(template, accept), context);
-    if (definition.css) context.css.set(component.type, definition.css);
+    for (const css of [definition.css ?? []].flat()) context.css.set(css, css);
     if (!definition.field) return content;
     const field = component as unknown as CustomField;
     return field.name ? renderField({ ...field, type: 'custom', control: content }, context) : '';
@@ -237,11 +240,17 @@ function contains(data: unknown, value: unknown): boolean {
 }
 
 function propsOf(component: CustomComponent, definition: ComponentDefinition): Record<string, unknown> & { children: UIComponent[] } {
-  const { type, ...props } = component;
+  const { type, [DEFINITION]: own, ...props } = component;
+  const content = (list: unknown) => listOf(list as UIComponent[]).map((child) => (isComponent(child) ? made(child) : child));
   for (const [name, prop] of Object.entries(definition.props ?? {})) {
-    if (props[name] === undefined && typeof prop === 'object') props[name] = prop.default;
+    const { type: kind, values, default: initial } = typeof prop === 'object' ? prop : { type: prop };
+    const value = props[name];
+    if (value === undefined || (values && !values.includes(value as string))) props[name] = initial;
+    else if (kind === 'icon' && typeof value === 'string') props[name] = customIcon(value);
+    else if (kind === 'content') props[name] = content(value);
+    else if (kind === 'items') props[name] = itemsOf(value, content).map((item) => (typeof item['icon'] === 'string' ? { ...item, icon: customIcon(item['icon']) } : item));
   }
-  return { ...props, children: listOf(component.children).map((child) => (isComponent(child) ? made(child) : child)) };
+  return { ...props, children: content(component.children) };
 }
 
 function renderField(field: Field, context: Context): string {
@@ -261,6 +270,8 @@ function renderField(field: Field, context: Context): string {
     const value = (field as InputComponent)[option];
     if (value !== undefined) (mapping as unknown as Record<string, unknown>)[option] = value;
   }
+  // El motor decide si un control está activo: el `disabled` que escriba la plantilla no duraría.
+  if (field.type === 'custom' && (field as { disabled?: unknown }).disabled === true) mapping.alwaysDisabled = true;
   context.mappings.push(mapping);
 
   const shared = { id, name: field.name, 'aria-describedby': field.help ? `${helpId} ${errorId}` : errorId };

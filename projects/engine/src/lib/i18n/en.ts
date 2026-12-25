@@ -13,6 +13,10 @@ const en: FrameworkTexts = {
   loadingForm: 'Loading form...',
   backToTop: 'Back to top',
 
+  online: 'Online',
+  busy: 'Busy',
+  offline: 'Offline',
+
   steps: 'Steps',
   previous: 'Back',
   next: 'Next',

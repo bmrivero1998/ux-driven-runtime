@@ -17,9 +17,15 @@ import {
 import { ApiDrivenContent } from '../models/dynamic-content.model';
 import {
   ComponentDefinition,
+  ComponentFactory,
   ComponentProps,
   Content,
+  DEFINITION,
   SLOT,
+  contentNames,
+  contentOf,
+  itemsOf,
+  propNames,
   escapeHtml,
   isComponent,
   isMade,
@@ -177,13 +183,19 @@ export const css = (strings: TemplateStringsArray, ...values: Array<string | num
 export function component<P extends object = ComponentProps>(
   name: `${string}-${string}`,
   definition: ComponentDefinition<P>,
-): (props?: P, ...children: Content[]) => UIComponent {
-  registerComponent(name, definition);
-  return (props, ...children) => {
-    // Pueden venir también en `props`. Aquí aún se sabe cuáles son un dato: al pasar a JSON se pierde la marca.
-    const content = children.length > 0 ? children : (props as { children?: Content } | undefined)?.children;
-    return made({ ...props, type: name, ...(content === undefined ? {} : { children: toComponents(content, isMade) }) });
+): ComponentFactory<P> {
+  const isPublic = definition.json !== false;
+  if (isPublic) registerComponent(name, definition);
+  const own = isPublic ? {} : { [DEFINITION]: () => definition };
+  const make = (props?: P, ...children: Content[]): UIComponent => {
+    const given: Record<string, any> = { ...props };
+    // Aquí aún se sabe cuáles son un dato: al pasar a JSON se pierde la marca.
+    for (const list of contentNames(definition)) if (given[list] !== undefined) given[list] = contentOf(given[list]);
+    for (const list of propNames(definition, 'items')) if (given[list] !== undefined) given[list] = itemsOf(given[list], contentOf);
+    if (children.length > 0) given['children'] = toComponents(children, isMade);
+    return made({ ...given, ...own, type: name });
   };
+  return Object.assign(make, { type: name, definition });
 }
 
 /** Las opciones son opcionales: si lo primero ya es contenido, no hay. */

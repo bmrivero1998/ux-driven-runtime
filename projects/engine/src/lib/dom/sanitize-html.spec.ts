@@ -47,6 +47,8 @@ describe('sanitizeHtml', () => {
 
     it('ningún nombre tapa nada de la página, ni del formulario salvo lo que nadie usa para recorrerlo', () => {
       spyOn(console, 'warn');
+      // Sin cabecera `Last-Modified` es la hora de ahora: podía cambiar de segundo entre las dos lecturas. Taparla se sigue notando.
+      spyOnProperty(Document.prototype, 'lastModified').and.returnValue('siempre igual');
       const names = (object: object) => {
         const found = new Set<string>();
         for (let proto = object; proto; proto = Object.getPrototypeOf(proto)) Object.getOwnPropertyNames(proto).forEach((name) => found.add(name));
@@ -75,6 +77,7 @@ describe('sanitizeHtml', () => {
         if (!own && (document as unknown as Record<string, unknown>)[name] !== real(document, name)) inDocument.push(name);
       }
       box.remove();
+      expect(all.has('lastModified')).toBeTrue();
       expect(inDocument).toEqual([]);
       expect(inForm.sort()).toEqual(['action', 'dir', 'id', 'lang', 'length', 'method', 'name', 'part', 'prefix', 'role', 'slot', 'target', 'title']);
     });
