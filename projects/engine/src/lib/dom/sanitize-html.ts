@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify';
+import { confine } from './confine';
 import { isSafeName, isTaken } from './safe-names';
 import { translateEvents, warnUnknownTag } from './template-events';
 
@@ -43,17 +44,20 @@ const CONFIG = {
 };
 
 /**
- * El único saneado del motor: todo HTML que viene del JSON o de los datos pasa por aquí.
- * Los `<style>` se quitan: el visor los aísla a su sección (ver `extractStyles`).
+ * El HTML de un valor (`valueProperty: 'innerHTML'`, un editor): además de sanearlo,
+ * no puede enviar un formulario por su cuenta ni actuar sobre el resto de la página.
  */
 export function sanitizeHtml(html: unknown): string {
-  purifier ??= createPurifier();
-  const clean = purifier.sanitize(String(html ?? ''), CONFIG);
-  if (globalThis.UX_DEV !== false) reportRemoved(purifier.removed);
-  return clean;
+  const clean = document.createElement('template');
+  clean.content.append(sanitizeToFragment(html));
+  confine(clean.content);
+  return clean.innerHTML;
 }
 
-/** Lo mismo, ya como nodos inertes: no hace falta volver a leer el texto. */
+/**
+ * El único saneado del motor: todo HTML que viene del JSON o de los datos pasa por aquí. Devuelve nodos inertes.
+ * Los `<style>` se quitan: el visor los aísla a su sección (ver `extractStyles`).
+ */
 export function sanitizeToFragment(html: unknown): DocumentFragment {
   purifier ??= createPurifier();
   const clean = purifier.sanitize(String(html ?? ''), { ...CONFIG, RETURN_DOM_FRAGMENT: true })!;

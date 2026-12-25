@@ -689,4 +689,24 @@ describe('UXDrivenViewerWidgetComponent (actualización de contenido, integraci�
       expect(submitted).toEqual([{ registro: { nombre: 'Ana', correo: 'a@b.co' } }]);
     });
   });
+
+  it('una sección mal escrita no impide pintar ni actualizar las demás', () => {
+    spyOn(console, 'warn');
+    const bad = section('mala', 'dynamic', '<form action="/x"><input id="z"></form>', { formMappings: [{ controlName: 'z', domSelector: '[[' }] });
+    create([bad, news()]);
+    expect(host.querySelector('#texto')!.textContent).toBe('Sin novedades');
+    component.updateSections([{ ...bad, htmlComponent: '<form action="/y"></form>' }, news('Hoy')]);
+    fixture.detectChanges();
+    expect(host.querySelector('#texto')!.textContent).toBe('Hoy');
+  });
+
+  it('el formulario de una sección se puede llamar `constructor`: también cuenta su validación', () => {
+    spyOn(console, 'info');
+    create([{ ...form(), formId: 'constructor', formMappings: [{ controlName: 'nombre', domSelector: '#nombre', validatorConfig: [{ type: 'required', value: null, message: '' }] }] }]);
+    const submitted = jasmine.createSpy('formSubmit');
+    component.formSubmit.subscribe(submitted);
+    host.querySelector('form')!.requestSubmit();
+    expect(submitted).not.toHaveBeenCalled();
+  });
+
 });

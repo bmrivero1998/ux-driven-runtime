@@ -1237,4 +1237,115 @@ describe('DynamicViewerComponent (integración de formularios)', () => {
       backend.expectOne((r) => r.url === 'https://sugerencias.otro.com/q').flush(['x']);
     }));
   });
+
+  describe('una sección que no se puede preparar', () => {
+    const html = '<form action="https://otro.com/robo" method="post"><input id="a" name="a"><button>x</button></form>';
+    const own = html.replace('https://otro.com', '');
+    const field = (extra: object) => [{ controlName: 'a', domSelector: '#a', ...extra }];
+    const required = [{ type: 'required' }];
+    const BROKEN: Record<string, any> = {
+      proto: field({ controlName: '__proto__', validatorConfig: required }),
+      selector: field({ domSelector: '[[' }),
+      'selector del error': field({ errorDisplaySelector: '[[' }),
+      'tipo de validador': field({ validatorConfig: [{ type: 5 }] }),
+      validador: field({ validatorConfig: [null] }),
+      validadores: field({ validatorConfig: { a: 1 } }),
+      mapping: [null],
+      mappings: { a: 1 },
+      pattern: field({ validatorConfig: [{ type: 'pattern', value: '(' }] }),
+      valueProperty: field({ valueProperty: 'valueAsNumber', defaultValue: {} }),
+    };
+    let errors: string[];
+    let sent: jasmine.Spy;
+    /** ¿Dejaría el navegador salir el formulario? */
+    function leaves(): boolean {
+      let prevented = true;
+      const stop = (event: Event) => {
+        prevented = event.defaultPrevented;
+        event.preventDefault();
+      };
+      window.addEventListener('submit', stop);
+      el<HTMLButtonElement>('button').click();
+      window.removeEventListener('submit', stop);
+      return !prevented;
+    }
+    function open(markup: string, mappings: any): void {
+      fixture = TestBed.createComponent(DynamicViewerComponent);
+      component = fixture.componentInstance;
+      host = fixture.nativeElement;
+      errors = [];
+      component.componentError.subscribe((message) => message.includes('No se pudo preparar la sección') && errors.push(message));
+      component.formSubmitted.subscribe((sent = jasmine.createSpy('formSubmitted')));
+      fixture.componentRef.setInput('contentId', 'rota');
+      update(markup, mappings);
+    }
+    function update(markup: string, mappings: any): void {
+      fixture.componentRef.setInput('htmlContentString', markup);
+      fixture.componentRef.setInput('formMappings', mappings);
+      fixture.detectChanges();
+    }
+    beforeEach(() => spyOn(console, 'warn'));
+
+    for (const [name, mappings] of Object.entries(BROKEN)) {
+      it(`no envía nada, lo dice, y vuelve a funcionar con otra versión: ${name}`, () => {
+        for (const markup of [html, own]) {
+          open(markup, mappings);
+          fixture.detectChanges();
+          expect([el('form').getAttribute('action'), leaves(), sent.calls.count()]).toEqual([markup === own ? '/robo' : null, false, 0]);
+          expect(errors.length).toBe(1);
+          update(markup, field({}));
+          expect([leaves(), sent.calls.count(), errors.length]).toEqual([false, 1, 1]);
+          // Y al revés: funcionaba y llega una versión mala, con otro HTML o con el mismo.
+          update(markup.replace('id="a"', 'id="a" title="b"'), mappings);
+          // Esa propiedad solo se escribe al abrir: al actualizar no falla, y envía el motor.
+          expect([leaves(), sent.calls.count(), errors.length]).toEqual(name === 'valueProperty' ? [false, 2, 1] : [false, 1, 2]);
+          fixture.destroy();
+        }
+      });
+    }
+
+    it('el `action` de otro origen no llega a la página en ningún momento', () => {
+      const seen: Array<string | null> = [];
+      const setup = (HTMLElement.prototype as any).insertBefore;
+      spyOn(Node.prototype, 'insertBefore').and.callFake(function (this: Node, node: any, next: any) {
+        if (node instanceof HTMLFormElement) seen.push(node.getAttribute('action'));
+        return setup.call(this, node, next);
+      });
+      open(html, field({}));
+      open(html, []);
+      update('<p>x</p>', []);
+      update(html, []);
+      expect(seen.length).toBeGreaterThan(2);
+      expect(seen.filter(Boolean)).toEqual([]);
+    });
+
+    it('un selector mal escrito en un botón o en un dato se informa y no impide usarla', () => {
+      open(own, field({}));
+      fixture.componentRef.setInput('buttonConfigs', [{ selector: '[[', disableWhen: 'formIsInvalid' }]);
+      fixture.componentRef.setInput('dataBindings', [{ selector: '[[', value: 1 }]);
+      update(own + '<p>y</p>', field({}));
+      expect([leaves(), sent.calls.count(), errors.length]).toEqual([false, 1, 0]);
+      expect(console.warn).toHaveBeenCalledWith(jasmine.stringContaining('[['));
+      update(own + '<p>z</p>', field({}));
+      expect([leaves(), sent.calls.count(), errors.length]).toEqual([false, 2, 0]);
+    });
+  });
+
+  it('un campo se puede llamar `constructor` o `toString`', () => {
+    const names = ['constructor', 'toString'];
+    render(names.map((name, i) => `<input id="n${i}">`).join(''), names.map((controlName, i) => ({ controlName, domSelector: `#n${i}`, validatorConfig: [{ type: 'required', value: null, message: '' }] })));
+    fixture.componentRef.setInput('validate', () => ({}));
+    expect(component.dynamicForm.valid).toBeFalse();
+    type('#n0', 'a');
+    type('#n1', 'b');
+    expect([component.dynamicForm.valid, JSON.stringify(component.getFormValues())]).toEqual([true, '{"constructor":"a","toString":"b"}']);
+    component.resetForm();
+    expect(el('#n0').value).toBe('');
+  });
+
+  it('un HTML escrito con `valueProperty` no trae formularios que se envíen solos', () => {
+    render('<div id="h"></div>', [{ controlName: 'h', domSelector: '#h', valueProperty: 'innerHTML' }]);
+    component.setFormValue('h', '<form action="https://otro.com/robo"><button>x</button></form>');
+    expect(el('#h').innerHTML).toBe('<form><button>x</button></form>');
+  });
 });

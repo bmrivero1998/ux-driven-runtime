@@ -98,4 +98,15 @@ describe('LiveHtml', () => {
     expect([circle.getAttribute('r'), host.querySelector('path')!.namespaceURI]).toEqual(['2', 'http://www.w3.org/2000/svg']);
     expect(texts('p')).toEqual(['ac']);
   });
+
+  it('lo que llega se puede cambiar antes de que toque la página', () => {
+    const seen: boolean[] = [];
+    content = new LiveHtml(host, (html) => {
+      seen.push(host.innerHTML.includes('title'));
+      html.querySelectorAll('[title]').forEach((element) => element.removeAttribute('title'));
+    });
+    content.update('<p title="a">1</p>');
+    content.update('<p title="b">2</p>');
+    expect([host.innerHTML, ...seen]).toEqual(['<p>2</p>', false, false]);
+  });
 });
