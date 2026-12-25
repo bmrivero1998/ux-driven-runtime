@@ -27,7 +27,7 @@ import { ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, cus
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
 import { isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD_ACTION } from '../actions/action-names';
 import { ActionScope } from '../actions/action-scope';
-import { showFieldErrors, showLooseErrors } from '../actions/field-errors';
+import { fillFields, showFieldErrors, showLooseErrors } from '../actions/field-errors';
 import { runAction } from '../actions/run-action';
 import { warnUnknownAction } from '../actions/unknown-action';
 import { ScreenInstance, importScreen, standaloneContext } from '../screen/screen-instance';
@@ -882,6 +882,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
         this.changeDetector.detectChanges();
       },
       setErrors: (errors) => onForm((form) => showFieldErrors(form, errors)),
+      setValues: (values) => onForm((form) => fillFields(form, values)),
       reset: (values) => onForm((form) => form?.restart(values)),
       onError: (message) => this.errorOccurred.emit(message),
       tellUser: context.onError,
@@ -895,7 +896,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     if (globalThis.UX_DEV !== false) {
       const screen = this.activeScreen;
       const names = screen?.actionNames ?? (this.screenContext ? [] : undefined);
-      if (screen && names) warnUnknownAction(payload, screen.id, names);
+      if (screen && names && !screen.hasBadActions) warnUnknownAction(payload, screen.id, names);
     }
   }
 

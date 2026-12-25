@@ -49,6 +49,7 @@ export async function probar(): Promise<void> {
   context.data.intentos.toFixed();
   context.visited.join();
   context.fieldErrors.correo?.at(0);
+  context.fieldValues.correo?.at(0);
   context.resets.length.toFixed();
   await cobrar(createContext({ data: inicial }));
   const { requests } = mockHttp({ 'GET /productos': [], 'POST /productos': ({ body, params }) => [body, params['id']] });

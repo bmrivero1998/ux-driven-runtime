@@ -90,6 +90,8 @@ export interface ActionContext<D extends object = Record<string, any>, F extends
    * Sustituye a lo anterior, y cada error se quita al cambiar su campo o al volver a enviar. No impide enviar.
    */
   setErrors: (errors: FieldErrors<F>) => void;
+  /** Escribe solo en esos campos y quita sus errores: `setValues({ nombre: 'Ana' })`. Los demás siguen igual. */
+  setValues: (values: Partial<FormValues<F>>) => void;
   /** Deja el formulario como recién abierto; `values` cambia algunos de sus valores iniciales. */
   reset: (values?: Partial<FormValues<F>>) => void;
   /** Se cancela al salir de la pantalla o cerrar la ventana: `http.get('/informe', { signal })`. En `@input`, también al escribir otra vez. */

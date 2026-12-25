@@ -429,6 +429,18 @@ export class DynamicViewerComponent<T = any>
     this.stepper?.restart();
   }
 
+  /** Escribe en esos campos y quita sus errores. Los demás siguen igual. Devuelve los que no están en la pantalla. */
+  public fill(values: Record<string, unknown>): string[] {
+    return Object.keys(values).filter((name) => {
+      if (this.native?.fill(name, values[name])) return false;
+      const control = Object.hasOwn(this.dynamicForm.controls, name) && this.dynamicForm.controls[name];
+      if (!control) return true;
+      setServerError(control, undefined);
+      control.reset(values[name]);
+      return false;
+    });
+  }
+
   /** Lo que hay ahora en los campos que el usuario no ha cambiado es su valor inicial. */
   public rememberInitialValues(): void {
     this.controls().forEach(([name, control]) => {

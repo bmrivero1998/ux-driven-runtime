@@ -24,7 +24,7 @@ export function warnUnknownAction({ action, clickedElement, originalEvent }: Dyn
 }
 
 /** El nombre más parecido, si solo cambian unas pocas letras. */
-function closest(wanted: string, names: string[]): string | undefined {
+export function closest(wanted: string, names: string[]): string | undefined {
   const [best] = names
     .map((name) => ({ name, changes: distance(wanted.toLowerCase(), name.toLowerCase()) }))
     .filter(({ name, changes }) => changes <= Math.max(1, Math.min(name.length, wanted.length) / 3))

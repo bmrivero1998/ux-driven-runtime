@@ -95,7 +95,22 @@ export const template = ({ fields }) => html`
   <button type="submit">Enviar</button>`;
 ```
 
-Si el error lo encuentra tu servidor: `setErrors({ correo: 'Ya existe' })`.
+Para editar algo que ya existe, `setValues` lo escribe en los campos:
+
+```js
+const { html } = UXDriven;
+
+export const data = { clientes: [{ id: 1, nombre: 'Ana' }, { id: 2, nombre: 'Luis' }] };
+export const template = ({ clientes }) => html`
+  ${clientes.map((c) => html`<button type="button" @click="editar(${c.id})">Editar ${c.nombre}</button>`)}
+  <input name="nombre" placeholder="Nombre">`;
+export const actions = {
+  editar({ data, setValues }, id) { setValues({ nombre: data.clientes.find((c) => c.id === id).nombre }); },
+};
+```
+
+- `reset()` vacía el formulario. Si el error lo encuentra tu servidor: `setErrors({ correo: 'Ya existe' })`.
+- Un buscador junto a un formulario va sin `name`, para no enviarse con él: `<input type="search" @input="buscar">` y `buscar({ data, value }) { data.texto = value; }`.
 
 ## 4. Varias pantallas
 
@@ -110,7 +125,7 @@ UXDriven.createApp({
 });
 ```
 
-Los enlaces son normales: `<a href="/cliente/7">`. La acción `load` corre al abrir la pantalla:
+Los enlaces son normales: `<a href="/cliente/7">`. La acción `load` corre al abrir la pantalla. Si falla, sale un aviso; para mostrarlo en la pantalla, `try { … } catch (error) { data.error = error.message; }` (ese mensaje ya es para el usuario):
 
 ```js
 // app/screens/cliente.js
@@ -141,6 +156,18 @@ export const carrito = UXDriven.store({
 }, { save: 'carrito' });                        // sigue ahí al recargar
 ```
 
+```js
+// app/screens/tienda.js
+import { carrito } from '../stores/carrito.js';
+const { html } = UXDriven;
+export const template = () => html`
+  <p>Llevas ${carrito.total}</p>
+  <button type="button" @click="agregar(7)">Agregar</button>`;
+export const actions = {
+  agregar(_, id) { carrito.agregar(id); },      // @click solo llama a nombres de actions
+};
+```
+
 Un pedazo que se repite es una función. Para que avise, pásale el nombre de una acción de la pantalla:
 
 ```js
@@ -152,13 +179,11 @@ export const tarjeta = ({ id, titulo, alElegir }) => html`
 // en la pantalla: ${tarjeta({ id: 7, titulo: 'Café', alElegir: 'abrir' })}
 ```
 
-¿Te gustan las clases? Donde va un objeto (`store`, `data`, `actions`) puedes poner una.
+¿Te gustan las clases? Donde va un objeto (`store`, `data`, `actions`) puedes poner una, siempre con `new`: `UXDriven.store(new Carrito(), { save: 'carrito' })`.
 
 ## ¿Algo no funciona?
 
-Con `npm start`, el error sale en la página, con el archivo y cómo arreglarlo.
-
-Sigue con [avisos y ventanas](dialogs.md), [sesión y rutas privadas](session.md) o [publicar](apps.md#publicar). ¿Tu servidor manda las pantallas? Ver [Formato del JSON](schema.md).
+Con `npm start`, el error sale en la página, con el archivo y cómo arreglarlo. Sigue con [avisos y ventanas](dialogs.md), [sesión y rutas privadas](session.md) o [publicar](apps.md#publicar). ¿Tu servidor manda las pantallas? Ver [Formato del JSON](schema.md).
 
 ---
 
