@@ -9,14 +9,14 @@ const { parseArgs } = require('util');
 const { version } = require('./package.json');
 
 const TEMPLATES = path.join(__dirname, 'templates');
-const NAMES = ['tienda', 'minima'];
+const NAMES = ['minima', 'tienda'];
 const HELP = `Uso: npm create @uxdriven@latest <carpeta> [-- --template <plantilla>]
 
 La carpeta tiene que ser nueva o estar vacía. Con "." se usa la actual.
 
 Plantillas
-  tienda    Varias pantallas, carrito, formularios, sesión y una API de demostración. Por defecto.
-  minima    Una sola pantalla.
+  minima    Una sola pantalla: una lista y un formulario. Por defecto.
+  tienda    Varias pantallas, carrito, formularios, sesión y una API de demostración.
 
 Opciones
   --template, -t <plantilla>
@@ -24,12 +24,12 @@ Opciones
   --version, -v`;
 
 function parse(args) {
-  // `npm create @uxdriven@latest mi-app --template=minima`: npm se queda con la opción y no la pasa.
-  if (process.env.npm_config_template) throw new Error('Faltan dos guiones antes de las opciones: npm create @uxdriven@latest mi-app -- --template minima');
+  // `npm create @uxdriven@latest mi-app --template=tienda`: npm se queda con la opción y no la pasa.
+  if (process.env.npm_config_template) throw new Error('Faltan dos guiones antes de las opciones: npm create @uxdriven@latest mi-app -- --template tienda');
   const options = { template: { type: 'string', short: 't' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } };
   // pnpm, yarn y bun pasan también el `--` que npm necesita. Con `strict`, los mensajes de error saldrían en inglés.
   const { values, positionals } = parseArgs({ args: args.filter((arg) => arg !== '--'), options, strict: false, allowPositionals: true });
-  const { help, version: asked, template = 'tienda', ...unknown } = values;
+  const { help, version: asked, template = 'minima', ...unknown } = values;
   if (help || asked) return { help, asked };
   if (Object.keys(unknown).length > 0) throw new Error(`No existe la opción "${Object.keys(unknown)[0]}".\n\n${HELP}`);
   if (positionals.length > 1) throw new Error(`Sobra "${positionals.slice(1).join(' ')}". Si el nombre lleva espacios, ponlo entre comillas.`);

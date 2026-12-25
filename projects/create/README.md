@@ -9,15 +9,17 @@ npm install
 npm start
 ```
 
+Sigue con [Lo básico](../../docs/lo-basico.md).
+
 También con `pnpm create @uxdriven@latest mi-app`, `yarn create @uxdriven mi-app`, `bun create @uxdriven mi-app` o `npx @uxdriven/create mi-app`. Con `.`, se crea en la carpeta actual, que debe estar vacía.
 
 | Plantilla | Qué trae |
 |---|---|
-| `tienda` | Varias pantallas, carrito, formularios, sesión y una API de demostración. Es la de por defecto. |
-| `minima` | Una sola pantalla. |
+| `minima` | Una sola pantalla: una lista y un formulario. Es la de por defecto. |
+| `tienda` | Varias pantallas, carrito, formularios, sesión y una API de demostración. |
 
 ```bash
-npm create @uxdriven@latest mi-app -- --template minima
+npm create @uxdriven@latest mi-app -- --template tienda
 ```
 
 Solo copia archivos: no instala nada, no usa la red ni envía datos.

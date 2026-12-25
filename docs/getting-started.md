@@ -11,25 +11,29 @@ npm start
 
 Se abre en http://localhost:4200 y se recarga al guardar. Requiere Node 20 o superior; también sirven `pnpm create`, `yarn create` y `bun create`.
 
-> Los paquetes `@uxdriven/*` todavía no están publicados en npm. Hasta entonces, clona el [repositorio](https://github.com/bmrivero1998/ux-driven-runtime), ejecuta `npm install` y `npm start`, y edita su carpeta `app/`: es la misma plantilla. Cuando estén, clonarlo solo hace falta para [contribuir](../CONTRIBUTING.md).
+> Los paquetes `@uxdriven/*` todavía no están publicados en npm. Hasta entonces, clona el [repositorio](https://github.com/bmrivero1998/ux-driven-runtime), ejecuta `npm install` y `npm start`, y edita su carpeta `app/`, que es la tienda de ejemplo. Cuando estén, clonarlo solo hace falta para [contribuir](../CONTRIBUTING.md).
 
 ```
 mi-app/
-├── app/             Tu app: rutas, pantallas, controladores y pruebas. Ver "Crear una app".
-├── ux.config.mjs    Puerto, carpetas y tu API. Ver "Herramientas".
-├── api-demo.mjs     Una API inventada, para empezar sin backend. Bórrala cuando tengas la tuya.
-└── package.json     npm start, npm test, npm run build y npm run preview.
+├── app/
+│   ├── index.html           La página.
+│   ├── index.js             Las rutas: qué pantalla se abre en cada dirección.
+│   ├── styles.css           Los estilos.
+│   └── screens/inicio.js    Tu primera pantalla. Empieza por aquí.
+└── package.json             npm start, npm test, npm run build y npm run preview.
 ```
 
 Abre la carpeta `mi-app` en tu editor. En VS Code, `UXDriven.` se completa solo después de `npm install`: ver [Autocompletado y tipos](types.md).
 
-Trae una tienda con varias pantallas, para ver cómo se hace cada cosa. Para empezar con una sola pantalla:
+**Sigue con [Lo básico](lo-basico.md).**
+
+¿Prefieres ver un ejemplo grande? Una tienda con varias pantallas, carrito, sesión y una API inventada, sin backend:
 
 ```bash
-npm create @uxdriven@latest mi-app -- --template minima
+npm create @uxdriven@latest mi-app -- --template tienda
 ```
 
-Sigue en [Crear una app](apps.md) y [Herramientas](tools.md). Si lo que quieres es poner contenido dinámico en una página que ya existe, sigue aquí.
+Si lo que quieres es poner contenido dinámico en una página que ya existe, sigue aquí.
 
 ## Instalación en un host
 

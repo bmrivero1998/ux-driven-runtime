@@ -191,7 +191,7 @@ test('core y engine se importan en Node, y TypeScript encuentra sus tipos', asyn
 });
 
 test('un proyecto nuevo: crear, instalar, desarrollar, compilar y ver lo compilado', { timeout: 110000 }, async () => {
-  const { code, output } = await create(['Mi Peña']);
+  const { code, output } = await create(['Mi Peña', '--template', 'tienda']);
   assert.equal(code, 0, output);
   assert.ok(output.endsWith('Ahora:\n  cd "Mi Peña"\n  npm install\n  npm start\n'), output);
   const project = path.join(work, 'Mi Peña');
@@ -241,18 +241,19 @@ test('un proyecto nuevo: crear, instalar, desarrollar, compilar y ver lo compila
   preview.stop();
 });
 
-test('la plantilla mínima, en la carpeta actual', async () => {
+test('sin elegir plantilla, la mínima, en la carpeta actual', async () => {
   const project = path.join(work, 'minima');
   fs.mkdirSync(path.join(project, '.git'), { recursive: true }); // recién hecho `git init`
-  const { code, output } = await create(['.', '--template', 'minima'], project);
+  const { code, output } = await create(['.'], project);
   assert.equal(code, 0, output);
   assert.ok(output.endsWith('Ahora:\n  npm install\n  npm start\n'), output);
   await install(project);
   const dev = await start(['start', '--', '--port', '0'], project);
   const { page, heading, close } = await open(dev.url);
-  await heading('Hola');
-  await page.getByRole('button', { name: 'Veces: 0' }).click();
-  await page.getByRole('button', { name: 'Veces: 1' }).waitFor();
+  await heading('1 por hacer');
+  await page.getByLabel('Nueva tarea').fill('Otra');
+  await page.getByRole('button', { name: 'Agregar' }).click();
+  await heading('2 por hacer');
   assert.equal(await page.locator('ux-dev-errors').count(), 0);
   await close();
   dev.stop();
@@ -271,7 +272,7 @@ test('crear: los errores se explican y no se toca nada', async () => {
     [['a?b'], /"a\?b" tiene caracteres que no valen/],
     [['...'], /"\.\.\." no sirve como nombre/],
     [['mi', 'app'], /Sobra "app"/],
-    [['nueva', '--template', 'otra'], /No existe la plantilla "otra"\. Son: tienda y minima\./],
+    [['nueva', '--template', 'otra'], /No existe la plantilla "otra"\. Son: minima y tienda\./],
     [['nueva', '--plantilla=minima'], /No existe la opción "plantilla"/],
   ]) {
     const { code, output } = await run(args);
@@ -282,8 +283,8 @@ test('crear: los errores se explican y no se toca nada', async () => {
   assert.match((await run(['--help'])).output, /^Uso: npm create @uxdriven/);
   assert.deepEqual(await run(['--version']), { code: 0, output: `${root.version}\n` });
 
-  // `npm create @uxdriven nueva --template=minima`: npm no pasa la opción.
-  assert.match((await run(['nueva'], { npm_config_template: 'minima' })).output, /^Faltan dos guiones .*-- --template minima\n$/);
+  // `npm create @uxdriven nueva --template=tienda`: npm no pasa la opción.
+  assert.match((await run(['nueva'], { npm_config_template: 'tienda' })).output, /^Faltan dos guiones .*-- --template tienda\n$/);
   assert.ok(!fs.existsSync(path.join(folder, 'nueva')));
 
   // Con otro gestor de paquetes, que sí pasa los dos guiones, y en una carpeta dentro de otra que no existe.

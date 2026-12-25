@@ -9,7 +9,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Añadido
 
-- **`npm create @uxdriven@latest mi-app`** crea un proyecto con la plantilla, listo para `npm start`; con `--template minima`, de una sola pantalla. Ver `docs/getting-started.md`.
+- **`npm create @uxdriven@latest mi-app`** crea un proyecto de una pantalla, listo para `npm start`; con `--template tienda`, una tienda de ejemplo. Empieza por `docs/lo-basico.md`.
 - **Paquetes de npm**: `@uxdriven/core`, `@uxdriven/engine`, `@uxdriven/runtime` (el script, también para un CDN, y el comando `uxdriven dev | build | preview`) y `@uxdriven/create`. Se montan con `npm run build:packages` y tienen una sola versión, la del `package.json` de la raíz. Cómo se publican: `docs/publishing.md`.
 - `npm start`, `build:app` y `preview` aceptan `--port`, `--host` y `--base`.
 - **Componentes en el JSON**: una sección puede declarar `components` (`text`, `input`, `select`, `checkbox`, `button`, `container` y `html`) en lugar de `htmlComponent`. El motor genera el HTML, la validación, los mensajes y los estilos básicos. `validateSchema` y el JSON Schema los comprueban. Ver `docs/components.md`.

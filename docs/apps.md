@@ -1,8 +1,10 @@
 # Crear una app
 
 ```bash
-npm create @uxdriven@latest mi-app
+npm create @uxdriven@latest mi-app -- --template tienda
 ```
+
+¿Es tu primera vez? Empieza por [Lo básico](lo-basico.md).
 
 Crea un proyecto con una tienda de ejemplo ([detalles](getting-started.md#un-proyecto-nuevo)). `npm start` levanta la app de la carpeta `app/` en http://localhost:4200 y recarga la página al guardar. Edítala directamente.
 

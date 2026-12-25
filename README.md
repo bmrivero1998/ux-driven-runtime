@@ -15,7 +15,7 @@ npm install
 npm start
 ```
 
-Requiere Node 20 o superior; en el navegador, Chrome y Edge 105, Firefox 115 o Safari 16.4 en adelante. Los paquetes `@uxdriven/*` **todavía no están publicados en npm**: hasta entonces, clona este repositorio y usa su carpeta [`app/`](#desarrollo), que es la misma plantilla. Sigue con [Primeros pasos](docs/getting-started.md).
+Requiere Node 20 o superior; en el navegador, Chrome y Edge 105, Firefox 115 o Safari 16.4 en adelante. Los paquetes `@uxdriven/*` **todavía no están publicados en npm**: hasta entonces, clona este repositorio y usa su carpeta [`app/`](#desarrollo), que es la tienda de ejemplo. **Sigue con [Lo básico](docs/lo-basico.md): una página y ya puedes hacer una app.**
 
 ## Uso rápido en una página
 
@@ -87,6 +87,7 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 
 | Tema | Contenido |
 |---|---|
+| [**Lo básico**](docs/lo-basico.md) | **Empieza aquí.** Pantallas, listas, formularios, rutas y datos compartidos, en una página. |
 | [Primeros pasos](docs/getting-started.md) | Crear un proyecto, instalación en un host, atributos del elemento, requisitos. |
 | [Formato del JSON](docs/schema.md) | Secciones, convención de HTML, `buttonConfigs`, `dataBindings`, navegación, JSON Schema y `validateSchema`. |
 | [Crear una app](docs/apps.md) | `index.js`, rutas, controladores y publicación. |
