@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify';
-import { translateEvents } from './template-events';
+import { translateEvents, warnUnknownTag } from './template-events';
 
 /** Una copia propia de DOMPurify: sus reglas no afectan a otra parte de la página que también lo use. Al primer uso, porque en Node no hay `window`. */
 let purifier: ReturnType<typeof DOMPurify> | undefined;
@@ -7,6 +7,9 @@ let purifier: ReturnType<typeof DOMPurify> | undefined;
 function createPurifier(): ReturnType<typeof DOMPurify> {
   const purify = DOMPurify(window);
   purify.addHook('beforeSanitizeAttributes', translateEvents);
+  purify.addHook('uponSanitizeElement', (node, { tagName, allowedTags }) => {
+    if (!allowedTags[tagName]) warnUnknownTag(node, tagName);
+  });
   return purify;
 }
 

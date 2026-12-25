@@ -123,12 +123,12 @@
     const template = /^"\{\{ (.+?) \}\}"/s.exec(text)?.[1];
     const constant = /exporta ([\w$]+).*, que no se usa/.exec(text)?.[1];
     const event = /^((?:@|on)[\w.:-]+=)"(.+?)" /s.exec(text);
-    const action = /la acción de @click="(.+?)"/.exec(text)?.[1];
+    const action = /la acción de @\w+="(.+?)"/.exec(text)?.[1];
     let wanted;
     if (template) wanted = new RegExp(`\\{\\{\\s*${literal(template)}\\s*\\}\\}|data-text=["']\\s*${literal(template)}`);
     else if (constant) wanted = new RegExp(`export\\s.*\\b${literal(constant)}\\b`);
     else if (event) wanted = new RegExp(`${literal(event[1])}["']?${literal(event[2])}`, 'i');
-    else if (action) wanted = new RegExp(`(@click|data-dynamic-action)=["']?${literal(action)}["'\\s>]`);
+    else if (action) wanted = new RegExp(`(@click|@input|@change|data-dynamic-action)=["']?${literal(action)}["'(\\s>]`);
     if (!wanted) return null;
     const scripts = performance.getEntriesByType('resource').map(({ name }) => new URL(name)).filter((url) => isOwn(url) && /\.m?js$/.test(url.pathname));
     for (const url of [...scripts, new URL(location.href)]) {

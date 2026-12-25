@@ -1,5 +1,5 @@
 import { ComponentFixture, HttpTestingController, TestBed, provideHttpClientTesting } from '@uxdriven/core/testing';
-import { ActionContext, ScreenModule, action, store } from '@uxdriven/engine';
+import { ActionContext, ScreenModule, action, html, store } from '@uxdriven/engine';
 import { state as dialogState } from '../dialogs/state';
 import { UXDrivenViewerWidgetComponent } from './ux-driven-viewer.component';
 
@@ -303,6 +303,159 @@ describe('pantallas: acciones y formularios', () => {
       expect(context.params).toEqual({ id: '2' });
       document.querySelector<HTMLElement>('app-modal-frame .btn-close')!.click();
     });
+  });
+
+  describe('@click, @input y @change', () => {
+    const fire = (element: HTMLInputElement, value: string | boolean, type: string) => {
+      if (typeof value === 'boolean') element.checked = value;
+      else element.value = value;
+      element.dispatchEvent(new Event(type, { bubbles: true }));
+    };
+    const find = <T extends HTMLElement = HTMLInputElement>(selector: string) => host.querySelector<T>(selector)!;
+
+    it('la acción recibe el contexto y sus argumentos con su tipo; actionTriggered, el nombre', async () => {
+      const calls: unknown[] = [];
+      const run = ({ action, params, value }: ActionContext, ...args: unknown[]) => void calls.push([action, args, params, value]);
+      await open({ template: () => html`<b @click="ver(${7}, ${"a')"}, ${true}, ${null})" data-x="1">x</b><i @click="ver">y</i>`, actions: { ver: run } });
+      const events: any[] = [];
+      fixture.componentInstance.actionTriggered.subscribe((event) => events.push(event));
+      find('b').click();
+      find('i').click();
+      expect(calls).toEqual([['ver', [7, "a')", true, null], { x: '1' }, undefined], ['ver', [], {}, undefined]]);
+      expect(events.map(({ action, args }) => [action, args])).toEqual([['ver', [7, "a')", true, null]], ['ver', undefined]]);
+    });
+
+    it('@input con cada tecla y @change al terminar, con el valor del campo', async () => {
+      const calls: unknown[] = [];
+      const keepValue = ({ action, value }: ActionContext, ...args: unknown[]) => void calls.push([action, value, ...args]);
+      await open({
+        template: () => html`<input id="a" type="number" @input="teclea(${1})" @change="acaba">
+          <input id="b" type="checkbox" @change="acaba"><select id="c" @change="acaba"><option>x</option><option>y</option></select>
+          <div @input="grupo"><textarea id="d"></textarea></div>`,
+        actions: { teclea: keepValue, acaba: keepValue, grupo: keepValue },
+      });
+      fire(find('#a'), '1', 'input');
+      fire(find('#a'), '12', 'input');
+      fire(find('#a'), '12', 'change');
+      fire(find('#b'), true, 'change');
+      fire(find('#b'), false, 'change');
+      fire(find('#c'), 'y', 'change');
+      fire(find('#d'), 'z', 'input');
+      expect(calls).toEqual([['teclea', '1', 1], ['teclea', '12', 1], ['acaba', '12'], ['acaba', true], ['acaba', false], ['acaba', 'y'], ['grupo', 'z']]);
+    });
+
+    it('al volver a pintar por lo que se escribe, no se pierden ni el texto ni el foco; el `value` de la plantilla manda', async () => {
+      await open({
+        data: { texto: '', otro: 'A' },
+        template: ({ texto, otro }) => html`<input class="suelto" @input="buscar"><input class="atado" value="${otro}" @input="mayusculas"><p>${texto}-${otro}</p>`,
+        actions: { buscar: ({ data, value }) => void (data['texto'] = value), mayusculas: ({ data, value }) => void (data['otro'] = value.toUpperCase()) },
+      });
+      find('.suelto').focus();
+      fire(find('.suelto'), 'ca', 'input');
+      await wait();
+      expect([find('p').textContent, find('.suelto').value]).toEqual(['ca-A', 'ca']);
+      expect(document.activeElement).toBe(find('.suelto'));
+      fire(find('.atado'), 'abc', 'input');
+      await wait();
+      expect([find('p').textContent, find('.suelto').value, find('.atado').value]).toEqual(['ca-ABC', 'ca', 'ABC']);
+    });
+
+    it('en marcha: otros argumentos van en paralelo, y lo que se escribe no espera', async () => {
+      const calls: unknown[] = [];
+      const forever = ({ value }: ActionContext, id?: number) => (calls.push(id ?? value), new Promise(() => undefined));
+      await open({ template: () => html`${[1, 2].map((id) => html`<button @click="borrar(${id})">${id}</button>`)}<input @input="buscar">`, actions: { borrar: forever, buscar: forever } });
+      const [one, two] = host.querySelectorAll('button');
+      one.click();
+      one.click();
+      expect([one, two].map((element) => element.getAttribute('aria-busy'))).toEqual(['true', null]);
+      two.click();
+      for (const value of ['a', 'ab']) fire(find('input'), value, 'input');
+      expect(calls).toEqual([1, 2, 'a', 'ab']);
+      expect(find('input').hasAttribute('aria-busy')).toBeFalse();
+    });
+
+    it('en el HTML de un JSON y en su modal', async () => {
+      const calls: unknown[] = [];
+      action('ver-json', ({ value }, ...args) => void calls.push([value, ...args]));
+      const section = (id: string) => ({ id_DocumentHTMLCSS: id, renderType: 'dynamic', htmlComponent: `<button @click="ver-json('${id}', 2)">x</button><input @change="ver-json(3)">` });
+      fixture = TestBed.createComponent(UXDrivenViewerWidgetComponent);
+      host = fixture.nativeElement;
+      fixture.componentRef.setInput('localSchema', [section('s')]);
+      fixture.detectChanges();
+      await wait();
+      fixture.componentRef.setInput('modalSchema', [section('m')]);
+      fixture.detectChanges();
+      await wait();
+      const modal = document.querySelector('app-modal-frame')!;
+      for (const root of [host, modal]) {
+        root.querySelector<HTMLElement>('.modal-body button, button:not(.btn-close)')!.click();
+        fire(root.querySelector('input')!, 'v', 'change');
+      }
+      expect(calls).toEqual([[undefined, 's', 2], ['v', 3], [undefined, 'm', 2], ['v', 3]]);
+      modal.querySelector<HTMLElement>('.btn-close')!.click();
+    });
+  });
+
+  describe('la acción de la pantalla con ese nombre exacto gana a las palabras integradas', () => {
+    const names = ['submitOrder', 'cancel_order', 'resetAll', 'reset', 'close'];
+    const buttons = (list: string[]) => list.map((name) => ({ type: 'button', text: name, action: name }) as const);
+
+    it('si existe, solo se ejecuta ella', async () => {
+      const calls: string[] = [];
+      const closed = jasmine.createSpy('close');
+      await open({
+        fields: { nombre: { label: 'Nombre', required: true, value: '' } },
+        template: ({ fields }) => [fields.nombre, ...buttons(names)],
+        actions: Object.fromEntries([...names, 'submit'].map((name) => [name, ({ action }: ActionContext) => void calls.push(action)])),
+      });
+      fixture.componentRef.setInput('screenContext', { ...fixture.componentInstance.screenContext!, close: closed });
+      const sent = jasmine.createSpy('formSubmit');
+      fixture.componentInstance.formSubmit.subscribe(sent);
+      type('nombre', '');
+      names.forEach((name) => button(name).click());
+      expect(calls).toEqual(names); // aunque el formulario no sea válido
+      type('nombre', 'Ana');
+      names.forEach((name) => button(name).click());
+      expect(input('nombre').value).toBe('Ana');
+      expect([sent.calls.count(), closed.calls.count()]).toEqual([0, 0]);
+    });
+
+    it('`submit` valida antes, y sin acción propia valen las palabras', async () => {
+      const calls: unknown[] = [];
+      await open({
+        fields: { nombre: { label: 'Nombre', required: true } },
+        template: ({ fields }) => [fields.nombre, ...buttons(['submit', 'submitOrder', 'reset_form'])],
+        actions: { submit: ({ values }) => void calls.push(values) },
+      });
+      button('submit').click();
+      button('submitOrder').click();
+      expect(calls).toEqual([]);
+      type('nombre', 'Ana');
+      button('submit').click();
+      button('submitOrder').click();
+      expect(calls).toEqual([{ nombre: 'Ana' }, { nombre: 'Ana' }]);
+      button('reset_form').click();
+      expect(input('nombre').value).toBe('');
+    });
+
+    it('también en un modal JSON abierto desde la pantalla', async () => {
+      const calls: string[] = [];
+      await open({ template: 'Hola', actions: { cancel_order: ({ action }) => void calls.push(action) } });
+      fixture.componentRef.setInput('modalSchema', [{ id_DocumentHTMLCSS: 'm', renderType: 'dynamic', components: buttons(['cancel_order', 'cancel']) }]);
+      fixture.detectChanges();
+      const modal = document.querySelector('app-modal-frame')!;
+      modal.querySelector<HTMLElement>('[data-dynamic-action="cancel_order"]')!.click();
+      expect([calls, modal.isConnected]).toEqual([['cancel_order'], true]);
+      modal.querySelector<HTMLElement>('[data-dynamic-action="cancel"]')!.click();
+      expect(modal.isConnected).toBeFalse();
+    });
+  });
+
+  it('un formulario válido sin acción "submit" avisa: se perdería sin decir nada', async () => {
+    const warn = spyOn(console, 'warn');
+    await open({ id: 'sin-envio', fields: { nombre: { label: 'Nombre' } }, template: ({ fields }) => [fields.nombre, { type: 'button', text: 'Enviar' }], actions: { otra: keep } });
+    for (let i = 0; i < 2; i++) button('submit_form').click();
+    expect(warn.calls.allArgs().map(([message]) => message)).toEqual([jasmine.stringContaining('"sin-envio" envió su formulario, pero no tiene la acción "submit"')]);
   });
 
   it('una acción propia en el modal del visor: sus errores van a los campos del modal', async () => {

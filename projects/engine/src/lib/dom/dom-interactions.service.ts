@@ -1,6 +1,7 @@
 import { FormControl, FormGroup, Injector, Renderer2, RendererFactory2 } from '@uxdriven/core';
 import { ReplaySubject } from 'rxjs';
 import { DynamicClickPayload } from '../models/dynamic-content.model';
+import { TemplateEvent, actionElementOf, actionNameOf, argumentsOf } from './template-events';
 import { FormFieldMapping, FilePayload, FileUploadChange, FileUploadConfig } from '../models/form-field-mapping.model';
 import { InputMaskingService } from '../forms/controls/input-masking.service';
 import { FileUploadService } from '../forms/controls/file-upload.service';
@@ -99,18 +100,17 @@ export class DomInteractionsService {
     ctx: DomInteractionsContext,
     onActionClicked: (payload: DynamicClickPayload) => void,
   ): Array<() => void> {
-    const unlisten = this.renderer.listen(ctx.container, 'click', (event: Event) => {
-      const target = event.target as HTMLElement;
+    const listen = (type: TemplateEvent) => this.renderer.listen(ctx.container, type, (event: Event) => {
+      const target = event.target as HTMLInputElement;
       // En cualquier elemento, no solo en un botón.
-      const button = target.closest('[data-dynamic-action]') as HTMLButtonElement;
-      if (!button) return;
-
-      const action = button.getAttribute('data-dynamic-action');
+      const button = actionElementOf(target, type) as HTMLButtonElement | null;
+      const action = button && actionNameOf(button, type);
       if (!action) return;
+      const args = argumentsOf(button, type);
 
       // El navegador enviaría también el formulario, y la acción pudo haberlo quitado ya de la página.
       // Y con `<a href="#">` volvería arriba.
-      if (button.type === 'submit' || button.getAttribute('href') === '#') event.preventDefault();
+      if (type === 'click' && (button.type === 'submit' || button.getAttribute('href') === '#')) event.preventDefault();
 
       onActionClicked({
         action,
@@ -120,9 +120,11 @@ export class DomInteractionsService {
         formData: ctx.isForm ? ctx.dynamicForm.getRawValue() : null,
         formIsValid: ctx.isForm ? ctx.dynamicForm.valid : true,
         formId: ctx.formId || ctx.contentId,
+        ...(args.length > 0 ? { args } : {}),
+        ...(type === 'click' ? {} : { value: target.type === 'checkbox' ? target.checked : (target.value ?? target.textContent) }),
       });
     });
-    return [unlisten];
+    return [listen('click'), listen('input'), listen('change')];
   }
 
   public setupKeyFiltering(ctx: DomInteractionsContext): Array<() => void> {

@@ -339,8 +339,8 @@ export interface RenderedScreen {
   errors: string[];
   /** Rellena los campos como lo haría el usuario, en orden: `await fill({ nombre: 'Ana', acepto: true })`. */
   fill(values: Record<string, unknown>): Promise<void>;
-  /** Pulsa el botón de esa acción; con `submit`, el que envía. `params` elige entre varios: `click('quitar', { id: '2' })`. */
-  click(action: string, params?: Record<string, string | number>): Promise<void>;
+  /** Pulsa el botón de esa acción; con `submit`, el que envía. Entre varios elige con sus argumentos, `click('quitar', [2])`, o con sus `data-*`, `click('quitar', { id: 2 })`. */
+  click(action: string, params?: Array<string | number | boolean | null> | Record<string, string | number>): Promise<void>;
 }
 
 /** Abre una pantalla en la página, como `createApp` pero sin rutas: `await renderScreen(contacto, { stores: { carrito } })`. */
@@ -399,7 +399,13 @@ export async function renderScreen(module: ScreenModule, options: RenderOptions 
     async click(action, params = {}) {
       const button = await find(() => {
         const buttons = all<HTMLButtonElement>('button, input[type="submit"], [data-dynamic-action]').filter((button) => nameOf(button));
-        const button = buttons.find((candidate) => nameOf(candidate) === nameOfAction(action) && Object.entries(params).every(([name, value]) => candidate.dataset[name] === String(value)));
+        const matches = (candidate: HTMLElement) =>
+          Array.isArray(params)
+            ? JSON.stringify(JSON.parse(candidate.dataset['dynamicArgs'] ?? '{}').click ?? []) === JSON.stringify(params)
+            : Object.entries(params).every(([name, value]) => candidate.dataset[name] === String(value));
+        const button =
+          buttons.find((candidate) => candidate.dataset['dynamicAction'] === action && matches(candidate)) ??
+          buttons.find((candidate) => nameOf(candidate) === nameOfAction(action) && matches(candidate));
         if (!button) throw new Error(`La pantalla no tiene ese botón: "${action}" ${JSON.stringify(params)}. Hay: ${buttons.map(nameOf).join(', ') || 'ninguno'}.`);
         if (button.disabled) throw new Error(`El botón de "${action}" está desactivado.`);
         return button;

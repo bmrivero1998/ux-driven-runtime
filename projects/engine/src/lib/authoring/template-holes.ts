@@ -1,4 +1,5 @@
 import { Content, escapeHtml, isMade } from '../extensions/registry';
+import { placeInCall, writeInCall } from '../dom/template-events';
 import { warnOnce } from '../util/warn-once';
 
 /** Un `${valor}` de `html` que está en un atributo. */
@@ -6,6 +7,8 @@ export interface Hole {
   name: string;
   /** Es todo su valor: el atributo entero lo escribe `attribute`, que también puede quitarlo. */
   whole: boolean;
+  /** En `@click="…"`, qué parte de la llamada es. */
+  call?: ReturnType<typeof placeInCall>;
 }
 
 export interface Template {
@@ -37,6 +40,9 @@ function analyze(strings: readonly string[]): Template {
   let nameEnded = false;
   /** Ya se le pusieron comillas: hay que cerrarlas. */
   let quoted = false;
+  /** Lo que lleva escrito el valor de este atributo. */
+  let written = '';
+  const inValue = () => state === 'bare' || state === '"' || state === "'";
 
   strings.forEach((text, index) => {
     // Las comillas de un atributo que escribe entero su hueco.
@@ -56,9 +62,12 @@ function analyze(strings: readonly string[]): Template {
         const isQuote = char === '"' || char === "'";
         state = isQuote ? char : 'bare';
         valueAt = out.length + (isQuote ? 1 : 0);
+        written = isQuote ? '' : char;
       } else if (state === char) {
         state = 'tag';
         nameEnded = true;
+      } else if (inValue()) {
+        written += char;
       } else if (state === 'text') {
         if (text.startsWith('<!--', i)) state = 'comment';
         else if (char === '<' && /[a-z/]/i.test(text[i + 1] ?? 'a')) {
@@ -100,11 +109,14 @@ function analyze(strings: readonly string[]): Template {
       if (state === '=') {
         state = 'bare';
         valueAt = out.length;
+        written = '';
       }
-      if (state === 'bare' || state === '"' || state === "'") {
+      if (inValue()) {
         const next = strings[index + 1];
         const ends = state === 'bare' ? /^(\s|\/?>)/.test(next) : next[0] === state;
         hole = { name, whole: ends && nameAt >= 0 && valueAt === out.length };
+        if (name[0] === '@') hole.call = placeInCall(written);
+        written += '…';
         if (hole.whole) out = out.slice(0, nameAt);
         else if (state === 'bare' && !quoted) {
           out = `${out.slice(0, valueAt)}"${out.slice(valueAt)}`;
@@ -125,7 +137,10 @@ const BOOLEAN =
 const TRUE_OR_FALSE = /^(aria-(?!label|desc)|data-|contenteditable$|draggable$|spellcheck$)/;
 
 /** Lo que se escribe en el sitio del hueco: el valor o, si es `whole`, el atributo entero. */
-export function attribute({ name, whole }: Hole, value: Content): string {
+export function attribute({ name, whole, call }: Hole, value: Content): string {
+  if (call && call !== 'name') return writeInCall(name, call, value);
+  // Un nombre a medias no puede traer sus propios argumentos.
+  if (call && !whole && !isWrong(value)) return textOf(name, value).replace(/[()]/g, '…');
   if (!whole || isWrong(value)) return textOf(name, value);
   if (BOOLEAN.test(name)) return value ? `${name.replace('?', '')}="${textOf(name, value)}"` : '';
   return `${name}="${typeof value === 'boolean' && TRUE_OR_FALSE.test(name) ? value : textOf(name, value)}"`;
@@ -148,7 +163,7 @@ function textOf(name: string, value: Content): string {
   warnOnce(
     `[html] ${name}=\${…} es ${isFunction ? 'una función' : 'un objeto'}. ` +
       (event
-        ? `Escribe el nombre de una acción, @${/^(input|change)$/.test(event) ? event : 'click'}="guardar", y pon la función "guardar" en "actions".`
+        ? `Escribe el nombre de una acción, @${/^(input|change)$/.test(event) ? event : 'click'}="guardar", y pon la función "guardar" en "actions". Los datos van entre paréntesis: "guardar(\${id})".`
         : `Un atributo solo admite un texto, por ejemplo ${name}="${example}".`),
   );
   return '';

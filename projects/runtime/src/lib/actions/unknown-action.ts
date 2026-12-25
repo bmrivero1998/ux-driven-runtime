@@ -1,14 +1,23 @@
 import { DynamicClickPayload, STEPPER_NEXT_ACTION, STEPPER_PREVIOUS_ACTION, warnOnce } from '@uxdriven/engine';
-import { isCloseAction, isResetAction } from './action-names';
+import { isCloseAction, isResetAction, isSubmitAction } from './action-names';
+
+/** Los nombres integrados que son una sola palabra, y los del stepper: están bien escritos. */
+const BUILT_IN = ['close', 'cancel', 'dismiss', 'reset', STEPPER_NEXT_ACTION, STEPPER_PREVIOUS_ACTION];
 
 /** Se pulsó un botón cuya acción no está en la pantalla: sin un aviso, no pasaría nada y no se sabría por qué. */
-export function warnUnknownAction({ action, clickedElement }: DynamicClickPayload, screenId: string, names: string[]): void {
-  // Un enlace informa de `navigate`, que no es una acción de la pantalla.
-  if (clickedElement?.dataset['dynamicAction'] !== action) return;
-  if (isCloseAction(action) || isResetAction(action) || [STEPPER_NEXT_ACTION, STEPPER_PREVIOUS_ACTION].includes(action)) return;
+export function warnUnknownAction({ action, clickedElement, originalEvent }: DynamicClickPayload, screenId: string, names: string[]): void {
+  const { dynamicAction, dynamicInput, dynamicChange } = clickedElement?.dataset ?? {};
   const similar = closest(action, names);
+  if (isSubmitAction(action) && !similar) {
+    return warnOnce(`[UXWidget] La pantalla "${screenId}" envió su formulario, pero no tiene la acción "submit". Ponla en "actions": submit: ({ values }) => …`);
+  }
+  // Un enlace informa de `navigate`, que no es una acción de la pantalla.
+  if (![dynamicAction, dynamicInput, dynamicChange].includes(action) || BUILT_IN.includes(action)) return;
+  // `cancel_order` también cierra: solo es un error si se parece a una de la pantalla.
+  if (!similar && (isCloseAction(action) || isResetAction(action))) return;
+  const event = originalEvent?.type === 'input' || originalEvent?.type === 'change' ? originalEvent.type : 'click';
   warnOnce(
-    `[UXWidget] La pantalla "${screenId}" no tiene la acción de @click="${action}".` +
+    `[UXWidget] La pantalla "${screenId}" no tiene la acción de @${event}="${action}".` +
       (similar ? ` ¿Quisiste decir "${similar}"?` : '') +
       (names.length > 0 ? ` En "actions" hay: ${names.join(', ')}.` : ' No exporta "actions".'),
   );
