@@ -1,5 +1,10 @@
-import { ActionContext, ActionHandler, DynamicClickPayload, HttpError, ScreenContext, sessionControl } from '@uxdriven/engine';
+import { ActionContext, ActionHandler, DynamicClickPayload, HttpError, PieceFailure, ScreenContext, sessionControl } from '@uxdriven/engine';
 import { keyOf } from './action-scope';
+
+/** Lo que se ejecuta. Con `failed`, el fallo de una pieza, del que se informa como del de una acción. */
+export type ActionPayload = DynamicClickPayload & { failed?: PieceFailure };
+
+export const pieceFailure = (failed: PieceFailure): ActionPayload => ({ action: failed.name, clickedElement: failed.element, failed });
 
 export interface ActionHost
   extends Omit<ScreenContext, 'setTitle' | 'stores' | 'onError'>,
@@ -38,9 +43,9 @@ const notices = new Map<string, () => void>();
  * termina con ella y nunca falla.
  * Si termina bien, cierra el aviso de error que dejó la vez anterior.
  */
-export function runAction(handler: ActionHandler, payload: DynamicClickPayload, host: ActionHost): Promise<void> | undefined {
+export function runAction(handler: ActionHandler, payload: ActionPayload, host: ActionHost): Promise<void> | undefined {
   const { dynamicAction, dynamicInput, dynamicChange, dynamicArgs, disableWhen, ...params } = payload.clickedElement?.dataset ?? {};
-  const key = `${host.screenId}|${keyOf(payload.action, payload.clickedElement, true)}`;
+  const key = `${host.screenId}|${keyOf(payload.action, payload.failed ? undefined : payload.clickedElement, true)}`; // el fallo de una pieza, una vez aunque esté en cada fila
   const previous = notices.get(key);
   const remember = (close: unknown) => {
     if (typeof close !== 'function') return;
@@ -55,12 +60,12 @@ export function runAction(handler: ActionHandler, payload: DynamicClickPayload, 
   };
   const report = (error: unknown) => {
     if (isExpected(error)) return;
-    const message = `La acción "${payload.action}" falló: ${error instanceof Error ? error.message : String(error)}`;
+    const message = `La ${payload.failed ? 'pieza' : 'acción'} "${payload.action}" falló: ${error instanceof Error ? error.message : String(error)}`;
     if (host.isRepeated?.(message)) return;
     console.error(error);
     host.onError(message);
     // La carga de una pantalla de la que ya se fue, o la búsqueda de lo que ya cambió, no le importa a nadie. Lo que pidió el usuario, sí.
-    if ((payload.action === 'load' || isScrolling(payload) || payload.originalEvent?.type === 'input') && host.signal.aborted) return;
+    if ((payload.failed || payload.action === 'load' || isScrolling(payload) || payload.originalEvent?.type === 'input') && host.signal.aborted) return;
     try {
       remember(host.tellUser?.(error, context));
     } catch (failure) {

@@ -24,6 +24,12 @@ Durante el desarrollo, de lo que se quita se avisa **una vez en la consola** (`[
 - **Un dato dentro de `style`.** `` html`<p style="color:${dato}">` `` deja que el dato escriba también otras propiedades: mover o tapar cosas de la página, o pedir una imagen a otro sitio con `url(...)` (sin enviar datos). Con un dato que no es tuyo, elige una clase (`class="${urgente ? 'rojo' : ''}"`) o comprueba antes el valor: `/^#[0-9a-f]{6}$/i.test(color)`.
 - **Los `<input type="radio">` fuera de un `<form>`.** El navegador agrupa por `name` todos los de la página que no están en un formulario: uno marcado en una sección desmarca el tuyo si se llama igual. Pon los de tu página dentro de un `<form>`.
 
+## Piezas
+
+Lo que hace una [pieza](piezas.md) es código tuyo y **no se sanea**: con `element.innerHTML = dato` puede entrar cualquier cosa. Usa `textContent`.
+
+Un servidor no puede registrar piezas, pero su JSON sí puede poner `data-piece` con una de las tuyas y elegir sus `data-*`. En `options` llega lo que escribió él: si es una URL para un `<iframe>`, un `<script>` o un `fetch`, comprueba su protocolo y su dominio, como en el [ejemplo del vídeo](piezas.md#youtube-spotify).
+
 ## A dónde se pueden enviar datos
 
 El JSON puede pedir que se manden a una URL suya:

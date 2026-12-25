@@ -24,6 +24,15 @@ export const sinErrores: AppConfig = { routes: {}, onError: false };
 // @ts-expect-error solo `false` lo desactiva
 export const mal: AppConfig = { routes: {}, onError: true };
 
+UXDriven.piece('mapa', (element, { options, send, signal }) => {
+  element.addEventListener('click', () => send({ zoom: options.zoom.trim() }), { signal });
+  return () => element.remove();
+});
+UXDriven.piece('video', async (element) => element.append(''));
+export const pieza: UXDriven.Piece = (_, { send }) => send();
+// @ts-expect-error las opciones son textos
+UXDriven.piece('mapa', (_, { options }) => options.zoom.toFixed());
+
 const viewer: UXDrivenViewerElement = document.createElement('ux-driven-viewer');
 viewer.apiUrl = '/api/pantalla';
 viewer.localSchema = [UXDriven.section('a')];

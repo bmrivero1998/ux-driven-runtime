@@ -62,6 +62,18 @@ export class LiveHtml {
     this.html = '<template'; // distinto de cualquiera, y puede tener alguno dentro
   }
 
+  /** Los elementos con `data-piece`: cada uno de la página, con su copia. */
+  pieces(): Map<HTMLElement, HTMLElement> {
+    return new Map(Array.from(this.tree.querySelectorAll<HTMLElement>('[data-piece]'), (written) => [this.liveOf(written), written]));
+  }
+
+  /** Deja dentro de `live` solo lo que puso la plantilla, y en su orden. Lo que no haga falta mover no se mueve. */
+  restore(live: Element, written: Element): void {
+    const own = Array.from(written.childNodes, (node) => this.liveOf<Node>(node));
+    for (const child of [...live.childNodes]) if (!own.includes(child)) child.remove();
+    if (own.some((node, i) => node !== live.childNodes[i])) live.append(...own);
+  }
+
   private liveOf<T extends Node>(node: T): T {
     return this.live.get(node) as T;
   }
@@ -291,11 +303,11 @@ function restyle(live: HTMLElement, old: HTMLElement, next: HTMLElement): void {
 
 const FIELDS = ['INPUT', 'SELECT', 'TEXTAREA'];
 
-/** Lo mínimo para ser el mismo: la etiqueta, el `data-key` y, en un campo, cuál es. */
+/** Lo mínimo para ser el mismo: la etiqueta, el `data-key`, su pieza (deja cosas suyas en el elemento) y, en un campo, cuál es. */
 function kind(node: Node): string {
   const { nodeName } = node;
   if (!(node instanceof Element)) return nodeName;
-  const kind = `${nodeName}|${node.getAttribute('data-key')}`;
+  const kind = `${nodeName}|${node.getAttribute('data-key')}|${node.getAttribute('data-piece')}`;
   return FIELDS.includes(nodeName) ? `${kind}|${node.getAttribute('type')}|${node.getAttribute('name')}|${node.id}` : kind;
 }
 

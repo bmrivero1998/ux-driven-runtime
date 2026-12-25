@@ -98,6 +98,7 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 | [Probar tu app](docs/testing.md) | Pruebas de acciones, stores y pantallas con `node:test`, Vitest o Jest. |
 | [Estado compartido](docs/state.md) | `store` y `watch`: datos que actualizan solos lo que los usa. |
 | [Avisos y ventanas](docs/dialogs.md) | `toast`, `confirm` y `modal`, desde la lógica. |
+| [Piezas](docs/piezas.md) | `piece`: tu propio código en un elemento. Un mapa, un vídeo de YouTube, un `<canvas>`, una librería. |
 | [Idiomas](docs/i18n.md) | `i18n` y `t`: textos en varios idiomas, plurales, y los del framework en inglés o a tu gusto. |
 | [Componentes](docs/components.md) | Pantallas sin escribir HTML: textos, campos, botones, radios, archivos, pasos, tablas y contenedores. |
 | [Pantallas en JavaScript y extensiones](docs/javascript.md) | Plantillas con `html` y `css`; componentes, validadores y acciones propios. |

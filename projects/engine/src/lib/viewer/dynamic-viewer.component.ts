@@ -46,6 +46,7 @@ import { confine } from '../dom/confine';
 import { extractStyles } from '../dom/sanitize-html';
 import { resolveTrustedUrl } from '../forms/controls/trusted-url';
 import { FormStepper, STEPPER_NEXT_ACTION, STEPPER_PREVIOUS_ACTION, StepChange } from '../forms/stepper/form-stepper';
+import { PieceFailure, Pieces } from '../extensions/pieces';
 import { isSubmitAction } from '../extensions/registry';
 import { FileFieldState } from '../forms/controls/file-field';
 import { HtmlChanges, LiveHtml } from '../dom/live-html';
@@ -109,6 +110,7 @@ export class DynamicViewerComponent<T = any>
       'stepChanged',
       'fileUploadChanged',
       'controlValueChange',
+      'pieceFailed',
     ],
     providers: [TimerManagerService], // instancia aislada por componente
     styles: `app-dynamic-viewer { display: block; min-width: 0; } ${COMPONENT_STYLES}`,
@@ -156,6 +158,8 @@ export class DynamicViewerComponent<T = any>
   /** Avance y resultado de la subida de un campo con `fileUploadConfig.uploadUrl`. */
   fileUploadChanged = new EventEmitter<FileUploadChange>();
   controlValueChange = new EventEmitter<ControlChangeEvent>();
+  /** Falló una pieza (`UXDriven.piece`). Si nadie lo escucha, se informa con `componentError`. */
+  pieceFailed = new EventEmitter<PieceFailure>();
 
   dynamicForm!: FormGroup;
   isForm = false;
@@ -193,6 +197,7 @@ export class DynamicViewerComponent<T = any>
   private config = inject(DYNAMIC_CONFIG, { optional: true });
   private host!: HTMLElement;
   private content!: LiveHtml;
+  private pieces!: Pieces;
   private renderedCss?: string;
   private renderedScopeClass = '';
 
@@ -229,6 +234,13 @@ export class DynamicViewerComponent<T = any>
     this.htmlContainerRef = new ElementRef(document.createElement('div'));
     const container = this.htmlContainerRef.nativeElement;
     this.content = new LiveHtml(container, (html) => confine(html, container, (action) => this.isTrustedAction(action)));
+    this.pieces = new Pieces({
+      container,
+      list: () => this.content.pieces(),
+      restore: (element, written) => this.content.restore(element, written),
+      send: (element, value) => !this.context.isBroken && this.handleAction(this.domInteractions.changePayload(this.context, element, value)),
+      onError: (failure) => this.reportPiece(failure),
+    });
     host.appendChild(this.htmlContainerRef.nativeElement);
   }
 
@@ -245,8 +257,13 @@ export class DynamicViewerComponent<T = any>
     }
     // Solo se escribe lo que cambió: el resto de la sección sigue como lo dejó el usuario.
     const changes = this.content.update(this.htmlContentString ?? '');
-    if (this.viewInitialized && (changes || this.outdated)) this.attempt(() => this.applyUpdate(changes));
-    this.outdated = false;
+    if (changes) this.pieces.release();
+    try {
+      if (this.viewInitialized && (changes || this.outdated)) this.attempt(() => this.applyUpdate(changes));
+    } finally {
+      this.outdated = false;
+      if (this.viewInitialized && changes) this.pieces.mount();
+    }
   }
 
   /** Lo que el usuario escribió o eligió antes de que la sección estuviera lista. */
@@ -354,9 +371,11 @@ export class DynamicViewerComponent<T = any>
     this.viewInitialized = true;
     this.injectCss();
     if (!this.context.isBroken) this.attempt(() => this.initializeInjectedContentInteractions());
+    this.pieces.mount();
   }
 
   ngOnDestroy(): void {
+    this.pieces.destroy();
     this.submitListeners.forEach((unlisten) => unlisten());
     if (this.styleId && this.htmlContainerRef) {
       this.cssInjector.removeCss(this.styleId, this.htmlContainerRef.nativeElement);
@@ -1186,6 +1205,12 @@ export class DynamicViewerComponent<T = any>
     link.rel = 'stylesheet';
     link.href = href;
     this.timers.safeTimeout(() => document.head.appendChild(link), 0);
+  }
+
+  private reportPiece(failure: PieceFailure): void {
+    if (this.pieceFailed.observed) return this.pieceFailed.emit(failure);
+    console.error(failure.error);
+    this.emitError(`La pieza "${failure.name}" falló: ${failure.error instanceof Error ? failure.error.message : String(failure.error)}`);
   }
 
   /** Con `code` es algo que hizo el usuario, no un fallo de la pantalla: se ve como `info`. */

@@ -1,4 +1,4 @@
-import { DynamicClickPayload, ScreenContext, ScreenModule, localize, withData } from '@uxdriven/engine';
+import { DynamicClickPayload, ScreenContext, ScreenModule, localize, refreshPieces, withData } from '@uxdriven/engine';
 import { ErrorCode, logErrors } from '../widget/log-errors';
 import { rememberControl } from '../screen/keep-focus';
 import { standaloneContext } from '../screen/screen-instance';
@@ -193,6 +193,7 @@ function createDialog<T>(className: string, cancelled: T) {
       if (!state.open.has(cancel)) return; // `load` ya la cerró
       document.body.append(dialog);
       dialog.showModal();
+      refreshPieces(); // esperaban a que tuviera tamaño
       isShown = true;
       countWindow(1);
       for (const control of focus) {

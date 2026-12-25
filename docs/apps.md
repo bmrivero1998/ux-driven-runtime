@@ -212,6 +212,10 @@ Para lo que no lo admite: `signal.addEventListener('abort', () => clearInterval(
 
 No lo pases a las peticiones que cambian algo en el servidor: cancelar la espera no deshace lo que ya recibió.
 
+## Un mapa, un vídeo, una librería
+
+Lo que necesita su propio código sobre un elemento es una [pieza](piezas.md): `UXDriven.piece('mapa', (element, { options, send, signal }) => { … })`, y en la plantilla `<div data-piece="mapa">`. Se pone y se quita sola con la pantalla. Escríbela en `components/`, junto a la función que devuelve su HTML.
+
 ## Navegar
 
 - Con un enlace normal: `<a href="/contacto">`. Funciona en las plantillas y en `index.html`. Los del menú que llevan a la pantalla abierta reciben `aria-current="page"`, para poder resaltarlos.

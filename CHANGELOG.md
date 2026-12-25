@@ -3,6 +3,17 @@
 Los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.0.0-beta.2]
+
+### Añadido
+
+- **Piezas**: `UXDriven.piece('mapa', (element, { options, send, signal }) => { … })` pone tu propio código en los elementos con `data-piece="mapa"`: un mapa, un vídeo de YouTube, un `<canvas>`, una librería. Se monta y se limpia sola con la pantalla, y lo que hace se respeta al actualizarla. Ver `docs/piezas.md`.
+
+### Cambiado
+
+- `data-piece` tiene ahora un significado: si ya lo usabas para otra cosa, durante el desarrollo se avisa de que no hay ninguna pieza con ese nombre.
+- Un elemento no se reutiliza para otro con distinto `data-piece`: se crea de nuevo.
+
 ## [2.0.0-beta.1] - 2026-12-25
 
 ### Añadido
