@@ -104,6 +104,7 @@ npm run test:e2e
 - `e2e/app.e2e.test.js` prueba `createApp` con la app de `app/`, compilada en `dist/app`; `e2e/dialogs.e2e.test.js`, los avisos y ventanas.
 - `e2e/tools.e2e.test.js` prueba `npm start`, la compilación y `npm run preview` con copias de `app/` en una carpeta temporal.
 - `e2e/session.e2e.test.js` prueba `http`, `session` y las rutas privadas contra servidores locales, con un segundo origen.
+- `e2e/integration.e2e.test.js` prueba las piezas juntas: sesión, ventanas, avisos, pasos, archivos y panel de errores.
 - `e2e/server.js` sirve la página host (`e2e/host/index.html`), el bundle, `examples/schemas` y reutiliza `scripts/mock-api.js`; escucha en un puerto libre, no hay que arrancar nada aparte.
 - Si tu Chromium está en otra ruta, define `PW_CHROMIUM_PATH=/ruta/al/chromium`.
 - Si cambias el código del widget, reconstruye (`npm run build`) antes de volver a ejecutarlas: si no, prueban el bundle viejo.

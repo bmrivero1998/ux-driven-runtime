@@ -1,4 +1,4 @@
-import { HTTP_INTERCEPTORS, HttpClient, HttpErrorResponse, HttpEventType, HttpInterceptor, HttpRequest, Injector } from '@ux-driven-viewer/core';
+import { DEFAULT_XSRF, HTTP_INTERCEPTORS, HttpClient, HttpErrorResponse, HttpEventType, HttpInterceptor, HttpRequest, Injector } from '@ux-driven-viewer/core';
 
 /** Un XMLHttpRequest que responde lo que diga la prueba. */
 class FakeXhr {
@@ -122,6 +122,17 @@ describe('HttpClient', () => {
       http.post(url, {}).subscribe();
       expect(FakeXhr.last.headers['x-xsrf-token']).withContext(url).toBeUndefined();
     }
+  });
+
+  it('la protección XSRF por defecto se puede quitar', () => {
+    document.cookie = 'XSRF-TOKEN=abc';
+    let enabled = false;
+    http = new Injector([{ provide: DEFAULT_XSRF, useValue: () => enabled }]).get(HttpClient);
+    http.post('/api', {}).subscribe();
+    expect(FakeXhr.last.headers['x-xsrf-token']).toBeUndefined();
+    enabled = true;
+    http.post('/api', {}).subscribe();
+    expect(FakeXhr.last.headers['x-xsrf-token']).toBe('abc');
   });
 
   it('envía las cookies de otro origen solo si se pide', () => {

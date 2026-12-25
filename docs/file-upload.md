@@ -77,7 +77,7 @@ export const fields = {
     type: 'file',
     label: 'Foto',
     uploadUrl: '/api/archivos',
-    headers: async () => ({ Authorization: `Bearer ${await obtenerToken()}` }),
+    headers: (file) => ({ 'X-Nombre': encodeURIComponent(file.name) }),
     resultPath: 'data.url',
   },
 };
@@ -136,7 +136,7 @@ Con una [sesión](session.md) configurada, la subida lleva su credencial si va a
 La `uploadUrl` viene en el JSON, así que **no se confía en ella** para mandar los archivos del usuario a cualquier sitio:
 
 - Una URL **relativa** se resuelve contra `DYNAMIC_CONFIG.apiUrl` (motor como librería) o contra la página.
-- Una URL **absoluta** solo se acepta si su origen es: el de la página, el de `api-url` del widget, el de `DYNAMIC_CONFIG.apiUrl`, o uno que declares explícitamente. Cualquier otro (`https://otro.com/...`, `//otro.com/...`, `javascript:`, `data:`) falla sin hacer ninguna petición, con el mensaje "La URL de subida apunta a un origen no permitido".
+- Una URL **absoluta** solo se acepta si su origen es: el de la página, el de `api-url` del widget, los de [`http`](http.md#configuración) (`baseUrl` y `origins`), el de `DYNAMIC_CONFIG.apiUrl`, o uno que declares explícitamente. Cualquier otro (`https://otro.com/...`, `//otro.com/...`, `javascript:`, `data:`) falla sin hacer ninguna petición, con el mensaje "La URL de subida apunta a un origen no permitido".
 
 Para permitir otros orígenes (la misma regla vale para el autocompletado):
 
@@ -167,8 +167,7 @@ viewer.addEventListener('fileUploadChanged', (e) => {
 ## Probarlo en el playground
 
 ```bash
-npm run mock-api   # API de prueba en http://localhost:3001 (otra terminal)
-npm run playground # elige "Subida de archivos"
+npm run playground # elige "Subida de archivos"; incluye la API de demostración
 ```
 
 El servidor de prueba lee despacio para que el avance se vea. Un archivo con "fallo" en el nombre devuelve 500, con "grande" un 413 y con "vacio" una respuesta sin cuerpo.

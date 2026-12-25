@@ -51,6 +51,10 @@ export async function submit({ data, values }) {
 }
 ```
 
+Si no quieres un sitio fijo para el error en la pantalla, muéstralo con un aviso: `UXDriven.toast(error.message, { type: 'error' })` ([Avisos y ventanas](dialogs.md#toast)).
+
+Un error que una acción no captura se informa con `errorOccurred` y, con `npm start`, [en la propia página](tools.md#errores-en-pantalla). No cuentan una petición cancelada ni la respuesta que terminó la [sesión](session.md#cuando-caduca).
+
 | Propiedad | |
 |---|---|
 | `kind` | `'http'` (respondió con error), `'network'`, `'timeout'` o `'aborted'`. |
@@ -70,12 +74,12 @@ El mensaje es el del servidor si trae una frase en `message`, `error.message`, `
 | `timeout` | `30000` | Milisegundos por intento. `0`: sin límite. |
 | `retries` | `2` | Cuántas veces repetir si falla la red o responde 429, 502, 503 o 504. Respeta `Retry-After`, hasta 10 s. Nunca repite un `POST` o un `PATCH`. |
 | `credentials` | lo de `fetch` | `'include'` si tu API está en otro origen y usa cookies. |
-| `csrf` | — | `{ cookie: 'XSRF-TOKEN', header: 'X-XSRF-TOKEN' }`: devuelve esa cookie en esa cabecera al modificar datos. |
+| `csrf` | — | `{ cookie: 'XSRF-TOKEN', header: 'X-XSRF-TOKEN' }`: devuelve esa cookie en esa cabecera al modificar datos. Las peticiones que hace el widget a rutas relativas ya usan esos dos nombres si la cookie existe; lo que pongas aquí los sustituye, y con `false` no se usa ninguno. |
 | `parse`, `errorMessage`, `serializeBody`, `serializeQuery`, `fetch` | — | Ver abajo. |
 
 **`headers`, `csrf`, `credentials` y la sesión solo se envían a tu API**: al origen de `baseUrl` (o al de la página, si no hay) y a los de `origins`. Si pides una URL de otro sitio, no recibe nada de eso.
 
-Con una [sesión](session.md) configurada, lo llevan también las peticiones que hace el widget por su cuenta: `api-url`, sugerencias, validadores y subida de archivos.
+Lo llevan también las peticiones que hace el widget por su cuenta: `api-url`, sugerencias, validadores y subida de archivos. En ellas escribe la URL entera (`/api/archivos`): no se les pone delante `baseUrl`. Los orígenes de `baseUrl` y `origins` quedan permitidos para [subir archivos](file-upload.md#a-dónde-se-puede-subir) y pedir sugerencias, sin repetirlos en `allowed-origins`.
 
 Se puede cambiar en cualquier momento, también sin `createApp`: `UXDriven.http.config = { baseUrl: '/api' }`.
 

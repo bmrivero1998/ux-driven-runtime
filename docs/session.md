@@ -156,7 +156,7 @@ La credencial va **solo a tu API**: al origen de `http.baseUrl` y a los de [`htt
 
 Si una respuesta dice que la sesión caducó, se llama a `refresh` una sola vez, aunque hubiera varias peticiones (o pestañas) esperando, y cada una se repite una vez. Si se sabe `expiresIn`, se renueva un poco antes.
 
-Si no se puede renovar, se cierra la sesión y la app va a `loginRoute`; al entrar, se vuelve a la misma pantalla. Un fallo de red al renovar no cierra la sesión.
+Si no se puede renovar, se cierra la sesión y la app va a `loginRoute`, cerrando las [ventanas](dialogs.md#con-la-navegación) abiertas; al entrar, se vuelve a la misma pantalla. La petición falla con su error, pero una acción no tiene que capturarlo: no se informa como un fallo. Un fallo de red al renovar no cierra la sesión.
 
 Una petición que empezó con una sesión y termina cuando ya hay otra falla con `kind: 'aborted'`: los datos de un usuario no llegan al siguiente.
 

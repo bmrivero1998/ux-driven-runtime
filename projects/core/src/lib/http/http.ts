@@ -100,6 +100,8 @@ export type HttpHandler = (request: HttpRequest) => Observable<HttpEvent<any>>;
 /** Intercepta cada petición; por ejemplo, para agregar una cabecera: `(req, next) => { req.headers.set(...); return next(req); }`. */
 export type HttpInterceptor = (request: HttpRequest, next: HttpHandler) => Observable<HttpEvent<any>>;
 export const HTTP_INTERCEPTORS = new InjectionToken<HttpInterceptor[]>('HTTP_INTERCEPTORS');
+/** Si se aplica la protección XSRF por defecto. Se consulta en cada petición. */
+export const DEFAULT_XSRF = new InjectionToken<() => boolean>('DEFAULT_XSRF');
 
 /** Hace las peticiones de verdad, con `XMLHttpRequest` (`fetch` no informa del avance de una subida). */
 export class HttpBackend {
@@ -201,7 +203,8 @@ type RequestOptions = Omit<HttpRequestInit, 'method' | 'url'>;
  */
 export class HttpClient {
   private readonly backend = inject(HttpBackend);
-  private readonly interceptors = [xsrfInterceptor, ...(inject(HTTP_INTERCEPTORS, { optional: true }) ?? [])];
+  private readonly interceptors = inject(HTTP_INTERCEPTORS, { optional: true }) ?? [];
+  private readonly defaultXsrf = inject(DEFAULT_XSRF, { optional: true }) ?? (() => true);
 
   get<T>(url: string, options?: RequestOptions): Observable<T> {
     return this.request('GET', url, options);
@@ -216,7 +219,8 @@ export class HttpClient {
   request<T>(method: string, url: string, options?: RequestOptions): Observable<T>;
   request(method: string, url: string, options: RequestOptions & { observe?: 'events' } = {}): Observable<any> {
     const events = defer(() => {
-      const send = this.interceptors.reduceRight<HttpHandler>(
+      const interceptors = this.defaultXsrf() ? [xsrfInterceptor, ...this.interceptors] : this.interceptors;
+      const send = interceptors.reduceRight<HttpHandler>(
         (next, intercept) => (request) => intercept(request, next),
         (request) => this.backend.handle(request),
       );

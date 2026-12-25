@@ -26,6 +26,16 @@ UXDriven.toast('Mensaje archivado', {
 | `duration` | Milisegundos en pantalla. Por defecto `5000`. Con `0` se queda hasta que lo cierren, que es lo normal en los errores y en los que llevan botón. |
 | `action` | Un botón: su `text` y qué hace, `run`. |
 
+Para un error de tu API, el `message` ya está escrito para el usuario:
+
+```js
+try {
+  await pedidos.cancelar(id);
+} catch (error) {
+  UXDriven.toast(error.message, { type: 'error' });
+}
+```
+
 No quita el foco y los lectores de pantalla lo anuncian; no lo repitas en un `role="status"` de la pantalla. El tiempo se detiene con el ratón o el foco encima. Se ven tres como mucho, y uno repetido sustituye al anterior. Siguen ahí al cambiar de pantalla.
 
 ## `confirm`
@@ -95,7 +105,9 @@ export const actions = {
 
 ## Con la navegación
 
-En una [app con rutas](apps.md), la ventana ve los mismos `shared` y `stores`. Cambiar de pantalla, con un enlace, con el botón Atrás o con el `go` de sus acciones, cierra las que haya abiertas como si se cancelaran. Si después quien la abrió llama a `go`, ya no tiene efecto: el usuario se queda donde quiso ir.
+En una [app con rutas](apps.md), la ventana ve lo mismo que la pantalla de debajo: `shared`, `stores`, `route` y [`session`](session.md). Cambiar de pantalla, con un enlace, con el botón Atrás o con el `go` de sus acciones, cierra las que haya abiertas como si se cancelaran. Si después quien la abrió llama a `go`, ya no tiene efecto: el usuario se queda donde quiso ir.
+
+También las cierra salir de la sesión, o que caduque. Entrar, no: la pantalla de entrar puede ser una ventana (`await session.login(values); close(true)`), salvo sobre una ruta con `guard`, que se vuelve a abrir.
 
 Al cerrar, el foco vuelve al botón que la abrió, aunque la pantalla se haya repintado. Se puede abrir una ventana desde otra.
 

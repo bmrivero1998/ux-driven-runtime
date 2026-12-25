@@ -142,7 +142,7 @@ describe('npm start', () => {
     await heading('Contacto');
     edit(app('screens/contacto.js'), '{{ estado }}', '{{ estadoo }}');
     await panel().getByText('"{{ estadoo }}" no existe').waitFor();
-    await panel().getByRole('link', { name: /^screens\/contacto\.js:21:/ }).waitFor();
+    await panel().getByRole('link', { name: /^screens\/contacto\.js:23:/ }).waitFor();
     assert.equal(await panel().getByRole('article').count(), 1);
     await page.keyboard.press('Escape');
     await closed();

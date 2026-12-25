@@ -31,8 +31,11 @@ export interface HttpConfig {
   retries?: number;
   /** Si se envían cookies. `include` para una API en otro origen que las use. */
   credentials?: RequestCredentials;
-  /** Devuelve al servidor, en una cabecera, el valor de una cookie suya. Solo en peticiones que modifican. */
-  csrf?: { cookie: string; header: string };
+  /**
+   * Devuelve al servidor, en una cabecera, el valor de una cookie suya. Solo en peticiones que modifican.
+   * Sustituye a los nombres que usa el widget por defecto (`XSRF-TOKEN`); con `false`, tampoco se usan esos.
+   */
+  csrf?: { cookie: string; header: string } | false;
   /** Escribe `params` en la URL. Por defecto `a=1&b=2&b=3`, sin los vacíos. */
   serializeQuery?: (params: Record<string, unknown>) => string | URLSearchParams;
   /** Convierte el cuerpo en lo que se envía. Por defecto, JSON. No se llama con `FormData`, `Blob`, texto... */

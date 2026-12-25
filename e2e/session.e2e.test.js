@@ -165,11 +165,12 @@ function jwtApi() {
 test('la plantilla: entrar, volver a donde se iba, recargar y salir, con la API de demostración', async () => {
   const requested = [];
   page.on('request', (request) => requested.push(new URL(request.url()).pathname));
+  const downloaded = (screen) => requested.some((url) => url.startsWith(`/immutable/${screen}-`));
   await page.goto(`${templateUrl}/`);
   await page.getByRole('link', { name: 'Mi cuenta' }).click();
   await heading('Entrar');
   assert.equal(where(), '/entrar?next=%2Fcuenta');
-  assert.ok(!requested.includes('/screens/cuenta.js'), 'la pantalla privada no se descarga');
+  assert.deepEqual([downloaded('entrar'), downloaded('cuenta')], [true, false], 'la pantalla privada no se descarga');
 
   await page.getByLabel('Contraseña').fill('mal');
   await page.getByRole('button', { name: 'Entrar' }).click();
@@ -183,7 +184,7 @@ test('la plantilla: entrar, volver a donde se iba, recargar y salir, con la API 
   requested.length = 0;
   await page.reload();
   await heading('Hola, Ana Demo');
-  assert.ok(!requested.includes('/screens/entrar.js'), 'al recargar no pasa por la pantalla de entrar');
+  assert.deepEqual([downloaded('entrar'), downloaded('cuenta')], [false, true], 'al recargar no pasa por la pantalla de entrar');
   await page.goto(`${templateUrl}/entrar`);
   await heading('Productos');
   await page.getByRole('link', { name: 'Mi cuenta' }).click();

@@ -35,7 +35,7 @@ window.answers = [];
 window.problems = [];
 document.addEventListener('errorOccurred', (event) => window.problems.push(event.detail), true);
 window.app = createApp({
-  http: { baseUrl: '/api', retries: 0 },
+  http: { baseUrl: '/api', retries: 0, csrf: { cookie: 'mio', header: 'X-Mio' } },
   session: { login: '/login', logout: '/logout' },
   shared: { tienda: 'Centro' },
   stores: { carrito: store({ total: 3 }) },
@@ -77,7 +77,7 @@ async function api(req, res) {
   let body = '';
   for await (const chunk of req) body += chunk;
   const route = req.url.replace('/api', '');
-  calls.push({ route, token: req.headers.authorization, body });
+  calls.push({ route, token: req.headers.authorization, csrf: [req.headers['x-mio'], req.headers['x-xsrf-token']], body });
   const send = (status, json) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(json));
   if (route === '/login') {
     valid.add('Bearer t1');
@@ -176,7 +176,8 @@ test('entrar desde una ventana en una pantalla pública devuelve su resultado', 
   assert.equal(where(), '/');
 });
 
-test('pasos, radios y archivo en una ventana: la subida lleva la credencial de la sesión', async () => {
+test('pasos, radios y archivo en una ventana: la subida lleva la credencial de la sesión y el CSRF configurado', async () => {
+  await context.addCookies([{ name: 'mio', value: 'c1', url: server.url }, { name: 'XSRF-TOKEN', value: 'otro', url: server.url }]);
   await openPrivate();
   await button('formulario').click();
   await dialog('Alta').waitFor();
@@ -194,7 +195,7 @@ test('pasos, radios y archivo en una ventana: la subida lleva la credencial de l
   await button('Listo').click();
   await page.locator('dialog').waitFor({ state: 'detached' });
   assert.deepEqual(await read('answers'), [{ tipo: 'Foto', foto: '/archivos/1' }]);
-  assert.deepEqual(calls.filter((call) => call.route === '/archivos').map((call) => call.token), ['Bearer t1']);
+  assert.deepEqual(calls.filter((call) => call.route === '/archivos').map((call) => [call.token, ...call.csrf]), [['Bearer t1', 'c1', undefined]]);
 });
 
 test('un error de la API se enseña con un aviso; si nadie lo captura, sale en el panel de desarrollo', async () => {

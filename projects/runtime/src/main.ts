@@ -1,6 +1,6 @@
-import { DYNAMIC_CONFIG, sessionInterceptor } from '@ux-driven-viewer/engine';
+import { DYNAMIC_CONFIG, http, sessionInterceptor } from '@ux-driven-viewer/engine';
 import * as authoring from '@ux-driven-viewer/engine/authoring';
-import { HTTP_INTERCEPTORS, Injector, ROOT_PROVIDERS, createCustomElement } from '@ux-driven-viewer/core';
+import { DEFAULT_XSRF, HTTP_INTERCEPTORS, Injector, ROOT_PROVIDERS, createCustomElement } from '@ux-driven-viewer/core';
 import { createApp } from './lib/app/create-app';
 import { confirm, modal } from './lib/dialogs/dialogs';
 import { toast } from './lib/dialogs/toast';
@@ -17,6 +17,7 @@ if (!customElements.get(TAG)) {
     ...ROOT_PROVIDERS,
     { provide: DYNAMIC_CONFIG, useValue: { errorClassName: 'is-invalid', successClassName: 'is-valid' } },
     { provide: HTTP_INTERCEPTORS, useValue: [sessionInterceptor] },
+    { provide: DEFAULT_XSRF, useValue: () => http.config.csrf === undefined },
   ]);
   customElements.define(TAG, createCustomElement(UXDrivenViewerWidgetComponent, injector));
 }

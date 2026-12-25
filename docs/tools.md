@@ -28,7 +28,7 @@ export default {
 | `host` | `127.0.0.1` | Quién puede entrar: solo este equipo. `0.0.0.0`, toda la red. |
 | `base` | — | [Carpeta del sitio](#en-una-carpeta-del-sitio) donde se publica. |
 | `sourcemap` | `false` | Genera los [mapas de código](#mapas-de-código). |
-| `proxy` | `/api` a `http://localhost:3001` | A dónde van las peticiones a [tu API](#proxy). |
+| `proxy` | `/api` a `http://localhost:3001` o, si ahí no hay nada, a la API de demostración | A dónde van las peticiones a [tu API](#proxy). |
 
 Para un solo uso, `PORT`, `HOST` y `BASE` también son variables de entorno y tienen preferencia: `PORT=5000 npm run preview`.
 
@@ -65,7 +65,7 @@ Con `npm start`, un panel en la parte de abajo de la página muestra lo que fall
 - Una acción que falla, y cualquier error o promesa sin capturar.
 - Un script o una hoja de estilos que no carga.
 
-Se cierra con Esc o con el botón, y desaparece solo al corregir el archivo y guardar. Un formulario con datos inválidos no es un error de programación y no lo abre. Tampoco lo que tu código escriba en la consola.
+Se cierra con Esc o con el botón, y desaparece solo al corregir el archivo y guardar. Un formulario con datos inválidos no es un error de programación y no lo abre. Tampoco una petición cancelada, una sesión que caduca ni lo que tu código escriba en la consola. Un error de tu API que ninguna acción captura sí: el usuario no se enteraría.
 
 Solo existe en desarrollo: lo compilado no lo lleva.
 
