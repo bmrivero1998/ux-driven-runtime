@@ -122,6 +122,13 @@ describe('HttpClient', () => {
     expect(FakeXhr.last.headers['x-xsrf-token']).toBeUndefined();
   });
 
+  it('envía las cookies de otro origen solo si se pide', () => {
+    http.get('https://otro.com/api').subscribe();
+    expect((FakeXhr.last as any).withCredentials).toBeFalsy();
+    http.get('https://otro.com/api', { withCredentials: true }).subscribe();
+    expect((FakeXhr.last as any).withCredentials).toBeTrue();
+  });
+
   it('los interceptores pueden agregar cabeceras', () => {
     const auth: HttpInterceptor = (request: HttpRequest, next) => {
       request.headers.set('Authorization', 'Bearer 1');

@@ -58,6 +58,8 @@ export interface HttpRequestInit {
   headers?: HeadersInit;
   responseType?: ResponseType;
   reportProgress?: boolean;
+  /** Envía también las cookies de otro origen. */
+  withCredentials?: boolean;
 }
 
 export class HttpRequest {
@@ -68,6 +70,7 @@ export class HttpRequest {
   readonly headers: Headers;
   readonly responseType: ResponseType;
   readonly reportProgress: boolean;
+  readonly withCredentials: boolean;
   /** `url` con los `params` agregados. */
   readonly urlWithParams: string;
 
@@ -78,6 +81,7 @@ export class HttpRequest {
     this.headers = new Headers(init.headers);
     this.responseType = init.responseType ?? 'json';
     this.reportProgress = init.reportProgress ?? false;
+    this.withCredentials = init.withCredentials ?? false;
 
     const params = Object.entries(init.params ?? {}).map(([name, value]) => [name, String(value)]);
     this.params = new URLSearchParams(params);
@@ -103,6 +107,7 @@ export class HttpBackend {
     return new Observable((observer) => {
       const xhr = new XMLHttpRequest();
       xhr.open(request.method, request.urlWithParams);
+      if (request.withCredentials) xhr.withCredentials = true;
 
       const { body, contentType } = serializeBody(request.body);
       request.headers.forEach((value, name) => xhr.setRequestHeader(name, value));

@@ -24,6 +24,13 @@ describe('screen (archivo de pantalla)', () => {
     expect(errors).toEqual([]);
   });
 
+  it('un dato que aún es null se deja vacío, sin avisar; un nombre mal escrito sí avisa', () => {
+    const { root, errors } = paint({ data: { user: null }, template: '<p>{{ user.nombre }}{{ usuario.nombre }}</p>' });
+    expect(root.textContent).toBe('');
+    expect(errors.length).toBe(1);
+    expect(errors[0]).toContain('usuario.nombre');
+  });
+
   it('un dato con llaves no se vuelve a interpretar', () => {
     expect(paint({ data: { a: '{{ b }}', b: 'no' }, template: '<p>{{ a }}</p>' }).root.textContent).toBe('{{ b }}');
   });
