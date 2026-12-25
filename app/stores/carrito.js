@@ -21,6 +21,9 @@ export const carrito = UXDriven.store(
     quitar(id) {
       this.items = this.items.filter((item) => item.id !== id);
     },
+    vaciar() {
+      this.items = [];
+    },
   },
   { save: 'carrito' }, // sigue ahí al recargar la página
 );

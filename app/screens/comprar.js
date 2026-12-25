@@ -4,9 +4,9 @@ const { step, steps } = UXDriven;
 export const title = 'Tu compra';
 
 export const fields = {
-  envio: { type: 'radio', label: 'Envío', required: true, options: ['A domicilio', 'Recoger en tienda'] },
+  envio: { type: 'radio', label: '¿Cómo lo quieres?', required: true, options: ['A domicilio', 'Recoger en tienda'] },
   direccion: { label: 'Dirección', required: true, showIf: "envio === 'A domicilio'" },
-  pago: { type: 'radio', label: 'Forma de pago', required: true, options: ['Tarjeta', 'Efectivo'] },
+  pago: { type: 'radio', label: '¿Cómo pagas?', required: true, options: ['Tarjeta', 'Efectivo'] },
 };
 
 export const template = ({ carrito, fields }) =>

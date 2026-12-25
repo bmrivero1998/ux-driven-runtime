@@ -8,7 +8,7 @@ export const COMPONENT_STYLES = `
 :where(.ux-container) { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
 :where(.ux-row) { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
 :where(.ux-row > .ux-field, .ux-row > .ux-container) { flex: 1 1 200px; min-width: 0; }
-:where(.ux-container > .ux-button) { align-self: flex-start; }
+:where(.ux-container > button) { align-self: flex-start; }
 :where(.ux-text) { margin: 0; }
 :where(.ux-label) { display: block; margin-bottom: 4px; font-weight: 500; }
 :where(.ux-required, .ux-field-error) { color: #b02a37; }

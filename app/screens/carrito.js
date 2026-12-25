@@ -16,6 +16,7 @@ export const template = ({ carrito }) => html`
           actions: [{ text: 'Quitar', action: 'quitar' }],
         })}
         <p><strong>Total: $${carrito.importe}</strong></p>
+        <button type="button" data-dynamic-action="comprar">Comprar</button>
       `}
 `;
 
