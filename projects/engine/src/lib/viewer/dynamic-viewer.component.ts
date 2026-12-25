@@ -7,6 +7,7 @@ import {
   FormBuilder,
   FormControl,
   FormGroup,
+  Injector,
   OnChanges,
   OnDestroy,
   OnInit,
@@ -49,6 +50,8 @@ import { FormStepper, STEPPER_NEXT_ACTION, STEPPER_PREVIOUS_ACTION, StepChange }
 import { PieceFailure, Pieces } from '../extensions/pieces';
 import { isSubmitAction } from '../extensions/registry';
 import { warnUnseenErrors } from '../forms/validation/unseen-errors';
+import { OWN_FORMS, argumentsOf } from '../dom/template-events';
+import { warnOnce } from '../util/warn-once';
 import { FileFieldState } from '../forms/controls/file-field';
 import { HtmlChanges, LiveHtml } from '../dom/live-html';
 import { deepEqual } from '../util/deep-equal';
@@ -65,6 +68,9 @@ import { TimerManagerService } from '../dom/timer-manager.service';
 import { ButtonStateService } from '../forms/buttons/button-state.service';
 import { ExternalLibsCleanupService } from '../dom/external-libs-cleanup.service';
 import { DomInteractionsService, DomInteractionsContext } from '../dom/dom-interactions.service';
+
+/** Para que cada `<form @submit>` de la página tenga su propio nombre. */
+let ownFormCount = 0;
 
 /** Con qué valor empezó un campo. */
 interface InitialValue {
@@ -165,6 +171,14 @@ export class DynamicViewerComponent<T = any>
   dynamicForm!: FormGroup;
   isForm = false;
 
+  /** Cada `<form @submit>` de la sección, con sus campos, sus errores y su envío: por dentro es otro visor, sin su propio HTML. */
+  readonly ownForms = new Map<Element, DynamicViewerComponent>();
+  /** Este visor es uno de ellos. */
+  private ownForm?: HTMLFormElement;
+  /** Los `formMappings` recibidos. En `formMappings` quedan los que no están en un `<form @submit>`. */
+  private allMappings?: FormFieldMapping[];
+  private readonly injector = inject(Injector);
+
   private buttonElements = new Map<string, HTMLButtonElement | null>();
   private viewInitialized = false;
   private styleId?: string;
@@ -259,6 +273,10 @@ export class DynamicViewerComponent<T = any>
     // Solo se escribe lo que cambió: el resto de la sección sigue como lo dejó el usuario.
     const changes = this.content.update(this.htmlContentString ?? '');
     if (changes) this.pieces.release();
+    if (this.splitForms()) {
+      if (this.viewInitialized) this.outdated = true;
+      else this.attempt(() => this.updateForm());
+    }
     try {
       if (this.viewInitialized && (changes || this.outdated)) this.attempt(() => this.applyUpdate(changes));
     } finally {
@@ -350,6 +368,7 @@ export class DynamicViewerComponent<T = any>
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['formMappings']) this.allMappings = this.formMappings;
     if (!this.viewInitialized) return;
 
     this.outdated ||= !!(changes['formMappings'] || changes['formInitialData'] || changes['formId'] || this.context.isBroken);
@@ -392,6 +411,19 @@ export class DynamicViewerComponent<T = any>
   // --- API PÚBLICA (sin cambios de contrato) ---
 
   public triggerSubmit(): void {
+    if (this.ownForm) {
+      // Quien recibe la acción comprueba antes si es válido.
+      const action = this.ownForm.dataset['dynamicSubmit'];
+      const args = argumentsOf(this.ownForm, 'submit');
+      if (action) {
+        this.actionClicked.emit({
+          action, sourceId: this.contentId, formId: this.formId, clickedElement: this.ownForm,
+          formData: this.dynamicForm.value, formIsValid: this.dynamicForm.valid,
+          ...(args.length > 0 ? { args } : {}),
+        });
+      }
+      return;
+    }
     if (!this.dynamicForm) {
       this.emitError(`triggerSubmit llamado pero dynamicForm no está definido.`);
       return;
@@ -675,6 +707,90 @@ export class DynamicViewerComponent<T = any>
 
   // --- CONSTRUCCIÓN Y SINCRONIZACIÓN DEL FORMULARIO ---
 
+  /** El formulario con ese nombre: este o uno de sus `<form @submit>`. */
+  public formOf(formId?: string): DynamicViewerComponent | undefined {
+    return [this, ...this.ownForms.values()].find((form) => (form.formId || form.contentId) === formId);
+  }
+
+  /** El `<form @submit>` donde está ese elemento. */
+  public ownFormOf(element?: Element | null): DynamicViewerComponent | undefined {
+    const form = this.ownForms.size > 0 && element?.closest(OWN_FORMS);
+    return form ? this.ownForms.get(form) : undefined;
+  }
+
+  /** ¿Es de este formulario, y no de un `<form @submit>` que hay dentro? */
+  private readonly owns = (element: Element): boolean => (element.closest(OWN_FORMS) ?? undefined) === this.ownForm;
+
+  /** Busca los `<form @submit>` y reparte los campos de `fields`. Devuelve si cambió cuáles son de la pantalla. */
+  private splitForms(): boolean {
+    const container = this.htmlContainerRef.nativeElement;
+    const forms = new Set(container.querySelectorAll<HTMLFormElement>(OWN_FORMS));
+    if (forms.size + this.ownForms.size === 0) return false;
+    for (const [form, viewer] of this.ownForms) {
+      if (forms.has(form as HTMLFormElement)) continue;
+      this.ownForms.delete(form);
+      viewer.closeOwnForm();
+    }
+    const mappings = new Map<Element, FormFieldMapping[]>();
+    const rest = forms.size === 0 ? this.allMappings : this.allMappings?.filter((mapping) => {
+      let form: Element | null | undefined;
+      try {
+        form = container.querySelector(mapping.domSelector)?.closest(OWN_FORMS);
+      } catch {
+        // El selector está mal escrito: se informa al conectarlo.
+      }
+      if (form) mappings.set(form, [...(mappings.get(form) ?? []), mapping]);
+      return !form;
+    });
+    for (const form of forms) {
+      const viewer = this.ownForms.get(form) ?? this.openOwnForm(form);
+      viewer.formMappings = mappings.get(form);
+    }
+    const isSame = deepEqual(rest, this.formMappings);
+    if (!isSame) this.formMappings = rest;
+    return !isSame;
+  }
+
+  private openOwnForm(form: HTMLFormElement): DynamicViewerComponent {
+    const viewer = new Injector(DynamicViewerComponent.component.providers, this.injector).instantiate(DynamicViewerComponent);
+    const { actionClicked, fileSelected, stepChanged, fileUploadChanged, controlValueChange, contentId } = this;
+    Object.assign(viewer, { actionClicked, fileSelected, stepChanged, fileUploadChanged, controlValueChange, contentId });
+    viewer.emitError = (message) => this.emitError(message);
+    viewer.ownForm = form;
+    viewer.htmlContainerRef = new ElementRef<HTMLDivElement>(form as HTMLElement as HTMLDivElement);
+    viewer.formId = `${this.formId || this.contentId}/${++ownFormCount}`;
+    viewer.screen = { declared: [], submits: true, setValues: () => undefined };
+    this.ownForms.set(form, viewer);
+    return viewer;
+  }
+
+  private closeOwnForm(): void {
+    this.fileFields.forEach((field) => field.upload?.cancel());
+    this.cleanupDomInteractions();
+    this.unsubscribeForm();
+  }
+
+  /** Lleva a cada `<form @submit>` lo que cambió. */
+  private connectOwnForms(updated?: Set<Element>): void {
+    const container = this.htmlContainerRef.nativeElement;
+    for (const viewer of this.ownForms.values()) {
+      viewer.formInitialData = this.formInitialData;
+      viewer.allowedOrigins = this.allowedOrigins;
+      viewer.buttonConfigs = this.buttonConfigs?.filter(({ selector }) => {
+        const button = container.querySelector(selector);
+        return button && viewer.owns(button);
+      });
+      if (viewer.dynamicForm) viewer.updateForm();
+      else viewer.buildAndInitializeForm();
+      viewer.connectContent(updated);
+    }
+    if (globalThis.UX_DEV === false || !this.screen?.submits || this.ownForms.size === 0 || Object.keys(this.dynamicForm.controls).length > 0) return;
+    const isPlaced = (name: string) => this.allMappings?.some(({ controlName }) => controlName === name);
+    // Uno que ahora no se ve puede salir después.
+    if (!this.screen.declared.every(isPlaced) || [...this.ownForms.keys()].some((form) => (form as HTMLElement).dataset['dynamicSubmit'] === 'submit')) return;
+    warnOnce(`[UXWidget] La pantalla "${this.contentId}" tiene la acción "submit" y formularios con @submit, pero ningún campo fuera de ellos: "submit" no recibe nada. Usa una cosa o la otra.`);
+  }
+
   /** Lleva a la sección lo que cambió, sin rehacer lo que sigue igual. `changes`: lo que se tocó en el DOM. */
   private applyUpdate(changes: HtmlChanges | null): void {
     if (this.context.isBroken || this.built.formId !== (this.formId || this.contentId)) {
@@ -691,7 +807,7 @@ export class DynamicViewerComponent<T = any>
 
     const isElement = (node: Node) => node.nodeType === Node.ELEMENT_NODE;
     const formChanged = this.outdated && this.updateForm();
-    if (formChanged || (changes && (changes.updated.size > 0 || changes.added.some(isElement) || changes.removed.some(isElement)))) {
+    if (formChanged || (this.outdated && this.ownForms.size > 0) || (changes && (changes.updated.size > 0 || changes.added.some(isElement) || changes.removed.some(isElement)))) {
       this.connectContent(changes?.updated ?? new Set());
     } else if (changes) this.bindData();
 
@@ -718,7 +834,8 @@ export class DynamicViewerComponent<T = any>
       this.dynamicForm.setValidators(() => (Object.keys(this.generalErrors).length > 0 ? { form: this.generalErrors } : null));
     }
     this.built = { formId: this.formId || this.contentId, mappings: [] };
-    this.listenToSubmit();
+    if (this.ownForm) this.prepareContext();
+    else this.listenToSubmit();
     this.updateForm();
     this.registerForm();
 
@@ -813,13 +930,16 @@ export class DynamicViewerComponent<T = any>
     this.native ??= new NativeFields({
       container: this.htmlContainerRef.nativeElement,
       form: this.dynamicForm,
+      owns: this.owns,
       valueSync: this.valueSync,
       setInitial: (name, value) => this.initial.set(name, { value, declared: undefined }),
       watch: (name, control) => this.watchControl(name, control),
       errorOf: (name) => this.formErrors[name],
       reveal: (element) => this.stepper?.reveal(element),
     });
-    this.native.scan(this.formMappings ?? [], this.screen.declared, emitEvent);
+    const elsewhere = this.ownForms.size > 0 ? this.allMappings?.filter((mapping) => !this.formMappings!.includes(mapping)) : [];
+    const declared = this.screen.declared.filter((name) => !elsewhere?.some(({ controlName }) => controlName === name));
+    this.native.scan(this.formMappings ?? [], declared, emitEvent);
     this.registerForm();
   }
 
@@ -925,17 +1045,22 @@ export class DynamicViewerComponent<T = any>
     this.activeMutationObserver.observe(this.htmlContainerRef.nativeElement, { childList: true, subtree: true });
   }
 
+  /** `connectContent` pone lo demás. */
+  private prepareContext(): void {
+    const ownerOf = (element: Element) => this.ownFormOf(element)?.context;
+    Object.assign(this.context, { container: this.htmlContainerRef.nativeElement, dynamicForm: this.dynamicForm, isForm: false, isBroken: false, allowedOrigins: this.allowedOrigins, ownerOf });
+  }
+
   /** Antes que nada que pueda fallar: sin esto, el navegador enviaría un <form> de la sección. */
   private listenToSubmit(): void {
     this.submitListeners.forEach((unlisten) => unlisten());
-    // `connectContent` pone lo demás.
-    Object.assign(this.context, { container: this.htmlContainerRef.nativeElement, dynamicForm: this.dynamicForm, isForm: false, isBroken: false, allowedOrigins: this.allowedOrigins });
+    this.prepareContext();
     this.submitListeners = this.domInteractions.setupFormSubmitPrevention(
       this.context,
-      () => this.onNativeSubmit(),
+      (form) => (this.ownFormOf(form) ?? this).onNativeSubmit(),
       (message) => this.emitError(message),
-      (payload) => this.handleAction(payload),
-      (button) => this.isReadyToSend(button),
+      (payload) => (this.ownFormOf(payload.clickedElement) ?? this).handleAction(payload),
+      (button, form) => (this.ownFormOf(form) ?? this).isReadyToSend(button),
     );
   }
 
@@ -947,6 +1072,7 @@ export class DynamicViewerComponent<T = any>
     this.activeMutationObserver?.disconnect();
     this.activeMutationObserver = null;
     const isUpdate = this.isListening;
+    if (!isUpdate && !this.ownForm) this.splitForms(); // al empezar de cero se cerraron
     const onError = (message: string) => this.emitError(message);
     this.scanNative(isUpdate);
     const ctx = Object.assign(this.context, {
@@ -996,15 +1122,37 @@ export class DynamicViewerComponent<T = any>
     // deshabilitados los campos ocultos, que el stepper no debe contar.
     this.setupStepper();
 
-    if (!isUpdate) {
+    if (!isUpdate) this.domListeners.push(...releaseFiles);
+    if (!isUpdate && !this.ownForm) {
       this.domListeners.push(
-        ...releaseFiles,
+        ...this.listenToLooseFields(),
         ...domInteractions.setupNavigationLinks(ctx, this.scrollOffset, (payload) => this.actionClicked.emit(payload), onError),
-        ...domInteractions.setupActionClickListeners(ctx, (payload) => this.handleAction(payload)),
+        ...domInteractions.setupActionClickListeners(ctx, (payload) => (this.ownFormOf(payload.clickedElement) ?? this).handleAction(payload)),
       );
     }
     this.tolerate(() => this.cacheButtonElements());
     this.bindData();
+    this.connectOwnForms(isUpdate ? updated : undefined);
+  }
+
+  /** Con formularios `@submit`, los demás campos de la pantalla no van en un <form>: el botón y Enter los envían desde aquí. */
+  private listenToLooseFields(): Array<() => void> {
+    const container = this.htmlContainerRef.nativeElement;
+    const isLoose = (field: HTMLInputElement | null) => !!this.screen?.submits && !!field && !field.form && !container.querySelector(`form:not(${OWN_FORMS})`);
+    const isButton = (field: HTMLInputElement) => field.type === 'submit' && !field.dataset['dynamicAction'];
+    return [
+      this.renderer.listen(container, 'click', ({ target }: Event) => {
+        const button = (target as Element).closest<HTMLInputElement>('button, input');
+        if (!isLoose(button) || !isButton(button!)) return;
+        this.scanNative(true);
+        this.onNativeSubmit();
+      }),
+      this.renderer.listen(container, 'keypress', (event: KeyboardEvent) => {
+        const field = event.target as HTMLInputElement;
+        if (event.key !== 'Enter' || event.defaultPrevented || !field.matches('input[name]') || !isLoose(field)) return;
+        [...container.querySelectorAll<HTMLInputElement>('button, input')].find((other) => other.type === 'submit' && !other.form)?.click();
+      }),
+    ];
   }
 
   private bindData(): void {
@@ -1033,11 +1181,14 @@ export class DynamicViewerComponent<T = any>
   /** Cambió el idioma: vuelve a escribir los textos que pone el motor fuera del HTML de la sección. */
   public changeLanguage(): void {
     if (this.isForm) this.synchronizer.forceDomUpdateForForm(this.built.formId, false);
+    this.ownForms.forEach((viewer) => viewer.changeLanguage());
     this.fileFields.forEach((field) => field.paint?.());
   }
 
   private cleanupDomInteractions(): void {
     this.isListening = false;
+    this.ownForms.forEach((viewer) => viewer.closeOwnForm());
+    this.ownForms.clear();
     this.stepper?.destroy();
     this.stepper = null;
 
@@ -1071,13 +1222,13 @@ export class DynamicViewerComponent<T = any>
 
   private setupStepper(): void {
     const container = this.htmlContainerRef.nativeElement;
-    const root = container.querySelector<HTMLElement>('[data-dynamic-stepper]');
+    const root = [...container.querySelectorAll<HTMLElement>('[data-dynamic-stepper]')].find(this.owns);
     const options = { root: root!, container, mappings: [...(this.formMappings ?? []), ...(this.native?.mappings ?? [])] };
     if (root && this.stepper?.refresh(options)) return;
 
     const restore = this.stepper?.state;
     this.stepper?.destroy();
-    this.stepper = root && this.stepperFactory.create({
+    this.stepper = !root ? null : this.stepperFactory.create({
       ...options,
       form: this.dynamicForm,
       restore,
@@ -1142,7 +1293,7 @@ export class DynamicViewerComponent<T = any>
   private updateButtonStates(): void {
     if (!this.dynamicForm) return;
     const update = (button: HTMLElement | null | undefined, config: ButtonConfig) => {
-      if (!button) return;
+      if (!button || !this.owns(button)) return;
       const isDisabled = this.buttonState.evaluate(this.dynamicForm, config, (msg) => this.emitError(msg));
       this.renderer.setProperty(button, 'disabled', isDisabled);
     };

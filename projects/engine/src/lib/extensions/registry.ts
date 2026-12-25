@@ -75,7 +75,7 @@ export type FieldErrors<F> = { [Name in keyof F]?: string | string[] | null };
  */
 export interface ActionContext<D extends object = Record<string, any>, F extends object = Record<string, any>>
   extends Omit<ScreenContext, 'setTitle' | 'stores' | 'onError' | 'prerendered'> {
-  /** El nombre de la acción: el del `@click` del botón. */
+  /** El nombre de la acción: el del `@click` del botón o el `@submit` del formulario. */
   action: string;
   /** Con `@input` o `@change`, lo que vale ahora el campo: un texto, o `true` / `false` en una casilla. */
   value?: any;
@@ -83,7 +83,7 @@ export interface ActionContext<D extends object = Record<string, any>, F extends
   params: Record<string, string>;
   /** El `data` de la pantalla: al cambiarlo, la pantalla se actualiza sola. */
   data: D;
-  /** Valores del formulario de la sección. */
+  /** Lo escrito en el formulario. Dentro de un `<form @submit>`, solo lo de ese; `setValues`, `setErrors` y `reset` también son de él. */
   values: FormValues<F>;
   /** ¿Es válido el formulario? */
   valid: boolean;
@@ -103,7 +103,7 @@ export interface ActionContext<D extends object = Record<string, any>, F extends
    * nada: con `viewer.updateSections`, una respuesta que llega tarde las pondría en la siguiente.
    */
   updateSections: (sections: unknown) => void;
-  /** El botón pulsado. En `@input` y `@change`, el elemento que los lleva. */
+  /** El botón pulsado. En `@input`, `@change` y `@submit`, el elemento que los lleva. */
   element?: HTMLElement;
   /** El `<ux-driven-viewer>` donde ocurrió. */
   viewer: HTMLElement & { updateSections(sections: unknown): unknown; refresh(): void };

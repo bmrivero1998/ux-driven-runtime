@@ -42,6 +42,8 @@ Se emite **una sola vez** por intento de envío válido, venga de donde venga:
 - Enter dentro de un campo o un `<button type="submit">` sin acción.
 - Un botón cuya acción (`@click`) incluya la palabra `submit` (por ejemplo `submit_form`; ver [Acciones integradas](#acciones-integradas)).
 
+Un [`<form @submit="guardar">`](javascript.md#varios-formularios-submit) no emite `formSubmit`: si es válido, llega como `actionTriggered`, con `action: 'guardar'` y sus valores en `formData`.
+
 Mientras la acción `submit` de la [pantalla](javascript.md#archivo-de-pantalla) sigue en marcha, no se vuelve a emitir.
 
 Antes de emitir se validan **todos** los formularios de la página. Si alguno es inválido no se emite `formSubmit`: se marcan los campos con error y se emite `errorOccurred`.

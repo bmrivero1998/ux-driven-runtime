@@ -11,7 +11,7 @@ import {
   inject,
 } from '@uxdriven/core';
 import { keepFocus } from '../screen/keep-focus';
-import { ActionScope } from '../actions/action-scope';
+import { ActionScope, isFormSubmit } from '../actions/action-scope';
 import { ActionPayload, pieceFailure } from '../actions/run-action';
 import { isCloseAction, isSaveAction, isSubmitAction } from '../actions/action-names';
 import { DynamicViewerComponent, frameworkText, localize } from '@uxdriven/engine';
@@ -19,7 +19,8 @@ import { ApiDrivenContent, DynamicFormSubmited } from '@uxdriven/engine';
 
 export interface ModalActions {
   scope: ActionScope;
-  form: () => DynamicViewerComponent | undefined;
+  /** El formulario de esa acción, que puede ser un `<form @submit>`. */
+  form: (formId?: string) => DynamicViewerComponent | undefined;
 }
 /** Para que cada título tenga su propio `id`. */
 let count = 0;
@@ -116,7 +117,7 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
   /** Ejecuta la acción registrada por el host, si la hay. */
   onAction?: ModalAction;
   /** Lo que necesita una acción de este modal, que no está dentro del visor. */
-  private readonly actions: ModalActions = { scope: new ActionScope(() => this.bodyElement), form: () => this.viewer?.instance };
+  private readonly actions: ModalActions = { scope: new ActionScope(() => this.bodyElement), form: (formId) => (formId ? this.viewer?.instance.formOf(formId) : this.viewer?.instance) };
 
   updateView(): void {
     this.titleElement.textContent = this.modalTitle;
@@ -191,10 +192,13 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
 
   onActionClick(payload: any): void {
     const action: string = payload.action || '';
+    const own = this.viewer?.instance.ownFormOf(payload.clickedElement);
+    const isOwnSubmit = isFormSubmit(payload);
+    if (own && !isOwnSubmit && isSubmitAction(action) && !this.isOwnAction(action)) return own.triggerSubmit();
 
     // 1. CERRAR / CANCELAR (Se va el modal inmediatamente). Se compara por
     // palabras completas: `disclose` o `closet` no cierran nada.
-    if (isCloseAction(action) && !this.isOwnAction(action)) {
+    if (!isOwnSubmit && isCloseAction(action) && !this.isOwnAction(action)) {
       this.onClose(null); 
       return;
     }
@@ -206,18 +210,20 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
     const dataToEmit = {
         action: payload.action, 
         data: payload.data || null, 
-        formValue: this.modalForm.value,
-        isValid: this.modalForm.valid
+        formValue: isOwnSubmit ? own!.dynamicForm.value : this.modalForm.value,
+        isValid: isOwnSubmit ? own!.dynamicForm.valid : this.modalForm.valid
     };
 
     // 2. VALIDACIÓN DE FORMULARIO (Solo si es Submit/Save)
-    if (isSubmitAction(action) || isSaveAction(action)) {
-        if (!this.modalForm.valid) {
-            this.modalForm.markAllAsTouched();
-            this.viewer?.instance.focusFirstInvalid();
+    if (isOwnSubmit || isSubmitAction(action) || isSaveAction(action)) {
+        const form = own?.dynamicForm ?? this.modalForm;
+        const viewer = own ?? this.viewer?.instance;
+        if (!form.valid) {
+            form.markAllAsTouched();
+            viewer?.focusFirstInvalid();
             return; // Si hay error, no emitimos nada
         }
-        this.viewer?.instance.setServerErrors({}); // eran de lo que se envió antes
+        viewer?.setServerErrors({}); // eran de lo que se envió antes
     }
 
     // 3. EMITIR ACCIÓN (Persistencia: El modal sigue abierto)

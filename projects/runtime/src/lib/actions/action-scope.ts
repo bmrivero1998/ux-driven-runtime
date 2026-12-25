@@ -64,6 +64,8 @@ export class ActionScope {
     if (this.signal.aborted || this.running.size + this.busy.size === 0) return;
     const isRunning = (element: HTMLElement) => {
       const action = element.dataset['dynamicAction'] ?? ((element as HTMLButtonElement).type === 'submit' ? SUBMIT : '');
+      const form = this.keyOf(action, element) === SUBMIT && element.closest<HTMLElement>('form[data-dynamic-submit]');
+      if (form) return this.running.get(this.keyOf(form.dataset['dynamicSubmit']!, form))?.windows === 0;
       return this.running.get(this.keyOf(action, element))?.windows === 0;
     };
     const found = this.root().querySelectorAll<HTMLElement>('[data-dynamic-action], button, input[type="submit"]');
@@ -88,8 +90,20 @@ export class ActionScope {
   }
 }
 
+/** Un número para cada `<form @submit>`: puede haber varios iguales en la pantalla. */
+const forms = new WeakMap<Element, number>();
+let formCount = 0;
+
+/** ¿Es el envío de un `<form @submit>`? */
+export const isFormSubmit = ({ action, clickedElement, originalEvent }: DynamicClickPayload): boolean =>
+  !originalEvent && clickedElement?.localName === 'form' && clickedElement.dataset['dynamicSubmit'] === action;
+
 /** Qué se ejecuta y con qué argumentos, no qué botón: da igual si fue con el ratón o con Enter. Los envíos van de uno en uno. */
 export function keyOf(action: string, element?: HTMLElement, isOwn = false): string {
+  if (element?.localName === 'form' && element.dataset['dynamicSubmit'] === action) {
+    if (!forms.has(element)) forms.set(element, ++formCount);
+    return JSON.stringify([action, element.dataset['dynamicArgs'], forms.get(element)]);
+  }
   if (isSubmitAction(action) && (action === SUBMIT || !isOwn)) return SUBMIT;
   const section = element?.closest('app-dynamic-viewer')?.classList[0];
   return JSON.stringify([action, section, { ...element?.dataset }, element?.getAttribute('href')]);

@@ -109,7 +109,7 @@ export const actions = {
 
 - **El navegador valida** (`required`, `type="email"`, `pattern`, `min`…) y muestra su mensaje. `submit` solo se ejecuta si todo está bien. También se ven ahí los errores de `validate` y de `setErrors`.
 - Una casilla vale `true` o `false`; varias con el mismo `name`, la lista de las marcadas. Un número es un número, y `null` si está vacío. Los desactivados no cuentan.
-- El `<form>` se agrega solo si hay acción `submit`. Si la plantilla trae el suyo, se usa ese.
+- El `<form>` se agrega solo si hay acción `submit`. Si la plantilla trae el suyo, se usa ese. Para más de uno, [`@submit`](#varios-formularios-submit).
 - La plantilla recibe `values`, solo para leer: `` ${values.buscar} `` se actualiza al escribir. Un campo que aún no está vale `''`.
 - Lo que el usuario escribió no se pierde al actualizar la pantalla. Con `value="${nombre}"`, el campo toma el valor nuevo cuando cambia `nombre`, salvo que se esté escribiendo en él. Para rellenarlo desde una acción, [`setValues`](apps.md#dónde-va-la-lógica).
 - Unos radios o un `<select>` recuerdan lo que eligió el usuario. Si cambian sus opciones y esa ya no está, vuelve a contar el `checked` o el `selected` de la plantilla.
@@ -123,6 +123,46 @@ const { html } = UXDriven;
 export const fields = { correo: { label: 'Correo', type: 'email', required: true, help: 'No lo compartimos.' } };
 export const template = ({ fields }) => html`${fields.correo} <input name="nota"> <button type="submit">Enviar</button>`;
 ```
+
+### Varios formularios: `@submit`
+
+Con la acción `submit`, la pantalla entera es un formulario. Si necesitas varios, como en un panel, escribe cada `<form>` con su `@submit`:
+
+```js
+const { html } = UXDriven;
+
+export const data = { discos: [{ id: 1, titulo: 'Uno' }, { id: 2, titulo: 'Dos' }], nuevo: false };
+
+export const template = ({ discos, nuevo }) => html`
+  ${discos.map((d) => html`
+    <form data-key="${d.id}" @submit="guardar(${d.id})">
+      <input name="titulo" aria-label="Título" value="${d.titulo}" required>
+      <button>Guardar</button>
+    </form>`)}
+  <button type="button" @click="abrir">Nuevo</button>
+  ${nuevo && html`<form @submit="crear"><input name="titulo" aria-label="Título nuevo" required> <button>Crear</button></form>`}`;
+
+export const actions = {
+  abrir({ data }) { data.nuevo = true; },
+  async guardar({ values, setErrors }, id) {
+    try { await UXDriven.http.put(`/discos/${id}`, values); } catch (error) { setErrors({ titulo: error.message }); }
+  },
+  async crear({ data, values, reset }) {
+    data.discos.push(await UXDriven.http.post('/discos', values));
+    reset();
+  },
+};
+```
+
+- Puede haber los que quieras, también en listas, condiciones y ventanas. En una lista, o si el mismo hueco sirve para editar una cosa y luego otra, pon `data-key` en el `<form>`: así cada uno empieza con lo suyo.
+- Se envía con su botón o con Enter, y solo si sus campos están bien. Nunca cambia de página. Los demás formularios no cuentan, y `validate` no lo revisa: es de la pantalla.
+- La acción recibe en `values` solo sus campos, y `setErrors`, `setValues` y `reset` son de ese formulario. También en un `@click`, `@input` o `@change` que esté dentro. `element` es el `<form>`.
+- Mientras una acción `async` no termina, su botón se ve ocupado y no se envía otra vez.
+- Un campo de `fields` es del formulario donde lo coloques, con sus validadores. Colócalo una sola vez: en una lista, escribe los `<input>` a mano.
+- Para que se abra con sus datos, `value="${d.titulo}"`. En `load`, `setValues` es del formulario de la pantalla.
+- El `values` de la plantilla tampoco los incluye: solo lo que está fuera de ellos.
+- Si además hay una acción `submit`, es la de los campos que quedan fuera. Si no queda ninguno, un aviso te dice que uses una cosa o la otra.
+- `@submit` solo vale en un `<form>`. No pongas un `<form>` dentro de otro: el navegador lo quita.
 
 ### `@click`, `@input` y `@change`
 

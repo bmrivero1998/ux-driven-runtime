@@ -181,6 +181,6 @@ export class Pieces {
 
 /** Sin los atributos del motor. */
 function optionsOf({ dataset }: HTMLElement): Record<string, string> {
-  const { piece, dynamicAction, dynamicInput, dynamicChange, dynamicArgs, disableWhen, ...options } = dataset;
+  const { piece, dynamicAction, dynamicInput, dynamicChange, dynamicSubmit, dynamicArgs, disableWhen, ...options } = dataset;
   return options as Record<string, string>;
 }
