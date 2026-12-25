@@ -10,6 +10,7 @@ import '../../runtime/src/main';
 
 /** Esquemas servidos desde examples/schemas (ver scripts/serve.js). */
 const EXAMPLES: Record<string, string> = {
+  'Componentes (sin escribir HTML)': 'schemas/componentes.json',
   'Static y dynamic (actualizar secciones)': 'schemas/secciones.json',
   'Formulario de varios pasos': 'schemas/pasos.json',
   'Autocompletado (necesita npm run mock-api)': 'schemas/autocompletado.json',

@@ -1,11 +1,13 @@
 import { SafeHtml } from '@ux-driven-viewer/core';
+import { UIComponent } from './component.model';
 import {
   ButtonConfig,
   FormFieldMapping,
 } from './form-field-mapping.model';
 
 export interface ApiDrivenContent {
-  htmlComponent: string; // El HTML crudo
+  components?: UIComponent[]; // Componentes de la sección, en lugar de `htmlComponent` (ver docs/components.md)
+  htmlComponent?: string; // El HTML crudo. Obligatorio si no hay `components`
   cssComponent?: string; // El CSS para este contenido
   cssLinks?: string[]; // Hojas de estilo externas que necesita la sección (Bootstrap, Tailwind compilado...). Solo se cargan desde orígenes de confianza.
   id_DocumentHTMLCSS: string; // Un ID único para este bloque de contenido/CSS

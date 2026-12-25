@@ -9,7 +9,8 @@
     "section": {
       "type": "object",
       "description": "Una sección de la pantalla. id_DocumentHTMLCSS debe ser único en el arreglo.",
-      "required": ["id_DocumentHTMLCSS", "renderType", "htmlComponent"],
+      "required": ["id_DocumentHTMLCSS", "renderType"],
+      "anyOf": [{ "required": ["components"] }, { "required": ["htmlComponent"] }],
       "additionalProperties": false,
       "properties": {
         "id_DocumentHTMLCSS": { "type": "string", "minLength": 1, "description": "Identifica la sección; único en el arreglo." },
@@ -18,6 +19,7 @@
           "enum": ["static", "dynamic"],
           "description": "static: cualquier cambio recarga la pantalla entera. dynamic: la sección se actualiza sola."
         },
+        "components": { "type": "array", "items": { "$ref": "#/definitions/component" }, "description": "Componentes de la sección, en lugar de htmlComponent." },
         "htmlComponent": { "type": "string", "description": "HTML de la sección (se sanitiza antes de pintarse)." },
         "cssComponent": { "type": "string", "description": "CSS de la sección; queda aislado a ella." },
         "cssLinks": { "type": "array", "items": { "type": "string" }, "description": "Hojas de estilo externas (Bootstrap, Tailwind compilado...). Solo se cargan si son relativas o de un origen de confianza." },
@@ -31,6 +33,144 @@
         "dataBindings": { "type": "array", "items": { "$ref": "#/definitions/dataBinding" } },
         "tableBindings": { "type": "array", "items": { "$ref": "#/definitions/tableBinding" } },
         "otros": { "type": "object", "description": "Metadatos libres (source, warnings, fixes, accessibilityScore...)." }
+      }
+    },
+    "component": {
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": { "enum": ["text", "input", "select", "checkbox", "button", "container", "html"] } },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "text" } } }, "then": { "$ref": "#/definitions/textComponent" } },
+        { "if": { "properties": { "type": { "const": "input" } } }, "then": { "$ref": "#/definitions/inputComponent" } },
+        { "if": { "properties": { "type": { "const": "select" } } }, "then": { "$ref": "#/definitions/selectComponent" } },
+        { "if": { "properties": { "type": { "const": "checkbox" } } }, "then": { "$ref": "#/definitions/checkboxComponent" } },
+        { "if": { "properties": { "type": { "const": "button" } } }, "then": { "$ref": "#/definitions/buttonComponent" } },
+        { "if": { "properties": { "type": { "const": "container" } } }, "then": { "$ref": "#/definitions/containerComponent" } },
+        { "if": { "properties": { "type": { "const": "html" } } }, "then": { "$ref": "#/definitions/htmlFragment" } }
+      ]
+    },
+    "fieldName": {"type": "string", "pattern": "^[^.\\s]+$", "description": "Nombre del campo en los datos del formulario."},
+    "fieldMessages": {"type": "object", "additionalProperties": false, "description": "Mensajes de error propios, por regla.", "properties": {"required": {"type": "string"}, "email": {"type": "string"}, "minLength": {"type": "string"}, "maxLength": {"type": "string"}, "pattern": {"type": "string"}, "min": {"type": "string"}, "max": {"type": "string"}, "matches": {"type": "string"}}},
+    "textComponent": {
+      "type": "object",
+      "required": ["text"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "text"},
+        "text": {"type": "string"},
+        "as": {"enum": ["p", "span", "small", "strong", "h1", "h2", "h3", "h4", "h5", "h6"]},
+        "id": {"type": "string"},
+        "class": {"type": "string"}
+      }
+    },
+    "inputComponent": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "input"},
+        "name": {"$ref": "#/definitions/fieldName"},
+        "label": {"type": "string"},
+        "help": {"type": "string"},
+        "required": {"type": "boolean"},
+        "messages": {"$ref": "#/definitions/fieldMessages"},
+        "class": {"type": "string"},
+        "inputClass": {"type": "string"},
+        "showIf": {"type": "string"},
+        "hideIf": {"type": "string"},
+        "alwaysDisabled": {"type": "boolean"},
+        "asyncValidator": {"$ref": "#/definitions/asyncValidatorConfig"},
+        "inputType": {"enum": ["text", "email", "password", "number", "tel", "url", "search", "date", "time", "datetime-local"]},
+        "multiline": {"type": "boolean"},
+        "rows": {"type": "integer", "minimum": 1},
+        "value": {"type": ["string", "number"]},
+        "placeholder": {"type": "string"},
+        "autocomplete": {"type": "string"},
+        "minLength": {"type": "integer", "minimum": 0},
+        "maxLength": {"type": "integer", "minimum": 0},
+        "pattern": {"type": "string"},
+        "min": {"type": "number"},
+        "max": {"type": "number"},
+        "matches": {"type": "string", "minLength": 1},
+        "keyFilter": {"type": "string"},
+        "inputMask": {"type": "string"},
+        "autoCompleteConfig": {"$ref": "#/definitions/autoCompleteConfig"}
+      }
+    },
+    "selectComponent": {
+      "type": "object",
+      "required": ["name", "options"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "select"},
+        "name": {"$ref": "#/definitions/fieldName"},
+        "label": {"type": "string"},
+        "help": {"type": "string"},
+        "required": {"type": "boolean"},
+        "messages": {"$ref": "#/definitions/fieldMessages"},
+        "class": {"type": "string"},
+        "inputClass": {"type": "string"},
+        "showIf": {"type": "string"},
+        "hideIf": {"type": "string"},
+        "alwaysDisabled": {"type": "boolean"},
+        "asyncValidator": {"$ref": "#/definitions/asyncValidatorConfig"},
+        "options": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object", "required": ["value", "label"], "additionalProperties": false, "properties": {"value": {"type": ["string", "number"]}, "label": {"type": "string"}}}]}},
+        "placeholder": {"type": "string"},
+        "value": {"type": ["string", "number"]}
+      }
+    },
+    "checkboxComponent": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "checkbox"},
+        "name": {"$ref": "#/definitions/fieldName"},
+        "label": {"type": "string"},
+        "help": {"type": "string"},
+        "required": {"type": "boolean"},
+        "messages": {"$ref": "#/definitions/fieldMessages"},
+        "class": {"type": "string"},
+        "inputClass": {"type": "string"},
+        "showIf": {"type": "string"},
+        "hideIf": {"type": "string"},
+        "alwaysDisabled": {"type": "boolean"},
+        "asyncValidator": {"$ref": "#/definitions/asyncValidatorConfig"},
+        "value": {"type": "boolean"}
+      }
+    },
+    "buttonComponent": {
+      "type": "object",
+      "required": ["text"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "button"},
+        "text": {"type": "string"},
+        "action": {"type": "string", "minLength": 1, "description": "Por defecto submit_form."},
+        "variant": {"enum": ["primary", "secondary"]},
+        "disableWhen": {"type": "string"},
+        "class": {"type": "string"}
+      }
+    },
+    "containerComponent": {
+      "type": "object",
+      "required": ["children"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "container"},
+        "children": {"type": "array", "items": {"$ref": "#/definitions/component"}},
+        "direction": {"enum": ["column", "row"]},
+        "id": {"type": "string"},
+        "class": {"type": "string"}
+      }
+    },
+    "htmlFragment": {
+      "type": "object",
+      "required": ["html"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "html"},
+        "html": {"type": "string"}
       }
     },
     "cssSelector": { "type": "string", "minLength": 1, "description": "Selector CSS evaluado dentro del htmlComponent de la sección." },

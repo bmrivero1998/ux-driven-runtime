@@ -2,6 +2,7 @@ import { formatSchemaIssue, SchemaIssue, validateSchema } from './validate-schem
 
 import archivos from '../../../../../examples/schemas/archivos.json';
 import autocompletado from '../../../../../examples/schemas/autocompletado.json';
+import componentes from '../../../../../examples/schemas/componentes.json';
 import formularioBasico from '../../../../../examples/schemas/formulario-basico.json';
 import formularioCompleto from '../../../../../examples/schemas/formulario-completo.json';
 import landing from '../../../../../examples/schemas/landing.json';
@@ -30,6 +31,7 @@ describe('validateSchema', () => {
     const examples: Record<string, unknown> = {
       'archivos.json': archivos,
       'autocompletado.json': autocompletado,
+      'componentes.json': componentes,
       'formulario-basico.json': formularioBasico,
       'formulario-completo.json': formularioCompleto,
       'landing.json': landing,
@@ -63,6 +65,58 @@ describe('validateSchema', () => {
     const issues = validateSchema([section(), 'hola', null]);
     expect(pathsOf(issues)).toEqual(['[1]', '[2]']);
     expect(issues[0].code).toBe('not-object');
+  });
+
+  describe('components', () => {
+    const check = (...components: unknown[]) =>
+      validateSchema([{ id_DocumentHTMLCSS: 's', renderType: 'static', components }]).map((i) => `${i.path} ${i.code}`);
+
+    it('sustituye a htmlComponent, y avisa si vienen los dos', () => {
+      expect(check({ type: 'text', text: 'Hola' })).toEqual([]);
+      expect(validateSchema([section({ components: [] })]).map((i) => i.path)).toEqual(['[0].htmlComponent']);
+    });
+
+    it('señala componentes desconocidos, incompletos y anidados con su ruta', () => {
+      expect(check('x', {}, { type: 'mapa' }, { type: 'constructor' }, { type: 'container', children: [{ type: 'input' }] })).toEqual([
+        '[0].components[0] not-object',
+        '[0].components[1].type missing-field',
+        '[0].components[2].type invalid-value',
+        '[0].components[3].type invalid-value',
+        '[0].components[4].children[0].name missing-field',
+      ]);
+    });
+
+    it('comprueba nombres, reglas, opciones y referencias entre campos', () => {
+      expect(
+        check(
+          { type: 'input', name: 'a', matches: 'nada', pattern: '(', min: 3, messages: { requerido: 'x' } },
+          { type: 'input', name: 'a', inputType: 'color' },
+          { type: 'select', name: 'b.c', options: ['x', 5, { value: 1 }] },
+          { type: 'button', text: 'Ok', disableWhen: 'controlIsInvalid:zzz' },
+          { type: 'button', text: 'Ok', disableWhen: 'controlIsInvalid:a' },
+        ),
+      ).toEqual([
+        '[0].components[0].messages.requerido unknown-field',
+        '[0].components[0].pattern invalid-value',
+        '[0].components[0].min invalid-value',
+        '[0].components[0].matches control-not-found',
+        '[0].components[1].inputType invalid-value',
+        '[0].components[1].name duplicate-control',
+        '[0].components[2].name invalid-value',
+        '[0].components[2].options[1] invalid-type',
+        '[0].components[2].options[2].label missing-field',
+        '[0].components[3].disableWhen control-not-found',
+      ]);
+    });
+
+    it('los formMappings a mano encuentran los campos de un componente html', () => {
+      const json = [{
+        id_DocumentHTMLCSS: 's', renderType: 'static',
+        components: [{ type: 'html', html: '<input id="x">' }],
+        formMappings: [{ controlName: 'x', domSelector: '#x' }, { controlName: 'y', domSelector: '#y' }],
+      }];
+      expect(pathsOf(validateSchema(json))).toEqual(['[0].formMappings[1].domSelector']);
+    });
   });
 
   it('exige id_DocumentHTMLCSS, renderType y htmlComponent', () => {

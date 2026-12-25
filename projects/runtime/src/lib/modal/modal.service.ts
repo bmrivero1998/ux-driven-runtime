@@ -1,7 +1,7 @@
 import { ComponentFactory, ComponentRef } from '@ux-driven-viewer/core';
 import { Observable, Subject, Subscription } from 'rxjs';
 import { DynamicContentService } from '../content/dynamic-content.service';
-import { ApiDrivenContent } from '@ux-driven-viewer/engine';
+import { ApiDrivenContent, expandComponents } from '@ux-driven-viewer/engine';
 import { ModalFrameComponent } from './modal-frame.component';
 
 export class ModalService {
@@ -38,7 +38,7 @@ export class ModalService {
     // Función auxiliar para renderizar (evita repetir código)
     const render = (config: ApiDrivenContent[]) => {
        if (config && config.length > 0) {
-         const content = config[0];
+         const content = expandComponents(config[0]);
          content.formInitialData = { ...content.formInitialData, ...initialData };
          this.attachModalComponent(content);
        } else {

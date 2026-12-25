@@ -26,6 +26,8 @@ Es un **arreglo** de "secciones". Cada objeto:
 }
 ```
 
+En lugar de `htmlComponent` puedes usar `components` y dejar que el motor genere el HTML, los `formMappings` y los `buttonConfigs`: ver [Componentes](components.md).
+
 Reglas clave:
 
 - `id_DocumentHTMLCSS` identifica la sección: debe ser **único** en el arreglo. Es la clave con la que el widget compara y actualiza secciones.
@@ -37,6 +39,8 @@ Reglas clave:
 - El HTML se sanitiza con `DOMPurify` antes de renderizarse — cualquier `<script>` u `onerror=`/`onclick=` inline se elimina. **No confíes en poder ejecutar JS arbitrario desde el HTML del JSON.**
 
 ## Convención de HTML esperada
+
+Solo para el HTML escrito a mano: los [componentes](components.md) ya la cumplen.
 
 - El elemento raíz del `<form>` inyectado debe llevar `data-dynamic-form="<formId>"`.
 - Cada `<div class="invalid-feedback">` de error debe llevar `data-error-for="<idDelInput>"` y coincidir con `errorDisplaySelector` del mapping.

@@ -6,11 +6,13 @@
  *
  * Además de la forma (tipos, campos obligatorios, valores permitidos) comprueba
  * lo que un JSON Schema no puede: ids de sección repetidos, selectores que no
- * encuentran su elemento en el `htmlComponent` de la sección y `matchControl`
+ * encuentran su elemento en el HTML de la sección y `matchControl`
  * hacia un control que no existe.
  *
  * Solo informa: nunca lanza ni modifica el contenido.
  */
+
+import { INPUT_TYPES, TEXT_TAGS, expandComponents } from '../components/expand-components';
 
 export type SchemaIssueSeverity = 'error' | 'warning';
 
@@ -80,6 +82,7 @@ type Spec = Record<string, FieldSpec>;
 const SECTION_SPEC: Spec = {
   id_DocumentHTMLCSS: 'nonEmptyString',
   renderType: { kind: 'string', enum: ['static', 'dynamic'] },
+  components: 'array',
   htmlComponent: 'string',
   cssComponent: 'string',
   cssLinks: 'array',
@@ -123,6 +126,78 @@ const MAPPING_SPEC: Spec = {
   autoCompleteConfig: 'object',
   fileUploadConfig: 'object',
   sliderConfig: 'object',
+};
+
+/** Opciones comunes a los componentes que son un campo de formulario. */
+const FIELD_SPEC: Spec = {
+  type: 'string',
+  name: 'nonEmptyString',
+  label: 'string',
+  help: 'string',
+  required: 'boolean',
+  messages: 'object',
+  class: 'string',
+  inputClass: 'string',
+  showIf: 'string',
+  hideIf: 'string',
+  alwaysDisabled: 'boolean',
+  asyncValidator: 'object',
+};
+
+/** Componentes de `components`: campos permitidos y obligatorios. */
+const COMPONENT_SPECS: Record<string, { spec: Spec; required: string[] }> = {
+  text: {
+    spec: { type: 'string', text: 'string', as: { kind: 'string', enum: TEXT_TAGS }, id: 'string', class: 'string' },
+    required: ['text'],
+  },
+  input: {
+    spec: {
+      ...FIELD_SPEC,
+      inputType: { kind: 'string', enum: INPUT_TYPES },
+      multiline: 'boolean',
+      rows: { kind: 'integer', min: 1 },
+      value: 'any',
+      placeholder: 'string',
+      autocomplete: 'string',
+      minLength: { kind: 'integer', min: 0 },
+      maxLength: { kind: 'integer', min: 0 },
+      pattern: 'string',
+      min: 'number',
+      max: 'number',
+      matches: 'nonEmptyString',
+      keyFilter: 'string',
+      inputMask: 'string',
+      autoCompleteConfig: 'object',
+    },
+    required: ['name'],
+  },
+  select: {
+    spec: { ...FIELD_SPEC, options: 'array', placeholder: 'string', value: 'any' },
+    required: ['name', 'options'],
+  },
+  checkbox: { spec: { ...FIELD_SPEC, value: 'boolean' }, required: ['name'] },
+  button: {
+    spec: {
+      type: 'string',
+      text: 'string',
+      action: 'nonEmptyString',
+      variant: { kind: 'string', enum: ['primary', 'secondary'] },
+      disableWhen: 'string',
+      class: 'string',
+    },
+    required: ['text'],
+  },
+  container: {
+    spec: {
+      type: 'string',
+      children: 'array',
+      direction: { kind: 'string', enum: ['column', 'row'] },
+      id: 'string',
+      class: 'string',
+    },
+    required: ['children'],
+  },
+  html: { spec: { type: 'string', html: 'string' }, required: ['html'] },
 };
 
 /** Config por tipo de control: campos permitidos. Los selectores se comprueban aparte. */
@@ -239,8 +314,10 @@ export function validateSchema(json: unknown): SchemaIssue[] {
 
   // Controles por formId, para resolver matchControl y los botones aunque el formulario se reparta en varias secciones.
   const controlsByForm = new Map<string, Set<string>>();
-  json.forEach((section) => {
-    if (!isObject(section)) return;
+  // Con `components`, el HTML y los mapeos son los que generan los componentes.
+  const expanded = json.map((section) => (isObject(section) ? (expandComponents(section as any) as Record<string, unknown>) : null));
+  expanded.forEach((section) => {
+    if (!section) return;
     const formId = formIdOf(section);
     if (!Array.isArray(section['formMappings'])) return;
     const set = controlsByForm.get(formId) ?? new Set<string>();
@@ -260,7 +337,18 @@ export function validateSchema(json: unknown): SchemaIssue[] {
       return;
     }
 
-    checkFields(section, SECTION_SPEC, path, ['id_DocumentHTMLCSS', 'renderType', 'htmlComponent'], add);
+    checkFields(section, SECTION_SPEC, path, ['id_DocumentHTMLCSS', 'renderType'], add);
+    if (section['components'] === undefined && section['htmlComponent'] === undefined) {
+      add(`${path}.htmlComponent`, 'Falta el contenido: "components" o "htmlComponent".', 'missing-field');
+    }
+    if (section['components'] !== undefined && section['htmlComponent'] !== undefined) {
+      add(
+        `${path}.htmlComponent`,
+        'Se ignora porque la sección tiene "components". Para mezclar HTML usa un componente "html".',
+        'unknown-field',
+        'warning',
+      );
+    }
 
     const id = section['id_DocumentHTMLCSS'];
     if (typeof id === 'string' && id.trim()) {
@@ -277,13 +365,17 @@ export function validateSchema(json: unknown): SchemaIssue[] {
     }
 
     const formId = formIdOf(section);
+    const html = expanded[index]?.['htmlComponent'];
     const ctx: SectionContext = {
       path,
-      doc: typeof section['htmlComponent'] === 'string' ? parseHtml(section['htmlComponent']) : null,
+      doc: typeof html === 'string' ? parseHtml(html) : null,
       formId,
       controls: controlsByForm.get(formId) ?? new Set<string>(),
     };
 
+    if (Array.isArray(section['components'])) {
+      validateComponents(section['components'], `${path}.components`, ctx, seenControls, add);
+    }
     if (Array.isArray(section['formMappings'])) {
       (section['formMappings'] as unknown[]).forEach((mapping, i) => {
         validateMapping(mapping, `${path}.formMappings[${i}]`, ctx, seenControls, add);
@@ -338,20 +430,7 @@ function validateMapping(
   }
   checkFields(mapping, MAPPING_SPEC, path, ['controlName', 'domSelector'], add);
 
-  const controlName = mapping['controlName'];
-  if (typeof controlName === 'string' && controlName) {
-    const key = `${ctx.formId}\u0000${controlName}`;
-    const first = seenControls.get(key);
-    if (first) {
-      add(
-        `${path}.controlName`,
-        `El control "${controlName}" ya está definido en ${first}; los dos mapeos se pisarían.`,
-        'duplicate-control',
-      );
-    } else {
-      seenControls.set(key, path);
-    }
-  }
+  checkUniqueControl(mapping['controlName'], path, 'controlName', ctx, seenControls, add);
 
   checkSelector(mapping['domSelector'], `${path}.domSelector`, ctx, add, 'error');
   if (typeof mapping['errorDisplaySelector'] === 'string') {
@@ -364,6 +443,126 @@ function validateMapping(
     );
   }
 
+  validateConfigs(mapping, path, ctx, add);
+}
+
+function checkUniqueControl(
+  name: unknown,
+  path: string,
+  field: string,
+  ctx: SectionContext,
+  seenControls: Map<string, string>,
+  add: Add,
+): void {
+  if (typeof name !== 'string' || !name) return;
+  const key = `${ctx.formId}\u0000${name}`;
+  const first = seenControls.get(key);
+  if (first) {
+    add(
+      `${path}.${field}`,
+      `El control "${name}" ya está definido en ${first}; los dos mapeos se pisarían.`,
+      'duplicate-control',
+    );
+  } else {
+    seenControls.set(key, path);
+  }
+}
+
+function validateComponents(
+  components: unknown[],
+  path: string,
+  ctx: SectionContext,
+  seenControls: Map<string, string>,
+  add: Add,
+): void {
+  components.forEach((component, i) => validateComponent(component, `${path}[${i}]`, ctx, seenControls, add));
+}
+
+function validateComponent(
+  component: unknown,
+  path: string,
+  ctx: SectionContext,
+  seenControls: Map<string, string>,
+  add: Add,
+): void {
+  if (!isObject(component)) {
+    add(path, 'El componente debe ser un objeto.', 'not-object');
+    return;
+  }
+  const type = component['type'];
+  const definition = typeof type === 'string' && Object.hasOwn(COMPONENT_SPECS, type) ? COMPONENT_SPECS[type] : null;
+  if (!definition) {
+    add(
+      `${path}.type`,
+      type === undefined
+        ? 'Falta el campo obligatorio "type".'
+        : `Componente desconocido "${String(type)}"; no se pinta. Los válidos son: ${Object.keys(COMPONENT_SPECS).join(', ')}.`,
+      type === undefined ? 'missing-field' : 'invalid-value',
+    );
+    return;
+  }
+  checkFields(component, definition.spec, path, definition.required, add);
+
+  if (type === 'container') {
+    if (Array.isArray(component['children'])) {
+      validateComponents(component['children'], `${path}.children`, ctx, seenControls, add);
+    }
+    return;
+  }
+  if (type === 'button') {
+    checkDisableWhen(component['disableWhen'], `${path}.disableWhen`, ctx, add);
+    return;
+  }
+  if (type === 'text' || type === 'html') return;
+
+  // De aquí en adelante, campos de formulario.
+  const name = component['name'];
+  if (typeof name === 'string' && /[.\s]/.test(name)) {
+    add(`${path}.name`, 'El nombre no puede tener puntos ni espacios.', 'invalid-value');
+  }
+  checkUniqueControl(name, path, 'name', ctx, seenControls, add);
+  validateConfigs(component, path, ctx, add);
+
+  if (isObject(component['messages'])) {
+    const rule: FieldSpec = 'string';
+    checkFields(
+      component['messages'],
+      { required: rule, email: rule, minLength: rule, maxLength: rule, pattern: rule, min: rule, max: rule, matches: rule },
+      `${path}.messages`,
+      [],
+      add,
+    );
+  }
+  if (typeof component['pattern'] === 'string') {
+    try {
+      new RegExp(component['pattern']);
+    } catch {
+      add(`${path}.pattern`, `"${component['pattern']}" no es una expresión regular válida.`, 'invalid-value');
+    }
+  }
+  if (component['inputType'] !== 'number') {
+    for (const field of ['min', 'max'].filter((f) => type === 'input' && component[f] !== undefined)) {
+      add(`${path}.${field}`, 'Solo se aplica con inputType "number".', 'invalid-value', 'warning');
+    }
+  }
+  const matches = component['matches'];
+  if (typeof matches === 'string' && matches && !ctx.controls.has(matches)) {
+    add(`${path}.matches`, `El control "${matches}" no existe en el formulario "${ctx.formId}".`, 'control-not-found');
+  }
+  if (Array.isArray(component['options'])) {
+    (component['options'] as unknown[]).forEach((option, i) => {
+      if (typeof option === 'string') return;
+      if (!isObject(option)) {
+        add(`${path}.options[${i}]`, 'La opción debe ser un texto o un objeto { value, label }.', 'invalid-type');
+        return;
+      }
+      checkFields(option, { value: 'any', label: 'string' }, `${path}.options[${i}]`, ['value', 'label'], add);
+    });
+  }
+}
+
+/** Las opciones de un campo que son un objeto (`asyncValidator`, `autoCompleteConfig`...). */
+function validateConfigs(mapping: Record<string, unknown>, path: string, ctx: SectionContext, add: Add): void {
   for (const name of Object.keys(CONFIG_SPECS)) {
     const config = mapping[name];
     if (config === undefined || !isObject(config)) continue;
@@ -452,32 +651,35 @@ function validateButton(button: unknown, path: string, ctx: SectionContext, add:
   checkFields(button, { selector: 'nonEmptyString', disableWhen: 'string' }, path, ['selector'], add);
   checkSelector(button['selector'], `${path}.selector`, ctx, add, 'warning');
 
-  const when = button['disableWhen'];
+  checkDisableWhen(button['disableWhen'], `${path}.disableWhen`, ctx, add);
+}
+
+function checkDisableWhen(when: unknown, path: string, ctx: SectionContext, add: Add): void {
   if (typeof when !== 'string' || !when) return;
   const [rawCondition, rawNames] = when.split(':');
   const condition = rawCondition.trim();
   if (rawNames === undefined) {
     if (!FLAT_CONDITIONS.includes(condition)) {
-      add(`${path}.disableWhen`, `Condición desconocida "${when}".`, 'invalid-value');
+      add(path, `Condición desconocida "${when}".`, 'invalid-value');
     }
     return;
   }
   if (!CONTROL_CONDITIONS.includes(condition)) {
-    add(`${path}.disableWhen`, `Condición de control desconocida "${condition}".`, 'invalid-value');
+    add(path, `Condición de control desconocida "${condition}".`, 'invalid-value');
     return;
   }
   const names = rawNames.split(',').map((name) => name.trim());
   if (names.some((name) => !name)) {
-    add(`${path}.disableWhen`, `"${condition}" necesita al menos un nombre de control.`, 'missing-field');
+    add(path, `"${condition}" necesita al menos un nombre de control.`, 'missing-field');
     return;
   }
   if (condition === 'controlsDoNotMatch' && names.length < 2) {
-    add(`${path}.disableWhen`, '"controlsDoNotMatch" necesita dos controles.', 'missing-field');
+    add(path, '"controlsDoNotMatch" necesita dos controles.', 'missing-field');
   }
   names
     .filter((name) => !ctx.controls.has(name))
     .forEach((name) =>
-      add(`${path}.disableWhen`, `El control "${name}" no existe en el formulario "${ctx.formId}".`, 'control-not-found'),
+      add(path, `El control "${name}" no existe en el formulario "${ctx.formId}".`, 'control-not-found'),
     );
 }
 

@@ -285,7 +285,7 @@ test('modal: se abre al asignar modalSchema por primera vez y se cierra', async 
   await load([{ id_DocumentHTMLCSS: 'fondo', renderType: 'static', htmlComponent: '<p>Fondo</p>' }]);
   const opened = await page.evaluate(() => {
     const el = document.getElementById('viewer');
-    el.modalSchema = [{ id_DocumentHTMLCSS: 'aviso', renderType: 'dynamic', htmlComponent: '<p id="aviso">Hola</p>' }];
+    el.modalSchema = [{ id_DocumentHTMLCSS: 'aviso', renderType: 'dynamic', components: [{ type: 'text', id: 'aviso', text: 'Hola' }] }];
     // Síncrono: el host puede leer el DOM en la línea siguiente.
     const frame = document.querySelector('app-modal-frame');
     return { text: frame?.querySelector('#aviso')?.textContent, position: frame && getComputedStyle(frame).position };
@@ -299,4 +299,47 @@ test('el bundle no toca la página: sin zone.js, y legible aunque el host no dec
   const bundle = fs.readFileSync(path.resolve(__dirname, '..', 'dist', 'elements', 'ux-driven-viewer.js'), 'utf8');
   assert.ok(!bundle.includes('__zone_symbol__'));
   assert.ok(!/[^\x00-\x7f]/.test(bundle), 'El bundle tiene caracteres fuera de ASCII');
+});
+
+test('componentes: un formulario completo sin escribir HTML', async () => {
+  await open();
+  await load(schema('componentes'));
+  assert.deepEqual((await events('errorOccurred')).map((e) => e.detail), []);
+  const field = (label) => viewer().getByLabel(label, { exact: true });
+  const error = (name) => viewer().locator(`[id="registro-${name}-error"]`).textContent();
+  const submit = viewer().getByRole('button', { name: 'Crear cuenta' });
+
+  // Vacío: no se envía, y se ven el mensaje propio y el de por defecto.
+  await submit.click();
+  assert.equal(await error('correo'), 'Escribe tu correo');
+  assert.equal(await error('nombre'), 'Este campo es obligatorio.');
+  assert.equal(await countEvents('formSubmit'), 0);
+
+  await viewer().getByLabel('Nombre *').fill('Ana');
+  await viewer().getByLabel('Correo *').fill('ana@ejemplo.com');
+  await viewer().getByLabel('Contraseña *', { exact: true }).fill('12345678');
+  await viewer().getByLabel('Repite la contraseña *').fill('otra');
+  assert.equal(await error('clave2'), 'Las contraseñas no coinciden');
+  await viewer().getByLabel('Repite la contraseña *').fill('12345678');
+  await viewer().getByLabel('Acepto las condiciones *').check();
+
+  // Condición: el campo entero (con su etiqueta) aparece y desaparece.
+  const company = viewer().getByLabel('Nombre de la empresa *');
+  assert.equal(await viewer().getByText('Nombre de la empresa').isVisible(), false);
+  await viewer().getByLabel('Tipo de cuenta *').selectOption('empresa');
+  await company.waitFor({ state: 'visible' });
+  await company.fill('ACME');
+
+  // Enter en un campo envía, como en cualquier formulario.
+  await field('Comentario').fill('Hola');
+  await company.press('Enter');
+  await waitEvents('formSubmit', 1);
+  const [{ detail }] = await events('formSubmit');
+  assert.ok(JSON.stringify(detail).includes(JSON.stringify({
+    nombre: 'Ana', correo: 'ana@ejemplo.com', clave: '12345678', clave2: '12345678',
+    tipo: 'empresa', empresa: 'ACME', comentario: 'Hola', acepta: true,
+  })), JSON.stringify(detail));
+
+  await viewer().getByRole('button', { name: 'Ya tengo cuenta' }).click();
+  await page.waitForFunction(() => window.__events.some((e) => e.name === 'actionTriggered' && e.detail.action === 'ir_a_login'));
 });

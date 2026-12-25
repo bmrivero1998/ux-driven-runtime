@@ -39,6 +39,7 @@ Dentro de `projects/engine/src/lib`:
 | Carpeta | Contenido |
 |---|---|
 | `viewer/` | `DynamicViewerComponent`, el orquestador. |
+| `components/` | Convierte los `components` del JSON en HTML, mapeos y botones. |
 | `forms/sync/` | Sincronización DOM ↔ `FormGroup`. |
 | `forms/validation/` | Validadores síncronos y asíncronos. |
 | `forms/conditional/` | `showIf` / `hideIf`. |

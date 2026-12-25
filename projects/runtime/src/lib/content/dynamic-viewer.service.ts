@@ -4,6 +4,7 @@ import {
   ApiDrivenContent,
   DisplayableInAppComponent,
   TableBindingColumn,
+  expandComponents,
   formatSchemaIssue,
   validateSchema,
 } from '@ux-driven-viewer/engine';
@@ -32,7 +33,7 @@ interface Section {
   id: string;
   /** Lo que llegó (ya normalizado). Es contra lo que se compara un envío nuevo. */
   source: ApiDrivenContent;
-  /** Lo que se pinta: `source` con las tablas ya generadas, más los cambios en caliente (updateTable / updateBindingValue). */
+  /** Lo que se pinta: `source` con los componentes convertidos a HTML y las tablas ya generadas, más los cambios en caliente (updateTable / updateBindingValue). */
   rendered: ApiDrivenContent;
 }
 
@@ -307,7 +308,7 @@ export class DynamicViewerService {
   }
 
   private createSection(source: ApiDrivenContent): Section {
-    return { id: source.id_DocumentHTMLCSS, source, rendered: this._processTableBindings(source) };
+    return { id: source.id_DocumentHTMLCSS, source, rendered: this._processTableBindings(expandComponents(source)) };
   }
 
   private bumpRevision(id: string): void {

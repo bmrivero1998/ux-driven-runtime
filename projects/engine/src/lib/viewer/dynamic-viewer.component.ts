@@ -16,6 +16,7 @@ import {
   View,
   inject,
 } from '@ux-driven-viewer/core';
+import { COMPONENT_STYLES } from '../components/component-styles';
 import DOMPurify from 'dompurify';
 import { Subscription, filter } from 'rxjs';
 
@@ -91,7 +92,7 @@ export class DynamicViewerComponent<T = any>
       'controlValueChange',
     ],
     providers: [TimerManagerService], // instancia aislada por componente
-    styles: 'app-dynamic-viewer { display: block; }',
+    styles: `app-dynamic-viewer { display: block; } ${COMPONENT_STYLES}`,
   };
 
   static readonly deps = [
