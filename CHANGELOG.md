@@ -3,6 +3,16 @@
 Los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.0.0-beta.2]
+
+### Añadido
+
+- **Librerías de npm**: después de `npm install swiper`, cualquier archivo de la app puede escribir `import Swiper from 'swiper'`, y un `.css`, `@import 'swiper/css'`. Funciona igual con `npm start`, al compilar y en la vista previa, sin configurar nada. Un `importmap` sigue ganando. Ver `docs/tools.md`.
+
+### Cambiado
+
+- Un `import` sin `./` que no está instalado dice `Falta "swiper". Instálala con: npm install swiper`.
+
 ## [2.0.0-beta.1] - 2026-12-25
 
 ### Añadido

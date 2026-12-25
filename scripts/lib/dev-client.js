@@ -102,7 +102,7 @@
 
   // --- En qué línea -----------------------------------------------------------
 
-  const isOwn = (url) => url.origin === location.origin && !WIDGET.test(url.pathname) && !url.pathname.startsWith('/__dev');
+  const isOwn = (url) => url.origin === location.origin && !WIDGET.test(url.pathname) && !url.pathname.startsWith('/__');
   const fileName = (url) => (/\.\w+$/.test(url.pathname) ? decodeURIComponent(url.pathname.slice(1)) : 'index.html');
 
   async function locate(error, text, place) {

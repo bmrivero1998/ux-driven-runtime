@@ -524,7 +524,7 @@ export const template = '<h1>{{ textos.saludo }}</h1><img class="propia" src="{{
     };
     await fails('index.js', "'./screens/gracias.js'", "'./screens/no.js'", /index\.js:\d+:\d+ {2}No existe el archivo "\.\/screens\/no\.js"/);
     await fails('index.js', "'./stores/carrito.js'", "'./stores/carrito'", /solo archivos \.js y \.json, con su extensión/);
-    await fails('index.js', "'./stores/carrito.js'", "'pinia'", /El navegador no sabe qué es "pinia"/);
+    await fails('index.js', "'./stores/carrito.js'", "'pinia'", /index\.js:\d+:\d+ {2}Falta "pinia"\. Instálala con: npm install pinia/);
     await fails('styles.css', 'body {', "body { background: url('./no.png');", /styles\.css:\d+:\d+ {2}No existe el archivo "\.\/no\.png"/);
     await fails('screens/gracias.js', 'export const title', "new URL('../no.png', import.meta.url); export const title", /screens\/gracias\.js:3:1 {2}No existe el archivo "\.\.\/no\.png"/);
     await fails('index.html', '<main id="app">', `<script>import('./index.js')</script><main id="app">`, /Ponle type="module"/);
