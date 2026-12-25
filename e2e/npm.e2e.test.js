@@ -174,6 +174,50 @@ for (const [name, open, mode] of [['dev', dev, 'development'], ['build y preview
   });
 }
 
+// Como `page-flip`: sus nombres no se pueden saber sin ejecutarlo.
+const UMD = `!function (t, e) { 'object' == typeof exports && 'undefined' != typeof module ? e(exports) : e(t.Libro = {}) }(this, function (t) { t.PageFlip = 'umd'; Object.defineProperty(t, '__esModule', { value: true }) });`;
+const CJS = {
+  'umd/index.js': UMD,
+  'babel/index.js': `Object.defineProperty(exports, '__esModule', { value: true }); exports.default = 'propio'; exports.PageFlip = 'babel';`,
+  'funcion/index.js': `module.exports = () => 'llamada'; module.exports.PageFlip = 'funcion';`,
+  // Una de ESM que descarga otra de CommonJS.
+  'puente/index.mjs': `export const traer = async () => (await import('umd')).PageFlip;`,
+};
+const cjsProject = (type) => {
+  const names = ['umd', 'babel', 'funcion'];
+  const forms = names.map((name, i) => `
+    const { PageFlip } = await import('${name}');
+    const m${i} = await import('${name}');
+    const real${i} = m${i}.default;
+    got.${name} = [PageFlip, m${i}.PageFlip, await import('${name}').then(({ PageFlip }) => PageFlip), await import('${name}').then((m) => m.PageFlip), a${i}, s${i}.PageFlip, typeof real${i} === 'function' ? real${i}() : real${i}.PageFlip ?? real${i}, real${i} === (d${i} ?? real${i})];`.replace('const { PageFlip }', '{ const { PageFlip }') + ' }');
+  return project({
+    'package.json': json({ type }),
+    ...Object.fromEntries(Object.entries(CJS).map(([name, code]) => [`node_modules/${name}`, code])),
+    ...Object.fromEntries(Object.keys(CJS).map((name) => [`node_modules/${name.split('/')[0]}/package.json`, json({ name: name.split('/')[0], main: name.split('/')[1] })])),
+    'app/index.js': `${names.map((name, i) => `import d${i}, { PageFlip as a${i} } from '${name}'; import * as s${i} from '${name}';`).join('\n')}
+import { traer } from 'puente';
+window.result = (async () => { const got = {};${forms.join('')}
+  got.puente = await traer();
+  return got;
+})();`,
+  });
+};
+for (const [name, open] of [['dev', dev], ['build', publish]]) {
+  for (const type of ['module', 'commonjs']) {
+    test(`${name}, con "type": "${type}": un import() de CommonJS da los mismos nombres que un import`, async () => {
+      const { url } = await open(cjsProject(type));
+      await page.goto(url);
+      const all = (value, real) => [value, value, value, value, value, value, real, true];
+      assert.deepEqual(await page.evaluate(() => window.result), {
+        umd: all('umd', 'umd'),
+        babel: all('babel', 'propio'),
+        funcion: all('funcion', 'llamada'),
+        puente: 'umd',
+      });
+    });
+  }
+}
+
 describe('build', () => {
   test('quita lo que no se usa y pinta en el HTML las pantallas con librerías', async () => {
     // `await import('uno')` la necesita entera.

@@ -11,12 +11,15 @@ export const messageOf = (value: unknown): string =>
  * Lo que dijo el servidor de cada campo, y del valor que tenía. Va aparte de
  * los errores de los validadores: se ve igual, pero no impide volver a enviar.
  */
-const serverErrors = new WeakMap<AbstractControl, { message: string; value: unknown }>();
+const serverErrors = new WeakMap<AbstractControl, { message: string; value: unknown; wins: boolean }>();
 
-export function setServerError(control: AbstractControl, message: string | undefined): void {
+/** `wins`: se ve aunque el campo tenga otro error, como pasa en un formulario con `novalidate`. */
+export function setServerError(control: AbstractControl, message: string | undefined, wins = false): void {
   if (message === undefined) serverErrors.delete(control);
-  else serverErrors.set(control, { message, value: control.value });
+  else serverErrors.set(control, { message, value: control.value, wins });
 }
+
+export const serverErrorWins = (control: AbstractControl): boolean => !!serverErrors.get(control)?.wins;
 
 /** `undefined` si no hay, o si el campo ya cambió. */
 export function serverErrorOf(control: AbstractControl): string | undefined {

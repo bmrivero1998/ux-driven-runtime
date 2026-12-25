@@ -419,6 +419,154 @@ describe('en la página', () => {
   });
 });
 
+describe('el foco: lo que hace una pieza manda', () => {
+  beforeEach(async () => {
+    await host();
+    await run(() => {
+      document.getElementById('viewer').tabIndex = -1; // como en una app
+      window.focused = () => document.activeElement.id || document.activeElement.localName;
+      // Como una ventana accesible: toma el foco al abrirse y lo devuelve al cerrarse.
+      UXDriven.piece('ventana', (element) => {
+        const before = document.activeElement;
+        log.push(`antes ${focused()}`);
+        element.querySelector('button').focus();
+        return () => { before.focus(); log.push(`después ${focused()}`); };
+      });
+      UXDriven.piece('nada', (element) => void element.append(Object.assign(document.createElement('i'), { textContent: 'x' })));
+      window.ventana = (id = 'cerrar') => html`<div data-piece="ventana"><button type="button" id="${id}" @click="cerrar">Cerrar</button></div>`;
+      window.actions = { abrir: ({ data }) => void (data.open = true), cerrar: ({ data }) => void (data.open = false) };
+    });
+  });
+  const cases = {
+    'en una condición': () => open_({ data: { open: false }, actions, template: ({ open }) => html`<button type="button" id="abrir" @click="abrir">Abrir</button><button type="button" id="otro" @click="x">Otro</button>${open && ventana()}` }),
+    // Al pintar se pierde el foco, porque se quita el botón: antes de montar la pieza ya está en otro sitio.
+    'dentro de un <form @submit>': () => open_({ data: { open: false }, actions: { ...actions, guardar() {} }, template: ({ open }) => html`<form @submit="guardar"><input id="campo" name="a"><button type="button" id="abrir" @click="abrir">Abrir</button>${open && ventana()}</form>` }),
+  };
+  for (const [name, open] of Object.entries(cases)) {
+    test(name, async () => {
+      await run(open);
+      await page.click('#abrir');
+      await page.locator('#cerrar').waitFor();
+      assert.equal(await run(() => focused()), 'cerrar');
+      await page.keyboard.press('Enter');
+      await page.locator('#cerrar').waitFor({ state: 'detached' });
+      assert.deepEqual(await run(() => [focused(), log]), ['abrir', ['antes abrir', 'después abrir']]);
+    });
+  }
+
+  test('si pintar quita el botón pulsado, el foco ya está en su sitio cuando se monta', async () => {
+    await run(() => open_({ data: { open: false }, actions, template: ({ open }) => (open ? ventana() : html`<p><button type="button" id="abrir" @click="abrir">Abrir</button></p>`) }));
+    await page.click('#abrir');
+    await page.locator('#cerrar').waitFor();
+    assert.equal(await run(() => focused()), 'cerrar');
+    assert.deepEqual(await run(() => log), ['antes viewer']);
+    // Lo que tenía el foco antes ya no está: se queda en el visor, no en ninguna parte.
+    await page.click('#cerrar');
+    await page.locator('#abrir').waitFor();
+    assert.equal(await run(() => focused()), 'viewer');
+  });
+
+  test('una que no lo toca: quien escribe conserva el foco y el cursor, aunque su campo se mueva', async () => {
+    const result = await run(async () => {
+      await open_({ data: { n: 1, first: true }, template: ({ n, first }) => html`${first && html`<p id="p">a</p>`}<label data-key="c" id="l"><input id="campo" name="a" value="hola mundo"></label>${!first && html`<p id="p">a</p>`}<div data-piece="nada" data-n="${n}">${n > 1 && html`<b>${n}</b>`}</div>` });
+      $('#campo').focus();
+      $('#campo').setSelectionRange(2, 5);
+      const got = [];
+      for (const change of [{ n: 2 }, { first: false }, { n: 3, first: true }]) {
+        Object.assign(d, change);
+        await wait();
+        got.push([focused(), $('#campo').selectionStart, $('#campo').selectionEnd]);
+      }
+      return got;
+    });
+    assert.deepEqual(result, Array(3).fill(['campo', 2, 5]));
+  });
+
+  test('un campo dentro de una pieza que se vuelve a montar lo recupera', async () => {
+    const result = await run(async () => {
+      UXDriven.piece('envuelve', (element) => element.prepend(Object.assign(document.createElement('section'), { textContent: 'x' })));
+      UXDriven.piece('mueve', (element) => {
+        const wrap = element.appendChild(document.createElement('section'));
+        wrap.append(element.querySelector('input'));
+      });
+      await open_({ data: { n: 1 }, template: ({ n }) => html`<div data-piece="mueve" data-n="${n}"><input id="campo" name="a" value="hola"></div>` });
+      $('#campo').focus();
+      d.n = 2;
+      await wait();
+      return focused();
+    });
+    assert.equal(result, 'campo');
+  });
+
+  test('en `update`, y al montarse en otra sección o al quitar la suya', async () => {
+    const result = await run(async () => {
+      const got = [];
+      UXDriven.piece('salta', (element) => ({ update: () => element.firstElementChild.focus() }));
+      await open_({ data: { n: 1 }, template: ({ n }) => html`<input id="campo" name="a"><div data-piece="salta" data-n="${n}"><button type="button" id="dentro">x</button></div>` });
+      $('#campo').focus();
+      d.n = 2;
+      await wait();
+      got.push(focused());
+
+      let update;
+      const section = (id, htmlComponent) => ({ id_DocumentHTMLCSS: id, renderType: 'dynamic', htmlComponent });
+      const viewer = document.getElementById('viewer');
+      UXDriven.action('poner', ({ updateSections }) => updateSections([section('b', '<div data-piece="ventana"><button type="button" id="cerrar">x</button></div>')]));
+      viewer.localSchema = [section('a', '<button type="button" id="abrir" @click="poner">x</button>')];
+      await wait();
+      $('#abrir').focus();
+      $('#abrir').click();
+      await wait();
+      got.push(focused());
+      viewer.localSchema = [section('a', '<button type="button" id="abrir" @click="poner">x</button>')];
+      await wait();
+      got.push(focused());
+      return got;
+    });
+    assert.deepEqual(result, ['dentro', 'cerrar', 'abrir']);
+  });
+
+  test('al abrir una ventana, un modal del JSON u otra pantalla de la app', async () => {
+    const result = await run(async () => {
+      const got = [];
+      const viewer = document.getElementById('viewer');
+      await open_({ template: '<button type="button" id="abrir">x</button>' });
+      $('#abrir').focus();
+      const closed = UXDriven.modal({ actions: { cerrar: ({ close }) => close() }, template: () => html`<input name="a" id="campo">${ventana()}` });
+      await wait(150);
+      got.push(focused());
+      document.querySelector('dialog #cerrar').click();
+      await closed;
+      await wait();
+      got.push(focused());
+
+      const back = document.body.appendChild(Object.assign(document.createElement('button'), { id: 'atras' }));
+      UXDriven.piece('vuelve', (element) => {
+        element.querySelector('button').focus();
+        return () => back.focus();
+      });
+      viewer.modalSchema = [{ id_DocumentHTMLCSS: 'm', renderType: 'dynamic', htmlComponent: '<input name="a" id="campo"><div data-piece="vuelve"><button type="button" id="cerrar">x</button></div>' }];
+      await wait();
+      got.push(focused());
+      document.querySelector('app-modal-frame .btn-close').click();
+      await wait();
+      got.push(focused());
+
+      viewer.remove();
+      document.body.append(Object.assign(document.createElement('main'), { id: 'app' }));
+      const app = UXDriven.createApp({ routes: { '/': { screen: { template: '<p>uno</p>' } }, '/dos': { screen: { actions, template: () => html`<h1>Dos</h1>${ventana()}` } }, '/tres': { screen: { template: '<h1>Tres</h1>' } } } });
+      await wait(150);
+      for (const path of ['/dos', '/tres']) {
+        app.go(path);
+        await wait(150);
+        got.push(focused());
+      }
+      return got;
+    });
+    assert.deepEqual(result, ['cerrar', 'abrir', 'cerrar', 'atras', 'cerrar', 'ux-driven-viewer']);
+  });
+});
+
 test('durante el desarrollo se avisa de lo que está mal escrito', async () => {
   await host({ dev: true });
   await run(async () => {

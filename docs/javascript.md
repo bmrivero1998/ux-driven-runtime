@@ -156,6 +156,7 @@ export const actions = {
 
 - Puede haber los que quieras, también en listas, condiciones y ventanas. En una lista, o si el mismo hueco sirve para editar una cosa y luego otra, pon `data-key` en el `<form>`: así cada uno empieza con lo suyo.
 - Se envía con su botón o con Enter, y solo si sus campos están bien. Nunca cambia de página. Los demás formularios no cuentan, y `validate` no lo revisa: es de la pantalla.
+- Con `<form @submit="guardar" novalidate>` no se valida: la acción se ejecuta siempre, con los valores como estén (también con un archivo a medio subir). `setErrors` funciona igual.
 - La acción recibe en `values` solo sus campos, y `setErrors`, `setValues` y `reset` son de ese formulario. También en un `@click`, `@input` o `@change` que esté dentro. `element` es el `<form>`.
 - Mientras una acción `async` no termina, su botón se ve ocupado y no se envía otra vez.
 - Un campo de `fields` es del formulario donde lo coloques, con sus validadores. Colócalo una sola vez: en una lista, escribe los `<input>` a mano.

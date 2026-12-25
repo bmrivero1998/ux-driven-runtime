@@ -8,7 +8,7 @@ import { es } from '../../i18n/es';
 import { text } from '../../i18n/i18n';
 import { afterPress } from '../../dom/after-press';
 import { isValueProperty, sanitizeHtml } from '../../dom/sanitize-html';
-import { serverErrorOf } from '../validation/field-errors';
+import { serverErrorOf, serverErrorWins } from '../validation/field-errors';
 
 /** Mensaje de último recurso, por la clave del error en minúsculas. Recibe lo que informa el validador: `{requiredLength}`, por ejemplo. */
 const defaultMessage = (key: string, details?: unknown): string | undefined =>
@@ -511,7 +511,7 @@ export class FormDomValueSyncService {
 
     const isInvalid = control.invalid && (control.dirty || control.touched);
 
-    if (isInvalid && control.errors) {
+    if (isInvalid && control.errors && !serverErrorWins(control)) {
       const finalMessage = this.resolveErrorMessage(control.errors, mapping);
 
       this.renderer.setProperty(errorEl, 'textContent', finalMessage);

@@ -237,7 +237,8 @@ export function createApp(config: AppConfig): App {
 
     requestAnimationFrame(() => {
       if (id !== navigation) return;
-      if (!isFirst) viewer.focus({ preventScroll: true });
+      // Si una pieza de la pantalla nueva ya tomó el foco, es suyo.
+      if (!isFirst && !viewer.contains(document.activeElement)) viewer.focus({ preventScroll: true });
       if (hasMoved) placing.abort(), leavePosition();
       else placePage();
     });

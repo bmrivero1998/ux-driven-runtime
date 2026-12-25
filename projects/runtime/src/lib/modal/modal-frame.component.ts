@@ -10,11 +10,10 @@ import {
   View,
   inject,
 } from '@uxdriven/core';
-import { keepFocus } from '../screen/keep-focus';
 import { ActionScope, isFormSubmit } from '../actions/action-scope';
 import { ActionPayload, pieceFailure } from '../actions/run-action';
 import { isCloseAction, isSaveAction, isSubmitAction } from '../actions/action-names';
-import { DynamicViewerComponent, frameworkText, localize } from '@uxdriven/engine';
+import { DynamicViewerComponent, frameworkText, keepFocus, localize } from '@uxdriven/engine';
 import { ApiDrivenContent, DynamicFormSubmited } from '@uxdriven/engine';
 
 export interface ModalActions {
@@ -98,8 +97,9 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
     last.addEventListener('focus', () => this.focusOneOf(controls()));
   }
 
-  /** Al abrirse: el foco va al primer campo o, si no hay, a la ventana. */
+  /** Al abrirse: el foco va al primer campo o, si no hay, a la ventana. Si una pieza ya lo tomó, es suyo. */
   focus(): void {
+    if (this.bodyElement.contains(document.activeElement)) return;
     this.focusOneOf(this.bodyElement.querySelectorAll('input, select, textarea'));
   }
 
@@ -218,7 +218,7 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
     if (isOwnSubmit || isSubmitAction(action) || isSaveAction(action)) {
         const form = own?.dynamicForm ?? this.modalForm;
         const viewer = own ?? this.viewer?.instance;
-        if (!form.valid) {
+        if (!form.valid && !own?.skipsValidation) {
             form.markAllAsTouched();
             viewer?.focusFirstInvalid();
             return; // Si hay error, no emitimos nada

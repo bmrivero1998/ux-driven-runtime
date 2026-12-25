@@ -8,7 +8,7 @@ const path = require('path');
 const esbuild = require('esbuild');
 const { mappedBy, slash, toProblem } = require('./bundle');
 const { isFile } = require('./http');
-const { conditionsFor, explain, findImports, findPackage, packageRules } = require('./npm');
+const { DYNAMIC, conditionsFor, dynamicCjs, explain, findImports, findPackage, packageRules } = require('./npm');
 
 const PREFIX = '/__npm/';
 /** Lo que escribe cada gestor de paquetes al terminar de instalar. */
@@ -24,9 +24,18 @@ const namesIn = (list) =>
     .map((part) => part.trim().split(/\s+as\s+|\s*[:=]/)[0])
     .filter((name) => IDENTIFIER.test(name));
 
-/** Los nombres que `code` toma de `asked`. Uno de más no molesta. */
-const namesUsed = (code, asked) =>
-  [...code.matchAll(new RegExp(`\\{([^{}]*)\\}\\s*(?:from\\s*|=\\s*await\\s+import\\(\\s*)["'\`]${literal(asked)}["'\`]`, 'g'))].flatMap(([, list]) => namesIn(list));
+/** Los nombres que `code` toma de `asked`: `{ a } from`, y `x.a` o `{ a } = x` de un `* as x from`. Uno de más no molesta. */
+function namesUsed(code, asked) {
+  const all = (pattern) => [...code.matchAll(new RegExp(pattern, 'g'))].map((match) => match[1]);
+  const from = `\\s*from\\s*["']${literal(asked)}["']`;
+  return [
+    ...all(`\\{([^{}]*)\\}${from}`).flatMap(namesIn),
+    ...all(`\\*\\s*as\\s+([\\w$]+)${from}`).map(literal).flatMap((name) => [
+      ...all(`(?<![\\w$.])${name}\\s*\\??\\.\\s*([A-Za-z_$][\\w$]*)`),
+      ...all(`\\{([^{}]*)\\}\\s*=\\s*${name}(?![\\w$])`).flatMap(namesIn),
+    ]),
+  ];
+}
 
 /** ¿Usa `code` algo de un paquete CommonJS que no se le pidió al empaquetarlo? */
 const lacksNames = ({ isCjs, names }, code, asked) => isCjs && namesUsed(code, asked).some((name) => !names.has(name));
@@ -71,8 +80,8 @@ function createPackages(app) {
 
   const stampNow = () => [...folders.flatMap((folder) => LOCKS.map((name) => path.join(folder, name))), ...[...packages.values()].map((entry) => entry.path)].map(stampOf).join();
 
-  /** `cjs`: los archivos CommonJS y los nombres que exportan. */
-  async function bundle(cjs) {
+  /** `cjs`: los archivos CommonJS y los nombres que exportan. `dynamic`: los que descarga con `import()` una librería. */
+  async function bundle(cjs, dynamic) {
     const names = new Map(); // archivo -> cómo se llama su resultado
     for (const [key, { path: file }] of packages) {
       const name = key.replace(/^css:/, '').replaceAll('/', '__').replace(/[^\w@.-]/g, '_');
@@ -81,10 +90,11 @@ function createPackages(app) {
     const rules = {
       name: 'librerias',
       setup(build) {
-        const fromPackage = packageRules(build, { mode: 'development', warn: (text) => console.warn(`Aviso: ${text}`) });
+        const fromPackage = packageRules(build, { mode: 'development', warn: (text) => console.warn(`Aviso: ${text}`), dynamic });
         build.onResolve({ filter: /.*/ }, (request) => {
+          if (request.kind === 'entry-point' && request.path.startsWith(`${DYNAMIC}:`)) return { path: request.path.slice(DYNAMIC.length + 1), namespace: DYNAMIC };
           if (request.kind === 'entry-point') return cjs.has(request.path) ? { path: request.path, namespace: 'nombres' } : undefined;
-          return request.namespace === 'nombres' ? undefined : fromPackage(request);
+          return ['nombres', DYNAMIC].includes(request.namespace) ? undefined : fromPackage(request);
         });
         // Un módulo CommonJS solo tendría `default`.
         build.onLoad({ filter: /.*/, namespace: 'nombres' }, ({ path: file }) => ({
@@ -96,7 +106,8 @@ function createPackages(app) {
     };
     return esbuild.build({
       absWorkingDir: app,
-      entryPoints: [...names].map(([file, name]) => ({ in: file, out: name })),
+      // Un `import()` de CommonJS tiene su propio archivo, que comparte lo demás con el otro.
+      entryPoints: [...names].flatMap(([file, name]) => [{ in: file, out: name }, ...(cjs.has(file) ? [{ in: `${DYNAMIC}:${file}`, out: `${name}.import` }] : [])]),
       outdir: path.join(app, 'npm'), // no se escribe
       write: false,
       metafile: true,
@@ -113,7 +124,8 @@ function createPackages(app) {
 
   async function rebuild() {
     if (packages.size === 0) return;
-    let result = await bundle(new Map());
+    let result = await bundle(new Map(), new Set());
+    const dynamic = dynamicCjs(result.metafile, app);
     const { inputs } = result.metafile;
     const relative = (file) => slash(path.relative(app, file));
     const cjs = new Map();
@@ -124,16 +136,18 @@ function createPackages(app) {
       const all = [...(cjs.get(file) ?? []), ...names, ...namesExported(relative(file), { inputs, root: app })];
       cjs.set(file, [...new Set(all)].filter((name) => name !== 'default' && name !== '__esModule'));
     }
-    if (cjs.size > 0) result = await bundle(cjs);
+    if (cjs.size + dynamic.size > 0) result = await bundle(cjs, dynamic);
 
     const id = (count++).toString(36);
     const files = new Map(result.outputFiles.map((file) => [`${PREFIX}${id}/${path.basename(file.path)}`, file.contents]));
     const urlOf = new Map(
       Object.entries(result.metafile.outputs)
         .filter(([, { entryPoint }]) => entryPoint)
-        .map(([name, { entryPoint }]) => [path.resolve(app, entryPoint.replace(/^nombres:/, '')), `${PREFIX}${id}/${path.basename(name)}`]),
+        .map(([name, { entryPoint }]) => [entryPoint.startsWith(DYNAMIC) ? entryPoint : path.resolve(app, entryPoint.replace(/^nombres:/, '')), `${PREFIX}${id}/${path.basename(name)}`]),
     );
-    builds = [{ files, urls: new Map([...packages].map(([key, { path: file }]) => [key, urlOf.get(file)])) }, ...builds].slice(0, 2);
+    const urls = new Map([...packages].map(([key, { path: file }]) => [key, urlOf.get(file)]));
+    const dynamicUrls = new Map([...packages].map(([key, { path: file }]) => [key, urlOf.get(`${DYNAMIC}:${file}`)]));
+    builds = [{ files, urls, dynamicUrls }, ...builds].slice(0, 2);
   }
 
   async function use(wanted, only) {
@@ -198,11 +212,11 @@ function createPackages(app) {
       }
       if (wanted.size > 0) await prepare(wanted);
 
-      const urls = builds[0]?.urls ?? new Map();
+      const { urls, dynamicUrls } = builds[0] ?? { urls: new Map() };
       // Cada vuelta cambia los que encuentra, que de un nombre repetido puede ser solo el primero.
       while ((found = found.filter(({ asked }) => urls.has(key(asked)))).length > 0) {
-        for (const { asked, start, end } of found.reverse()) {
-          const url = JSON.stringify(urls.get(key(asked)));
+        for (const { asked, start, end, isDynamic } of found.reverse()) {
+          const url = JSON.stringify((isDynamic && dynamicUrls.get(key(asked))) || urls.get(key(asked)));
           code = code.slice(0, start) + (/^url\(/i.test(code.slice(start, end)) ? `url(${url})` : url) + code.slice(end);
         }
         found = await search();

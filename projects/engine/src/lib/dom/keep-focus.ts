@@ -1,15 +1,33 @@
+/** Devuelve el foco si se perdió al pintar. Solo durante `keepFocus`. */
+let restore: (() => void) | undefined;
+
 /**
  * Ejecuta `update`, que puede quitar o mover el control con el foco, y se lo
  * devuelve: quien usa el teclado no debe volver al principio de la página. Lo
  * que sigue en la pantalla conserva además su selección y su desplazamiento,
- * porque es el mismo elemento.
+ * porque es el mismo elemento. Si una pieza lo llevó a otro sitio, ahí se queda.
  */
 export function keepFocus(host: HTMLElement, update: () => void): void {
   const active = document.activeElement;
-  const find = active instanceof HTMLElement && host.contains(active) ? rememberControl(active, host) : null;
-  update();
-  if (find && document.activeElement !== active) find().focus({ preventScroll: true });
+  if (!(active instanceof HTMLElement && host.contains(active))) return update();
+  const find = rememberControl(active, host);
+  const outer = restore;
+  // En `host` está si aún no se había pintado el control que ocupa su lugar.
+  restore = () => {
+    if (isFocusLost() || document.activeElement === host) find().focus({ preventScroll: true });
+  };
+  try {
+    update();
+    restore();
+  } finally {
+    restore = outer;
+  }
 }
+
+/** Ya se pintó, y lo siguiente es código de las piezas: encuentran el foco en su sitio, y lo que hagan con él vale. */
+export const restoreFocus = (): void => restore?.();
+
+export const isFocusLost = (): boolean => !document.activeElement || document.activeElement === document.body;
 
 /**
  * Recuerda un control para encontrarlo después, aunque la pantalla se haya

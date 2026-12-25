@@ -29,6 +29,9 @@ function createPurifier(): ReturnType<typeof DOMPurify> {
     data.keepAttr = isLink(element) && /^_blank$/i.test(data.attrValue.trim());
     data.attrValue = '_blank';
   });
+  purify.addHook('uponSanitizeAttribute', (element, data) => {
+    if (data.attrName === 'fetchpriority') data.forceKeepAttr = element.nodeName === 'IMG' && /^(high|low|auto)$/i.test(data.attrValue);
+  });
   // Y la página que se abre no puede manejar esta.
   purify.addHook('afterSanitizeAttributes', (element) => {
     if (!isLink(element) || element.getAttribute('target') !== '_blank') return;

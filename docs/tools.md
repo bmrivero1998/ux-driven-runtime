@@ -143,6 +143,7 @@ export const template = '<canvas data-piece="ventas"></canvas>';
 ```
 
 - Se publica solo lo que usas, y la librería de una sola pantalla no la descargan las demás.
+- Una de CommonJS da los mismos nombres con `import` y con `await import()`. Solo si los pides con una variable, `import * as x from '…'` y `x[nombre]`, `npm start` puede no conocerlos: usa `await import()`.
 - Si falta, la página y la compilación dicen cómo instalarla. Al instalarla o cambiar de versión, `npm start` recarga la página.
 - Una librería hecha para Node (`fs`, `path`…) no funciona en el navegador, y el error lo dice.
 - Lo que declares en un `<script type="importmap">` de `index.html`, con su URL o con un archivo tuyo, gana a lo instalado.

@@ -29,7 +29,7 @@ viewer.addEventListener('formStateChanged', (e) => {
 });
 viewer.addEventListener('contentUpdated', (e) => {
   // e.detail = { mode: 'initial' | 'patched' | 'reloaded', changedIds, issues }
-  // Cambió el contenido en pantalla. Ver "Actualizar el contenido".
+  // Cambió el contenido, y ya está en la página. Ver "Actualizar el contenido".
 });
 ```
 
@@ -102,7 +102,7 @@ Si la acción lleva argumentos, `actionTriggered` trae el nombre en `action` (`b
 
 ## Registra los listeners antes de que cargue el widget
 
-Los eventos de la primera carga (`ready`, `contentUpdated`, `errorOccurred`) se emiten en cuanto llega la respuesta. Si el elemento ya tiene `api-url` en el HTML y tu servidor responde muy rápido, puede llegar antes de que tu script registre los listeners. Para no perderlos, regístralos **antes** del `<script>` del widget, o asigna `localSchema` / `api-url` después de `customElements.whenDefined('ux-driven-viewer')`:
+Los eventos de la primera carga (`ready`, `contentUpdated`, `errorOccurred`) se emiten en cuanto llega la respuesta y se pinta. Si el elemento ya tiene `api-url` en el HTML y tu servidor responde muy rápido, puede llegar antes de que tu script registre los listeners. Para no perderlos, regístralos **antes** del `<script>` del widget, o asigna `localSchema` / `api-url` después de `customElements.whenDefined('ux-driven-viewer')`:
 
 ```html
 <ux-driven-viewer id="viewer" api-url="https://tu-api.com/pantalla"></ux-driven-viewer>

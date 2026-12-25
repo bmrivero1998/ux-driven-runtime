@@ -12,10 +12,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - **Piezas que se actualizan**: si devuelven `{ update, destroy }`, al cambiar sus `data-*` reciben los nuevos sin volver a empezar. `data-props="${objeto}"` les pasa un objeto o una lista, y `fail(error)` avisa de un error posterior. Ver `docs/piezas.md`.
 - **Componentes de React**: el paquete opcional `@uxdriven/react` los pone en una pantalla con una línea, `reactPiece('calendar', DayPicker, ({ props, send }) => ({ ...props, onSelect: send }))`. Conservan su estado al actualizarse. Ver `docs/react.md`.
 - **Librerías de npm**: después de `npm install swiper`, cualquier archivo de la app puede escribir `import Swiper from 'swiper'`, y un `.css`, `@import 'swiper/css'`. Funciona igual con `npm start`, al compilar y en la vista previa, sin configurar nada. Un `importmap` sigue ganando. Ver `docs/tools.md`.
-- **Varios formularios en una pantalla**: `<form @submit="guardar(${id})">`, también en listas, condiciones y ventanas. Cada uno valida y envía solo sus campos; `values`, `setErrors`, `setValues` y `reset` son del suyo. La acción `submit` sigue igual. En las pruebas, `click('guardar', [2])` y `fill(valores, 'guardar', [2])`. Ver `docs/javascript.md`.
+- **Varios formularios en una pantalla**: `<form @submit="guardar(${id})">`, también en listas, condiciones y ventanas. Cada uno valida y envía solo sus campos; `values`, `setErrors`, `setValues` y `reset` son del suyo. Con `novalidate`, la acción se ejecuta aunque falte algo. La acción `submit` sigue igual. En las pruebas, `click('guardar', [2])` y `fill(valores, 'guardar', [2])`. Ver `docs/javascript.md`.
+- `fetchpriority` en un `<img>`.
 
 ### Cambiado
 
+- `contentUpdated` y `ready` se emiten con el contenido ya en la página; antes, justo antes de pintarlo. `updateSections` lo pinta en el acto.
 - En `` html`...` `` y en `{{ }}`, un atributo cuyo valor entero es `undefined` o `null` no se pone. Antes quedaba vacío: `src=""`, o un `pattern=""` que no dejaba enviar.
 - `` html`...` `` conserva el espacio del principio y del final si no tiene un salto de línea: `` html`a${html` <em>x</em>`}` ``.
 - `data-piece` tiene ahora un significado: si ya lo usabas para otra cosa, durante el desarrollo se avisa de que no hay ninguna pieza con ese nombre.

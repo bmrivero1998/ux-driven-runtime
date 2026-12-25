@@ -46,6 +46,7 @@ export * from './lib/forms/stepper/form-stepper.service';
 
 // DOM
 export { moveBefore } from './lib/dom/live-html';
+export { isFocusLost, keepFocus, rememberControl } from './lib/dom/keep-focus';
 export { closest } from './lib/util/closest';
 export { warnOnce } from './lib/util/warn-once';
 export { afterPress } from './lib/dom/after-press';

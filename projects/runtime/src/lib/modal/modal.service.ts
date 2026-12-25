@@ -1,8 +1,7 @@
 import { ComponentFactory, ComponentRef } from '@uxdriven/core';
 import { Observable, Subject, Subscription } from 'rxjs';
 import { DynamicContentService } from '../content/dynamic-content.service';
-import { ApiDrivenContent, Observer, expandComponents, languageVersion } from '@uxdriven/engine';
-import { rememberControl } from '../screen/keep-focus';
+import { ApiDrivenContent, Observer, expandComponents, isFocusLost, languageVersion, rememberControl } from '@uxdriven/engine';
 import { ModalAction, ModalFrameComponent } from './modal-frame.component';
 
 export class ModalService {
@@ -132,11 +131,9 @@ export class ModalService {
     // 2. DESTRUIR EL COMPONENTE VISUAL
     this.activeComponentSubscriptions.unsubscribe();
     if (this.activeComponentRef) {
-        const active = document.activeElement;
-        const hadFocus = !active || active === document.body || this.activeComponentRef.element.contains(active);
         this.activeComponentRef.destroy();
         this.activeComponentRef = null; // Limpiar referencia
-        if (hadFocus) this.opener()?.focus({ preventScroll: true });
+        if (isFocusLost()) this.opener()?.focus({ preventScroll: true });
     }
   }
 }

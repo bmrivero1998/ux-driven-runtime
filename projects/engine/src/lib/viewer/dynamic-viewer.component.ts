@@ -54,6 +54,7 @@ import { OWN_FORMS, argumentsOf } from '../dom/template-events';
 import { warnOnce } from '../util/warn-once';
 import { FileFieldState } from '../forms/controls/file-field';
 import { HtmlChanges, LiveHtml } from '../dom/live-html';
+import { restoreFocus } from '../dom/keep-focus';
 import { deepEqual } from '../util/deep-equal';
 import { FormStepperService } from '../forms/stepper/form-stepper.service';
 import { FormDomSynchronizerService } from '../forms/sync/form-dom-synchronizer.service';
@@ -173,6 +174,8 @@ export class DynamicViewerComponent<T = any>
 
   /** Cada `<form @submit>` de la sección, con sus campos, sus errores y su envío: por dentro es otro visor, sin su propio HTML. */
   readonly ownForms = new Map<Element, DynamicViewerComponent>();
+  /** Su plantilla lleva `novalidate`: se envía aunque no sea válido. */
+  skipsValidation = false;
   /** Este visor es uno de ellos. */
   private ownForm?: HTMLFormElement;
   /** Los `formMappings` recibidos. En `formMappings` quedan los que no están en un `<form @submit>`. */
@@ -251,7 +254,7 @@ export class DynamicViewerComponent<T = any>
     this.content = new LiveHtml(container, (html) => confine(html, container, (action) => this.isTrustedAction(action)));
     this.pieces = new Pieces({
       container,
-      list: () => this.content.pieces(),
+      list: () => this.content.written('[data-piece]'),
       restore: (element, written) => this.content.restore(element, written),
       send: (element, value) => !this.context.isBroken && this.handleAction(this.domInteractions.changePayload(this.context, element, value)),
       onError: (failure) => this.reportPiece(failure),
@@ -272,7 +275,10 @@ export class DynamicViewerComponent<T = any>
     }
     // Solo se escribe lo que cambió: el resto de la sección sigue como lo dejó el usuario.
     const changes = this.content.update(this.htmlContentString ?? '');
-    if (changes) this.pieces.release();
+    if (changes) {
+      restoreFocus();
+      this.pieces.release();
+    }
     if (this.splitForms()) {
       if (this.viewInitialized) this.outdated = true;
       else this.attempt(() => this.updateForm());
@@ -391,6 +397,7 @@ export class DynamicViewerComponent<T = any>
     this.viewInitialized = true;
     this.injectCss();
     if (!this.context.isBroken) this.attempt(() => this.initializeInjectedContentInteractions());
+    restoreFocus();
     this.pieces.mount();
   }
 
@@ -505,7 +512,7 @@ export class DynamicViewerComponent<T = any>
     this.controls().forEach(([name, control]) => {
       const mapping = this.formMappings?.find((candidate) => candidate.controlName === name);
       const visible = pending.has(name) && control.enabled && find(mapping?.domSelector) && find(mapping?.errorDisplaySelector);
-      setServerError(control, visible ? messageOf(pending.get(name)) : undefined);
+      setServerError(control, visible ? messageOf(pending.get(name)) : undefined, this.skipsValidation);
       if (!visible) return;
       pending.delete(name);
       fields.push(mapping!.domSelector);
@@ -742,8 +749,10 @@ export class DynamicViewerComponent<T = any>
       if (form) mappings.set(form, [...(mappings.get(form) ?? []), mapping]);
       return !form;
     });
+    const written = this.content.written<HTMLFormElement>(OWN_FORMS);
     for (const form of forms) {
       const viewer = this.ownForms.get(form) ?? this.openOwnForm(form);
+      viewer.skipsValidation = !!written.get(form)?.noValidate;
       viewer.formMappings = mappings.get(form);
     }
     const isSame = deepEqual(rest, this.formMappings);
@@ -1277,7 +1286,7 @@ export class DynamicViewerComponent<T = any>
    */
   private isReadyToSend(button: HTMLElement | null): boolean {
     this.scanNative(true); // otro script pudo cambiar un valor sin avisar
-    return !this.onlyAdvances(button) && (this.parentForm ?? this.dynamicForm).valid && button?.getAttribute('aria-disabled') !== 'true';
+    return !this.onlyAdvances(button) && (this.skipsValidation || (this.parentForm ?? this.dynamicForm).valid) && button?.getAttribute('aria-disabled') !== 'true';
   }
 
   /**

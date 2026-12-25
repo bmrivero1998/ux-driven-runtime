@@ -45,6 +45,7 @@ La función recibe su elemento, ya en la página, y:
 
 - **Cuándo se ejecuta**: al aparecer el elemento, en cualquier pantalla, sección o ventana. Si cambia uno de sus `data-*`, se quita y se vuelve a poner, vacío, salvo que tenga [`update`](#datos-y-actualizaciones).
 - **Lo que hace se respeta**: lo que crea dentro, y las clases, estilos y atributos que añade, siguen ahí al actualizar la pantalla. Mover una fila con `data-key` no la reinicia.
+- **El foco también**: si la pieza lo mueve al montarse, al actualizarse o al limpiarse, ahí se queda. Si no lo toca, sigue donde estaba.
 - **Si la plantilla pone algo dentro**, eso es de la plantilla: se actualiza como siempre.
 - **`@change` es solo para `send`**: los campos que haya dentro usan el suyo.
 - **Si falla**, se avisa como con una acción y lo demás sigue. Puede ser `async`, por ejemplo para descargar una librería con `await import(…)`.

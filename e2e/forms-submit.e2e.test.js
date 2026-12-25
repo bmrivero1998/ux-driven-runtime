@@ -233,6 +233,50 @@ test('nunca navega: sin acción, mal escrita, o con su propio `action`', async (
   assert.deepEqual(await sent(), [['save', { x: '' }]]);
 });
 
+test('con `novalidate`, la acción recibe los valores como están; setErrors sigue valiendo', async () => {
+  const open = () => open_({
+    data: { free: true },
+    fields: { correo: { label: 'Correo', inputType: 'email', required: true } },
+    template: ({ free, fields }) => html`<form id="a" @submit="save(1)" ?novalidate="${free}">${fields.correo}<input name="n" required minlength="3"><button>Guardar</button></form>
+      <form id="b" @submit="save(2)"><input name="n" required><button>Otro</button></form>`,
+    actions: { save: ({ values, setErrors }, id) => { sent.push([id, values]); if (values.n === 'x') setErrors({ n: 'Muy corto', correo: 'Falta' }); } },
+  });
+  await page.evaluate(open);
+  await button('Guardar').click();
+  assert.deepEqual(await sent(), [[1, { correo: '', n: '' }]]);
+  await page.locator('#a [name=n]').pressSequentially('x');
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await sent(), [[1, { correo: '', n: 'x' }]]);
+  assert.equal(await page.evaluate(() => $('#a [name=n]').validationMessage), 'Muy corto');
+  await page.locator('#a').getByText('Falta').waitFor();
+  await button('Guardar').click();
+  assert.deepEqual(await sent(), [[1, { correo: '', n: 'x' }]], 'los errores del servidor tampoco lo impiden');
+
+  await button('Otro').click();
+  assert.deepEqual(await sent(), [], 'sin él, como siempre');
+  await page.evaluate(() => { c.data.free = false; return wait(); });
+  await button('Guardar').click();
+  assert.deepEqual(await sent(), [], 'y si se quita');
+  await page.evaluate(() => { c.data.free = true; return wait(); });
+  await button('Guardar').click();
+  assert.equal((await sent()).length, 1);
+});
+
+test('`novalidate` en un modal del JSON; en el formulario de la pantalla no cambia nada', async () => {
+  await page.evaluate(async () => {
+    await open_({ template: '<p>x</p>' });
+    UXDriven.action('guardar', ({ values }) => void sent.push(values));
+    document.getElementById('viewer').modalSchema = [{ id_DocumentHTMLCSS: 'm', renderType: 'dynamic', htmlComponent: '<form @submit="guardar" novalidate><input name="n" required><button>Del modal</button></form>' }];
+    await wait();
+  });
+  await button('Del modal').click();
+  assert.deepEqual(await sent(), [{ n: '' }]);
+  await page.locator('app-modal-frame .btn-close').click();
+  await page.evaluate(() => open_({ template: () => html`<form novalidate><input name="n" required><button>Enviar</button></form>`, actions: { submit: note('submit') } }));
+  await button('Enviar').click();
+  assert.deepEqual(await sent(), []);
+});
+
 test('en una ventana de UXDriven.modal', async () => {
   await page.evaluate(() => {
     UXDriven.modal({

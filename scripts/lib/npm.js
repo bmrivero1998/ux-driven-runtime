@@ -14,6 +14,7 @@ const conditionsFor = (mode) => ['module', mode];
 /** Marca lo que se deja resolver a esbuild. */
 const NATIVE = Symbol('esbuild');
 const STUB = 'ux-npm';
+const DYNAMIC = 'ux-import';
 
 const isNodeModule = (name) => name.startsWith('node:') || builtinModules.includes(name);
 /** `swiper/modules`, y no `./x.js`, `/x.js`, `https://...` ni `#x`. */
@@ -80,13 +81,40 @@ async function findPackage(asked, { folder, css, mode }) {
   return { error: whyMissing(asked, folder) };
 }
 
-/** Reglas de esbuild para lo que importan las propias librerías. `warn` recibe los avisos. */
-function packageRules(build, { mode, warn = () => {} }) {
+/** Los archivos CommonJS que se descargan con `import()`, según lo que empaquetó esbuild. */
+function dynamicCjs({ inputs }, root) {
+  const found = Object.values(inputs).flatMap(({ imports }) => imports.filter(({ kind, path: name }) => kind === 'dynamic-import' && inputs[name]?.format === 'cjs'));
+  return new Set(found.map(({ path: name }) => path.resolve(root, name)));
+}
+
+/**
+ * Con esbuild, `import()` de un archivo CommonJS solo da `default`: sus nombres no se conocen hasta ejecutarlo.
+ * Este módulo tiene un `then`, que `import()` llama al terminar: así da el objeto de verdad, con todos.
+ */
+function dynamicRules(build) {
+  build.onLoad({ filter: /.*/, namespace: DYNAMIC }, ({ path: file }) => {
+    const name = JSON.stringify(file);
+    return {
+      contents: `import * as all from ${name};
+const result = all.default === undefined ? { ...all, default: require(${name}) } : all;
+export const then = (resolve) => resolve(result);`,
+      resolveDir: path.dirname(file),
+    };
+  });
+}
+
+/** Reglas de esbuild para lo que importan las propias librerías. `warn` recibe los avisos. `dynamic`: ver `dynamicCjs`. */
+function packageRules(build, { mode, warn = () => {}, dynamic = new Set() }) {
+  dynamicRules(build);
   build.onLoad({ filter: /.*/, namespace: STUB }, ({ path: name }) => ({ contents: name.endsWith('.css') ? '' : `throw new Error(${JSON.stringify(whyMissing(name, ''))})` }));
 
   return async ({ path: asked, kind, resolveDir, importer, pluginData }) => {
     if (pluginData === NATIVE || /^(data:|#)/.test(asked)) return undefined;
     const resolve = () => build.resolve(asked, { kind, resolveDir, importer, pluginData: NATIVE });
+    if (kind === 'dynamic-import' && dynamic.size > 0) {
+      const { path: file } = await resolve();
+      if (dynamic.has(file)) return { path: file, namespace: DYNAMIC };
+    }
     if (kind === 'url-token') {
       if (EXTERNAL.test(asked) || asked.startsWith('/')) return { path: asked, external: true };
       const [, name, suffix] = /^([^?#]*)(.*)$/s.exec(asked);
@@ -111,7 +139,7 @@ function packageRules(build, { mode, warn = () => {} }) {
 }
 
 /**
- * Los nombres de paquetes que importa un código, con su sitio exacto: `[{ asked, start, end }]`. Los encuentra esbuild,
+ * Los nombres de paquetes que importa un código, con su sitio exacto: `[{ asked, start, end, isDynamic }]`. Los encuentra esbuild,
  * así que un texto o un comentario que parezca un import no cuenta. De un nombre repetido puede dar solo el primero.
  */
 async function findImports(code, { css = false } = {}) {
@@ -123,7 +151,7 @@ async function findImports(code, { css = false } = {}) {
       build.onResolve({ filter: /.*/ }, ({ path: asked, kind }) => ({
         path: asked,
         external: true,
-        warnings: kind !== 'url-token' && isBare(asked) ? [{ text: asked, detail: NATIVE }] : [],
+        warnings: kind !== 'url-token' && isBare(asked) ? [{ text: asked, detail: { [NATIVE]: true, isDynamic: kind === 'dynamic-import' } }] : [],
       })),
   };
   const { warnings } = await esbuild
@@ -131,13 +159,13 @@ async function findImports(code, { css = false } = {}) {
     .catch((error) => error);
   const lines = [0, ...[...code.matchAll(/\r\n|[\n\r\u2028\u2029]/g)].map(({ index, 0: end }) => index + end.length)];
   return (warnings ?? [])
-    .filter(({ detail }) => detail === NATIVE)
-    .map(({ text, location: { line, column, length, lineText } }) => {
+    .filter(({ detail }) => detail?.[NATIVE])
+    .map(({ text, detail: { isDynamic }, location: { line, column, length, lineText } }) => {
       const bytes = Buffer.from(lineText); // las columnas de esbuild son bytes
       const start = lines[line - 1] + bytes.subarray(0, column).toString().length;
-      return { asked: text, start, end: start + bytes.subarray(column, column + length).toString().length };
+      return { asked: text, isDynamic, start, end: start + bytes.subarray(column, column + length).toString().length };
     })
     .sort((a, b) => a.start - b.start);
 }
 
-module.exports = { conditionsFor, explain, findImports, findPackage, isBare, isNodeModule, packageOf, packageRules };
+module.exports = { DYNAMIC, conditionsFor, dynamicCjs, explain, findImports, findPackage, isBare, isNodeModule, packageOf, packageRules };

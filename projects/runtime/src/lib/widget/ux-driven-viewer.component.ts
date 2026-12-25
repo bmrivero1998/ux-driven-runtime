@@ -21,7 +21,7 @@ import {
 import { Observable, Subscription, filter, finalize, take, debounceTime } from 'rxjs';
 
 // Imports de tu librería
-import { DynamicViewerComponent, ControlChangeEvent, DYNAMIC_CONFIG, Observer, frameworkText, languageVersion, localize, moveBefore, resolveTrustedUrl, smoothScroll, UntrustedUrlError } from '@uxdriven/engine';
+import { DynamicViewerComponent, ControlChangeEvent, DYNAMIC_CONFIG, Observer, frameworkText, keepFocus, languageVersion, localize, moveBefore, resolveTrustedUrl, smoothScroll, UntrustedUrlError } from '@uxdriven/engine';
 import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
 import { ActionHandler, ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@uxdriven/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
@@ -34,7 +34,6 @@ import { ActionPayload, isScrolling, pieceFailure, runAction } from '../actions/
 import { warnUnknownAction } from '../actions/unknown-action';
 import { ScreenInstance, importScreen, standaloneContext } from '../screen/screen-instance';
 import { ErrorCode } from './log-errors';
-import { keepFocus } from '../screen/keep-focus';
 import { toast } from '../dialogs/toast';
 import { ModalAction } from '../modal/modal-frame.component';
 import { ModalService } from '../modal/modal.service';
@@ -61,6 +60,9 @@ function toOrigins(value: unknown): string[] {
   const list = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
   return list.map((origin) => String(origin).trim()).filter(Boolean);
 }
+
+/** Se pintó la pantalla entera: es la primera carga, o una recarga. */
+const isWhole = ({ mode }: ContentChange): boolean => mode === 'initial' || mode === 'reloaded';
 
 /** `@input` y `@change`: cada cambio cuenta, aunque lo anterior no haya terminado. */
 const isTyping = ({ originalEvent }: DynamicClickPayload): boolean => originalEvent?.type === 'input' || originalEvent?.type === 'change';
@@ -269,6 +271,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   private screenRequest = 0;
   private readonly ownContext = standaloneContext();
   private sections: ApiDrivenContent[] = [];
+  /** Los cambios recibidos que aún no están en la página. */
+  private unpainted: ContentChange[] = [];
   private readonly styles = new WeakMap<HTMLElement, string>();
   /** El componente de cada sección en pantalla, por su identidad. */
   private readonly sectionRefs = new Map<string, ComponentRef<DynamicViewerComponent>>();
@@ -380,7 +384,11 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     }
 
     this.setStyle(this.grid, `display: grid; grid-template-columns: repeat(12, 1fr); gap: ${this.gridGap}px; width: 100%;`);
-    this.updateSectionViews();
+    try {
+      this.updateSectionViews();
+    } finally {
+      this.unpainted.splice(0).forEach((change) => this.reportPainted(change));
+    }
     this.spinner = this.toggle(this.spinner, this.isLoading, this.grid, () => this.createSpinner());
     this.backToTop = this.toggle(this.backToTop, this.showBackToTop && this.showBackToTopButton, this.host, () =>
       this.createBackToTopButton(),
@@ -685,7 +693,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       }))
       .subscribe({
         next: (change) => {
-          readyEmitted = change.mode === 'initial' || change.mode === 'reloaded';
+          readyEmitted = isWhole(change);
           this.applyChange(change);
         },
         error: (err) => {
@@ -706,20 +714,22 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   }
 
   /**
-   * Informa al host de lo que pasó con el contenido recibido. `ready` solo se
-   * emite cuando la pantalla se pintó completa (primera carga o recarga).
+   * Informa al host de lo que pasó con el contenido recibido: de los problemas,
+   * ya; del cambio, con él en la página, que se pinta aquí mismo.
    */
   private applyChange(change: ContentChange): void {
     change.issues.forEach((issue) => this.errorOccurred.emit(issue));
     if (change.mode === 'unchanged') return;
 
+    this.unpainted.push(change);
+    if (isWhole(change)) this.handleDataPatching();
+    this.changeDetector.detectChanges();
+  }
+
+  private reportPainted(change: ContentChange): void {
     this.contentUpdated.emit(change);
     this.logDebug('contentUpdated', change);
-
-    if (change.mode === 'initial' || change.mode === 'reloaded') {
-      this.handleDataPatching();
-      this.ready.emit(true);
-    }
+    if (isWhole(change)) this.ready.emit(true);
   }
 
   /** Carga un archivo de pantalla. También admite uno que exporte por defecto un arreglo de secciones. */
@@ -1025,13 +1035,13 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       if (!form && this.scope.isRunning({ action: 'submit' })) return;
       const group = form?.dynamicForm ?? this.formGroup;
       const viewers = form ? [form] : this.viewers;
-      if (group.pending) {
+      if (group.pending && !form?.skipsValidation) {
         // Una subida de archivos (o un validador asíncrono) sigue en curso.
         this.reportError(frameworkText('form.pending'), 'form-pending');
         this.tellPending();
         return;
       }
-      if (group.valid) {
+      if (group.valid || form?.skipsValidation) {
         // Lo que dijo el servidor era de lo que se envió antes.
         viewers.forEach((viewer) => viewer.setServerErrors({}));
         if (form) {

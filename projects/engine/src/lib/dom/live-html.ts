@@ -63,9 +63,9 @@ export class LiveHtml {
     this.html = '<template'; // distinto de cualquiera, y puede tener alguno dentro
   }
 
-  /** Los elementos con `data-piece`: cada uno de la página, con su copia. */
-  pieces(): Map<HTMLElement, HTMLElement> {
-    return new Map(Array.from(this.tree.querySelectorAll<HTMLElement>('[data-piece]'), (written) => [this.liveOf(written), written]));
+  /** Los elementos que cumplen `selector` en la plantilla: cada uno de la página, con su copia. */
+  written<T extends HTMLElement>(selector: string): Map<T, T> {
+    return new Map(Array.from(this.tree.querySelectorAll<T>(selector), (written) => [this.liveOf(written), written]));
   }
 
   /** Deja dentro de `live` solo lo que puso la plantilla, y en su orden. Lo que no haga falta mover no se mueve. */

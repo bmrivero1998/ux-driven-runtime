@@ -210,6 +210,13 @@ test('contenteditable, <iframe> y etiquetas de otros: dice que van en una pieza,
   assert.equal(removed.match(/UXDriven\.piece: ver docs\/piezas\.md/g).length, 2);
 });
 
+test('fetchpriority vale en un <img>, con sus tres valores', async () => {
+  await run(() => open_({ template: () => html`${['high', 'low', 'AUTO', 'ya'].map((value) => html`<img alt="" fetchpriority="${value}">`)}<p fetchpriority="high">x</p><link rel="preload" fetchpriority="high">` }));
+  assert.deepEqual(await run(() => [...$$('img'), $('p')].map((element) => element.getAttribute('fetchpriority'))), ['high', 'low', 'AUTO', null, null]);
+  assert.equal(await run(() => $$('link').length), 0);
+  assert.match(warnings.join(), /fetchpriority de <img>.*fetchpriority de <p>/);
+});
+
 test('el script final no lleva ninguno de estos avisos', async () => {
   await newPage(FINAL);
   await run(() => open_({ template: () => html`<p contenteditable="true">x</p><iframe></iframe><mapa-raro></mapa-raro><input name="a" required style="display: none"><button type="submit">Enviar</button>`, actions: { submit } }));

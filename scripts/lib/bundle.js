@@ -12,7 +12,7 @@ const path = require('path');
 const esbuild = require('esbuild');
 const { isFile } = require('./http');
 const { rewriteTags } = require('./html');
-const { conditionsFor, explain, findPackage, isBare, packageRules } = require('./npm');
+const { conditionsFor, dynamicCjs, explain, findPackage, isBare, packageRules } = require('./npm');
 
 /** Carpeta de los archivos con hash: su contenido no cambia nunca y se pueden guardar en caché para siempre. */
 const HASHED = 'immutable';
@@ -204,18 +204,19 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
   async function importPackage(asked, { css, resolveDir, importer, namespace }) {
     const found = await findPackage(asked, { folder: resolveDir, css, mode });
     if (found.error) return { errors: [{ text: found.error }] };
-    if (!dev) return css ? found : undefined; // lo resuelve esbuild, que sabe más del paquete
+    if (!dev) return css ? found : null; // lo resuelve esbuild, que sabe más del paquete
     const key = css ? `css:${asked}` : asked;
     if (!dev.packages.has(key)) dev.packages.set(key, { path: found.path, texts: new Set() });
     if (!css) dev.packages.get(key).texts.add(namespace === 'inline' ? inline.get(`inline:${importer}`).content : fs.readFileSync(importer, 'utf8'));
     return { path: asked, external: true };
   }
 
+  let dynamic = new Set();
   const browserLike = {
     name: 'como-el-navegador',
     setup(build) {
-      const fromPackage = packageRules(build, { mode, warn: (text) => warnings.add(text) });
-      build.onResolve({ filter: /.*/ }, (request) => {
+      const fromPackage = packageRules(build, { mode, warn: (text) => warnings.add(text), dynamic });
+      build.onResolve({ filter: /.*/ }, async (request) => {
         const { path: asked, kind, resolveDir, importer, namespace } = request;
         if (kind !== 'entry-point' && namespace !== 'inline' && !own.has(importer)) return fromPackage(request);
         if (kind === 'entry-point') return asked.startsWith('inline:') ? { path: asked.slice('inline:'.length), namespace: 'inline' } : { path: ownFile(path.join(app, asked)) };
@@ -224,7 +225,7 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
         const target = isCss || prefix === undefined ? asked : imports[prefix] + asked.slice(prefix.length);
         if (/^(data:|#)/.test(target)) return undefined;
         const isPackage = kind !== 'url-token' && target === asked && prefix === undefined && isBare(asked);
-        if (isPackage && !(isCss && isFile(path.join(resolveDir, asked)))) return importPackage(asked, { css: isCss, resolveDir, importer, namespace });
+        if (isPackage && !(isCss && isFile(path.join(resolveDir, asked)))) return (await importPackage(asked, { css: isCss, resolveDir, importer, namespace })) ?? fromPackage(request);
         if (EXTERNAL.test(target)) return { path: target, external: true };
         const [, name, suffix] = /^([^?#]*)(.*)$/s.exec(target);
         if (!isCss && !/^\.{0,2}\//.test(name)) {
@@ -282,7 +283,7 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
   const preloads = new Map(); // entrada -> los trozos que importa
   const routes = new Map(); // entrada -> lo que descarga cada una de sus rutas: [[expresión, urls]]
   if (entries.size > 0) {
-    const result = await esbuild
+    const build = () => esbuild
       .build({
         absWorkingDir: app,
         entryPoints: [...entries.values()],
@@ -310,6 +311,9 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
         if (!error.errors) throw error;
         return { errors: error.errors, warnings: error.warnings };
       });
+    let result = await build();
+    dynamic = dynamicCjs(result.metafile ?? { inputs: {} }, app);
+    if (dynamic.size > 0) result = await build();
 
     const fromInline = (message) => {
       const source = inline.get(message.location?.file);
