@@ -21,7 +21,7 @@ import {
 import { Observable, Subscription, filter, finalize, take, debounceTime } from 'rxjs';
 
 // Imports de tu librería
-import { DynamicViewerComponent, ControlChangeEvent, ViewerState, DYNAMIC_CONFIG, Observer, afterPress, frameworkText, languageVersion, localize, resolveTrustedUrl, smoothScroll, UntrustedUrlError } from '@uxdriven/engine';
+import { DynamicViewerComponent, ControlChangeEvent, DYNAMIC_CONFIG, Observer, frameworkText, languageVersion, localize, moveBefore, resolveTrustedUrl, smoothScroll, UntrustedUrlError } from '@uxdriven/engine';
 import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
 import { ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@uxdriven/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
@@ -246,8 +246,6 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   private activeScreen: ScreenInstance | null = null;
   /** Las acciones de la pantalla abierta: con otra pantalla se empieza de cero. */
   private scope = this.newScope();
-  /** Mientras se vuelven a pintar secciones: lo que el componente nuevo de cada una debe conservar. */
-  private readonly repainting = new Map<string, ViewerState>();
   private readonly language = new Observer(() => this.changeLanguage());
   private scrollListenerTicking = false;
 
@@ -265,6 +263,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   private screenRequest = 0;
   private readonly ownContext = standaloneContext();
   private sections: ApiDrivenContent[] = [];
+  private readonly styles = new WeakMap<HTMLElement, string>();
   /** El componente de cada sección en pantalla, por su identidad. */
   private readonly sectionRefs = new Map<string, ComponentRef<DynamicViewerComponent>>();
 
@@ -356,24 +355,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   // Vista
   // --------------------------------------------------------
 
-  /** Hay una tilde a medio componer. */
-  private composing = false;
-  /** La última tecla en el campo donde se está escribiendo; '' si se usó el ratón. */
-  private lastKey = '';
-  /** Hay que volver a pintar cuando termine lo que está a medio escribir. */
-  private postponed = false;
-
   createView(host: HTMLElement): void {
     this.host = host;
-    for (const type of ['keydown', 'pointerdown', 'input', 'compositionstart', 'compositionend', 'focusout']) {
-      host.addEventListener(type, (event) => {
-        const { key, data } = event as KeyboardEvent & InputEvent;
-        if (type.startsWith('composition') || type === 'focusout') this.composing = type === 'compositionstart';
-        this.lastKey = key ?? data ?? (type === 'input' ? this.lastKey : '');
-        const update = () => this.postponed && this.activeScreen && this.updateScreen(this.activeScreen);
-        if (this.postponed && !key) setTimeout(() => afterPress(update));
-      });
-    }
     this.grid = document.createElement('div');
     host.appendChild(this.grid);
     for (const type of ['input', 'change']) this.grid.addEventListener(type, (event) => this.onUserChange(event));
@@ -391,7 +374,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       );
     }
 
-    this.grid.style.cssText = `display: grid; grid-template-columns: repeat(12, 1fr); gap: ${this.gridGap}px; width: 100%;`;
+    this.setStyle(this.grid, `display: grid; grid-template-columns: repeat(12, 1fr); gap: ${this.gridGap}px; width: 100%;`);
     this.updateSectionViews();
     this.spinner = this.toggle(this.spinner, this.isLoading, this.grid, () => this.createSpinner());
     this.backToTop = this.toggle(this.backToTop, this.showBackToTop && this.showBackToTopButton, this.host, () =>
@@ -415,12 +398,10 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       ref.destroy();
     }
 
-    const refs = keys.map((key, index) => {
+    const refs = keys.map((key) => {
       let ref = this.sectionRefs.get(key);
       if (!ref) {
         ref = this.createSection();
-        const state = this.repainting.get(this.sections[index].id_DocumentHTMLCSS);
-        if (state) ref.instance.restoreState(state);
         this.sectionRefs.set(key, ref);
       }
       return ref;
@@ -429,7 +410,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     // Solo se mueve lo que está fuera de sitio: mover un elemento le quita el foco.
     let next: Node | null = this.spinner;
     for (const ref of [...refs].reverse()) {
-      if (ref.element.nextSibling !== next || !ref.element.parentNode) this.grid.insertBefore(ref.element, next);
+      if (ref.element.nextSibling !== next || !ref.element.parentNode) moveBefore(this.grid, ref.element, next);
       next = ref.element;
     }
 
@@ -456,7 +437,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   }
 
   private updateSection(ref: ComponentRef<DynamicViewerComponent>, section: ApiDrivenContent): void {
-    ref.element.style.gridColumn = `span ${section.otros?.source?.colSpan || 12}`;
+    this.setStyle(ref.element, `grid-column: span ${section.otros?.source?.colSpan || 12};`);
     ref.setInput('contentId', section.id_DocumentHTMLCSS);
     ref.setInput('htmlContentString', section.htmlComponent);
     ref.setInput('cssContentString', section.cssComponent);
@@ -470,6 +451,12 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     ref.setInput('allowedOrigins', this.trustedOrigins);
     if (section.id_DocumentHTMLCSS === this.activeScreen?.id) ref.setInput('validate', this.activeScreen.validate);
     ref.detectChanges();
+  }
+
+  /** Sin repetir lo que ya tiene: avisaría a quien observa la página. */
+  private setStyle(element: HTMLElement, style: string): void {
+    if (this.styles.get(element) !== style) element.style.cssText = style;
+    this.styles.set(element, style);
   }
 
   /** Crea o quita un elemento opcional. */
@@ -774,55 +761,30 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     return this.viewers.find((viewer) => (viewer.formId || viewer.contentId) === formId);
   }
 
-  /** Lo que se escribe y todavía no está en el valor del campo, o no se escribe igual: volver a pintarlo lo perdería. */
-  private isHalfTyped(): boolean {
-    const field = document.activeElement;
-    if (!this.host.contains(field)) return false;
-    if (this.composing) return true;
-    if (!(field instanceof HTMLInputElement)) return false;
-    if (field.type === 'number') return field.validity.badInput || /^[.,]$/.test(this.lastKey) || (field.value !== '' && field.value !== String(Number(field.value)));
-    // El día, el mes y el año se escriben por separado, y el foco volvería al primero.
-    return /^(date|time|month|week)/.test(field.type) && (field.validity.badInput || this.lastKey !== '');
-  }
-
-  /** Vuelve a pintar la pantalla cuando cambian los datos que usa. Conserva lo escrito en el formulario, el paso, los archivos y el foco. */
+  /** Lleva a la pantalla los datos que cambiaron. */
   private updateScreen(screen: ScreenInstance): void {
     if (screen !== this.activeScreen || this.destroyed) return;
-    this.postponed = this.isHalfTyped();
-    if (this.postponed) return;
     try {
       const section = screen.render((message) => this.errorOccurred.emit(message));
       if (!section) return;
-      this.handOver(section);
       keepFocus(this.hostRef.nativeElement, () => {
         this.updateSections([section]);
-        this.changeDetector.detectChanges(); // ya, sin esperar: el foco se devuelve al terminar
+        this.changeDetector.detectChanges();
       });
     } catch (error) {
       console.error('[UXWidget] Error:', error);
       this.errorOccurred.emit(`No se pudo actualizar la pantalla: ${error instanceof Error ? error.message : String(error)}`);
-    } finally {
-      this.repainting.clear();
     }
-  }
-
-  /** La sección va a sustituir a la que se ve: hereda lo escrito y el estado de su componente. */
-  private handOver(section: ApiDrivenContent): void {
-    const id = section.id_DocumentHTMLCSS;
-    const form = this.formGroup.controls[section.formId || id] as FormGroup | undefined;
-    if (form) section.formInitialData = form.getRawValue();
-    const viewer = this.viewers.find((candidate) => candidate.contentId === id);
-    if (viewer) this.repainting.set(id, viewer.takeState());
   }
 
   /** La pantalla se pinta antes: sus textos pueden venir de `t()`. El resto lleva los del motor. */
   private changeLanguage(): void {
     if (this.activeScreen) this.updateScreen(this.activeScreen);
     keepFocus(this.hostRef.nativeElement, () => {
-      this.dws.changeLanguage((section) => this.handOver(section));
+      this.dws.changeLanguage();
       this.changeDetector.detectChanges();
     });
-    this.repainting.clear();
+    this.viewers.forEach((viewer) => viewer.changeLanguage());
   }
 
   private loadDataFromApi(): void {

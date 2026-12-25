@@ -1,0 +1,294 @@
+import { sanitizeToFragment } from './sanitize-html';
+
+/** Qué se tocó en el DOM vivo al pasar de un pintado a otro. */
+export interface HtmlChanges {
+  added: Node[];
+  removed: Node[];
+  /** Los que siguen y tienen un atributo, unas opciones o un texto inicial distintos. */
+  updated: Set<Element>;
+}
+
+/**
+ * El HTML de una sección en la página. Guarda una copia inerte de lo último que
+ * se pintó, con el nodo vivo de cada uno de los suyos. Un pintado nuevo se
+ * compara con esa copia, y al DOM vivo solo va la diferencia: lo demás (lo
+ * escrito, un vídeo, lo que cambió Bootstrap) no se toca.
+ */
+export class LiveHtml {
+  private html = '';
+  private readonly tree = document.createElement('template').content;
+  private readonly live = new WeakMap<Node, Node>();
+  private changes!: HtmlChanges;
+  /** `isEqualNode` no mira dentro de un `<template>`. */
+  private hasTemplates = false;
+
+  constructor(container: Element) {
+    this.live.set(this.tree, container);
+  }
+
+  /** Sanea `html` y lleva a la página lo que cambia. Devuelve `null` si es el mismo. */
+  update(html: string): HtmlChanges | null {
+    if (html === this.html) return null;
+    this.hasTemplates = /<template/i.test(this.html + html);
+    this.html = html;
+    this.changes = { added: [], removed: [], updated: new Set() };
+    this.children(this.tree, sanitizeToFragment(html));
+    return this.changes;
+  }
+
+  private liveOf<T extends Node>(node: T): T {
+    return this.live.get(node) as T;
+  }
+
+  private link(node: Node, live: Node): void {
+    this.live.set(node, live);
+    if (isTemplate(node)) this.link(node.content, (live as HTMLTemplateElement).content);
+    let other = live.firstChild;
+    for (let child = node.firstChild; child && other; child = child.nextSibling, other = other.nextSibling) this.link(child, other);
+  }
+
+  private same(old: Node, next: Node): boolean {
+    return old.isEqualNode(next) && !(this.hasTemplates && old instanceof Element && old.outerHTML !== (next as Element).outerHTML);
+  }
+
+  // --- Hijos ---
+
+  private children(parent: Node, next: Node): void {
+    let olds = [...parent.childNodes] as Node[];
+    let news = [...next.childNodes] as Node[];
+    let start = 0;
+    let end = 0;
+    const shortest = Math.min(olds.length, news.length);
+    while (start < shortest && this.same(olds[start], news[start])) start++;
+    while (end < shortest - start && this.same(olds.at(-1 - end)!, news.at(-1 - end)!)) end++;
+    let after: Node | null = end > 0 ? olds.at(-end)! : null;
+    olds = olds.slice(start, olds.length - end);
+    news = news.slice(start, news.length - end);
+
+    if (olds.length === news.length && olds.every((old, i) => kind(old) === kind(news[i]) && (olds.length === 1 || isClear(old, news[i])))) {
+      olds.forEach((old, i) => this.node(old, news[i]));
+      return;
+    }
+
+    const pairs = pair(olds, news);
+    const kept = new Set(pairs);
+    for (const old of olds) if (!kept.has(old)) this.remove(parent, old);
+
+    const places = new Map(olds.map((old, i) => [old, i]));
+    const from = pairs.map((old) => (old instanceof Element ? places.get(old)! : -1));
+    const still = longestRun(from, 'moveBefore' in Element.prototype ? -1 : this.focused(olds));
+    for (let i = news.length - 1; i >= 0; i--) {
+      const old = pairs[i];
+      const node = old ?? news[i];
+      if (!old) this.create(node);
+      // Lo que ya está en su sitio no se mueve: un elemento que se mueve puede perder el foco, y un iframe se recarga.
+      if (!old || (!still.has(i) && old.nextSibling !== after)) this.place(parent, node, after);
+      if (old) this.node(old, news[i]);
+      after = node;
+    }
+  }
+
+  private focused(olds: Node[]): number {
+    const active = document.activeElement;
+    return olds.findIndex((old) => this.liveOf(old).contains(active));
+  }
+
+  private create(node: Node): void {
+    const live = document.importNode(node, true);
+    this.link(node, live);
+    this.changes.added.push(live);
+  }
+
+  private place(parent: Node, node: Node, before: Node | null): void {
+    const into = this.liveOf(parent) as Element;
+    const live = this.liveOf(node);
+    let anchor: Node | null = null;
+    // El siguiente puede no estar ya: lo quitó o se lo llevó otro script.
+    for (let next = before; next && !anchor; next = next.nextSibling) anchor = childWith(into, this.liveOf(next));
+    parent.insertBefore(node, before);
+    moveBefore(into, childWith(into, live) ?? live, anchor);
+  }
+
+  private remove(parent: Node, node: Node): void {
+    const live = this.liveOf(node);
+    // El motor (o la página) pudo meterlo en otro elemento: también sobra, si no tiene nada más.
+    const around = childWith(this.liveOf(parent), live);
+    const isShared = around !== live && [...parent.childNodes].some((other) => other !== node && around?.contains(this.liveOf(other)));
+    (parent as ParentNode & Node).removeChild(node);
+    this.changes.removed.push(live);
+    (((!isShared && around) || live) as ChildNode).remove();
+  }
+
+  // --- Un nodo que sigue ---
+
+  private node(old: Node, next: Node): void {
+    if (this.same(old, next)) return;
+    const live = this.liveOf(old);
+    if (!(old instanceof Element)) {
+      (old as Text).data = (next as Text).data;
+      this.write(old, live as Text);
+      return;
+    }
+    this.attributes(old, next as Element, live as Element);
+    if (isTemplate(old)) return this.children(old.content, (next as HTMLTemplateElement).content);
+
+    const isSelect = live instanceof HTMLSelectElement;
+    const chosen = isSelect && selected(live) !== selected(old as HTMLSelectElement) && selected(live);
+    this.children(old, next);
+    if (isSelect) {
+      // Lo que eligió el usuario, si sigue estando; si no eligió nada, lo que diga el HTML.
+      const wanted = chosen === false ? selected(old as HTMLSelectElement) : chosen;
+      if (selected(live) !== wanted) for (const option of live.options) option.selected = JSON.parse(wanted).includes(option.value);
+    }
+    if (isSelect || live instanceof HTMLTextAreaElement) this.changes.updated.add(live as Element);
+  }
+
+  private write(old: Node, live: Text): void {
+    const { data } = old as Text;
+    if (live.data !== data) live.data = data;
+    // Otro script cambió el texto con `textContent`: el nodo ya no está, y su elemento solo tiene texto.
+    const parent = this.liveOf(old.parentNode!) as Element;
+    if (live.parentNode === parent || old.parentNode!.childNodes.length > 1 || parent.childElementCount > 0) return;
+    parent.replaceChildren(live);
+  }
+
+  private attributes(old: Element, next: Element, live: Element): void {
+    for (const name of new Set([...old.getAttributeNames(), ...next.getAttributeNames()])) {
+      const before = old.getAttribute(name);
+      const value = next.getAttribute(name);
+      if (before === value) continue;
+      this.changes.updated.add(live);
+      if (name === 'style') restyle(live as HTMLElement, old as HTMLElement, next as HTMLElement);
+      // Al quitar `class`, quedan las que puso otro script.
+      else setAttribute(live, next, name, name === 'class' ? mergeClasses(live, before, value) || value : value);
+      setAttribute(old, next, name, value);
+    }
+  }
+}
+
+/** Sin que pierda el foco ni se recargue lo que tiene dentro, si el navegador sabe hacerlo. */
+export function moveBefore(parent: Element, node: Node, next: Node | null): void {
+  if (node.isConnected && parent.isConnected && 'moveBefore' in parent) (parent as any).moveBefore(node, next);
+  else parent.insertBefore(node, next);
+}
+
+const isTemplate = (node: Node): node is HTMLTemplateElement => node instanceof HTMLTemplateElement;
+
+/** El hijo directo de `parent` que contiene a `node`, o es él. */
+function childWith(parent: Node, node: Node | null): Node | null {
+  while (node && node.parentNode !== parent) node = node.parentNode;
+  return node;
+}
+
+const selected = (select: HTMLSelectElement): string => JSON.stringify(Array.from(select.selectedOptions, (option) => option.value));
+
+/** `source` tiene el atributo: de ahí sale su espacio de nombres (`xlink:href` en un SVG). */
+function setAttribute(element: Element, source: Element, name: string, value: string | null): void {
+  if (value === null) element.removeAttribute(name);
+  else if (element.getAttribute(name) !== value) element.setAttributeNS(source.getAttributeNode(name)?.namespaceURI ?? null, name, value);
+}
+
+const words = (text: string | null): string[] => (text ?? '').split(/\s+/).filter(Boolean);
+
+/** Las clases del pintado nuevo, con las que puso o quitó otro script. */
+function mergeClasses(live: Element, before: string | null, value: string | null): string {
+  const old = words(before);
+  const next = words(value);
+  const now = words(live.getAttribute('class'));
+  return [...now.filter((name) => next.includes(name) || !old.includes(name)), ...next.filter((name) => !old.includes(name) && !now.includes(name))].join(' ');
+}
+
+/** Solo las propiedades que cambian: el motor oculta un campo o un paso con `display`. */
+function restyle(live: HTMLElement, old: HTMLElement, next: HTMLElement): void {
+  const value = next.getAttribute('style');
+  if (live.getAttribute('style') === old.getAttribute('style')) {
+    if (value === null) live.removeAttribute('style');
+    else live.setAttribute('style', value);
+    return;
+  }
+  for (const name of new Set([...old.style, ...next.style])) {
+    const [now, priority] = [next.style.getPropertyValue(name), next.style.getPropertyPriority(name)];
+    if (old.style.getPropertyValue(name) !== now || old.style.getPropertyPriority(name) !== priority) live.style.setProperty(name, now, priority);
+  }
+}
+
+// --- Qué nodo de antes es cada uno de los nuevos ---
+
+const FIELDS = ['INPUT', 'SELECT', 'TEXTAREA'];
+
+/** Lo mínimo para ser el mismo: la etiqueta, el `data-key` y, en un campo, cuál es. */
+function kind(node: Node): string {
+  const { nodeName } = node;
+  if (!(node instanceof Element)) return nodeName;
+  const kind = `${nodeName}|${node.getAttribute('data-key')}`;
+  return FIELDS.includes(nodeName) ? `${kind}|${node.getAttribute('type')}|${node.getAttribute('name')}|${node.id}` : kind;
+}
+
+/** Está en el mismo sitio y no cabe duda: tiene la misma clave, o nada dentro que se pueda confundir. */
+const isClear = (old: Node, next: Node): boolean =>
+  !(old instanceof Element) || (old.id === (next as Element).id && (!!old.id || old.hasAttribute('data-key') || !old.firstElementChild));
+
+/** Cómo reconocerlo, de lo más seguro a lo menos. Cada forma da las señas de un nodo. */
+const SIGNS: Array<(node: Node) => string[]> = [
+  (node) => {
+    if (!(node instanceof Element)) return [`${node.nodeName}|${node.nodeValue}`];
+    const key = node instanceof HTMLOptionElement ? node.value : node.getAttribute('data-key') || node.id;
+    return key ? [`${kind(node)}|${key}`] : [];
+  },
+  // Por lo que tiene dentro: el contenedor de un campo es el del mismo campo.
+  (node) => {
+    if (!(node instanceof Element)) return [];
+    const inside = Array.from(node.querySelectorAll('[id], [name], [data-key]'), (element) => `${kind(node)}|${kind(element)}|${element.id}`);
+    return inside.length > 0 || !node.textContent ? inside : [`${kind(node)}|${node.textContent}`];
+  },
+  (node) => (node instanceof Element ? [`${kind(node)}|${node.getAttribute('class')}`] : []),
+  (node) => [kind(node)],
+];
+
+function pair(olds: Node[], news: Node[]): Array<Node | undefined> {
+  const pairs: Array<Node | undefined> = news.map(() => undefined);
+  const used = new Set<Node>();
+  for (const signs of SIGNS) {
+    if (used.size === olds.length || used.size === news.length) break;
+    const found = new Map<string, Node[]>();
+    for (const old of olds) {
+      if (!used.has(old)) for (const sign of signs(old)) found.get(sign)?.push(old) ?? found.set(sign, [old]);
+    }
+    // Del revés para sacarlos en orden con `pop`, que es inmediato.
+    found.forEach((nodes) => nodes.reverse());
+    news.forEach((node, i) => {
+      if (pairs[i]) return;
+      for (const sign of signs(node)) {
+        const nodes = found.get(sign);
+        while (nodes?.length && !pairs[i]) {
+          const old = nodes.pop()!;
+          if (!used.has(old)) used.add((pairs[i] = old));
+        }
+        if (pairs[i]) return;
+      }
+    });
+  }
+  return pairs;
+}
+
+/** Las posiciones que se quedan quietas: la serie creciente más larga de `from`, con `pinned` dentro si está. Un -1 no cuenta. */
+function longestRun(from: number[], pinned: number): Set<number> {
+  const at = pinned < 0 ? -1 : from.indexOf(pinned);
+  const previous: number[] = [];
+  const ends: number[] = [];
+  from.forEach((value, i) => {
+    if (value < 0 || (at >= 0 && i !== at && value < pinned !== i < at)) return;
+    let low = 0;
+    let high = ends.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (from[ends[middle]] < value) low = middle + 1;
+      else high = middle;
+    }
+    previous[i] = ends[low - 1] ?? -1;
+    ends[low] = i;
+  });
+  const run = new Set<number>();
+  for (let i = ends.at(-1) ?? -1; i >= 0; i = previous[i]) run.add(i);
+  return run;
+}

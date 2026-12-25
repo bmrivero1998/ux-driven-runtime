@@ -113,7 +113,7 @@ export function expandComponents<T extends ComponentSection>(
   const ownId = section.formId && !content.includes(` id="${escape(section.formId)}"`) ? usableId(section.formId, 'form') : undefined;
   // Un <form> hace que Enter envíe y que el navegador ofrezca autorrellenar.
   const htmlComponent =
-    formMappings.length > 0
+    Array.isArray(section.formMappings) || formMappings.length > 0
       ? `<form${attributes({ id: ownId, ...root, 'data-dynamic-form': section.formId || section.id_DocumentHTMLCSS })}>${content}</form>`
       : `<div${attributes(root)}>${content}</div>`;
 
@@ -421,7 +421,8 @@ function renderTable(table: TableComponent, context: Context): string {
       });
       cells.push(`<td class="${ALIGNMENT.right} ux-nowrap">${buttons.join(' ')}</td>`);
     }
-    return `<tr>${cells.join('')}</tr>`;
+    const key = valueAt(row, 'id');
+    return `<tr${attributes({ 'data-key': typeof key === 'object' ? undefined : key })}>${cells.join('')}</tr>`;
   });
   if (rows.length === 0) rows.push(`<tr><td class="ux-empty" colspan="${head.length}">${escape(table.empty ?? text('empty'))}</td></tr>`);
 
@@ -440,12 +441,13 @@ function renderButton(button: ButtonComponent, context: Context, extra: Record<s
   const action = button.action || 'submit_form';
   const submits = isSubmitAction(action);
   const variant = button.variant ?? (submits ? 'primary' : 'secondary');
-  const id = usableId(button.id, 'button') ?? `${context.prefix}-button-${++context.buttonCount}`;
-  if (button.disableWhen) context.buttons.push({ selector: byId(id), disableWhen: button.disableWhen });
+  // El numerado, solo si hace falta: al quitar una fila cambiaría el de todas las siguientes.
+  const id = usableId(button.id, 'button') ?? ((button.id || button.disableWhen) && `${context.prefix}-button-${++context.buttonCount}`);
+  if (id && button.disableWhen) context.buttons.push({ selector: byId(id), disableWhen: button.disableWhen });
 
   const style = variant === 'primary' ? 'ux-button ux-button-primary btn btn-primary' : 'ux-button btn btn-outline-secondary';
   return `<button${attributes({
-    id,
+    id: id || undefined,
     type: submits ? 'submit' : 'button',
     class: classes(style, button.class),
     ...dataAttributes(button.params),

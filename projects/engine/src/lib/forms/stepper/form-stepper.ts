@@ -79,6 +79,23 @@ export class FormStepper {
     if (restored < 0) this.options.onChange(this.snapshot('init'));
   }
 
+  /**
+   * El HTML pudo cambiar. Si los pasos son los mismos, sigue donde estaba y
+   * devuelve `true`; si no, hay que crear otro.
+   */
+  public refresh(options: Pick<FormStepperOptions, 'root' | 'container' | 'mappings'>): boolean {
+    Object.assign(this.options, options);
+    const steps = this.discoverSteps();
+    const isSame = (step: Step, i: number) => {
+      const { id, title, element, controlNames } = this.steps[i];
+      return step.id === id && step.title === title && step.element === element && String(step.controlNames) === String(controlNames);
+    };
+    const nav = options.container.querySelector('[data-dynamic-stepper-nav]');
+    if (steps.length !== this.steps.length || !steps.every(isSame) || (nav && !nav.contains(this.navItems[0]))) return false;
+    if (steps.length > 0) this.render();
+    return true;
+  }
+
   // ---------------------------------------------------------------------------
   // Consulta
   // ---------------------------------------------------------------------------

@@ -29,16 +29,26 @@ function createPurifier(): ReturnType<typeof DOMPurify> {
   return purify;
 }
 
+const CONFIG = {
+  ADD_ATTR: ['data-dynamic-action', 'data-dynamic-form', 'target'],
+  FORBID_TAGS: ['style'],
+};
+
 /**
  * El único saneado del motor: todo HTML que viene del JSON o de los datos pasa por aquí.
  * Los `<style>` se quitan: el visor los aísla a su sección (ver `extractStyles`).
  */
 export function sanitizeHtml(html: unknown): string {
   purifier ??= createPurifier();
-  const clean = purifier.sanitize(String(html ?? ''), {
-    ADD_ATTR: ['data-dynamic-action', 'data-dynamic-form', 'target'],
-    FORBID_TAGS: ['style'],
-  });
+  const clean = purifier.sanitize(String(html ?? ''), CONFIG);
+  reportRemoved(purifier.removed);
+  return clean;
+}
+
+/** Lo mismo, ya como nodos inertes: no hace falta volver a leer el texto. */
+export function sanitizeToFragment(html: unknown): DocumentFragment {
+  purifier ??= createPurifier();
+  const clean = purifier.sanitize(String(html ?? ''), { ...CONFIG, RETURN_DOM_FRAGMENT: true })!;
   reportRemoved(purifier.removed);
   return clean;
 }

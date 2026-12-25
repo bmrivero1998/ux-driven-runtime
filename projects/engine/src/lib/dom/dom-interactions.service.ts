@@ -6,6 +6,7 @@ import { InputMaskingService } from '../forms/controls/input-masking.service';
 import { FileUploadService } from '../forms/controls/file-upload.service';
 import { FileUploadTransferService, UploadState } from '../forms/controls/file-upload-transfer.service';
 import { resolveTrustedUrl } from '../forms/controls/trusted-url';
+import { deepEqual } from '../util/deep-equal';
 import { FileFieldState, bindFileField } from '../forms/controls/file-field';
 import { isSubmitAction } from '../extensions/registry';
 import { isSafeName } from './safe-names';
@@ -101,8 +102,8 @@ export class DomInteractionsService {
     return [() => first.removeEventListener('submit', listener as EventListener, true)];
   }
 
-  /** Deja cada `<form>` del HTML listo para que lo envíe el motor. */
-  private prepareForms(ctx: DomInteractionsContext, onError: (message: string) => void): void {
+  /** Deja cada `<form>` del HTML listo para que lo envíe el motor. Hay que repetirlo al volver a pintar: el HTML puede traer otro `action`. */
+  public prepareForms(ctx: DomInteractionsContext, onError: (message: string) => void): void {
     ctx.container.querySelectorAll('form').forEach((form) => {
       const action = form.getAttribute('action');
       if (action && !ctx.isForm) {
@@ -113,7 +114,7 @@ export class DomInteractionsService {
           onError((error as Error).message);
         }
       }
-      form.removeAttribute('action');
+      this.renderer.removeAttribute(form, 'action');
 
       // La validación la hace el motor. Sin `novalidate`, el navegador
       // bloquea el submit de un campo `required` vacío con su propio globo y
@@ -242,15 +243,16 @@ export class DomInteractionsService {
     });
   }
 
+  /** Se puede repetir al volver a pintar: un campo que sigue igual no se toca. */
   public setupFileInputs(
     ctx: DomInteractionsContext,
     onFileSelected: (payload: FilePayload) => void,
     onControlError: (controlName: string, error: any) => void,
     onUploadChange?: (change: FileUploadChange) => void,
   ): Array<() => void> {
-    const listeners: Array<() => void> = [];
     const formId = ctx.formId || ctx.contentId;
-    const removed = new Map(ctx.fileFields);
+    const fields = ctx.fileFields ?? new Map<string, FileFieldState>();
+    const removed = new Map(fields);
 
     ctx.formMappings?.forEach((mapping) => {
       const { controlName, fileUploadConfig: config } = mapping;
@@ -258,12 +260,18 @@ export class DomInteractionsService {
       const control = ctx.dynamicForm.get(controlName) as FormControl | null;
       if (!element || !control || (element.getAttribute('type') !== 'file' && !config)) return;
 
-      const state = ctx.fileFields?.get(controlName) ?? { files: [] };
-      ctx.fileFields?.set(controlName, state);
+      const state = fields.get(controlName) ?? { files: [] };
+      fields.set(controlName, state);
       removed.delete(controlName);
 
-      listeners.push(
-        bindFileField({
+      const find = (selector?: string) => (selector ? ctx.container.querySelector(selector) : null);
+      const parts = [element, control, find(config?.progressSelector), find(config?.fileListSelector), find(config?.clearSelector)];
+      if (state.bound && parts.every((part, i) => part === state.bound!.parts[i]) && deepEqual(config, state.bound.config)) return;
+      if (state.bound) {
+        state.handedOver = true;
+        state.bound.release();
+      }
+      state.bound = { parts, config, release: bindFileField({
           element,
           container: ctx.container,
           config,
@@ -275,17 +283,23 @@ export class DomInteractionsService {
           onSelected: (file) => onFileSelected({ controlName, file, formId, isMultiple: config?.multiple || false }),
           onError: (error) => onControlError(controlName, error),
           onUploadChange: (change) => onUploadChange?.({ controlName, formId, ...change }),
-        }),
-      );
+        }) };
     });
 
     // Campos que había antes de volver a pintar y ya no están.
     removed.forEach((field, name) => {
+      field.bound?.release();
       field.upload?.cancel();
-      ctx.fileFields?.delete(name);
+      fields.delete(name);
     });
 
-    return listeners;
+    return [
+      () =>
+        fields.forEach((field) => {
+          field.bound?.release();
+          field.bound = undefined;
+        }),
+    ];
   }
 
   /** La subida sigue aunque nadie la escuche, hasta que termine o se llame a `cancel`. */
@@ -328,7 +342,7 @@ export class DomInteractionsService {
       if (!binding.selector) return;
       const element = container.querySelector(binding.selector);
       if (element) {
-        element.textContent = String(binding.value ?? '');
+        this.renderer.setProperty(element, 'textContent', String(binding.value ?? ''));
       } else {
         onError(`El elemento con idDom "${binding.selector}" para dataBinding no fue encontrado.`);
       }

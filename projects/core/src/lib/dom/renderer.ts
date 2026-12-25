@@ -1,4 +1,7 @@
-/** Operaciones sobre el DOM. Los servicios lo piden por inyección para poder simularlo en las pruebas. */
+/**
+ * Operaciones sobre el DOM. Los servicios lo piden por inyección para poder simularlo en las pruebas.
+ * Lo que ya está como se pide no se vuelve a escribir: movería el cursor y avisaría a quien observa la página.
+ */
 export class Renderer2 {
   createElement(name: string): any {
     return document.createElement(name);
@@ -21,7 +24,7 @@ export class Renderer2 {
   }
 
   setAttribute(element: any, name: string, value: string): void {
-    element.setAttribute(name, value);
+    if (element.getAttribute(name) !== String(value)) element.setAttribute(name, value);
   }
 
   removeAttribute(element: any, name: string): void {
@@ -29,24 +32,24 @@ export class Renderer2 {
   }
 
   addClass(element: any, name: string): void {
-    element.classList.add(name);
+    if (!element.classList.contains(name)) element.classList.add(name);
   }
 
   removeClass(element: any, name: string): void {
-    element.classList.remove(name);
+    if (element.classList.contains(name)) element.classList.remove(name);
   }
 
   /** `name` en camelCase, como en `element.style`. */
   setStyle(element: any, name: string, value: any): void {
-    element.style[name] = value;
+    if (element.style[name] !== value) element.style[name] = value;
   }
 
   removeStyle(element: any, name: string): void {
-    element.style[name] = '';
+    if (element.style[name] !== '') element.style[name] = '';
   }
 
   setProperty(element: any, name: string, value: any): void {
-    element[name] = value;
+    if (element[name] !== value) element[name] = value;
   }
 
   /**

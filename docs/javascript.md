@@ -102,6 +102,7 @@ async change({ data, values, signal }) {
 - No se ejecuta al abrir la pantalla, ni con `reset` o con un valor que pongas tú.
 
 Para activar un botón según el formulario no hace falta una acción: `data-disable-when="formIsInvalid"` en el botón, o `disableWhen` en `button()`. Admite [estas condiciones](schema.md#buttonconfigs--habilitardeshabilitar-botones). Úsalo con cuidado: un botón apagado no dice qué falta, y uno normal muestra los errores al pulsarlo.
+En una lista que cambia, pon `data-key="${id}"` a cada elemento: así cada uno sigue siendo el mismo al insertar, quitar u ordenar. Ver [qué se conserva](updating-content.md#qué-se-conserva-y-qué-se-pierde).
 
 ### Validar el formulario entero
 

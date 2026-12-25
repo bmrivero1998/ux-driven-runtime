@@ -4,6 +4,7 @@ import {
   ApiDrivenContent,
   DisplayableInAppComponent,
   TableBindingColumn,
+  deepEqual,
   escapeHtml,
   expandComponents,
   formatSchemaIssue,
@@ -77,8 +78,6 @@ export class DynamicViewerService {
 
   /** Cambia con cada recarga completa: invalida la identidad de TODAS las secciones. */
   private epoch = 0;
-  /** Cambia cuando se actualiza una sección concreta: invalida solo la suya. */
-  private readonly revisions = new Map<string, number>();
 
   static readonly deps = [DynamicContentService, DomSanitizer];
 
@@ -89,11 +88,11 @@ export class DynamicViewerService {
 
   /**
    * Clave de identidad de una sección. Mientras no cambie,
-   * el widget conserva el componente ya creado (y su formulario); al cambiar,
-   * lo destruye y crea uno nuevo.
+   * el widget conserva el componente ya creado (y su formulario) y le pasa solo
+   * lo nuevo; al cambiar, lo destruye y crea otro.
    */
   public readonly trackSection = (_index: number, item: ApiDrivenContent): string =>
-    `${this.epoch}:${this.revisions.get(item.id_DocumentHTMLCSS) ?? 0}:${item.id_DocumentHTMLCSS}`;
+    `${this.epoch}:${item.id_DocumentHTMLCSS}`;
 
   /** Foto de las secciones que se están pintando. */
   public getContentValue(): ApiDrivenContent[] {
@@ -222,11 +221,9 @@ export class DynamicViewerService {
 
   /**
    * Cambió el idioma: vuelve a generar las secciones que llevan textos o
-   * formatos del motor. Un formulario se rehace siempre, por sus mensajes de
-   * error. `handOver` recibe la sección nueva antes de pintarla, para que
-   * conserve lo que había en ella.
+   * formatos del motor.
    */
-  public changeLanguage(handOver: (section: ApiDrivenContent) => void): void {
+  public changeLanguage(): void {
     if (this.errorState) {
       this.showErrorPage(this.loadError);
       return;
@@ -235,20 +232,15 @@ export class DynamicViewerService {
     for (const section of this.sections) {
       if (section.language === language) continue; // la pantalla ya la pintó de nuevo
       section.language = language;
-      const { htmlComponent, tableBindings, dataBindings, formMappings } = section.rendered;
+      const { tableBindings, dataBindings } = section.rendered;
       // Con lo que haya cambiado en caliente (`updateTable`, `updateBindingValue`).
-      const rendered = this.renderContent({ ...section.source, tableBindings, dataBindings });
-      if (rendered.htmlComponent === htmlComponent && !formMappings?.length) continue;
-      handOver(rendered);
-      section.rendered = rendered;
-      this.bumpRevision(section.id);
+      section.rendered = this.renderContent({ ...section.source, tableBindings, dataBindings });
     }
     this.publish();
   }
 
   private replaceRendered(section: Section, rendered: ApiDrivenContent): void {
     section.rendered = rendered;
-    this.bumpRevision(section.id);
     this.publish();
   }
 
@@ -328,7 +320,6 @@ export class DynamicViewerService {
     this.sections = next.map((source) => {
       const old = previousById.get(source.id_DocumentHTMLCSS);
       if (old && !changed.has(source.id_DocumentHTMLCSS)) return old; // misma sección: mismo componente
-      this.bumpRevision(source.id_DocumentHTMLCSS);
       return this.createSection(source);
     });
     this.publish();
@@ -347,10 +338,6 @@ export class DynamicViewerService {
   private renderContent(source: ApiDrivenContent): ApiDrivenContent {
     // Los fallos de las plantillas ya los informó `checkSchema`.
     return this._processTableBindings(expandComponents(source, () => undefined));
-  }
-
-  private bumpRevision(id: string): void {
-    this.revisions.set(id, (this.revisions.get(id) ?? 0) + 1);
   }
 
   private publish(): void {
@@ -531,21 +518,4 @@ export class DynamicViewerService {
       return [];
     }
   }
-}
-
-/** Igualdad estructural de datos JSON. Las funciones (p. ej. `disableWhen`) se comparan por referencia. */
-function deepEqual(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-
-  const keysA = Object.keys(a as object);
-  const keysB = Object.keys(b as object);
-  if (keysA.length !== keysB.length) return false;
-
-  return keysA.every(
-    (key) =>
-      Object.prototype.hasOwnProperty.call(b, key) &&
-      deepEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
-  );
 }

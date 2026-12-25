@@ -1,39 +1,14 @@
 /**
- * Ejecuta `update`, que puede rehacer el contenido de `host`, y devuelve el
- * foco al mismo control: quien usa el teclado no debe volver al principio de
- * la página cada vez que pulsa un botón. Lo que estaba desplazado (una tabla
- * ancha en un móvil) también sigue donde estaba.
+ * Ejecuta `update`, que puede quitar o mover el control con el foco, y se lo
+ * devuelve: quien usa el teclado no debe volver al principio de la página. Lo
+ * que sigue en la pantalla conserva además su selección y su desplazamiento,
+ * porque es el mismo elemento.
  */
 export function keepFocus(host: HTMLElement, update: () => void): void {
-  const scrolled = Array.from(host.querySelectorAll('[id]'))
-    .filter((element) => element.scrollLeft !== 0 || element.scrollTop !== 0)
-    .map(({ id, scrollLeft, scrollTop }) => ({ id, scrollLeft, scrollTop }));
-  const restoreFocus = rememberFocus(host);
-
-  update();
-
-  restoreFocus();
-  for (const { id, scrollLeft, scrollTop } of scrolled) {
-    const element = host.querySelector(`[id="${CSS.escape(id)}"]`);
-    if (element) Object.assign(element, { scrollLeft, scrollTop });
-  }
-}
-
-function rememberFocus(host: HTMLElement): () => void {
   const active = document.activeElement;
-  if (!(active instanceof HTMLElement) || !host.contains(active)) return () => undefined;
-
-  const find = rememberControl(active, host);
-  const caret = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? active : null;
-  const { selectionStart = null, selectionEnd = null } = caret ?? {};
-
-  return () => {
-    if (active.isConnected) return;
-    const next = find();
-    next.focus({ preventScroll: true });
-    // Ya, sin esperar: lo siguiente que se teclee debe caer en su sitio.
-    if (selectionStart !== null) (next as HTMLInputElement).setSelectionRange?.(selectionStart, selectionEnd);
-  };
+  const find = active instanceof HTMLElement && host.contains(active) ? rememberControl(active, host) : null;
+  update();
+  if (find && document.activeElement !== active) find().focus({ preventScroll: true });
 }
 
 /**
