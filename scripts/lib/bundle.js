@@ -20,6 +20,9 @@ const EXTERNAL = /^([a-z][a-z\d+.-]*:|\/\/)/i;
 /** Lo que no es de la app cuando su carpeta es también la raíz del proyecto. */
 const PROJECT_FILES = /^(node_modules|package(-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|[jt]sconfig\.json|ux\.config\.m?js|[^/]*\.md)$/;
 
+/** Las pruebas de la app no se publican. */
+const TESTS = /\.(test|spec)\.[cm]?js$/;
+
 const slash = (file) => file.replaceAll('\\', '/');
 const hashOf = (content) => crypto.createHash('sha256').update(content).digest('hex').slice(0, 8).toUpperCase();
 const lineOf = (text, index) => text.slice(0, index).split('\n').length;
@@ -29,7 +32,7 @@ function listFiles(app, out, folder = '') {
   return fs.readdirSync(path.join(app, folder), { withFileTypes: true }).flatMap((entry) => {
     const name = folder + entry.name;
     const full = path.join(app, name);
-    if ((entry.name.startsWith('.') && name !== '.well-known') || full === out || (!folder && PROJECT_FILES.test(name))) return [];
+    if ((entry.name.startsWith('.') && name !== '.well-known') || full === out || (!folder && PROJECT_FILES.test(name)) || TESTS.test(name)) return [];
     return fs.statSync(full).isDirectory() ? listFiles(app, out, `${name}/`) : [name];
   });
 }

@@ -11,6 +11,8 @@ app/
 ├── controllers/    La lógica de cada pantalla.
 ├── stores/         Datos que usan varias pantallas.
 ├── services/       De dónde salen los datos (tu API).
+├── tests/          Pruebas de la lógica. Ver testing.md.
+├── jsconfig.json   Para que el editor complete. Ver types.md.
 └── datos/          Datos de ejemplo, mientras no tengas una API.
 ```
 

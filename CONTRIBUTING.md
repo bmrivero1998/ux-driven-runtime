@@ -60,6 +60,7 @@ Todo lo que deba ser público se exporta en `projects/engine/src/public-api.ts`.
 ```bash
 npm run build:libs         # compila las librerías en dist/core y dist/engine
 npm run build:runtime      # compila el widget y genera dist/elements/ux-driven-viewer.js
+npm run build:types        # tipos y herramientas de prueba: dist/runtime-types y dist/runtime-testing
 npm run build:app          # compila la app de app/ en dist/app
 npm run preview            # sirve dist/app como en producción (puerto 4300)
 npm run build              # comprueba tipos y compila todo
@@ -67,7 +68,8 @@ npm run build              # comprueba tipos y compila todo
 npm run test:core          # pruebas del núcleo
 npm run test:engine        # pruebas del motor
 npm run test:runtime       # pruebas del runtime
-npm run test:ci            # las tres suites
+npm run test:node          # los tipos publicados y las herramientas de prueba, en Node
+npm run test:ci            # las tres suites y test:node
 npm run test:e2e           # pruebas end-to-end con Playwright (requiere dist/ construido)
 npm run mock-api           # API de demostración (puerto 3001); `npm start` y el playground la usan solos
 ```
@@ -75,6 +77,12 @@ npm run mock-api           # API de demostración (puerto 3001); `npm start` y e
 ### Cómo se empaqueta el widget
 
 `scripts/build.js` lo empaqueta con esbuild en un solo script que se registra al cargarse. Las librerías (`dist/core`, `dist/engine`) salen como módulos ES con sus tipos.
+
+### Los tipos y las herramientas de prueba
+
+- `scripts/build-types.js` genera `dist/runtime-types/` a partir del código: no hay una copia escrita a mano. `projects/runtime/src/api.ts` es la lista de lo que publica `UXDriven`, y `types.ts` añade el global. Un atributo o evento nuevo del widget se declara también en `viewer-element.ts`; si falta, no compila.
+- `projects/runtime/src/testing.ts` es `@uxdriven/runtime/testing`. No va en el widget.
+- `e2e/types.test.js` compila los ejemplos de `e2e/types` (lo mal escrito lleva `@ts-expect-error`) y pregunta al servicio de TypeScript qué completaría el editor. `e2e/testing.test.js` ejecuta las pruebas de `e2e/testing`, la de la plantilla y las de `docs/testing.md`.
 
 ### Las herramientas de una app
 
@@ -104,6 +112,7 @@ npm run test:e2e
 - `e2e/app.e2e.test.js` prueba `createApp` con la app de `app/`, compilada en `dist/app`; `e2e/dialogs.e2e.test.js`, los avisos y ventanas.
 - `e2e/tools.e2e.test.js` prueba `npm start`, la compilación y `npm run preview` con copias de `app/` en una carpeta temporal.
 - `e2e/session.e2e.test.js` prueba `http`, `session` y las rutas privadas contra servidores locales, con un segundo origen.
+- `e2e/testing.e2e.test.js` prueba `renderScreen` con las pantallas de `app/`.
 - `e2e/integration.e2e.test.js` prueba las piezas juntas: sesión, ventanas, avisos, pasos, archivos y panel de errores.
 - `e2e/server.js` sirve la página host (`e2e/host/index.html`), el bundle, `examples/schemas` y reutiliza `scripts/mock-api.js`; escucha en un puerto libre, no hay que arrancar nada aparte.
 - Si tu Chromium está en otra ruta, define `PW_CHROMIUM_PATH=/ruta/al/chromium`.

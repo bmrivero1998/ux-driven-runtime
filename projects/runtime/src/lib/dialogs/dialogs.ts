@@ -6,6 +6,7 @@ import { addStyles, button, closeButton, element } from './styles';
 import { placeToasts } from './toast';
 
 export interface ConfirmOptions {
+  /** Título de la ventana, encima del texto. */
   title?: string;
   /** Texto del botón que acepta. */
   accept?: string;

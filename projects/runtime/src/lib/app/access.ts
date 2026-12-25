@@ -11,6 +11,7 @@ export interface GuardContext {
 
 /** Una ruta con condiciones para entrar. Son comodidad para el usuario: quien protege los datos es el servidor. */
 export interface GuardedRoute {
+  /** El archivo de pantalla: `() => import('./screens/cuenta.js')`. */
   screen: ScreenSource;
   /** Solo con sesión. */
   auth?: boolean;

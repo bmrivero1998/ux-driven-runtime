@@ -10,14 +10,16 @@
     "build:libs": "node scripts/build.js libs",
     "build:app": "node scripts/build.js app",
     "build:runtime": "node scripts/build.js runtime",
+    "build:types": "node scripts/build.js types",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node scripts/test.js",
     "test:core": "node scripts/test.js core",
     "test:engine": "node scripts/test.js engine",
     "test:runtime": "node scripts/test.js runtime",
-    "test:ci": "node scripts/test.js",
+    "test:ci": "node scripts/test.js && npm run test:node",
+    "test:node": "node --test e2e/types.test.js e2e/testing.test.js",
     "mock-api": "node scripts/mock-api.js",
-    "test:e2e": "node --test e2e/viewer.e2e.test.js e2e/app.e2e.test.js e2e/tools.e2e.test.js e2e/dialogs.e2e.test.js e2e/session.e2e.test.js e2e/integration.e2e.test.js"
+    "test:e2e": "node --test e2e/viewer.e2e.test.js e2e/app.e2e.test.js e2e/tools.e2e.test.js e2e/dialogs.e2e.test.js e2e/session.e2e.test.js e2e/integration.e2e.test.js e2e/testing.e2e.test.js"
   },
   "private": true,
   "dependencies": {

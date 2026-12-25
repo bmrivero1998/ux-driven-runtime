@@ -1,6 +1,7 @@
 import { InputComponent, SelectComponent, CheckboxComponent, FileComponent, RadioComponent, UIComponent } from '../models/component.model';
 import { ApiDrivenContent } from '../models/dynamic-content.model';
-import { ActionHandler, Content, toComponents } from '../extensions/registry';
+import { ActionContext, ActionHandler, Content, ScreenRoute, toComponents } from '../extensions/registry';
+import { Session } from '../session/session';
 import { html } from './authoring';
 
 type FieldOptions<T> = Omit<T, 'name' | 'type'>;
@@ -14,6 +15,42 @@ export type ScreenField =
   | (FieldOptions<FileComponent> & { type: 'file' })
   | { type: `${string}-${string}`; [option: string]: unknown };
 
+// Tipos para anotar las constantes de un archivo de pantalla, también en
+// JavaScript, y que el editor las complete. Ver `docs/types.md`.
+
+/** `fields`: los campos del formulario, por su nombre. */
+export type Fields = Record<string, ScreenField>;
+
+/** `actions`: qué hace cada botón, por su nombre. `Actions<typeof data, typeof fields>` completa además los datos y los campos. */
+export type Actions<D extends object = Record<string, any>, F extends object = Record<string, any>> = Record<string, ActionHandler<D, F>>;
+
+/**
+ * Lo que reciben las acciones de una pantalla, para escribirlas en su propio
+ * archivo: `@param {UXDriven.ContextOf<typeof import('../screens/contacto.js')>} context`.
+ */
+export type ContextOf<S extends object> = ActionContext<
+  S extends { data: infer D extends object } ? D : Record<string, any>,
+  S extends { fields: infer F extends object } ? F : Record<string, any>
+>;
+
+/**
+ * `template` como función. `Template<typeof data, { carrito: typeof carrito }>`
+ * completa los datos de la pantalla y los `stores` que use.
+ */
+export type Template<D extends object = Record<string, any>, S extends object = Record<string, any>> = (scope: TemplateScope<D, S>) => Content;
+
+/** Lo que recibe la plantilla: `data`, los `stores` y esto. */
+export type TemplateScope<D extends object = Record<string, any>, S extends object = Record<string, any>> = D &
+  S & {
+    /** Los campos, listos para colocarlos: `${fields.correo}`. */
+    fields: Record<string, UIComponent>;
+    route: ScreenRoute;
+    /** Datos comunes a todas las pantallas. */
+    shared: Record<string, any>;
+    /** Solo si la app configura `session`. */
+    session: Session;
+  };
+
 /**
  * Un archivo de pantalla: un módulo que exporta estas constantes, siempre con
  * estos nombres. Solo `template` es obligatoria. Ver `docs/javascript.md`.
@@ -23,13 +60,16 @@ export interface ScreenModule {
   title?: string;
   /** Identifica la pantalla y su formulario. Por defecto `screen`. */
   id?: string;
+  /** Los datos iniciales. Al cambiarlos desde una acción, la pantalla se actualiza sola. */
   data?: Record<string, any>;
+  /** CSS que solo afecta a esta pantalla. */
   styles?: string;
   /** Texto con `{{ dato }}`, o una función si necesitas listas o condiciones. */
   template: string | ((data: any) => Content);
-  fields?: Record<string, ScreenField>;
+  /** Los campos del formulario, por su nombre. Se colocan con `{{ fields.correo }}`. */
+  fields?: Fields;
   /** Por el nombre del botón. `load` se ejecuta al abrir la pantalla y `submit`, al enviar un formulario válido. */
-  actions?: Record<string, ActionHandler>;
+  actions?: Actions<any, any>;
 }
 
 export const SCREEN_NAMES = ['id', 'title', 'data', 'styles', 'template', 'fields', 'actions'];

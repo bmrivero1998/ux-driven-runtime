@@ -20,6 +20,8 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - `npm start` y `npm run preview` responden `/api` con una API de demostración si no hay otra en el puerto 3001, y la plantilla trae una pantalla de entrar y una privada.
 - **Estado compartido**: `UXDriven.store` (datos observables con funciones y valores calculados, que se pueden guardar en el navegador) y `UXDriven.watch`. Ver `docs/state.md`.
 - **Avisos y ventanas**: `UXDriven.toast`, `UXDriven.confirm` y `UXDriven.modal`, que abre un archivo de pantalla en una ventana y devuelve su resultado. Con `<dialog>` nativo, manejo del foco y cierre al navegar. Ver `docs/dialogs.md`.
+- **Autocompletado y tipos**: tipos de `UXDriven` y `<ux-driven-viewer>` para JavaScript y TypeScript, sacados del código (`npm run build:types`), y `jsconfig.json` en la plantilla. Ver `docs/types.md`.
+- **Herramientas de prueba**: `createContext`, `mockHttp`, `mockDialogs`, `waitFor`, `renderScreen` y `reset`, para `node:test`, Vitest o Jest. La plantilla trae un ejemplo, y los `*.test.js` y `*.spec.js` no se publican. Ver `docs/testing.md`.
 - Carpeta `app/`, una plantilla con pantallas, controladores y servicios. `npm run build:app` la deja lista para publicar.
 - **Errores en pantalla** con `npm start`: sintaxis, imports, `{{ }}` mal escritos, acciones que fallan y errores sin capturar, con archivo y línea. No añade nada al widget. Ver `docs/tools.md`.
 - **Compilación para producción**: `npm run build:app` empaqueta y minifica la app, mantiene cada pantalla en su archivo y pone un hash en los nombres para guardarlos en caché. Con `BASE=/carpeta`, para una carpeta del sitio.

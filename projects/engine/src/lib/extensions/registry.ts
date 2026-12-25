@@ -39,6 +39,7 @@ export type CustomValidator = (value: any, option: any, control: AbstractControl
 
 /** La pantalla abierta, cuando la app usa rutas (`UXDriven.createApp`). */
 export interface ScreenRoute {
+  /** La ruta abierta: `/producto/7`. */
   path: string;
   /** Los `:param` de la ruta: en `/producto/:id`, `params.id`. */
   params: Record<string, string>;
@@ -53,26 +54,39 @@ export interface ScreenContext {
   shared: Record<string, any>;
   /** Los `store` de la app, por el nombre con que los usan las plantillas. */
   stores?: Record<string, object>;
+  /** Cambia de pantalla: `go('/gracias')`. Con `{ replace: true }` no deja la actual en el historial. */
   go: (path: string, options?: { replace?: boolean }) => void;
   setTitle?: (title: string) => void;
   /** Solo si la pantalla se abrió con `UXDriven.modal`: cierra la ventana y devuelve `result` a quien la abrió. */
   close?: (result?: unknown) => void;
 }
 
-export interface ActionContext extends Omit<ScreenContext, 'setTitle' | 'stores'> {
+/** Los valores de un formulario, con los nombres de sus campos si se conocen. */
+export type FormValues<F> = 0 extends 1 & F ? any : { [Name in keyof F]: any };
+
+/**
+ * Lo que recibe una acción. Con los tipos de la pantalla, el editor completa sus
+ * datos y sus campos: `ActionContext<typeof data, typeof fields>`.
+ */
+export interface ActionContext<D extends object = Record<string, any>, F extends object = Record<string, any>>
+  extends Omit<ScreenContext, 'setTitle' | 'stores'> {
+  /** El nombre de la acción: el `data-dynamic-action` del botón. */
   action: string;
   /** Atributos `data-*` del botón. */
   params: Record<string, string>;
   /** El `data` de la pantalla: al cambiarlo, la pantalla se actualiza sola. */
-  data: Record<string, any>;
+  data: D;
   /** Valores del formulario de la sección. */
-  values: Record<string, any>;
+  values: FormValues<F>;
+  /** ¿Es válido el formulario? */
   valid: boolean;
+  /** El botón pulsado. */
   element?: HTMLElement;
   /** El `<ux-driven-viewer>` donde ocurrió. */
   viewer: HTMLElement & { updateSections(sections: unknown): unknown; refresh(): void };
 }
-export type ActionHandler = (context: ActionContext) => unknown;
+/** Una acción. Puede ser `async`: si falla, se informa con `errorOccurred`. */
+export type ActionHandler<D extends object = any, F extends object = any> = (context: ActionContext<D, F>) => unknown;
 
 interface Registry {
   components: Map<string, ComponentDefinition>;

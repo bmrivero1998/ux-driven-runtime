@@ -1,0 +1,112 @@
+/** Pruebas e2e de `renderScreen` en un navegador real, con las pantallas de la plantilla. */
+const { test, before, after, beforeEach, afterEach } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+const { startPreview } = require('../scripts/lib/preview');
+const { ROOT, createProject } = require('./project');
+
+const PAGE = `<!doctype html><html lang="es"><meta charset="utf-8"><title>Pruebas</title><link rel="icon" href="data:,">
+<script src="/widget.js"></script>
+<script type="importmap">{ "imports": { "testing": "/node_modules/@uxdriven/runtime/testing.js" } }</script>
+<script type="module">
+  Object.assign(window, await import('testing')); // antes que los archivos de la app
+  const [contacto, comprar, carrito, entrar, tienda] = await Promise.all(['screens/contacto', 'screens/comprar', 'screens/carrito', 'screens/entrar', 'stores/carrito'].map((name) => import('/app/' + name + '.js')));
+  window.app = { contacto, comprar, carrito, entrar, tienda: tienda.carrito };
+</script></html>`;
+let project, server, browser, page, errors;
+
+before(async () => {
+  project = await createProject();
+  fs.writeFileSync(path.join(project.folder, 'index.html'), PAGE);
+  fs.copyFileSync(path.join(ROOT, 'dist/elements/ux-driven-viewer.js'), path.join(project.folder, 'widget.js'));
+  server = await startPreview({ out: project.folder, port: 0 });
+  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+});
+after(async () => {
+  await browser?.close();
+  await server?.close();
+  project?.remove();
+});
+beforeEach(async () => {
+  page = await browser.newPage();
+  errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(server.url);
+  await page.waitForFunction(() => window.app);
+});
+afterEach(async () => {
+  await page.close();
+  assert.deepEqual(errors, []);
+});
+
+test('formulario: lo inválido no se envía; con todo escrito, sí', async () => {
+  const result = await page.evaluate(async () => {
+    const pantalla = await renderScreen(app.contacto, { shared: { nombre: '' } });
+    await pantalla.click('submit');
+    const invalid = { visited: [...pantalla.visited], errors: pantalla.errors.length };
+    await pantalla.fill({ nombre: 'Ana', correo: 'ana@ejemplo.com', mensaje: 'Hola', adjunto: new File(['a'], 'a.png', { type: 'image/png' }) });
+    await pantalla.click('submit');
+    const status = pantalla.element.querySelector('[role=status]').textContent;
+    await waitFor(() => pantalla.visited.length > 0);
+    return { invalid, status, visited: pantalla.visited, text: pantalla.element.textContent };
+  });
+  assert.deepEqual(result.invalid.visited, []);
+  assert.ok(result.invalid.errors > 0);
+  assert.equal(result.status, 'Enviando…');
+  assert.deepEqual(result.visited, ['/gracias']);
+  assert.match(result.text, /a\.png/);
+});
+
+test('un store, botones de cada fila, respuestas del usuario, y reset', async () => {
+  const result = await page.evaluate(async () => {
+    app.tienda.agregar({ id: '1', nombre: 'Café', precio: 120 });
+    app.tienda.agregar({ id: '2', nombre: 'Taza', precio: 90 });
+    const { confirms } = mockDialogs({ confirm: true });
+    const pantalla = await renderScreen(app.carrito, { stores: { carrito: app.tienda } });
+    await pantalla.click('quitar', { id: '2' });
+    const text = await waitFor(() => !pantalla.element.textContent.includes('Taza') && pantalla.element.textContent);
+    const wrong = await pantalla.click('no-existe').catch((error) => error.message);
+    reset();
+    return { text, wrong, asked: confirms[0].text, left: document.querySelectorAll('ux-driven-viewer').length, total: app.tienda.total };
+  });
+  assert.match(result.text, /Total: \$120/);
+  assert.equal(result.asked, '¿Quitar Taza del carrito?');
+  assert.match(result.wrong, /"no-existe".*Hay: quitar, comprar/);
+  assert.deepEqual([result.left, result.total], [0, 0]);
+});
+
+test('radios, un campo que depende de otro y lo que devuelve la ventana', async () => {
+  const result = await page.evaluate(async () => {
+    const pantalla = await renderScreen(app.comprar, { stores: { carrito: app.tienda } });
+    const hidden = await pantalla.fill({ direccion: 'Calle 1' }).catch((error) => error.message);
+    await pantalla.fill({ envio: 'A domicilio', direccion: 'Calle 1' });
+    const next = [...pantalla.element.querySelectorAll('button')].find((button) => button.textContent.includes('Siguiente'));
+    next.click();
+    const option = await pantalla.fill({ pago: 'Trueque' }).catch((error) => error.message);
+    await pantalla.fill({ pago: 'Efectivo' });
+    await pantalla.click('submit');
+    return { hidden, option, closedWith: await waitFor(() => pantalla.closedWith.length > 0 && pantalla.closedWith) };
+  });
+  assert.match(result.hidden, /oculto/);
+  assert.match(result.option, /no tiene la opción "Trueque"/);
+  assert.deepEqual(result.closedWith, [{ envio: 'A domicilio', direccion: 'Calle 1', pago: 'Efectivo' }]);
+});
+
+test('una pantalla que habla con la API y con la sesión', async () => {
+  const result = await page.evaluate(async () => {
+    const { requests } = mockHttp({ 'POST /login': ({ body }) => (body.clave === 'demo' ? { token: 't', user: { nombre: 'Eva' } } : Response.json({ message: 'La clave no es esa.' }, { status: 401 })) });
+    UXDriven.session.configure({ login: '/login' });
+    const pantalla = await renderScreen(app.entrar);
+    await pantalla.fill({ clave: 'mal' });
+    await pantalla.click('submit');
+    const alert = await waitFor(() => pantalla.element.querySelector('[role=alert]').textContent);
+    await pantalla.fill({ clave: 'demo' });
+    await pantalla.click('submit');
+    const user = await waitFor(() => UXDriven.session.user?.nombre);
+    reset();
+    return { alert, user, requests: requests.length, after: UXDriven.session.user };
+  });
+  assert.deepEqual(result, { alert: 'La clave no es esa.', user: 'Eva', requests: 2, after: null });
+});

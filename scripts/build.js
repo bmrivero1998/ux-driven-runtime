@@ -2,6 +2,7 @@
  * Compila el proyecto en `dist/`:
  *   node scripts/build.js            todo
  *   node scripts/build.js runtime    dist/elements/ux-driven-viewer.js  (el widget, un solo script)
+ *   node scripts/build.js types      dist/runtime-types y dist/runtime-testing  (para quien escribe la app: tipos y pruebas)
  *   node scripts/build.js app        dist/app                         (tu app con el widget, lista para publicar; ver docs/tools.md)
  *   node scripts/build.js libs       dist/core y dist/engine            (ES modules con tipos)
  */
@@ -12,6 +13,7 @@ const zlib = require('zlib');
 const esbuild = require('esbuild');
 const { buildApp } = require('./lib/build-app');
 const { loadConfig } = require('./lib/config');
+const { buildTypes } = require('./build-types');
 
 const root = path.join(__dirname, '..');
 const from = (...parts) => path.join(root, ...parts);
@@ -64,12 +66,22 @@ async function buildLibs() {
   fs.rmSync(types, { recursive: true, force: true });
 }
 
-module.exports = { widgetOptions };
+/** Las herramientas de prueba, para Node y para el navegador. Traen lo que necesitan: se usan sin el widget. */
+async function buildTesting(outfile = from('dist/runtime-testing/index.js')) {
+  await esbuild.build({ entryPoints: [from('projects/runtime/src/testing.ts')], tsconfig: from('tsconfig.json'), outfile, bundle: true, format: 'esm', target: 'es2022', charset: 'utf8' });
+}
+
+module.exports = { buildTesting, widgetOptions };
 
 if (require.main === module) {
   const target = process.argv[2];
   (async () => {
-    if (target !== 'libs') await buildRuntime();
+    if (target !== 'libs' && target !== 'types') await buildRuntime();
+    if (!target || target === 'types') {
+      console.log(`dist/runtime-types  (${buildTypes().files} archivos)`);
+      await buildTesting();
+      console.log('dist/runtime-testing');
+    }
     if (!target || target === 'app') await buildApp({ ...(await loadConfig()), widget: from('dist/elements/ux-driven-viewer.js') });
     if (!target || target === 'libs') await buildLibs();
   })().catch((error) => {

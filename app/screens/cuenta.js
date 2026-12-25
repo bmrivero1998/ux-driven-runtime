@@ -4,6 +4,7 @@ export const title = 'Mi cuenta';
 
 export const data = { cargando: true, error: '', pedidos: [] };
 
+/** @type {UXDriven.Template<typeof data>} */
 export const template = ({ session, cargando, error, pedidos }) => html`
   <h1>Hola, ${session.user?.nombre}</h1>
   <h2>Tus pedidos</h2>

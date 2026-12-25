@@ -37,18 +37,23 @@ export interface TextComponent extends BaseComponent {
 interface FieldComponent extends BaseComponent {
   /** Nombre del campo en los datos del formulario. */
   name: string;
+  /** El texto que lo presenta. */
   label?: string;
   /** Ayuda que se muestra bajo el campo. */
   help?: string;
+  /** Sin valor no se puede enviar el formulario. */
   required?: boolean;
   /** Mensajes de error propios, por regla: `{ "required": "Escribe tu correo" }`. */
   messages?: Partial<Record<FieldRule, string>>;
   /** Clases CSS del campo en sí (el `<input>`, `<select>`...). */
   inputClass?: string;
   // Igual que en `formMappings`:
+  /** Se ve solo si se cumple: `"envio === 'A domicilio'"`. Oculto, no se valida. */
   showIf?: string;
+  /** Lo contrario de `showIf`. */
   hideIf?: string;
   alwaysDisabled?: boolean;
+  /** Pregunta a tu servidor si el valor es válido. */
   asyncValidator?: AsyncValidatorConfig;
   /** Validadores propios (ver `UXDriven.validator`): su nombre, o con opciones. */
   validators?: Array<string | { type: string; value?: unknown; message?: string }>;
@@ -62,13 +67,16 @@ export interface InputComponent extends FieldComponent {
   inputType?: 'text' | 'email' | 'password' | 'number' | 'tel' | 'url' | 'search' | 'date' | 'time' | 'datetime-local';
   /** Varias líneas (`<textarea>`). */
   multiline?: boolean;
+  /** Líneas a la vista, con `multiline`. */
   rows?: number;
+  /** Valor inicial. */
   value?: string | number;
   placeholder?: string;
   /** Pista para el autorrelleno del navegador (`email`, `new-password`...). */
   autocomplete?: string;
   minLength?: number;
   maxLength?: number;
+  /** Expresión regular que debe cumplir: `"\\d{5}"`. */
   pattern?: string;
   /** Solo con `inputType: "number"`. */
   min?: number;
@@ -76,8 +84,11 @@ export interface InputComponent extends FieldComponent {
   max?: number;
   /** Nombre de otro campo cuyo valor debe ser igual ("confirmar contraseña"). */
   matches?: string;
+  /** Qué teclas acepta. Ver `docs/validators.md`. */
   keyFilter?: string;
+  /** Formato que se aplica al escribir. Ver `docs/validators.md`. */
   inputMask?: string;
+  /** Sugerencias mientras se escribe. */
   autoCompleteConfig?: AutoCompleteConfig;
 }
 

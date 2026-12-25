@@ -1,0 +1,49 @@
+import { HttpError, type ActionContext, type AppConfig, type Fields, type ScreenModule, type UXDrivenViewerElement } from '@uxdriven/runtime';
+import { createContext, mockDialogs, mockHttp, renderScreen, reset, waitFor } from '@uxdriven/runtime/testing';
+import * as pantalla from './pantalla.js';
+
+interface Producto { id: string; nombre: string }
+
+export const listar = (): Promise<Producto[]> => UXDriven.http.get('/productos');
+export const fields: Fields = { nombre: { label: 'Nombre' } };
+export const config: AppConfig = { routes: { '/': pantalla } };
+export const modulo: ScreenModule = pantalla;
+const inicial = { total: 0 };
+export const cobrar = async ({ data, viewer }: ActionContext<typeof inicial>): Promise<void> => {
+  data.total += 1;
+  viewer.refresh();
+  // @ts-expect-error es un número
+  data.total = 'x';
+};
+
+const viewer: UXDrivenViewerElement = document.createElement('ux-driven-viewer');
+viewer.apiUrl = '/api/pantalla';
+viewer.localSchema = [UXDriven.section('a')];
+viewer.gridGap = 8;
+viewer.addEventListener('errorOccurred', (event) => event.detail.trim());
+viewer.addEventListener('contentUpdated', ({ detail }) => detail.changedIds.join());
+viewer.addEventListener('click', (event) => event.clientX);
+document.querySelector('ux-driven-viewer')?.updateSections([]).mode.trim();
+// @ts-expect-error es un número
+viewer.gridGap = 'ocho';
+// @ts-expect-error es un texto
+viewer.addEventListener('errorOccurred', (event) => event.detail.toFixed());
+
+export const mensaje = (error: unknown): string => (error instanceof HttpError && error.status === 404 ? error.message : '');
+
+export async function probar(): Promise<void> {
+  const context = createContext({ data: pantalla.data, values: { correo: 'a@b.c' }, route: { params: { id: '1' } } });
+  context.data.intentos.toFixed();
+  context.visited.join();
+  await cobrar(createContext({ data: inicial }));
+  const { requests } = mockHttp({ 'GET /productos': [], 'POST /productos': ({ body, params }) => [body, params['id']] });
+  (await waitFor(() => requests[0])).url.pathname.trim();
+  (await waitFor(() => requests.find(({ method }) => method === 'POST'))).body;
+  mockDialogs({ confirm: true }).toasts[0]?.text.trim();
+  const { element, errors } = await renderScreen(pantalla, { route: { params: { id: '1' } } });
+  element.refresh();
+  errors.join();
+  reset();
+  // @ts-expect-error no hay ese dato
+  context.data.nada;
+}

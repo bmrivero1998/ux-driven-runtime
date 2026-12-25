@@ -1,5 +1,6 @@
 import { listar } from '../services/pedidos.js';
 
+/** @param {UXDriven.ContextOf<typeof import('../screens/cuenta.js')>} context */
 export async function load({ data }) {
   try {
     data.pedidos = await listar();

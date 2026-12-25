@@ -14,9 +14,11 @@ import { Http, HttpError, HttpOptions, OutgoingRequest, Pass, SessionHook, at, h
 export interface SessionData {
   /** La credencial que acompaña a cada petición: un JWT, un token opaco, una API key... */
   access?: string;
+  /** La credencial con la que se pide otra cuando `access` caduca. */
   refresh?: string;
   /** Segundos de vida de `access`. Sin ellos, se renueva cuando el servidor lo rechaza. */
   expiresIn?: number;
+  /** Los datos del usuario: `session.user`. */
   user?: Record<string, any> | null;
 }
 type Tokens = Pick<SessionData, 'access' | 'refresh'>;
@@ -42,6 +44,7 @@ export interface SessionConfig {
   mode?: 'token' | 'cookie';
   /** Dónde se guarda. Por defecto `memory`: se pierde al recargar, salvo que haya `refresh` o `me`. */
   storage?: 'memory' | 'session' | 'local' | SessionStorage;
+  /** Cómo se entra: la URL a la que enviar los datos, o una función. */
   login?: SessionStep<any>;
   /** Avisa al servidor. La sesión se cierra en la app aunque falle. */
   logout?: SessionStep<Tokens>;
@@ -70,17 +73,21 @@ export interface SessionConfig {
 }
 
 export interface Session {
+  /** Los datos del usuario, o `null` si no ha entrado. */
   readonly user: Record<string, any> | null;
+  /** ¿Ha entrado? */
   readonly isLoggedIn: boolean;
   /** `false` mientras se averigua, al cargar la página, si había una sesión. */
   readonly ready: boolean;
   /** Entra con lo que pida `login`. Falla con un mensaje que se puede mostrar. */
   login(credentials?: unknown): Promise<Session['user']>;
+  /** Sale. En una pantalla privada, la app va a la de entrar. */
   logout(): Promise<void>;
   /** ¿Tiene alguno de estos roles? */
   hasRole(...roles: string[]): boolean;
   /** Abre una sesión obtenida por otro medio (un SDK, la vuelta de OAuth...). */
   set(data: SessionData): Promise<void>;
+  /** Lo mismo que `createApp({ session })`, para usarla sin app. */
   configure(config: SessionConfig): void;
 }
 

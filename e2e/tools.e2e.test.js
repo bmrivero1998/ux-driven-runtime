@@ -55,6 +55,9 @@ function edit(file, from, to) {
   fs.writeFileSync(file, text.replace(from, to));
 }
 
+/** En qué línea está `text`: la plantilla cambia, y la prueba no depende de cuántas tenga. */
+const lineOf = (file, text) => fs.readFileSync(file, 'utf8').split('\n').findIndex((line) => line.includes(text)) + 1;
+
 /** Arranca un script del repo en `cwd` y espera a que diga su dirección. */
 function start(script, args, cwd, env = {}) {
   const child = spawn(process.execPath, [path.join(ROOT, 'scripts', script), ...args], { cwd, env: { ...process.env, PORT: '0', ...env } });
@@ -142,7 +145,7 @@ describe('npm start', () => {
     await heading('Contacto');
     edit(app('screens/contacto.js'), '{{ estado }}', '{{ estadoo }}');
     await panel().getByText('"{{ estadoo }}" no existe').waitFor();
-    await panel().getByRole('link', { name: /^screens\/contacto\.js:23:/ }).waitFor();
+    await panel().getByRole('link', { name: `screens/contacto.js:${lineOf(app('screens/contacto.js'), '{{ estadoo }}')}:` }).waitFor();
     assert.equal(await panel().getByRole('article').count(), 1);
     await page.keyboard.press('Escape');
     await closed();
@@ -160,7 +163,7 @@ describe('npm start', () => {
     await page.goto(`${server.url}/producto/1`);
     await page.getByRole('button', { name: 'Agregar al carrito' }).click();
     await panel().getByText('La acción "agregar" falló').waitFor();
-    await panel().getByRole('link', { name: /^controllers\/producto\.js:12:/ }).waitFor();
+    await panel().getByRole('link', { name: `controllers/producto.js:${lineOf(app('controllers/producto.js'), 'data.nada.agregar')}:` }).waitFor();
     assert.match(await panel().locator('pre').textContent(), /data\.nada\.agregar/);
     assert.equal(await panel().getByRole('article').count(), 1);
     await panel().getByRole('button', { name: 'Cerrar (Esc)' }).click();
@@ -369,6 +372,8 @@ describe('compilación', () => {
         'app/vendor/saludo.js': `export const saludo = (nombre) => 'Hola, ' + nombre;`,
         'app/util/suma.js': `export const suma = (a, b) => a + b;`,
         'app/servidor.js': `const CLAVE = 'privada';`,
+        'app/tests/inicio.test.js': `import 'node:test';`,
+        'app/screens/inicio.spec.mjs': `import 'node:test';`,
         'app/sw.js': `importScripts('sw-extra.js');`,
         'app/sw-extra.js': `/* */`,
         'app/index.js': `import { saludo } from 'saludo';
@@ -398,7 +403,7 @@ export const template = '<h1>{{ shared.saludo }}</h1><img class="propia" src="{{
       assert.match(result.log, /Aviso: No se publican, porque nada los usa: servidor\.js\./);
       assert.match(result.log, /immutable\/ux-driven-viewer-\w{8}\.js +\d+\.\d KB +\(\d+\.\d KB con gzip\)/);
       for (const name of ['robots.txt', 'img/logo.svg', 'docs/guia.pdf', 'sw.js', 'sw-extra.js']) assert.ok(result.files.includes(name), name);
-      for (const name of ['.env', 'servidor.js', 'index.js', 'screens/otra.js', 'styles.css', 'ux-driven-viewer.js']) assert.ok(!result.files.includes(name), name);
+      for (const name of ['.env', 'servidor.js', 'tests/inicio.test.js', 'screens/inicio.spec.mjs', 'index.js', 'screens/otra.js', 'styles.css', 'ux-driven-viewer.js']) assert.ok(!result.files.includes(name), name);
 
       await context.route('https://cdn.example.com/**', (route) => route.fulfill({ status: 200, body: '' }));
       const failed = [];

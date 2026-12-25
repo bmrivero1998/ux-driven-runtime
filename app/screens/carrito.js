@@ -2,6 +2,7 @@ const { html, table } = UXDriven;
 
 export const title = 'Carrito ({{ carrito.total }})';
 
+/** @type {UXDriven.Template<{}, typeof import('../stores/carrito.js')>} */
 export const template = ({ carrito }) => html`
   <h1>Carrito</h1>
   ${carrito.total === 0

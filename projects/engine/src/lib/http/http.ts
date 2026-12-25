@@ -24,6 +24,7 @@ export interface HttpConfig {
    * cabeceras configuradas, la sesión y el CSRF solo se envían a estos y al de `baseUrl`.
    */
   origins?: string[];
+  /** Cabeceras de cada petición a tu API: un objeto, o una función que se llama en cada una. */
   headers?: HttpHeaders | ((request: OutgoingRequest) => HttpHeaders | Promise<HttpHeaders>);
   /** Milisegundos por intento. Por defecto 30000; con 0, sin límite. */
   timeout?: number;
@@ -56,7 +57,9 @@ export interface HttpConfig {
 export interface HttpOptions extends Omit<HttpConfig, 'baseUrl' | 'origins' | 'headers' | 'csrf'> {
   /** Lo que va tras `?`. Se omiten `null` y `undefined`; un arreglo repite el nombre. */
   params?: Record<string, unknown>;
+  /** Cabeceras de esta petición. */
   headers?: HttpHeaders;
+  /** Para cancelarla, con un `AbortController`. */
   signal?: AbortSignal;
   /** Qué devolver en lugar del cuerpo interpretado. Con esto no se aplica `parse`. */
   as?: 'blob' | 'text' | 'response';
@@ -67,8 +70,10 @@ export interface HttpOptions extends Omit<HttpConfig, 'baseUrl' | 'origins' | 'h
 export interface Http {
   /** Se lee en cada petición, así que se puede cambiar en cualquier momento. */
   config: HttpConfig;
+  /** Pide un dato y devuelve la respuesta ya interpretada: `http.get('/productos', { params: { pagina: 2 } })`. */
   get<T = unknown>(url: string, options?: HttpOptions): Promise<T>;
   delete<T = unknown>(url: string, options?: HttpOptions): Promise<T>;
+  /** Envía `body`: un objeto va como JSON; `FormData`, `Blob` y texto, tal cual. */
   post<T = unknown>(url: string, body?: unknown, options?: HttpOptions): Promise<T>;
   put<T = unknown>(url: string, body?: unknown, options?: HttpOptions): Promise<T>;
   patch<T = unknown>(url: string, body?: unknown, options?: HttpOptions): Promise<T>;
@@ -77,6 +82,7 @@ export interface Http {
 }
 
 export interface HttpErrorInit {
+  /** `http`: respondió con un error. Los demás: no hubo respuesta. */
   kind: 'http' | 'network' | 'timeout' | 'aborted';
   /** 0 si no hubo respuesta. */
   status?: number;
@@ -91,8 +97,11 @@ export interface HttpErrorInit {
 
 /** Una petición que falló. `message` se puede mostrar al usuario. */
 export class HttpError extends Error {
+  /** `http` (respondió con un error), `network`, `timeout` o `aborted`. */
   readonly kind: HttpErrorInit['kind'];
+  /** El estado HTTP, o 0 si no hubo respuesta. */
   readonly status: number;
+  /** El cuerpo de la respuesta, interpretado. */
   readonly data: any;
   readonly url: string;
   readonly response?: Response;
@@ -191,6 +200,7 @@ export function createHttp(config: HttpConfig = {}): Http {
   return client;
 }
 
+/** El cliente HTTP de la app. Se configura en `createApp({ http })`. */
 export const http: Http = (shared.http ??= createHttp());
 
 type SendOptions = HttpOptions & { body?: unknown };
