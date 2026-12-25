@@ -43,7 +43,7 @@ afterEach(async () => {
 
 test('formulario: lo inválido no se envía; con todo escrito, sí', async () => {
   const result = await page.evaluate(async () => {
-    const pantalla = await renderScreen(app.contacto, { shared: { nombre: '' } });
+    const pantalla = await renderScreen(app.contacto);
     await pantalla.click('submit');
     const invalid = { visited: [...pantalla.visited], errors: pantalla.errors.length };
     await pantalla.fill({ nombre: 'Ana', correo: 'ana@ejemplo.com', mensaje: 'Hola', adjunto: new File(['a'], 'a.png', { type: 'image/png' }) });

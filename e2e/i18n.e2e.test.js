@@ -225,8 +225,7 @@ test('configurar otra vez con un idioma que se descarga: mientras tanto se ven l
     const title = () => document.querySelector('h1').textContent;
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const ready = UXDriven.i18n.configure({ locale: 'en', messages: { en: () => wait(80).then(() => ({ hola: 'Hello {nombre}', productos: { other: '{n} products' } })) } });
-    app.shared.otro = 1; // y algo que obliga a pintar a mitad de la descarga
-    app.viewer.refresh();
+    app.viewer.refresh(); // obliga a pintar a mitad de la descarga
     await wait(30);
     const during = [title(), UXDriven.t('app')];
     await ready;

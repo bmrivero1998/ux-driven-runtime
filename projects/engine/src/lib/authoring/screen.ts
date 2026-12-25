@@ -1,6 +1,7 @@
 import { InputComponent, SelectComponent, CheckboxComponent, FileComponent, RadioComponent, UIComponent } from '../models/component.model';
 import { ApiDrivenContent } from '../models/dynamic-content.model';
 import { ActionContext, ActionHandler, Content, FormValues, ScreenRoute, made, toComponents } from '../extensions/registry';
+import { hasMember } from '../reactive/reactive';
 import { Session } from '../session/session';
 import { Translate, t } from '../i18n/i18n';
 import { html } from './authoring';
@@ -66,8 +67,6 @@ export type TemplateScope<D extends object = Record<string, any>, S extends obje
     /** Un texto en el idioma de la app: `t('saludo', { nombre })`. */
     t: Translate;
     route: ScreenRoute;
-    /** Datos comunes a todas las pantallas. */
-    shared: Record<string, any>;
     /** Solo si la app configura `session`. */
     session: Session;
   };
@@ -92,7 +91,7 @@ export interface ScreenModule {
   /** Revisa el formulario entero con cada cambio: `({ values, data }) => (values.monto > data.saldo ? { monto: 'Supera tu saldo.' } : {})`. */
   validate?: (scope: any) => Record<string, unknown>;
   /** Por el nombre del botón. `load` se ejecuta al abrir la pantalla y `submit`, al enviar un formulario válido. */
-  actions?: Actions<any, any>;
+  actions?: Actions<any, any> | object;
 }
 
 export const SCREEN_NAMES = ['id', 'title', 'data', 'styles', 'template', 'fields', 'validate', 'actions'];
@@ -140,7 +139,7 @@ function interpolate(template: string, scope: Record<string, unknown>, onError: 
 export const screenTitle = (module: ScreenModule, data: Record<string, unknown>): string =>
   (module.title ?? '').replace(/\{\{(.*?)\}\}/gs, (_, path) => String(readPath(path.trim(), data, () => undefined) ?? ''));
 
-/** El dato en `ruta.al.dato`, solo entre propiedades propias. `t.clave` es un texto de la app, salvo que haya un dato llamado `t`. */
+/** El dato en `ruta.al.dato`: entre propiedades propias, y las que calcula su clase (`get total()`). `t.clave` es un texto de la app, salvo que haya un dato llamado `t`. */
 export function readPath(path: string, scope: Record<string, unknown>, onError: (message: string) => void): Content {
   if (!/^[\p{L}\p{N}_$]+(\.[\p{L}\p{N}_$]+)*$/u.test(path)) {
     onError(`"{{ ${path} }}" no es válido: solo admite el nombre de un dato. Para lógica, escribe "template" como función.`);
@@ -151,11 +150,15 @@ export function readPath(path: string, scope: Record<string, unknown>, onError: 
   let value: unknown = scope;
   for (const key of path.split('.')) {
     if (value === null) return ''; // aún no hay dato, como `session.user` antes de entrar
-    if (typeof value !== 'object' || value === null || !Object.hasOwn(value, key)) {
+    if (typeof value !== 'object' || value === null || !hasMember(value, key)) {
       onError(`"{{ ${path} }}" no existe: no está en "data", "fields" ni en los "stores" de la app.`);
       return '';
     }
     value = (value as Record<string, unknown>)[key];
+  }
+  if (typeof value === 'function') {
+    onError(`"{{ ${path} }}" es una función. Para llamarla, escribe "template" como función; o conviértela en un dato calculado: get ${path.split('.').at(-1)}() { ... }.`);
+    return '';
   }
   return value as Content;
 }

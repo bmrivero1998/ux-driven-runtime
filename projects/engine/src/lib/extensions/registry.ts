@@ -50,8 +50,6 @@ export interface ScreenRoute {
 /** Lo que una app da a sus pantallas. */
 export interface ScreenContext {
   route: ScreenRoute;
-  /** Datos comunes a todas las pantallas. */
-  shared: Record<string, any>;
   /** Los `store` de la app, por el nombre con que los usan las plantillas. */
   stores?: Record<string, object>;
   /** Cambia de pantalla: `go('/gracias')`. Con `{ replace: true }` no deja la actual en el historial. */

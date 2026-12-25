@@ -121,7 +121,7 @@ describe('npm start', () => {
   test('un error en index.js, que deja la página en blanco', async () => {
     edit(app('index.js'), 'UXDriven.createApp({', 'UXDriven.createApp({{');
     await page.goto(server.url);
-    await panel().getByRole('link', { name: /^index\.js:7:/ }).waitFor();
+    await panel().getByRole('link', { name: /^index\.js:8:/ }).waitFor();
     edit(app('index.js'), 'UXDriven.createApp({{', 'UXDriven.createApp({');
     await closed();
     await heading('Productos');
@@ -394,10 +394,10 @@ describe('compilación', () => {
         'app/index.js': `import { saludo } from 'saludo';
 window.registrar = () => navigator.serviceWorker.register('/sw.js');
 const pantallas = { inicio: () => import('./screens/inicio.js') };
-UXDriven.createApp({ routes: { '/': pantallas.inicio, '/otra': () => import('./screens/otra.js') }, shared: { saludo: saludo('Ana') } });`,
+UXDriven.createApp({ routes: { '/': pantallas.inicio, '/otra': () => import('./screens/otra.js') }, stores: { textos: { saludo: saludo('Ana') } } });`,
         'app/screens/inicio.js': `const logo = new URL('../img/logo.svg', import.meta.url).href;
 export const data = { logo };
-export const template = '<h1>{{ shared.saludo }}</h1><img class="propia" src="{{ logo }}" alt=""><a href="/otra">Otra</a>';`,
+export const template = '<h1>{{ textos.saludo }}</h1><img class="propia" src="{{ logo }}" alt=""><a href="/otra">Otra</a>';`,
         'app/screens/otra.js': `export const template = '<h1>Otra</h1>';`,
       },
       { template: false },

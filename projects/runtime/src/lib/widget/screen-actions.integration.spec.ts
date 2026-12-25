@@ -25,7 +25,7 @@ describe('pantallas: acciones y formularios', () => {
       host = fixture.nativeElement;
       errors = [];
       fixture.componentInstance.errorOccurred.subscribe((message) => errors.push(message));
-      fixture.componentRef.setInput('screenContext', { route: { path: '/', params: {}, query: {} }, shared: {}, stores, go: () => undefined });
+      fixture.componentRef.setInput('screenContext', { route: { path: '/', params: {}, query: {} }, stores, go: () => undefined });
     }
     fixture.componentRef.setInput('screen', { template: '', ...screen });
     fixture.detectChanges();
@@ -317,5 +317,101 @@ describe('pantallas: acciones y formularios', () => {
     button('vaciar-todo').click();
     context.reset();
     expect(correo.value).toBe('ana@b.co');
+  });
+
+  describe('clases, donde va un objeto', () => {
+    const saludar = { type: 'button', text: 'Saludar', action: 'saludar' } as const;
+
+    it('acciones: heredadas, con `this`, super y #privados; un JSON no puede nombrar lo que traen todos los objetos', async () => {
+      const calls: string[] = [];
+      class Base {
+        load() { calls.push('load'); }
+        saludar() { calls.push(`base ${this.nombre()}`); }
+        nombre() { return 'Ana'; }
+      }
+      class Acciones extends Base {
+        #veces = 0;
+        override saludar() { this.#veces++; super.saludar(); calls.push(`${this.#veces}`); }
+      }
+      const names = ['constructor', '__proto__', 'toString', 'valueOf', 'hasOwnProperty', '__defineSetter__'];
+      await open({ template: () => [saludar, ...names.map((action) => ({ type: 'button', text: action, action }) as const)], actions: new Acciones() });
+      host.querySelectorAll('button').forEach((element) => element.click());
+      expect(calls).toEqual(['load', 'base Ana', '1']);
+      expect(errors).toEqual([]);
+    });
+
+    it('acciones: `this` también vale en un objeto normal, y la clase sin `new` se explica', async () => {
+      const calls: string[] = [];
+      await open({ template: () => [saludar], actions: { saludar(this: any) { this.otra(); }, otra: () => calls.push('otra') } as object });
+      button('saludar').click();
+      expect(calls).toEqual(['otra']);
+      const warn = spyOn(console, 'warn');
+      await open({ template: () => [saludar], actions: class Acciones {} });
+      expect(warn.calls.mostRecent().args[0]).toContain('new Acciones()');
+    });
+
+    class Contador {
+      n = 0;
+      paso = 1;
+      get doble(): number { return this.n * 2; }
+      sumar(): void { this.n += this.paso; }
+      triple(): number { return this.n * 3; }
+    }
+    const boton = '<button type="button" data-dynamic-action="saludar"></button>';
+    const parrafo = () => host.querySelector('p')!.textContent;
+
+    it('una instancia dentro de `data` conserva su clase, se observa y empieza de cero en cada visita', async () => {
+      const contador = new Contador();
+      const pantalla = {
+        data: { contador },
+        template: `<p>{{ contador.doble }}</p>${boton}`,
+        actions: { saludar: async ({ data }: any) => { data.contador.sumar(); await wait(20); data.contador.sumar(); } },
+      };
+      await open(pantalla);
+      expect(parrafo()).toBe('0');
+      button('saludar').click();
+      await wait();
+      expect(parrafo()).toBe('2');
+      await wait(60);
+      expect(parrafo()).toBe('4');
+      expect(contador.n).toBe(0);
+      await open(pantalla);
+      expect(parrafo()).toBe('0');
+      expect(errors).toEqual([]);
+    });
+
+    it('`data` entero puede ser una instancia: la plantilla ve sus getters y sus métodos', async () => {
+      const data = new Contador();
+      await open({ data, template: ({ doble, triple }) => [`doble: ${doble}, triple: ${triple()}`, saludar], actions: { saludar: (context) => context.data['sumar']() } });
+      button('saludar').click();
+      await wait();
+      expect(host.textContent).toContain('doble: 2, triple: 3');
+      expect(data.n).toBe(0);
+    });
+
+    it('con #privados en `data`, la acción falla con el mensaje claro', async () => {
+      class Privada { #n = 1; sumar() { this.#n++; } }
+      await open({ data: { privada: new Privada() }, template: boton, actions: { saludar: ({ data }) => data['privada'].sumar() } });
+      button('saludar').click();
+      await wait();
+      expect(errors.join()).toContain('Una clase con campos #privados no se puede observar: usa _campo');
+    });
+
+    it('un store de una clase: `{{ }}` lee sus getters y se actualiza desde fuera; un método en `{{ }}` se explica', async () => {
+      const contador = store(new Contador());
+      await open({ template: '<p>{{ contador.doble }}</p>{{ contador.triple }}{{ contador.constructor }}' }, { contador });
+      contador.sumar();
+      await wait();
+      expect(parrafo()).toBe('2');
+      expect(errors.some((message) => message.includes('"{{ contador.triple }}" es una función'))).toBeTrue();
+      expect(errors.some((message) => message.includes('"{{ contador.constructor }}" no existe'))).toBeTrue();
+    });
+
+    it('lo calculado con `get` en un `data` normal se vuelve a calcular', async () => {
+      await open({ data: { items: [1], get total() { return this['items'].length; } }, template: '<p>{{ total }}</p><button type="button" data-dynamic-action="saludar"></button>', actions: { saludar: ({ data }) => void data['items'].push(2) } });
+      button('saludar').click();
+      await wait();
+      expect(host.querySelector('p')!.textContent).toBe('2');
+    });
   });
 });

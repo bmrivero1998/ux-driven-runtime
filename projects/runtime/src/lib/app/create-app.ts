@@ -1,20 +1,16 @@
-import { ActionContext, HttpConfig, HttpError, I18nConfig, Observer, ScreenContext, ScreenModule, ScreenRoute, SessionConfig, frameworkText, http, i18n, reactive, readPath, screenTitle, session, sessionControl } from '@uxdriven/engine';
+import { ActionContext, HttpConfig, HttpError, I18nConfig, Observer, SCREEN_NAMES, ScreenContext, ScreenModule, ScreenRoute, SessionConfig, frameworkText, http, i18n, readPath, screenTitle, session, sessionControl } from '@uxdriven/engine';
 import { closeDialogs } from '../dialogs/dialogs';
 import { state as dialogState } from '../dialogs/state';
 import { toast } from '../dialogs/toast';
-import { FORBIDDEN, GuardedRoute, RouteTarget, afterLogin, checkAccess, isLogin, isPrivate, loginUrl, toGuarded } from './access';
+import { FORBIDDEN, GuardedRoute, RouteTarget, afterLogin, checkAccess, isAccess, isLogin, isPrivate, loginUrl, routeProblem, toGuarded } from './access';
 import { logErrors } from '../widget/log-errors';
 import { visit } from '../screen/screen-instance';
 import { UXDrivenViewerElement } from '../widget/viewer-element';
 import { RouteTable } from './routes';
 
-export interface AppConfig {
-  /** Las pantallas por su ruta: `/`, `/producto/:id`, `*` para "no encontrada" y `403` para "sin permiso". */
-  routes: Record<string, RouteTarget>;
+export interface AppOptions {
   /** Dónde se pinta. Por defecto `#app`. */
   root?: string | HTMLElement;
-  /** Datos que comparten todas las pantallas. */
-  shared?: Record<string, any>;
   /** Cada `store` con el nombre que usarán las plantillas: `{{ carrito.total }}`. */
   stores?: Record<string, object>;
   /** Hojas de estilo para toda la app (Bootstrap, la tuya...). */
@@ -36,11 +32,20 @@ export interface AppConfig {
   onError?: ((error: unknown, context: ActionContext) => void) | false;
 }
 
+/** Varias pantallas, en `routes`; o una sola, en `screen` o escrita aquí mismo: `createApp({ data, template, actions })`. */
+export type AppConfig = AppOptions &
+  (
+    | {
+        /** Las pantallas por su ruta: `/`, `/producto/:id`, `*` para "no encontrada" y `403` para "sin permiso". */
+        routes: Record<string, RouteTarget>;
+      }
+    | (GuardedRoute & { routes?: undefined })
+    | (ScreenModule & { routes?: undefined })
+  );
+
 export interface App {
   /** El `<ux-driven-viewer>` donde se pintan las pantallas. */
   viewer: UXDrivenViewerElement;
-  /** Los datos comunes. Al cambiarlos, la pantalla se actualiza sola. */
-  shared: Record<string, any>;
   /** Cambia de pantalla: `app.go('/contacto')`. */
   go: ScreenContext['go'];
 }
@@ -62,23 +67,50 @@ const showError = (error: unknown): void => toast(error instanceof HttpError ? e
 
 const MAX_REDIRECTS = 10;
 
-/** Arranca una app de varias pantallas, cada una con su URL: `createApp({ routes: { '/': () => import('./screens/inicio.js') } })`. */
+const APP_NAMES = ['routes', 'root', 'stores', 'stylesheets', 'title', 'base', 'http', 'session', 'i18n', 'onError'];
+
+/** Las rutas de la app. Una sola pantalla se ve en cualquier dirección. */
+function routesOf(config: AppConfig): Record<string, RouteTarget> {
+  const names = Object.keys(config);
+  if (names.includes('shared')) {
+    throw new Error('createApp: "shared" ya no existe. Para datos de varias pantallas usa un store: export const visita = UXDriven.store({ nombre: "" }), y regístralo con stores: { visita }.');
+  }
+  const { routes } = config;
+  if (!routes && !('screen' in config) && !('template' in config)) {
+    throw new Error("createApp necesita qué mostrar: { routes: { '/': () => import('./screens/inicio.js') } }, o una sola pantalla: { template, data, actions }.");
+  }
+  const screenNames = routes ? [] : 'screen' in config ? ['screen', 'auth', 'roles', 'guard'] : SCREEN_NAMES;
+  const unknown = names.filter((name) => !APP_NAMES.includes(name) && !screenNames.includes(name));
+  const access = unknown.find(isAccess);
+  if (access) {
+    throw new Error(`createApp: "${access}" no protege nada aquí. Va en cada ruta: routes: { '/cuenta': { screen: () => import('./screens/cuenta.js'), auth: true } }. También hay "roles" y "guard".`);
+  }
+  if (unknown.length > 0) console.warn(`[app] createApp no conoce ${unknown.map((name) => `"${name}"`).join(', ')}, y no se usa. Las opciones son: ${[...APP_NAMES, ...screenNames].join(', ')}.`);
+  return routes ?? { '*': Object.fromEntries(Object.entries(config).filter(([name]) => screenNames.includes(name))) as unknown as RouteTarget };
+}
+
+/**
+ * Arranca una app de varias pantallas, cada una con su URL: `createApp({ routes: { '/': () => import('./screens/inicio.js') } })`.
+ * De una sola, sin rutas: `createApp({ data, template, actions })`.
+ */
 export function createApp(config: AppConfig): App {
   const root = typeof config.root === 'object' ? config.root : document.querySelector<HTMLElement>(config.root ?? '#app');
   if (!root) throw new Error(`createApp: no existe el elemento "${config.root ?? '#app'}" en la página.`);
 
-  for (const [path, target] of Object.entries(config.routes ?? {})) {
+  const table = routesOf(config);
+  for (const [path, target] of Object.entries(table)) {
     if (!/object|function/.test(typeof target) || !target) throw new Error(`createApp: la ruta "${path}" necesita una pantalla: () => import('./screens/...').`);
+    const problem = routeProblem(target);
+    if (problem) throw new Error(`createApp: la ruta "${path}" ${problem}`);
   }
-  const routes = new RouteTable(config.routes ?? {});
+  const routes = new RouteTable(table);
   // La escribe `npm run build:app` cuando se compila para una carpeta.
   const builtFor = document.querySelector<HTMLMetaElement>('meta[name="ux-base"]')?.content;
   const base = `/${(config.base ?? builtFor ?? '').replace(/^\/+|\/+$/g, '')}`.replace(/^\/$/, '');
-  const shared = reactive(config.shared ?? {});
   if (config.http) http.config = config.http;
   const languageReady = config.i18n && i18n.configure(config.i18n);
   if (config.session) session.configure(config.session);
-  else if (Object.values(config.routes ?? {}).some((target) => isPrivate(toGuarded(target))) && !sessionControl()) {
+  else if (Object.values(table).some((target) => isPrivate(toGuarded(target))) && !sessionControl()) {
     throw new Error('createApp: hay rutas con "auth" o "roles", pero falta configurar "session".');
   }
   const stores = { ...(sessionControl() ? { session } : {}), ...config.stores };
@@ -114,7 +146,7 @@ export function createApp(config: AppConfig): App {
 
     let module: ScreenModule;
     try {
-      const access = await checkAccess(entry, { route, session, shared }, url.pathname + url.search + url.hash);
+      const access = await checkAccess(entry, { route, session }, url.pathname + url.search + url.hash);
       if (id !== navigation) return opening;
       if (typeof access === 'string') {
         if (++redirects > MAX_REDIRECTS) throw new Error(`Las rutas se redirigen entre sí sin fin: la última, de "${path}" a "${access}".`);
@@ -123,6 +155,12 @@ export function createApp(config: AppConfig): App {
       }
       const { screen } = access ? entry : toGuarded(routes.forbidden ?? FORBIDDEN);
       module = typeof screen === 'function' ? await screen() : screen;
+      if (!module) throw new Error(`[app] La función de la ruta "${path}" no devuelve la pantalla. Quita las llaves: () => import('./screens/...').`);
+      const misplaced = routeProblem(module, false);
+      if (misplaced) {
+        console.error(`[app] La ruta "${path}" ${misplaced} Va en "routes", no en el archivo de la pantalla.`);
+        module = FORBIDDEN;
+      }
     } catch (error) {
       console.error(error);
       module = LOAD_FAILED;
@@ -133,12 +171,12 @@ export function createApp(config: AppConfig): App {
     redirects = 0;
     viewer.screenContext = {
       route,
-      shared,
       stores,
       go,
       onError: config.onError === false ? undefined : (config.onError ?? showError),
       setTitle: (title) => {
-        const appTitle = config.title && screenTitle({ title: config.title, template: '' }, { ...stores, shared });
+        // El de una sola pantalla escrita ahí mismo ya es el suyo.
+        const appTitle = !('template' in config) && config.title && screenTitle({ title: config.title, template: '' }, stores);
         if (id === navigation) document.title = [title, appTitle].filter(Boolean).join(' · ') || document.title;
       },
     };
@@ -157,7 +195,8 @@ export function createApp(config: AppConfig): App {
 
   function go(to: string, options: { replace?: boolean } = {}): void {
     const url = new URL(to, location.href);
-    if (url.origin !== location.origin) return visit(url.href);
+    // Sin rutas, otra dirección es otra página.
+    if (url.origin !== location.origin || (!config.routes && url.pathname !== location.pathname)) return visit(url.href);
     if (base && !url.pathname.startsWith(`${base}/`)) url.pathname = base + url.pathname;
     clearTimeout(scrollTimer);
     if (options.replace || url.href === location.href) {
@@ -242,11 +281,11 @@ export function createApp(config: AppConfig): App {
     });
   }
 
-  const paintPage = () => bindPageTexts(root, { ...stores, shared });
+  const paintPage = () => bindPageTexts(root, stores);
   if (languageReady) void languageReady.then(paintPage);
   else paintPage();
   void open(true);
-  return { viewer, shared, go };
+  return { viewer, go };
 }
 
 /**

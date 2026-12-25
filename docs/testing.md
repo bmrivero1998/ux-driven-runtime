@@ -22,6 +22,7 @@ import * as contactoController from '../controllers/contacto.js';
 import * as entrarController from '../controllers/entrar.js';
 import * as contacto from '../screens/contacto.js';
 import { carrito } from '../stores/carrito.js';
+import { visita } from '../stores/visita.js';
 
 afterEach(reset);
 
@@ -43,7 +44,7 @@ test('enviar el formulario de contacto lleva a "gracias"', async () => {
   const envio = contactoController.submit(context);
   assert.equal(context.data.estado, 'Enviando…');
   await envio;
-  assert.equal(context.shared.nombre, 'Ana');
+  assert.equal(visita.nombre, 'Ana');
   assert.deepEqual(context.visited, ['/gracias']);
 });
 
@@ -136,11 +137,11 @@ Para buscar por etiqueta, rol o texto usa Testing Library con `within(element)`,
 
 | Función | Qué hace |
 |---|---|
-| `createContext({ data, values, params, route, shared… })` | Lo que recibe una acción. Copia `data`. Lo que la acción pidió queda en `visited` (rutas de `go`), `closedWith` (lo que pasó a `close`), `fieldErrors` (su último `setErrors`) y `resets` (los valores de cada `reset`). Para probar una cancelación, pasa tu `signal`. |
+| `createContext({ data, values, params, route… })` | Lo que recibe una acción. Copia `data`. Lo que la acción pidió queda en `visited` (rutas de `go`), `closedWith` (lo que pasó a `close`), `fieldErrors` (su último `setErrors`) y `resets` (los valores de cada `reset`). Para probar una cancelación, pasa tu `signal`. |
 | `mockHttp(rutas, config?)` | Responde a `UXDriven.http` y a los clientes de `createHttp`. Cada respuesta es un dato (JSON), una `Response` o una función que recibe `{ method, url, params, query, body, headers }`. Si la función lanza un error, es como no tener conexión. Devuelve `requests`. Una petición sin respuesta falla y dice cuál es. |
 | `mockDialogs({ confirm, modal })` | Responde por el usuario, con un valor o una función. Devuelve `toasts` y `confirms`. |
 | `waitFor(fn, { timeout })` | Espera a que `fn` devuelva algo verdadero, 1 segundo por defecto. Con aserciones, termina con `return true`. |
-| `renderScreen(pantalla, { data, route, shared, stores })` | Abre la pantalla. Devuelve `element`, `fill`, `click`, `errors`, `visited` y `closedWith`. |
+| `renderScreen(pantalla, { data, route, stores })` | Abre la pantalla. Devuelve `element`, `fill`, `click`, `errors`, `visited` y `closedWith`. |
 | `reset()` | Devuelve los stores a sus datos iniciales y el idioma al configurado, borra las sesiones y quita pantallas, ventanas, avisos, respuestas y configuración de `http`. |
 
 - `mockHttp` sustituye la configuración de `http`. Si tus servicios dependen de ella, pásala: `mockHttp({ ... }, { parse: 'data' })`. No interviene en un `fetch` directo.

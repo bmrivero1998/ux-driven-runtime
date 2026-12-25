@@ -461,7 +461,7 @@ test('roles y guard: sin permiso no se descarga la pantalla; la de "sin permiso"
   const routes = `
     '/admin': { screen: () => import('/screens/admin.js'), roles: ['admin'] },
     '/ventas': { screen: () => import('/screens/ventas.js'), roles: ['admin', 'ventas'] },
-    '/guard/:respuesta': { screen: () => import('/screens/guard.js'), guard: async ({ route, session, shared }) => {
+    '/guard/:respuesta': { screen: () => import('/screens/guard.js'), guard: async ({ route, session }) => {
       await new Promise((resolve) => setTimeout(resolve, 10));
       return { si: true, no: false, otra: '/', nada: undefined, sesion: session.isLoggedIn }[route.params.respuesta];
     } },

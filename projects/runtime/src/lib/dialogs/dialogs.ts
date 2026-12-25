@@ -1,4 +1,4 @@
-import { ScreenContext, ScreenModule, localize } from '@uxdriven/engine';
+import { ScreenContext, ScreenModule, localize, withData } from '@uxdriven/engine';
 import { ErrorCode, logErrors } from '../widget/log-errors';
 import { rememberControl } from '../screen/keep-focus';
 import { standaloneContext } from '../screen/screen-instance';
@@ -86,7 +86,7 @@ export async function modal<T = any>(source: ModalSource, options: { data?: Reco
       showBackToTop: false,
       screenContext: context,
       // Un id propio: sus estilos y sus campos no deben mezclarse con los de la pantalla de debajo.
-      screen: { ...module, id: `modal-${++state.count}`, data: { ...module.data, ...options.data } },
+      screen: { ...module, id: `modal-${++state.count}`, data: withData(module.data, options.data) },
       tabIndex: -1,
     });
     viewer.style.outline = 'none';

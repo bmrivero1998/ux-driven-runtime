@@ -3,6 +3,7 @@
  * Guía: docs/apps.md
  */
 import { carrito } from './stores/carrito.js';
+import { visita } from './stores/visita.js';
 
 UXDriven.createApp({
   root: '#app',
@@ -21,14 +22,11 @@ UXDriven.createApp({
   },
 
   // Los stores que usan las plantillas: {{ carrito.total }}
-  stores: { carrito },
+  stores: { carrito, visita },
 
   // Tu API. Para otras formas de hablar con ella: docs/http.md
   http: { baseUrl: '/api' },
 
   // Cómo entra el usuario: {{ session.user.nombre }}. Con JWT, OAuth, un SDK...: docs/session.md
   session: { mode: 'cookie', login: '/login', logout: '/logout', me: '/me', loginRoute: '/entrar' },
-
-  // Datos sueltos comunes a todas las pantallas: {{ shared.nombre }}
-  shared: { nombre: '' },
 });

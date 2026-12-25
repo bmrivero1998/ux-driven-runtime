@@ -1,8 +1,8 @@
 /** @typedef {UXDriven.ContextOf<typeof import('./pantalla.js')>} Context */
 
 /** @param {Context} context */
-export async function load({ data, route, go, params, shared, element }) {
-  data.estado = route.params['id'] ?? params['id'] ?? shared['nombre'];
+export async function load({ data, route, go, params, element }) {
+  data.estado = route.params['id'] ?? params['id'] ?? '';
   element?.focus();
   go('/gracias', { replace: true });
   // @ts-expect-error es un texto

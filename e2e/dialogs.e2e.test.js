@@ -94,8 +94,7 @@ async function openApp() {
     window.results = [];
     window.app = UXDriven.createApp({
       title: 'App',
-      stores: { clientes },
-      shared: { nombre: 'Ana' },
+      stores: { clientes, usuario: UXDriven.store({ nombre: 'Ana' }) },
       routes: {
         '/': {
           title: 'Inicio',
@@ -293,13 +292,13 @@ test('en una app: el modal ve los stores, y su go cierra la ventana y cambia de 
   assert.equal(pathname(), '/contacto');
 });
 
-test('en una app: el modal se actualiza con los stores, comparte shared y al cerrarse deja de observar', async () => {
+test('en una app: el modal se actualiza con los stores y al cerrarse deja de observar', async () => {
   await openApp();
   await page.evaluate(() => {
     window.paints = 0;
     UXDriven.modal({
       title: 'Total {{ clientes.total }}',
-      template: ({ clientes, shared, route }) => { window.paints++; return `${shared.nombre} ve ${clientes.total} en ${route.path}`; },
+      template: ({ clientes, usuario, route }) => { window.paints++; return `${usuario.nombre} ve ${clientes.total} en ${route.path}`; },
     });
   });
   await page.getByRole('dialog', { name: 'Total 1' }).getByText('Ana ve 1 en /').waitFor();

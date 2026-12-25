@@ -893,7 +893,6 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     const pending = runAction(handler, payload, {
       viewer: this.hostRef.nativeElement,
       data: screen?.data ?? {},
-      shared: context.shared,
       route: context.route,
       close: context.close,
       // Una acción que termina cuando ya se cambió de pantalla no debe llevarse al usuario.

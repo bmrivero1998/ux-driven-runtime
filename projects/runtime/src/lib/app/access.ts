@@ -1,4 +1,4 @@
-import { ScreenModule, ScreenRoute, Session, session, sessionControl } from '@uxdriven/engine';
+import { SCREEN_NAMES, ScreenModule, ScreenRoute, Session, session, sessionControl } from '@uxdriven/engine';
 
 /** Cómo importar una pantalla. Con `() => import(...)` se descarga solo al abrirla. */
 export type ScreenSource = ScreenModule | (() => ScreenModule | Promise<ScreenModule>);
@@ -6,7 +6,6 @@ export type ScreenSource = ScreenModule | (() => ScreenModule | Promise<ScreenMo
 export interface GuardContext {
   route: ScreenRoute;
   session: Session;
-  shared: Record<string, any>;
 }
 
 /** Una ruta con condiciones para entrar. Son comodidad para el usuario: quien protege los datos es el servidor. */
@@ -29,6 +28,27 @@ export const FORBIDDEN: ScreenModule = {
 };
 
 export const toGuarded = (target: RouteTarget): GuardedRoute => ('screen' in target ? target : { screen: target });
+
+const ROUTE_NAMES = ['screen', 'auth', 'roles', 'guard'];
+/** Nombres con los que se intenta proteger una pantalla, aquí o en otros frameworks. */
+const ACCESS = /^(auth(enticated|orized|Required)?|(is|needs?|requires?)_?(auth|login|session|user|private|protected)\w*|loginRequired|roles?|guards?|permissions?|private|protected|canActivate|beforeEnter|middleware|privad[oa]|protegid[oa]|permisos?|rol)$/i;
+export const isAccess = (name: string): boolean => ACCESS.test(name);
+
+/**
+ * Por qué no se puede abrir una ruta, si lo que pide para entrar está mal
+ * escrito: sin decirlo, una pantalla privada quedaría abierta.
+ */
+export function routeProblem(target: RouteTarget, isRoute = 'screen' in target): string | undefined {
+  if (typeof target === 'function') return undefined;
+  const unknown = Object.keys(target).filter((name) => (isRoute ? !ROUTE_NAMES.includes(name) : !SCREEN_NAMES.includes(name) && isAccess(name)));
+  if (unknown.length > 0) {
+    return `no se abre: ${unknown.map((name) => `"${name}"`).join(', ')} no es una opción. Para que sea privada, { screen: () => import('./screens/...'), auth: true }; por rol, "roles: ['admin']"; con tu propia regla, "guard: ({ session }) => ...".`;
+  }
+  // Una condición sin valor es casi siempre un nombre mal escrito: `roles: ROLES.admn`.
+  const empty = isRoute && (['auth', 'roles', 'guard'] as const).find((name) => name in target && ((target as GuardedRoute)[name] ?? '') === '');
+  return empty ? `no se abre: "${empty}" no tiene valor. Pónselo, o quítalo si cualquiera puede entrar.` : undefined;
+}
+
 export const isPrivate = ({ auth, roles }: GuardedRoute): boolean => !!(auth || roles);
 
 /** ¿Es la pantalla para entrar? */
