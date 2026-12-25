@@ -1,4 +1,4 @@
-import { copyData, hasMember, isReactive, reactive, watch, withData } from './reactive';
+import { copyData, hasMember, isReactive, methodNames, reactive, watch, withData } from './reactive';
 import { store } from './store';
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve));
@@ -275,6 +275,30 @@ describe('store y watch', () => {
       }
       expect(hasMember({ constructor: 1 }, 'constructor')).toBeFalse();
       expect(hasMember(Object.assign(Object.create(null), { a: 1 }), 'a')).toBeTrue();
+    });
+
+    it('methodNames: los métodos propios y heredados, sin ejecutar lo calculado ni llegar a Object', () => {
+      class Base { get roto(): number { throw new Error('no'); } cargar() {} }
+      class Hija extends Base { n = 1; flecha = () => 1; override cargar() {} borrar() {} }
+      expect(methodNames(new Hija()).sort()).toEqual(['borrar', 'cargar', 'flecha']);
+      expect(methodNames({ uno() {}, dos: 2 })).toEqual(['uno']);
+      expect(methodNames(Object.assign(Object.create(null), { uno() {} }))).toEqual(['uno']);
+    });
+
+    it('avisa una vez por clase de un método escrito como flecha, en store y dentro de los datos', () => {
+      const warn = spyOn(console, 'warn');
+      class Cesta { n = 0; agregar = () => { this.n++; }; }
+      class Dentro { sumar = () => 1; }
+      class Bien { hacer = function () {}; sumar() {} }
+      store(new Cesta());
+      store(new Cesta());
+      reactive({ dentro: new Dentro() }).dentro;
+      store(new Bien());
+      store({ sumar: () => 1 });
+      expect(warn.calls.allArgs()).toEqual([
+        ['Cesta.agregar está escrita como flecha y la pantalla no se entera de sus cambios. Escríbela como método: agregar() { … }'],
+        ['Dentro.sumar está escrita como flecha y la pantalla no se entera de sus cambios. Escríbela como método: sumar() { … }'],
+      ]);
     });
 
     it('copyData copia a cualquier profundidad: cada instancia conserva su clase, y un store se comparte', () => {

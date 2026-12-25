@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { chromium } = require('playwright');
+const { launchBrowser } = require('../scripts/browser');
 const { startDevServer } = require('../scripts/lib/dev-server');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -31,12 +31,13 @@ class Base {
 }
 class Acciones extends Base {
   nombre() { return 'hija de ' + super.nombre(); }
+  guardar(contexto, id, veces) { carrito.agregar(this.nombre() + ':' + id + ':' + typeof veces); }
   romper({ data }) { data.privada.sumar(); }
 }
 export const carrito = (window.carrito = UXDriven.store(new Carrito(), { save: 'carrito' }));
 export const inicio = {
   data: { visita: new Lista(), privada: new Privada() },
-  template: '<h1>{{ carrito.total }} {{ carrito.ultimo }} | {{ visita.total }}</h1>' + ['agregar', 'romper', 'constructor', 'toString'].map(boton).join(''),
+  template: '<h1>{{ carrito.total }} {{ carrito.ultimo }} | {{ visita.total }}</h1>' + ['agregar', 'romper', 'constructor', 'toString', 'agregra'].map(boton).join('') + '<button type="button" @click="guardar(\\'a\\', 2)">guardar</button>',
   actions: new Acciones(),
 };`,
   'secreta.js': "window.descargada = true; export const template = '<h1>Secreta</h1>';",
@@ -49,7 +50,7 @@ before(async () => {
   folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ux-clases-'));
   for (const [name, content] of Object.entries(FILES)) fs.writeFileSync(path.join(folder, name), content);
   server = await startDevServer({ app: folder, widget: path.join(ROOT, 'dist/elements/ux-driven-viewer.js'), port: 0 });
-  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();
@@ -106,6 +107,21 @@ test('clases en store, data y actions: herencia, super y this; data empieza de c
   await page.evaluate(() => window.app.go('/'));
   await heading('3 fuera | 0');
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ux-store:carrito')).items), ['hija de base1', 'hija de base2', 'fuera']);
+});
+
+test('actions como instancia: @click pasa sus argumentos, y el aviso de una acción mal escrita ve lo heredado', async () => {
+  await page.evaluate(async () => {
+    const { carrito, inicio } = await import('/clases.js');
+    UXDriven.createApp({ stores: { carrito }, routes: { '/': inicio } });
+  });
+  await press('guardar');
+  await heading('1 hija de base:a:number | 0');
+  await press('agregra');
+  await press('constructor');
+  const warnings = logs.filter((text) => text.includes('no tiene la acción'));
+  assert.equal(warnings.length, 2, logs.join('\n'));
+  assert.match(warnings[0], /¿Quisiste decir "agregar"\? En "actions" hay: nombre, guardar, romper, agregar\./);
+  assert.doesNotMatch(warnings[1], /Quisiste|hay: .*(constructor|toString)/);
 });
 
 test('una clase con #privados en data: un solo mensaje claro', async () => {
