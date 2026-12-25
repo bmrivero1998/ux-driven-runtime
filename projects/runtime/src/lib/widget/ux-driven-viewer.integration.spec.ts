@@ -1,8 +1,7 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpClient, provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpClient } from '@uxdriven/core';
+import { ComponentFixture, HttpTestingController, TestBed, provideHttpClientTesting } from '@uxdriven/core/testing';
 import { firstValueFrom } from 'rxjs';
-import { ApiDrivenContent } from '@ux-driven-viewer/engine';
+import { ApiDrivenContent, http as apiClient } from '@uxdriven/engine';
 import { ContentChange } from '../content/dynamic-viewer.service';
 import { ModalService } from '../modal/modal.service';
 import { UXDrivenViewerWidgetComponent } from './ux-driven-viewer.component';
@@ -41,10 +40,9 @@ describe('UXDrivenViewerWidgetComponent (actualización de contenido, integraci�
   ];
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [UXDrivenViewerWidgetComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    }).compileComponents();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClientTesting()],
+    });
   });
 
   afterEach(() => fixture?.destroy());
@@ -104,7 +102,7 @@ describe('UXDrivenViewerWidgetComponent (actualización de contenido, integraci�
       expect(alive('nav')).toBeTrue();
       expect(alive('datos')).toBeTrue();
       expect(alive('pie')).toBeTrue();
-      expect(alive('novedades')).toBeFalse(); // esa sí se recreó
+      expect(alive('novedades')).toBeTrue(); // dentro solo cambió el texto
       expect((host.querySelector('#nombre') as HTMLInputElement).value).toBe('Ana');
       expect(component.formGroup.value).toEqual({ datos: { nombre: 'Ana' } });
     });
@@ -119,7 +117,7 @@ describe('UXDrivenViewerWidgetComponent (actualización de contenido, integraci�
       expect((host.querySelector('#nombre') as HTMLInputElement).value).toBe('Ana');
     });
 
-    it('la sección actualizada puede ser la que tiene el formulario: su estado se reinicia, el de las demás no', () => {
+    it('la sección actualizada puede ser la que tiene el formulario: gana el campo nuevo y conserva lo escrito', () => {
       component.updateSections([
         section('datos', 'dynamic', '<form><input id="nombre" name="nombre"><input id="apellido"></form>', {
           formId: 'datos',
@@ -131,10 +129,10 @@ describe('UXDrivenViewerWidgetComponent (actualización de contenido, integraci�
       ]);
       fixture.detectChanges();
 
-      expect(alive('datos')).toBeFalse();
+      expect(alive('datos')).toBeTrue();
       expect(alive('nav')).toBeTrue();
       expect(alive('novedades')).toBeTrue();
-      expect(Object.keys(component.formGroup.value['datos'])).toEqual(['nombre', 'apellido']);
+      expect(component.formGroup.value['datos']).toEqual({ nombre: 'Ana', apellido: '' });
     });
 
     it('agregar una dynamic nueva no toca las existentes', () => {
@@ -600,6 +598,18 @@ describe('UXDrivenViewerWidgetComponent (actualización de contenido, integraci�
       expect(component.trustedOrigins).toEqual(['https://files.a.com', 'https://files.b.com']);
     });
 
+    it('los orígenes de tu API, los de `http`, están permitidos sin repetirlos', () => {
+      const before = apiClient.config;
+      apiClient.config = { baseUrl: 'https://api.a.com/v1', origins: ['https://files.a.com'] };
+      createWith({}, [uploadSection('https://files.a.com/up')]);
+      apiClient.config = before;
+
+      choose();
+
+      http.expectOne('https://files.a.com/up').flush('{}');
+      expect(component.trustedOrigins).toEqual(['https://api.a.com', 'https://files.a.com']);
+    });
+
     it('allowed-origins también acepta un arreglo asignado por JS', () => {
       createWith({ allowedOrigins: ['https://files.a.com'] }, [uploadSection('https://files.a.com/up')]);
 
@@ -679,4 +689,24 @@ describe('UXDrivenViewerWidgetComponent (actualización de contenido, integraci�
       expect(submitted).toEqual([{ registro: { nombre: 'Ana', correo: 'a@b.co' } }]);
     });
   });
+
+  it('una sección mal escrita no impide pintar ni actualizar las demás', () => {
+    spyOn(console, 'warn');
+    const bad = section('mala', 'dynamic', '<form action="/x"><input id="z"></form>', { formMappings: [{ controlName: 'z', domSelector: '[[' }] });
+    create([bad, news()]);
+    expect(host.querySelector('#texto')!.textContent).toBe('Sin novedades');
+    component.updateSections([{ ...bad, htmlComponent: '<form action="/y"></form>' }, news('Hoy')]);
+    fixture.detectChanges();
+    expect(host.querySelector('#texto')!.textContent).toBe('Hoy');
+  });
+
+  it('el formulario de una sección se puede llamar `constructor`: también cuenta su validación', () => {
+    spyOn(console, 'info');
+    create([{ ...form(), formId: 'constructor', formMappings: [{ controlName: 'nombre', domSelector: '#nombre', validatorConfig: [{ type: 'required', value: null, message: '' }] }] }]);
+    const submitted = jasmine.createSpy('formSubmit');
+    component.formSubmit.subscribe(submitted);
+    host.querySelector('form')!.requestSubmit();
+    expect(submitted).not.toHaveBeenCalled();
+  });
+
 });

@@ -1,26 +1,26 @@
 import {
-  Component,
-  Input,
-  OnInit,
+  AbstractControl,
+  AfterViewInit,
+  ComponentDef,
+  ElementRef,
+  EventEmitter,
+  FormBuilder,
+  FormControl,
+  FormGroup,
   OnChanges,
   OnDestroy,
-  ElementRef,
+  OnInit,
   Renderer2,
-  ViewChild,
-  AfterViewInit,
-  HostBinding,
   SimpleChanges,
-  Output,
-  EventEmitter,
+  ValidatorFn,
+  View,
   inject,
-} from '@angular/core';
-import { FormBuilder, FormGroup, PristineChangeEvent, TouchedChangeEvent, ValidatorFn } from '@angular/forms';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import DOMPurify from 'dompurify';
+} from '@uxdriven/core';
+import { COMPONENT_STYLES } from '../components/component-styles';
 import { Subscription, filter } from 'rxjs';
-import { CommonModule } from '@angular/common';
 
 import { DataBinding, DynamicClickPayload } from '../models/dynamic-content.model';
+import { text } from '../i18n/i18n';
 
 /**
  * Snapshot completo de un control cada vez que cambia su valor o su estado
@@ -42,17 +42,34 @@ export interface ControlChangeEvent {
 import { FormFieldMapping, ButtonConfig, FilePayload, FileUploadChange } from '../models/form-field-mapping.model';
 import { DynamicInyectCssService } from '../dom/dynamic-inyect-css.service';
 import { scopeClassFor } from '../dom/css-scoper';
+import { confine } from '../dom/confine';
+import { extractStyles } from '../dom/sanitize-html';
+import { resolveTrustedUrl } from '../forms/controls/trusted-url';
 import { FormStepper, STEPPER_NEXT_ACTION, STEPPER_PREVIOUS_ACTION, StepChange } from '../forms/stepper/form-stepper';
+import { isSubmitAction } from '../extensions/registry';
+import { FileFieldState } from '../forms/controls/file-field';
+import { HtmlChanges, LiveHtml } from '../dom/live-html';
+import { deepEqual } from '../util/deep-equal';
 import { FormStepperService } from '../forms/stepper/form-stepper.service';
 import { FormDomSynchronizerService } from '../forms/sync/form-dom-synchronizer.service';
+import { FormDomValueSyncService } from '../forms/sync/form-dom-value-sync.service';
+import { NativeFields, ScreenForm } from '../forms/sync/native-fields';
 import { DYNAMIC_CONFIG } from '../config/dynamic-config.token';
 import { DynamicValidationService } from '../forms/validation/dynamic-validation.service';
 
 import { resolveValidator } from '../forms/validation/validators.helper';
+import { messageOf, serverErrorOf, setServerError } from '../forms/validation/field-errors';
 import { TimerManagerService } from '../dom/timer-manager.service';
 import { ButtonStateService } from '../forms/buttons/button-state.service';
 import { ExternalLibsCleanupService } from '../dom/external-libs-cleanup.service';
 import { DomInteractionsService, DomInteractionsContext } from '../dom/dom-interactions.service';
+
+/** Con qué valor empezó un campo. */
+interface InitialValue {
+  value: unknown;
+  /** El `defaultValue` o el dato de `formInitialData` que tenía entonces. */
+  declared: unknown;
+}
 
 /**
  * @description
@@ -60,50 +77,84 @@ import { DomInteractionsService, DomInteractionsContext } from '../dom/dom-inter
  * con un FormGroup construido a partir de configuración JSON ("Backend-Driven UI").
  *
  * @remarks
- * Este componente ahora actúa como ORQUESTADOR: su única responsabilidad es
- * coordinar el ciclo de vida de Angular, el DOM (vía Renderer2/ViewChild) y
- * delegar toda la lógica de negocio a servicios inyectables especializados.
- * Ver /services y /helpers para el detalle de cada pieza.
- *
- * ¡IMPORTANTE! Usa `bypassSecurityTrustHtml`. El HTML recibido debe venir
- * de una fuente confiable y sanitizada en backend (prevención de XSS).
+ * Este componente actúa como ORQUESTADOR: coordina el ciclo de vida y el DOM,
+ * y delega la lógica en servicios especializados. El HTML recibido se sanea con
+ * DOMPurify antes de insertarlo.
  */
-@Component({
-  selector: 'app-dynamic-viewer',
-  standalone: true,
-  imports: [CommonModule],
-  template: ` <div #htmlContainer [innerHTML]="safeHtmlContent"></div> `,
-  styleUrls: ['./dynamic-viewer.component.css'],
-  providers: [TimerManagerService], // instancia aislada por componente
-})
 export class DynamicViewerComponent<T = any>
-  implements OnInit, OnChanges, AfterViewInit, OnDestroy
+  implements View, OnInit, OnChanges, AfterViewInit, OnDestroy
 {
-  @Input() contentId!: string;
-  @Input() htmlContentString: string = '';
-  @Input() cssContentString?: string;
-  @Input() formId: string = 'genericForm';
-  @Input() formMappings?: FormFieldMapping[];
-  @Input() formInitialData?: any;
-  @Input() buttonConfigs?: ButtonConfig[];
-  @Input() parentForm?: FormGroup;
-  @Input() dataBindings?: DataBinding[];
+  static readonly component: ComponentDef<DynamicViewerComponent> = {
+    selector: 'app-dynamic-viewer',
+    inputs: {
+      contentId: true,
+      htmlContentString: true,
+      cssContentString: true,
+      formId: true,
+      formMappings: true,
+      formInitialData: true,
+      buttonConfigs: true,
+      parentForm: true,
+      dataBindings: true,
+      scrollOffset: true,
+      allowedOrigins: true,
+      validate: true,
+      screen: true,
+    },
+    outputs: [
+      'formSubmitted',
+      'actionClicked',
+      'componentError',
+      'fileSelected',
+      'stepChanged',
+      'fileUploadChanged',
+      'controlValueChange',
+    ],
+    providers: [TimerManagerService], // instancia aislada por componente
+    styles: `app-dynamic-viewer { display: block; min-width: 0; } ${COMPONENT_STYLES}`,
+  };
+
+  static readonly deps = [
+    DynamicInyectCssService,
+    FormBuilder,
+    FormDomSynchronizerService,
+    Renderer2,
+    DynamicValidationService,
+    TimerManagerService,
+    ButtonStateService,
+    ExternalLibsCleanupService,
+    DomInteractionsService,
+    FormStepperService,
+  ];
+
+  contentId!: string;
+  htmlContentString: string = '';
+  cssContentString?: string;
+  formId: string = 'genericForm';
+  formMappings?: FormFieldMapping[];
+  formInitialData?: any;
+  buttonConfigs?: ButtonConfig[];
+  parentForm?: FormGroup;
+  dataBindings?: DataBinding[];
   /** Compensación en px para scroll suave (útil con headers sticky que tapan el top de la sección destino). */
-  @Input() scrollOffset = 0;
+  scrollOffset = 0;
   /** Orígenes, además del de la página y de `DYNAMIC_CONFIG.apiUrl`, a los que el contenido puede enviar datos (subida de archivos, sugerencias). */
-  @Input() allowedOrigins: string[] = [];
+  allowedOrigins: string[] = [];
+  /** Valida el formulario entero: devuelve el mensaje de cada campo que esté mal. Se llama con cada cambio. */
+  validate?: (values: Record<string, unknown>) => Record<string, unknown>;
+  /** La sección es de un archivo de pantalla: cuentan también los campos escritos a mano en su HTML. */
+  screen?: ScreenForm;
 
-  @Output() formSubmitted = new EventEmitter<{ formId: string; data: T }>();
-  @Output() actionClicked = new EventEmitter<DynamicClickPayload>();
-  @Output() componentError = new EventEmitter<string>();
-  @Output() fileSelected = new EventEmitter<FilePayload>();
+  formSubmitted = new EventEmitter<{ formId: string; data: T }>();
+  actionClicked = new EventEmitter<DynamicClickPayload>();
+  componentError = new EventEmitter<string>();
+  fileSelected = new EventEmitter<FilePayload>();
   /** Cambio de paso de un formulario de varios pasos (`data-dynamic-stepper`). Ver docs/steppers.md. */
-  @Output() stepChanged = new EventEmitter<StepChange>();
+  stepChanged = new EventEmitter<StepChange>();
   /** Avance y resultado de la subida de un campo con `fileUploadConfig.uploadUrl`. */
-  @Output() fileUploadChanged = new EventEmitter<FileUploadChange>();
-  @Output() controlValueChange = new EventEmitter<ControlChangeEvent>();
+  fileUploadChanged = new EventEmitter<FileUploadChange>();
+  controlValueChange = new EventEmitter<ControlChangeEvent>();
 
-  safeHtmlContent!: SafeHtml;
   dynamicForm!: FormGroup;
   isForm = false;
 
@@ -113,11 +164,38 @@ export class DynamicViewerComponent<T = any>
   private activeMutationObserver: MutationObserver | null = null;
   private subscriptions = new Subscription();
   private domListeners: Array<() => void> = [];
+  /** El del envío. Está siempre puesto, aunque falle todo lo demás. */
+  private submitListeners: Array<() => void> = [];
+  /** Los `action` no permitidos de los que ya se informó. */
+  private readonly rejectedActions = new Set<string>();
   /** Presente si el HTML de la sección es un formulario de varios pasos. */
   private stepper: FormStepper | null = null;
+  private fileFields = new Map<string, FileFieldState>();
+  private initial = new Map<string, InitialValue>();
+  /** Lo último que dijo `validate`. */
+  private formErrors: Record<string, string> = Object.create(null);
+  private validating = false;
+  /** Con qué se construyó el formulario: al llegar otro contenido se compara. */
+  private built: { formId: string; mappings: FormFieldMapping[] } = { formId: '', mappings: [] };
+  /** Los avisos de cada control. */
+  private controlSubscriptions = new Map<string, Subscription>();
+  private matchSubscription = new Subscription();
+  /** Compartido por los listeners del contenedor, que ven siempre lo último. */
+  private readonly context = {} as DomInteractionsContext;
+  private isListening = false;
+  /** Los campos escritos a mano. Solo en un archivo de pantalla. */
+  private native?: NativeFields;
+  private readonly valueSync = inject(FormDomValueSyncService);
+  /** Cambió algo que hay que llevar al formulario o al DOM en la próxima actualización. */
+  private outdated = false;
   private config = inject(DYNAMIC_CONFIG, { optional: true });
+  private host!: HTMLElement;
+  private content!: LiveHtml;
+  private renderedCss?: string;
+  private renderedScopeClass = '';
 
-  @ViewChild('htmlContainer') htmlContainerRef!: ElementRef<HTMLDivElement>;
+  /** El elemento donde se inserta el HTML de la sección. */
+  htmlContainerRef!: ElementRef<HTMLDivElement>;
 
   /**
    * Clase `dynamic-<contentId>` del elemento anfitrión. Es la que identifica
@@ -125,13 +203,11 @@ export class DynamicViewerComponent<T = any>
    * ya vienen prefijados con `.dynamic-<id>` (formato histórico del backend)
    * apuntan a este mismo elemento.
    */
-  @HostBinding('class')
   get scopeClass(): string {
     return this.contentId ? scopeClassFor(this.contentId) : '';
   }
 
   constructor(
-    private sanitizer: DomSanitizer,
     private cssInjector: DynamicInyectCssService,
     private formBuilder: FormBuilder,
     private synchronizer: FormDomSynchronizerService,
@@ -144,40 +220,78 @@ export class DynamicViewerComponent<T = any>
     private stepperFactory: FormStepperService
   ) {}
 
+  // --- VISTA ---
+
+  createView(host: HTMLElement): void {
+    this.host = host;
+    this.htmlContainerRef = new ElementRef(document.createElement('div'));
+    const container = this.htmlContainerRef.nativeElement;
+    this.content = new LiveHtml(container, (html) => confine(html, container, (action) => this.isTrustedAction(action)));
+    host.appendChild(this.htmlContainerRef.nativeElement);
+  }
+
+  updateView(): void {
+    if (this.renderedScopeClass !== this.scopeClass) {
+      if (this.renderedScopeClass) this.host.classList.remove(this.renderedScopeClass);
+      if (this.scopeClass) this.host.classList.add(this.scopeClass);
+      this.renderedScopeClass = this.scopeClass;
+    }
+    // Solo se escribe lo que cambió: el resto de la sección sigue como lo dejó el usuario.
+    const changes = this.content.update(this.htmlContentString ?? '');
+    if (this.viewInitialized && (changes || this.outdated)) this.attempt(() => this.applyUpdate(changes));
+    this.outdated = false;
+  }
+
   // --- LIFECYCLE ---
 
   ngOnInit(): void {
-    this.buildAndInitializeForm();
+    this.attempt(() => this.buildAndInitializeForm());
+  }
+
+  /**
+   * Una sección mal escrita (un selector o un validador que no lo son) no puede
+   * quedar a medias: se ve, pero no envía nada ni responde hasta que llegue otra
+   * versión. Tampoco impide que se pinten las demás.
+   */
+  private attempt(setup: () => void): void {
+    try {
+      setup();
+    } catch (error) {
+      this.context.isBroken = true;
+      this.cleanupDomInteractions();
+      this.unsubscribeForm();
+      this.parentForm?.removeControl(this.built.formId);
+      this.dynamicForm = this.formBuilder.group({});
+      this.isForm = false;
+      this.injectCss();
+      // De una pantalla en JavaScript informa quien la abre.
+      if (this.screen) throw error;
+      this.emitError(`No se pudo preparar la sección: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  /** ¿Puede el HTML enviar un formulario ahí? Se informa una vez, y solo si no lo iba a enviar el motor. */
+  private isTrustedAction(action: string): boolean {
+    try {
+      if (action) resolveTrustedUrl(action, null, this.allowedOrigins ?? [], 'envío');
+      return true;
+    } catch (error) {
+      if (!this.formMappings?.length && !this.screen?.submits && !this.rejectedActions.has(action)) {
+        this.rejectedActions.add(action);
+        this.emitError((error as Error).message);
+      }
+      return false;
+    }
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    let needsFullRebuild = false;
-
-    if (changes['htmlContentString']) {
-      const clean = DOMPurify.sanitize(this.htmlContentString, {
-        ADD_ATTR: ['data-dynamic-action', 'data-dynamic-form'],
-      });
-      this.safeHtmlContent = this.sanitizer.bypassSecurityTrustHtml(clean);
-      needsFullRebuild = true;
-    }
-    if (changes['formMappings']) {
-      needsFullRebuild = true;
-    }
-
     if (!this.viewInitialized) return;
 
-    if (needsFullRebuild) {
-      this.rebuildAndReconnect();
-      return;
-    }
-
-    if (changes['formInitialData'] && this.dynamicForm) {
-      this.dynamicForm.patchValue(this.formInitialData, { emitEvent: false });
-    }
+    this.outdated ||= !!(changes['formMappings'] || changes['formInitialData'] || changes['formId'] || this.context.isBroken);
     if (changes['buttonConfigs']) {
-      this.timers.safeTimeout(() => this.updateButtonStates(), 0, (e) => this.emitError(String(e)));
+      this.timers.safeTimeout(() => this.cacheButtonElements(), 0, (e) => this.emitError(String(e)));
     }
-    if (changes['cssContentString'] || changes['contentId']) {
+    if (changes['cssContentString'] || changes['contentId'] || changes['htmlContentString']) {
       this.injectCss();
     }
     if (changes['dataBindings']) {
@@ -192,19 +306,19 @@ export class DynamicViewerComponent<T = any>
   ngAfterViewInit(): void {
     this.viewInitialized = true;
     this.injectCss();
-    this.initializeInjectedContentInteractions();
+    if (!this.context.isBroken) this.attempt(() => this.initializeInjectedContentInteractions());
   }
 
   ngOnDestroy(): void {
+    this.submitListeners.forEach((unlisten) => unlisten());
     if (this.styleId && this.htmlContainerRef) {
       this.cssInjector.removeCss(this.styleId, this.htmlContainerRef.nativeElement);
     }
     if (this.isForm) {
-      this.parentForm?.removeControl(this.formId || this.contentId);
-      this.synchronizer.disconnect(this.formId || this.contentId);
+      this.parentForm?.removeControl(this.built.formId);
     }
     this.cleanupDomInteractions();
-    this.subscriptions.unsubscribe();
+    this.unsubscribeForm();
     this.timers.cancelAll();
   }
 
@@ -217,7 +331,7 @@ export class DynamicViewerComponent<T = any>
     }
     if (this.dynamicForm.pending) {
       // Una subida (o un validador asíncrono) sigue en curso: aún no se sabe si es válido.
-      this.emitError(`Intento de submit con operaciones en curso (por ejemplo, un archivo subiéndose).`);
+      this.emitError(`Intento de submit con operaciones en curso (por ejemplo, un archivo subiéndose).`, 'form-pending');
       return;
     }
 
@@ -231,8 +345,8 @@ export class DynamicViewerComponent<T = any>
       });
     } else {
       // Con varios pasos, el error puede estar en uno que ya no se ve: se vuelve a él.
-      this.stepper?.revealFirstInvalid();
-      this.emitError(`Intento de submit con formulario inválido.`);
+      this.focusFirstInvalid();
+      this.emitError(`Intento de submit con formulario inválido.`, 'form-invalid');
     }
   }
 
@@ -275,6 +389,139 @@ export class DynamicViewerComponent<T = any>
         this.dynamicForm.get(mapping.controlName)?.setValue(mapping.defaultValue);
       }
     });
+  }
+
+  /**
+   * Muestra lo que dijo el servidor de cada campo, en lugar de lo que hubiera
+   * dicho antes, y lleva el foco al primero. No toca los errores de los
+   * validadores. Devuelve los campos que no tienen dónde mostrarlo.
+   */
+  public setServerErrors(errors: Record<string, unknown>): string[] {
+    const container = this.htmlContainerRef.nativeElement;
+    const find = (selector?: string | null) => (selector ? container.querySelector<HTMLElement>(selector) : null);
+    const pending = new Map(Object.entries(errors));
+    const hadErrors = this.controls().some(([, control]) => serverErrorOf(control) !== undefined);
+    const fields: string[] = [];
+    this.native?.clearErrors();
+    this.controls().forEach(([name, control]) => {
+      const mapping = this.formMappings?.find((candidate) => candidate.controlName === name);
+      const visible = pending.has(name) && control.enabled && find(mapping?.domSelector) && find(mapping?.errorDisplaySelector);
+      setServerError(control, visible ? messageOf(pending.get(name)) : undefined);
+      if (!visible) return;
+      pending.delete(name);
+      fields.push(mapping!.domSelector);
+    });
+    if (hadErrors || fields.length > 0) this.synchronizer.forceDomUpdateForForm(this.built.formId);
+
+    const first = find(fields.join(','));
+    if (first) {
+      this.stepper?.reveal(first);
+      first.focus();
+    }
+    const native = [...pending].flatMap(([name, error]) => {
+      const element = this.native?.setError(name, messageOf(error) || text('form.invalidValue'));
+      if (element) pending.delete(name);
+      return element ?? [];
+    });
+    if (native.length > 0) this.native!.show(native[0]);
+    return [...pending.keys()];
+  }
+
+  /**
+   * Lleva el foco al primer campo con un error y, si hay varios pasos, va al
+   * suyo. Devuelve `false` si no hay ninguno que lo admita.
+   */
+  public focusFirstInvalid(): boolean {
+    if (this.context.isBroken) return false;
+    if (this.stepper) {
+      const found = this.stepper.revealFirstInvalid() >= 0;
+      if (found) this.reportFocused();
+      return found || !!this.native?.report();
+    }
+    const container = this.htmlContainerRef.nativeElement;
+    const invalid = (this.formMappings ?? []).filter(({ controlName }) => this.dynamicForm.get(controlName)?.invalid);
+    const fields = new Set(invalid.flatMap(({ domSelector }) => {
+      try {
+        return [...container.querySelectorAll<HTMLElement>(domSelector)];
+      } catch {
+        return []; // el selector está mal escrito: ya se informó
+      }
+    }));
+    // En el orden de la pantalla, que puede no ser el del JSON.
+    for (const field of container.querySelectorAll<HTMLElement>('*')) {
+      if (!fields.has(field)) continue;
+      field.focus();
+      if (field === document.activeElement) return true;
+    }
+    return !!this.native?.report();
+  }
+
+  /** El paso llevó el foco a un campo escrito a mano: el navegador dice qué le pasa. */
+  private reportFocused(): void {
+    if (document.activeElement) this.native?.report([document.activeElement]);
+  }
+
+  /**
+   * Vuelve a los valores con los que se abrió el formulario, o a los de
+   * `values`, como recién abierto: sin tocar, sin errores, sin archivos y en el
+   * primer paso. No mueve el foco, salvo que su paso deje de verse.
+   */
+  public restart(values: Record<string, unknown> = {}): void {
+    this.controls().forEach(([, control]) => setServerError(control, undefined));
+    this.native?.clear();
+    const initial = Object.fromEntries([...this.initial].map(([name, { value }]) => [name, value]));
+    this.dynamicForm.reset({ ...initial, ...values });
+    this.stepper?.restart();
+  }
+
+  /** Escribe en esos campos y quita sus errores. Los demás siguen igual. Devuelve los que no están en la pantalla. */
+  public fill(values: Record<string, unknown>): string[] {
+    return Object.keys(values).filter((name) => {
+      if (this.native?.fill(name, values[name])) return false;
+      const control = Object.hasOwn(this.dynamicForm.controls, name) && this.dynamicForm.controls[name];
+      if (!control) return true;
+      setServerError(control, undefined);
+      control.reset(values[name]);
+      return false;
+    });
+  }
+
+  /** Lo que hay ahora en los campos que el usuario no ha cambiado es su valor inicial. */
+  public rememberInitialValues(): void {
+    this.controls().forEach(([name, control]) => {
+      if (control.pristine) this.initial.set(name, { value: control.value, declared: this.initial.get(name)?.declared });
+    });
+  }
+
+  /** Vuelve a validar el formulario entero: cambió algo de lo que depende `validate`. */
+  public validateForm(): void {
+    // Lo que se revalida aquí avisa de un cambio en el formulario, que volvería a entrar.
+    if (!this.validate || !this.isForm || this.validating) return;
+    this.validating = true;
+    try {
+      const previous = this.formErrors;
+      this.formErrors = Object.create(null);
+      for (const [name, error] of Object.entries(this.validate(this.dynamicForm.value))) {
+        // `{ monto: valor > tope && 'Es demasiado' }`: sin error si no se cumple.
+        if (error) this.formErrors[name] = messageOf(error) || text('form.invalidValue');
+      }
+      const changed = (name: string) => previous[name] !== this.formErrors[name];
+      const names = [...new Set([...Object.keys(previous), ...Object.keys(this.formErrors)])].filter(changed);
+      names.forEach((name) => this.dynamicForm.get([name])?.updateValueAndValidity());
+      // Los que no son de ningún campo invalidan el formulario.
+      if (names.some((name) => !this.dynamicForm.get([name]))) this.dynamicForm.updateValueAndValidity();
+    } finally {
+      this.validating = false;
+    }
+  }
+
+  /** Los errores de `validate` que no son de ningún campo de la pantalla: quien la muestra decide dónde se ven. */
+  get generalErrors(): Record<string, string> {
+    return Object.fromEntries(Object.entries(this.formErrors).filter(([name]) => !this.dynamicForm.get([name]) || this.native?.isMute(name)));
+  }
+
+  private controls(): Array<[string, AbstractControl]> {
+    return Object.entries(this.dynamicForm.controls);
   }
 
   public getControlStatus(controlName: string) {
@@ -355,77 +602,188 @@ export class DynamicViewerComponent<T = any>
 
   // --- CONSTRUCCIÓN Y SINCRONIZACIÓN DEL FORMULARIO ---
 
-  private rebuildAndReconnect(): void {
-    this.cleanupDomInteractions();
-    this.subscriptions.unsubscribe();
-    this.subscriptions = new Subscription();
-
-    this.buildAndInitializeForm();
-
-    this.timers.safeTimeout(
-      () => this.initializeInjectedContentInteractions(),
-      0,
-      (e) => this.emitError(String(e))
-    );
-  }
-
-  private buildAndInitializeForm(): void {
-    this.isForm = !!(this.formMappings && this.formMappings.length > 0);
-    this.buildFormGroup();
-
-    if (this.formInitialData) {
-      this.dynamicForm.patchValue(this.formInitialData, { emitEvent: false });
-    }
-    if (this.parentForm && this.isForm) {
-      const controlName = this.formId || this.contentId;
-      this.parentForm.removeControl(controlName);
-      this.parentForm.addControl(controlName, this.dynamicForm);
-    }
-
-    this.setupFormSubscriptions();
-  }
-
-  private buildFormGroup(): void {
-    if (!this.formMappings) {
-      this.dynamicForm = this.formBuilder.group({});
+  /** Lleva a la sección lo que cambió, sin rehacer lo que sigue igual. `changes`: lo que se tocó en el DOM. */
+  private applyUpdate(changes: HtmlChanges | null): void {
+    if (this.context.isBroken || this.built.formId !== (this.formId || this.contentId)) {
+      // Es otro formulario, o el anterior no se pudo preparar: empieza de cero.
+      this.parentForm?.removeControl(this.built.formId);
+      this.cleanupDomInteractions();
+      this.unsubscribeForm();
+      this.fileFields = new Map();
+      this.initial = new Map();
+      this.buildAndInitializeForm();
+      this.initializeInjectedContentInteractions();
       return;
     }
 
-    const groupConfig: { [key: string]: any } = {};
-    this.formMappings.forEach((map) => {
-      const validators = (map.validatorConfig || [])
-        .map((c) => resolveValidator(c.type, c.value, (t) => this.emitError(`Validador no reconocido: ${t}`)))
-        .filter((v): v is ValidatorFn => v !== null);
+    const isElement = (node: Node) => node.nodeType === Node.ELEMENT_NODE;
+    const formChanged = this.outdated && this.updateForm();
+    if (formChanged || (changes && (changes.updated.size > 0 || changes.added.some(isElement) || changes.removed.some(isElement)))) {
+      this.connectContent(changes?.updated ?? new Set());
+    } else if (changes) this.bindData();
 
-      const asyncValidators = map.asyncValidator
-        ? [this.validationService.createAsyncValidator(map.asyncValidator)]
-        : [];
-
-      groupConfig[map.controlName] = [map.defaultValue ?? '', { validators, asyncValidators }];
-    });
-
-    this.dynamicForm = this.formBuilder.group(groupConfig);
+    if (changes && changes.removed.length > 0) {
+      const removed = document.createElement('div');
+      removed.append(...changes.removed.filter((node) => !node.isConnected));
+      this.externalLibsCleanup.cleanupAll(removed);
+    }
   }
 
-  private setupFormSubscriptions(): void {
-    if (!this.isForm) return;
+  private unsubscribeForm(): void {
+    this.subscriptions.unsubscribe();
+    this.subscriptions = new Subscription();
+    this.matchSubscription.unsubscribe();
+    this.controlSubscriptions.forEach((subscription) => subscription.unsubscribe());
+    this.controlSubscriptions.clear();
+    this.native?.destroy();
+    this.native = undefined;
+  }
+
+  private buildAndInitializeForm(): void {
+    this.dynamicForm = this.formBuilder.group({});
+    if (this.validate) {
+      this.dynamicForm.setValidators(() => (Object.keys(this.generalErrors).length > 0 ? { form: this.generalErrors } : null));
+    }
+    this.built = { formId: this.formId || this.contentId, mappings: [] };
+    this.listenToSubmit();
+    this.updateForm();
+    this.registerForm();
 
     const updateAll = () => this.updateButtonStates();
+    this.subscriptions.add(this.dynamicForm.valueChanges.subscribe(() => this.validateForm()));
+    this.subscriptions.add(this.dynamicForm.valueChanges.subscribe((values) => this.screen?.setValues(values)));
     this.subscriptions.add(this.dynamicForm.valueChanges.subscribe(updateAll));
     this.subscriptions.add(this.dynamicForm.statusChanges.subscribe(updateAll));
-
-    this.timers.safeTimeout(updateAll, 0, (e) => this.emitError(String(e)));
-
-    this.subscribeIndividualControlChanges();
-    this.subscribeMatchControlRevalidation();
+    if (this.isForm) this.timers.safeTimeout(updateAll, 0, (e) => this.emitError(String(e)));
   }
 
   /**
-   * Un campo con `matchControl` depende del valor de OTRO control, y Angular
-   * solo revalida un control cuando cambia el suyo. Sin esto, corregir la
+   * Deja en el formulario los campos de `formMappings`. Uno que ya estaba
+   * conserva su control: lo escrito, sus errores y si se tocó. Si el usuario no
+   * lo ha cambiado y ahora se declara otro valor, toma el nuevo. Devuelve si
+   * cambió algún campo.
+   */
+  private updateForm(): boolean {
+    const { mappings: before } = this.built;
+    const mappings = this.formMappings ?? [];
+    if (deepEqual(mappings, before) && mappings.every(({ controlName }) => !this.isRedeclared(controlName))) return false;
+
+    const controls = this.dynamicForm.controls;
+    const previous = new Map(before.map((mapping) => [mapping.controlName, mapping]));
+    const names = new Set(mappings.map(({ controlName }) => controlName));
+    if (names.has('__proto__')) throw new Error('Un campo no se puede llamar "__proto__".');
+    names.forEach((name) => this.native?.release(name));
+    for (const name of Object.keys(controls)) {
+      if (names.has(name) || this.native?.has(name)) continue;
+      delete controls[name];
+      this.initial.delete(name);
+      this.controlSubscriptions.get(name)?.unsubscribe();
+      this.controlSubscriptions.delete(name);
+    }
+
+    for (const mapping of mappings) {
+      const { controlName: name } = mapping;
+      const old = previous.get(name);
+      const control = controls[name];
+      if (!control) {
+        controls[name] = new FormControl(this.declaredValue(mapping), this.validatorsOf(mapping));
+        controls[name].setParent(this.dynamicForm);
+        this.controlSubscriptions.set(name, this.watchControl(name));
+      } else if (!deepEqual([old?.validatorConfig, old?.asyncValidator], [mapping.validatorConfig, mapping.asyncValidator])) {
+        const { validators, asyncValidators } = this.validatorsOf(mapping);
+        control.setValidators(validators);
+        control.setAsyncValidators(asyncValidators);
+        control.updateValueAndValidity();
+      }
+    }
+    // En el orden de la pantalla, que es el de los valores que se envían.
+    for (const name of names) {
+      const control = controls[name];
+      delete controls[name];
+      controls[name] = control;
+    }
+    this.dynamicForm.updateValueAndValidity({ emitEvent: before.length > 0 });
+
+    for (const mapping of mappings) {
+      const { controlName: name } = mapping;
+      if (!this.isRedeclared(name)) continue;
+      const declared = this.declaredValue(mapping);
+      const field = this.htmlContainerRef.nativeElement.querySelector<HTMLInputElement>(mapping.domSelector);
+      this.initial.set(name, { value: declared, declared });
+      // Una fecha a medio poner aún no ha cambiado el control.
+      if (controls[name].pristine && !field?.validity?.badInput) controls[name].setValue(declared);
+    }
+
+    this.built.mappings = mappings;
+    this.registerForm();
+    this.subscribeMatchControlRevalidation();
+    return true;
+  }
+
+  /** ¿La sección es un formulario? Lo une a los demás de la página, o lo quita. */
+  private registerForm(): void {
+    const { formId, mappings } = this.built;
+    const wasForm = this.isForm;
+    this.isForm = mappings.length > 0 || !!this.screen?.submits || !!this.native?.size;
+    if (this.isForm && this.parentForm && this.parentForm.controls[formId] !== this.dynamicForm) {
+      this.parentForm.removeControl(formId);
+      this.parentForm.addControl(formId, this.dynamicForm);
+    } else if (!this.isForm && wasForm) {
+      this.parentForm?.removeControl(formId);
+      this.synchronizer.disconnect(formId);
+    }
+  }
+
+  /** Lleva al formulario los campos escritos a mano que hay ahora en la página. */
+  private scanNative(emitEvent: boolean): void {
+    if (!this.screen) return;
+    this.native ??= new NativeFields({
+      container: this.htmlContainerRef.nativeElement,
+      form: this.dynamicForm,
+      valueSync: this.valueSync,
+      setInitial: (name, value) => this.initial.set(name, { value, declared: undefined }),
+      watch: (name, control) => this.watchControl(name, control),
+      errorOf: (name) => this.formErrors[name],
+      reveal: (element) => this.stepper?.reveal(element),
+    });
+    this.native.scan(this.formMappings ?? [], this.screen.declared, emitEvent);
+    this.registerForm();
+  }
+
+  /** El valor con el que la pantalla abre el campo. */
+  private declaredValue({ controlName, defaultValue }: FormFieldMapping): unknown {
+    const initial = this.formInitialData;
+    return initial && Object.hasOwn(initial, controlName) ? initial[controlName] : (defaultValue ?? '');
+  }
+
+  /** La pantalla declara ahora otro valor para el campo. */
+  private isRedeclared(name: string): boolean {
+    const known = this.initial.get(name);
+    const mapping = this.formMappings!.find(({ controlName }) => controlName === name)!;
+    return !!known && !deepEqual(known.declared, this.declaredValue(mapping));
+  }
+
+  private validatorsOf(map: FormFieldMapping) {
+    const validators = (map.validatorConfig || [])
+      .map((c) => resolveValidator(c.type, c.value, (t) => this.emitError(`Validador no reconocido: ${t}`)))
+      .filter((v): v is ValidatorFn => v !== null);
+    // El último: si el campo ya está mal por sí mismo, se ve ese error.
+    if (this.validate) validators.push(() => (this.formErrors[map.controlName] ? { form: this.formErrors[map.controlName] } : null));
+
+    const asyncValidators = map.asyncValidator
+      ? [this.validationService.createAsyncValidator(map.asyncValidator, this.allowedOrigins, (message) => this.emitError(`${map.controlName}: ${message}`))]
+      : [];
+    return { validators, asyncValidators };
+  }
+
+  /**
+   * Un campo con `matchControl` depende del valor de OTRO control, y los formularios
+   * solo revalidan un control cuando cambia el suyo. Sin esto, corregir la
    * contraseña original no quitaría el error de "confirmar contraseña".
    */
   private subscribeMatchControlRevalidation(): void {
+    this.matchSubscription.unsubscribe();
+    this.matchSubscription = new Subscription();
     this.formMappings?.forEach((mapping) => {
       mapping.validatorConfig?.forEach((config) => {
         if (config.type.toLowerCase() !== 'matchcontrol') return;
@@ -439,140 +797,174 @@ export class DynamicViewerComponent<T = any>
           return;
         }
 
-        this.subscriptions.add(source.valueChanges.subscribe(() => dependent.updateValueAndValidity()));
+        this.matchSubscription.add(source.valueChanges.subscribe(() => dependent.updateValueAndValidity()));
       });
     });
   }
 
   /**
-   * Emite `controlValueChange` por CADA control, en CADA cambio (valor,
-   * validez, dirty o touched).
+   * Emite `controlValueChange` en CADA cambio de un control (valor, validez,
+   * dirty o touched).
    */
-  private subscribeIndividualControlChanges(): void {
-    if (!this.formMappings) return;
+  private watchControl(controlName: string, control = this.dynamicForm.controls[controlName]): Subscription {
+    const emitSnapshot = () => {
+      this.controlValueChange.emit({
+        controlName,
+        value: control.value,
+        formId: this.formId || this.contentId,
+        valid: control.valid,
+        invalid: control.invalid,
+        dirty: control.dirty,
+        touched: control.touched,
+        pending: control.pending,
+        errors: control.errors,
+      });
+    };
 
-    this.formMappings.forEach((mapping) => {
-      const control = this.dynamicForm.get(mapping.controlName);
-      if (!control) return;
+    const subscription = control.valueChanges.subscribe(emitSnapshot);
+    subscription.add(control.statusChanges.subscribe(emitSnapshot));
 
-      const emitSnapshot = () => {
-        this.controlValueChange.emit({
-          controlName: mapping.controlName,
-          value: control.value,
-          formId: this.formId || this.contentId,
-          valid: control.valid,
-          invalid: control.invalid,
-          dirty: control.dirty,
-          touched: control.touched,
-          pending: control.pending,
-          errors: control.errors,
-        });
-      };
-
-      this.subscriptions.add(control.valueChanges.subscribe(emitSnapshot));
-      this.subscriptions.add(control.statusChanges.subscribe(emitSnapshot));
-
-      // touched/dirty no pasan por valueChanges ni statusChanges. Se escuchan
-      // aparte para avisar al host y para recalcular los botones cuyas
-      // condiciones dependen de ellos (formIsPristine, controlsDoNotMatch...).
-      this.subscriptions.add(
-        control.events
-          .pipe(filter((event) => event instanceof TouchedChangeEvent || event instanceof PristineChangeEvent))
-          .subscribe(() => {
-            emitSnapshot();
-            this.updateButtonStates();
-          }),
-      );
-    });
+    // touched/dirty no pasan por valueChanges ni statusChanges. Se escuchan
+    // aparte para avisar al host y para recalcular los botones cuyas
+    // condiciones dependen de ellos (formIsPristine, controlsDoNotMatch...).
+    subscription.add(
+      control.events
+        .pipe(filter((event) => 'touched' in (event as object) || 'pristine' in (event as object)))
+        .subscribe(() => {
+          emitSnapshot();
+          this.updateButtonStates();
+        }),
+    );
+    return subscription;
   }
 
   // --- CONEXIÓN CON EL DOM INYECTADO ---
 
-  private buildInteractionsContext(): DomInteractionsContext {
-    return {
+  private initializeInjectedContentInteractions(): void {
+    if (this.htmlContainerRef.nativeElement.childElementCount > 0) {
+      this.connectContent();
+      return;
+    }
+    // El contenido puede ponerlo otro script.
+    this.activeMutationObserver = new MutationObserver(() => {
+      if (this.htmlContainerRef.nativeElement.childElementCount > 0) this.attempt(() => this.connectContent());
+    });
+    this.activeMutationObserver.observe(this.htmlContainerRef.nativeElement, { childList: true, subtree: true });
+  }
+
+  /** Antes que nada que pueda fallar: sin esto, el navegador enviaría un <form> de la sección. */
+  private listenToSubmit(): void {
+    this.submitListeners.forEach((unlisten) => unlisten());
+    // `connectContent` pone lo demás.
+    Object.assign(this.context, { container: this.htmlContainerRef.nativeElement, dynamicForm: this.dynamicForm, isForm: false, isBroken: false, allowedOrigins: this.allowedOrigins });
+    this.submitListeners = this.domInteractions.setupFormSubmitPrevention(
+      this.context,
+      () => this.onNativeSubmit(),
+      (message) => this.emitError(message),
+      (payload) => this.handleAction(payload),
+      (button) => this.isReadyToSend(button),
+    );
+  }
+
+  /**
+   * Conecta el HTML con el formulario y con los eventos. Al volver a pintar se
+   * repite con lo que cambió (`updated`): lo que ya estaba conectado sigue igual.
+   */
+  private connectContent(updated?: Set<Element>): void {
+    this.activeMutationObserver?.disconnect();
+    this.activeMutationObserver = null;
+    const isUpdate = this.isListening;
+    const onError = (message: string) => this.emitError(message);
+    this.scanNative(isUpdate);
+    const ctx = Object.assign(this.context, {
       container: this.htmlContainerRef.nativeElement,
       dynamicForm: this.dynamicForm,
       formMappings: this.formMappings,
       isForm: this.isForm,
+      // Un <form action> escrito a mano en una pantalla sin acción `submit` lo envía el navegador.
+      keepsAction: !!this.screen && !this.screen.submits && !this.formMappings?.length,
       formId: this.formId,
       contentId: this.contentId,
       allowedOrigins: this.allowedOrigins,
-    };
+      fileFields: this.fileFields,
+    });
+    this.checkAndLoadExternalDependencies();
+
+    if (this.isForm) {
+      const update = isUpdate
+        ? [{
+            updated: updated ?? new Set<Element>(),
+            onHtmlValue: (name: string) => this.initial.set(name, { value: this.dynamicForm.controls[name].value, declared: this.initial.get(name)?.declared }),
+          }]
+        : [];
+      this.synchronizer.connect(this.built.formId, this.dynamicForm, ctx.container, this.formMappings ?? [], this.allowedOrigins, onError, ...update);
+      // Aquí los campos ya tienen el valor que trae el HTML.
+      this.captureInitialValues();
+      this.validateForm();
+      this.domInteractions.syncDomAttributes(ctx);
+    }
+    this.screen?.setValues(this.dynamicForm.value);
+
+    const { domInteractions } = this;
+    domInteractions.prepareForms(ctx, onError);
+    if (!isUpdate) {
+      this.isListening = true;
+      this.domListeners.push(...domInteractions.setupKeyFiltering(ctx));
+    }
+    // Aunque ya no quede ningún campo: cancela las subidas de los que había antes.
+    const releaseFiles = domInteractions.setupFileInputs(
+      ctx,
+      (payload) => this.fileSelected.emit(payload),
+      (controlName, error) => this.setControlError(controlName, error),
+      (change) => this.fileUploadChanged.emit(change),
+    );
+
+    // Después de conectar el formulario: la lógica condicional ya dejó
+    // deshabilitados los campos ocultos, que el stepper no debe contar.
+    this.setupStepper();
+
+    if (!isUpdate) {
+      this.domListeners.push(
+        ...releaseFiles,
+        ...domInteractions.setupNavigationLinks(ctx, this.scrollOffset, (payload) => this.actionClicked.emit(payload), onError),
+        ...domInteractions.setupActionClickListeners(ctx, (payload) => this.handleAction(payload)),
+      );
+    }
+    this.tolerate(() => this.cacheButtonElements());
+    this.bindData();
   }
 
-  private initializeInjectedContentInteractions(): void {
-    this.cleanupDomInteractions();
+  private bindData(): void {
+    this.tolerate(() => this.domInteractions.processIdDomBindings(this.htmlContainerRef.nativeElement, this.dataBindings, (m) => this.emitError(m)));
+  }
 
-    const setupLogic = (): boolean => {
-      if (!this.htmlContainerRef?.nativeElement?.childElementCount) return false;
-
-      this.checkAndLoadExternalDependencies();
-      const ctx = this.buildInteractionsContext();
-
-      if (this.isForm && this.formMappings) {
-        this.synchronizer.connect(
-          this.formId,
-          this.dynamicForm,
-          this.htmlContainerRef.nativeElement,
-          this.formMappings,
-          this.allowedOrigins
-        );
-
-        // Después de conectar el formulario: la lógica condicional ya dejó
-        // deshabilitados los campos ocultos, que el stepper no debe contar.
-        this.setupStepper();
-
-        this.domListeners.push(
-          ...this.domInteractions.setupFormSubmitPrevention(ctx, () => this.onNativeSubmit()),
-        );
-
-        this.domListeners.push(...this.domInteractions.setupKeyFiltering(ctx));
-        this.domInteractions.syncDomAttributes(ctx);
-        this.domListeners.push(
-          ...this.domInteractions.setupFileInputs(
-            ctx,
-            (payload) => this.fileSelected.emit(payload),
-            (controlName, error) => this.setControlError(controlName, error),
-            (change) => this.fileUploadChanged.emit(change),
-          ),
-        );
-      }
-
-      this.domListeners.push(
-        ...this.domInteractions.setupNavigationLinks(
-          ctx,
-          this.scrollOffset,
-          (payload) => this.actionClicked.emit(payload),
-          (message) => this.emitError(message),
-        ),
-      );
-      this.domListeners.push(
-        ...this.domInteractions.setupActionClickListeners(ctx, (payload) => this.handleAction(payload)),
-      );
-      this.cacheButtonElements();
-      this.updateButtonStates();
-      this.domInteractions.processIdDomBindings(this.htmlContainerRef.nativeElement, this.dataBindings, (m) =>
-        this.emitError(m),
-      );
-
-      return true;
-    };
-
-    if (!setupLogic()) {
-      this.activeMutationObserver = new MutationObserver((_, obs) => {
-        if (setupLogic()) {
-          obs.disconnect();
-          this.activeMutationObserver = null;
-        }
-      });
-      this.activeMutationObserver.observe(this.htmlContainerRef.nativeElement, {
-        childList: true,
-        subtree: true,
-      });
+  /** Un selector mal escrito en un botón o en un dato no impide usar la sección. */
+  private tolerate(step: () => void): void {
+    try {
+      step();
+    } catch (error) {
+      this.emitError(String(error));
     }
   }
 
+  /** Un campo que ya estaba conserva su valor inicial. */
+  private captureInitialValues(): void {
+    for (const mapping of this.formMappings ?? []) {
+      const { controlName } = mapping;
+      if (!this.initial.has(controlName)) {
+        this.initial.set(controlName, { value: this.dynamicForm.get(controlName)?.value, declared: this.declaredValue(mapping) });
+      }
+    }
+  }
+
+  /** Cambió el idioma: vuelve a escribir los textos que pone el motor fuera del HTML de la sección. */
+  public changeLanguage(): void {
+    if (this.isForm) this.synchronizer.forceDomUpdateForForm(this.built.formId, false);
+    this.fileFields.forEach((field) => field.paint?.());
+  }
+
   private cleanupDomInteractions(): void {
+    this.isListening = false;
     this.stepper?.destroy();
     this.stepper = null;
 
@@ -580,7 +972,7 @@ export class DynamicViewerComponent<T = any>
     this.activeMutationObserver = null;
 
     if (this.isForm) {
-      this.synchronizer.disconnect(this.formId);
+      this.synchronizer.disconnect(this.built.formId);
     }
 
     this.domListeners.forEach((unlisten) => unlisten());
@@ -592,6 +984,7 @@ export class DynamicViewerComponent<T = any>
       this.externalLibsCleanup.cleanupAll(this.htmlContainerRef.nativeElement);
       this.cleanupDynamicElements();
     }
+    this.renderedCss = undefined; // el <style> va dentro
   }
 
   private cleanupDynamicElements(): void {
@@ -606,13 +999,15 @@ export class DynamicViewerComponent<T = any>
   private setupStepper(): void {
     const container = this.htmlContainerRef.nativeElement;
     const root = container.querySelector<HTMLElement>('[data-dynamic-stepper]');
-    if (!root || !this.formMappings) return;
+    const options = { root: root!, container, mappings: [...(this.formMappings ?? []), ...(this.native?.mappings ?? [])] };
+    if (root && this.stepper?.refresh(options)) return;
 
-    this.stepper = this.stepperFactory.create({
-      root,
-      container,
+    const restore = this.stepper?.state;
+    this.stepper?.destroy();
+    this.stepper = root && this.stepperFactory.create({
+      ...options,
       form: this.dynamicForm,
-      mappings: this.formMappings,
+      restore,
       onChange: (change) => this.stepChanged.emit({ formId: this.formId || this.contentId, ...change }),
     });
   }
@@ -620,23 +1015,45 @@ export class DynamicViewerComponent<T = any>
   /** Los botones `next_step` / `previous_step` mueven el stepper; cualquier otra acción llega al host. */
   private handleAction(payload: DynamicClickPayload): void {
     if (this.stepper && payload.action === STEPPER_NEXT_ACTION) {
-      this.stepper.next();
+      this.advance();
       return;
     }
     if (this.stepper && payload.action === STEPPER_PREVIOUS_ACTION) {
       this.stepper.previous();
       return;
     }
+    if (this.stepper && isSubmitAction(payload.action) && this.onlyAdvances(payload.clickedElement)) {
+      this.advance();
+      return;
+    }
     this.actionClicked.emit(payload);
+  }
+
+  private advance(): void {
+    if (!this.stepper!.next()) this.reportFocused();
+  }
+
+  /** Enter en un paso intermedio: el navegador pulsa el botón de envío aunque esté oculto. */
+  private onlyAdvances(button?: HTMLElement | null): boolean {
+    return !!this.stepper && !this.stepper.isLast() && (!button?.dataset['dynamicAction'] || !!button.closest('[data-step-hidden]'));
   }
 
   /** Enter dentro de un paso intermedio avanza al siguiente; solo en el último envía. */
   private onNativeSubmit(): void {
-    if (this.stepper && !this.stepper.isLast()) {
-      this.stepper.next();
+    if (this.stepper && this.onlyAdvances()) {
+      this.advance();
       return;
     }
     this.triggerSubmit();
+  }
+
+  /**
+   * ¿Se enviaría ahora? No si falta algo en cualquiera de los formularios que se
+   * envían juntos, si aún quedan pasos o si el envío anterior sigue en marcha.
+   */
+  private isReadyToSend(button: HTMLElement | null): boolean {
+    this.scanNative(true); // otro script pudo cambiar un valor sin avisar
+    return !this.onlyAdvances(button) && (this.parentForm ?? this.dynamicForm).valid && button?.getAttribute('aria-disabled') !== 'true';
   }
 
   /**
@@ -650,14 +1067,18 @@ export class DynamicViewerComponent<T = any>
   // --- BOTONES ---
 
   private updateButtonStates(): void {
-    if (!this.buttonConfigs || !this.dynamicForm) return;
-
-    this.buttonConfigs.forEach((config) => {
-      const button = this.buttonElements.get(config.selector);
+    if (!this.dynamicForm) return;
+    const update = (button: HTMLElement | null | undefined, config: ButtonConfig) => {
       if (!button) return;
-
       const isDisabled = this.buttonState.evaluate(this.dynamicForm, config, (msg) => this.emitError(msg));
       this.renderer.setProperty(button, 'disabled', isDisabled);
+    };
+
+    this.buttonConfigs?.forEach((config) => update(this.buttonElements.get(config.selector), config));
+    // Los que lo dicen en su propio HTML.
+    this.htmlContainerRef?.nativeElement.querySelectorAll<HTMLElement>('[data-disable-when]').forEach((button) => {
+      const disableWhen = button.dataset['disableWhen']!;
+      update(button, { selector: `[data-disable-when="${disableWhen}"]`, disableWhen });
     });
   }
 
@@ -672,6 +1093,7 @@ export class DynamicViewerComponent<T = any>
         this.emitError(`Botón con selector "${config.selector}" no encontrado.`);
       }
     });
+    this.updateButtonStates();
   }
 
   private toggleElementBySelector(selector: string, disable: boolean): void {
@@ -688,39 +1110,40 @@ export class DynamicViewerComponent<T = any>
   // --- ESTILOS ---
 
   private injectCss(): void {
-    if (this.styleId && this.htmlContainerRef) {
-      this.cssInjector.removeCss(this.styleId, this.htmlContainerRef.nativeElement);
-    }
-    if (this.cssContentString && this.contentId && this.htmlContainerRef) {
-      this.styleId = this.cssInjector.generateStyleId(`viewer-${this.contentId}`);
-      this.cssInjector.injectCss(this.cssContentString, this.styleId, this.htmlContainerRef.nativeElement, {
-        scopeClass: this.scopeClass,
-      });
-    }
+    if (!this.contentId || !this.htmlContainerRef) return;
+    const css = [this.cssContentString, extractStyles(this.htmlContentString)].filter(Boolean).join('\n');
+    const id = this.cssInjector.generateStyleId(`viewer-${this.contentId}`);
+    if (css === this.renderedCss && id === this.styleId) return;
+    if (this.styleId) this.cssInjector.removeCss(this.styleId, this.htmlContainerRef.nativeElement);
+    this.styleId = id;
+    this.renderedCss = css;
+    if (css) this.cssInjector.injectCss(css, id, this.htmlContainerRef.nativeElement, { scopeClass: this.scopeClass });
   }
 
+  /** Los estilos de Quill y Flatpickr, solo si la página cargó la librería y no puso ya su hoja. */
   private checkAndLoadExternalDependencies(): void {
     this.formMappings?.forEach((mapping) => {
       if (mapping.richTextConfig?.editorType === 'quill') {
-        this.loadCss('https://cdn.quilljs.com/1.3.6/quill.snow.css');
+        this.loadCss('Quill', 'https://cdn.quilljs.com/1.3.6/quill.snow.css');
       }
       if (mapping.dateTimeConfig?.pickerType === 'flatpickr') {
-        this.loadCss('https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css');
+        this.loadCss('flatpickr', 'https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css');
       }
     });
   }
 
-  private loadCss(href: string): void {
-    if (document.querySelector(`link[href="${href}"]`)) return;
+  private loadCss(library: 'Quill' | 'flatpickr', href: string): void {
+    if (!(library in window) || document.querySelector(`link[href*="${library}" i]`)) return;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = href;
     this.timers.safeTimeout(() => document.head.appendChild(link), 0);
   }
 
-  private emitError(message: string): void {
-    console.warn(`DynamicViewer (${this.contentId}): ${message}`);
-    this.componentError.emit(`[${this.contentId}] ${message}`);
+  /** Con `code` es algo que hizo el usuario, no un fallo de la pantalla: se ve como `info`. */
+  private emitError(message: string, code?: 'form-invalid' | 'form-pending'): void {
+    console[code ? 'info' : 'warn'](`DynamicViewer (${this.contentId}): ${message}`);
+    this.componentError.emitWithCode(`[${this.contentId}] ${message}`, code);
   }
 
   private setControlError(controlName: string, error: any): void {

@@ -1,7 +1,5 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { DYNAMIC_CONFIG, DynamicLibraryConfig } from '@ux-driven-viewer/engine';
+import { ComponentFixture, TestBed, provideHttpClientTesting } from '@uxdriven/core/testing';
+import { DYNAMIC_CONFIG, DynamicLibraryConfig } from '@uxdriven/engine';
 import { STYLESHEET_MARK } from '../styles/stylesheet-loader';
 import { UXDrivenViewerWidgetComponent } from './ux-driven-viewer.component';
 
@@ -17,10 +15,9 @@ describe('UXDrivenViewerWidgetComponent (estilos)', () => {
 
   beforeEach(async () => {
     config = { errorClassName: 'is-invalid', successClassName: 'is-valid' };
-    await TestBed.configureTestingModule({
-      imports: [UXDrivenViewerWidgetComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: DYNAMIC_CONFIG, useValue: config }],
-    }).compileComponents();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClientTesting(), { provide: DYNAMIC_CONFIG, useValue: config }],
+    });
   });
 
   afterEach(() => {
@@ -110,6 +107,11 @@ describe('UXDrivenViewerWidgetComponent (estilos)', () => {
       create({});
       expect(config.errorClassName).toBe('is-invalid');
       expect(config.successClassName).toBe('is-valid');
+    });
+
+    it('un texto vacío es ninguna clase', () => {
+      create({ errorClass: 'mal', successClass: '' });
+      expect(config).toEqual({ errorClassName: 'mal', successClassName: '' });
     });
   });
 });

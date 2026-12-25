@@ -1,6 +1,6 @@
 # Actualizar el contenido: `static` y `dynamic`
 
-El widget guarda en memoria las secciones que recibe, identificadas por su `id_DocumentHTMLCSS`. Cuando le mandas contenido nuevo, **compara por `id` contra lo que ya tiene** y decide qué hay que volver a pintar. El `renderType` de cada sección es lo que decide cómo se actualiza:
+El widget guarda en memoria las secciones que recibe, identificadas por su `id_DocumentHTMLCSS`. Cuando le mandas contenido nuevo, **compara por `id` contra lo que ya tiene** y decide qué hay que cambiar en la página. El `renderType` de cada sección es lo que decide cómo se actualiza:
 
 | `renderType` | Qué es | Qué pasa si cambia |
 |---|---|---|
@@ -42,6 +42,8 @@ const resultado = viewer.updateSections([
 // resultado = { mode: 'patched', changedIds: ['novedades'], issues: [] }
 ```
 
+Desde una acción o `load`, usa mejor el [`updateSections` que reciben](apps.md#dónde-va-la-lógica): no hace nada si el usuario ya salió de la pantalla.
+
 > `updateSections` y `refresh` están disponibles en el elemento una vez que se crea. Si los llamas justo al cargar la página, espera al evento `ready`.
 
 Para **quitar** una sección, reenvía el JSON completo sin ella (una `dynamic` desaparece sin tocar las demás; quitar una `static` recarga todo).
@@ -52,8 +54,10 @@ Para **quitar** una sección, reenvía el JSON completo sin ella (una `dynamic` 
 
 ## Qué se conserva y qué se pierde
 
-- Al actualizar una `dynamic`, esa sección se vuelve a crear: **su formulario se reinicia**. Las demás conservan su elemento, su formulario y lo que el usuario haya escrito.
-- Al recargar por un cambio `static`, se recrean **todas** las secciones: se pierde lo escrito en todos los formularios. Es el motivo de la regla: una sección `static` es la que no esperas cambiar mientras alguien está usando la pantalla.
+- Al actualizar una `dynamic`, **solo se toca lo que cambió en su HTML**. Lo demás sigue siendo el mismo elemento: conserva lo escrito, el foco, los videos en marcha y lo que haya cambiado otro script.
+- En un campo que el usuario ya cambió manda lo escrito; en los demás, el `value` nuevo. Con [`@input` o `@change`](javascript.md#click-input-y-change), que ya le cuentan a tu acción lo que se escribe, manda siempre el `value` nuevo.
+- En una lista, pon `data-key` a cada fila con algo que la identifique. Así cada una sigue siendo la misma al insertar, quitar u ordenar: `<li data-key="42">`. También sirve un `id`. Sin ninguno el resultado es correcto, pero una fila puede reutilizar el elemento de otra.
+- Al recargar por un cambio `static`, se crean de nuevo **todas** las secciones: se pierde lo escrito en todos los formularios. Es el motivo de la regla: una sección `static` es la que no esperas cambiar mientras alguien está usando la pantalla.
 - Reenviar el mismo contenido nunca recrea nada.
 
 ## Evento `contentUpdated`
@@ -88,7 +92,7 @@ Antes, una sección mal formada se descartaba en silencio. Ahora se pinta si se 
 
 Cada `<ux-driven-viewer>` tiene su propia memoria de secciones: dos widgets con contenido distinto no se pisan.
 
-## Cambios en caliente (librería Angular / servicio)
+## Cambios en caliente (servicio)
 
 `DynamicViewerService` también permite cambiar una sección sin pasar por el JSON, con `updateTable(id, selector, datos)` y `updateBindingValue(id, selector, valor)`. Solo renuevan esa sección y no cuentan como cambio del JSON: reenviar el mismo JSON después no los revierte.
 

@@ -21,6 +21,10 @@
  *   regulares sobre el texto: comentarios, cadenas y bloques anidados los
  *   entiende el propio navegador.
  *
+ * - Las reglas `@scope` se descartan, y también los selectores que miran la
+ *   página aunque lleven prefijo (ver `readsPage`): con ellos y `url(...)` se
+ *   le podrían sacar datos, como el valor de un campo oculto.
+ *
  * Qué NO se puede aislar con selectores y se deja global: `@font-face` y
  * `@property` (sus nombres son globales por definición) y `@page`. Los
  * `@keyframes` sí se aíslan renombrándolos.
@@ -32,9 +36,9 @@ const IDENT_CHAR = /[A-Za-z0-9_\\-]|[^\x00-\x7f]/;
 /** `html`, `body` o `:root` como inicio de un selector. */
 const ROOT_TOKEN = /^(?:html|body|:root)(?![\w-])/i;
 
-/** Clase que identifica la sección con el `contentId` dado. */
+/** Clase que identifica la sección con el `contentId` dado. Una clase no admite espacios: van como `-`. */
 export function scopeClassFor(contentId: string): string {
-  return `dynamic-${contentId}`;
+  return `dynamic-${contentId.replace(/\s+/g, '-')}`;
 }
 
 function escapeIdent(value: string): string {
@@ -124,22 +128,23 @@ interface RuleContainer {
 // Reglas
 // ---------------------------------------------------------------------------
 
-function scopeRules(container: RuleContainer, context: ScopeContext): void {
+function scopeRules(container: RuleContainer, context: ScopeContext, isNested = false): void {
   // De atrás hacia adelante: borrar una regla no corre los índices pendientes.
   for (let i = container.cssRules.length - 1; i >= 0; i--) {
     const rule = container.cssRules[i];
 
     if (rule instanceof CSSStyleRule) {
-      if (!scopeStyleRule(rule, context)) container.deleteRule(i);
-    } else if (rule instanceof CSSImportRule || isNamespaceRule(rule)) {
-      // @import carga recursos externos y @namespace altera el documento.
+      if (!scopeStyleRule(rule, context, isNested)) container.deleteRule(i);
+      else if ((rule as Partial<RuleContainer>).cssRules) scopeRules(rule as unknown as RuleContainer, context, true);
+    } else if (rule instanceof CSSImportRule || isNamespaceRule(rule) || rule.constructor?.name === 'CSSScopeRule') {
+      // @import carga recursos externos, @namespace altera el documento y la raíz de @scope puede ser la página.
       container.deleteRule(i);
     } else if (rule instanceof CSSKeyframesRule) {
       renameKeyframes(rule, context);
     } else if (isGroupingRule(rule)) {
       // @media, @supports, @container, @layer { ... }: sus reglas internas
       // también se aíslan.
-      scopeRules(rule, context);
+      scopeRules(rule, context, isNested);
     }
     // @font-face, @property, @page, @layer a, b; ... se dejan como están.
   }
@@ -150,17 +155,15 @@ function isNamespaceRule(rule: CSSRule): boolean {
 }
 
 function isGroupingRule(rule: CSSRule): rule is CSSGroupingRule {
-  if (typeof CSSGroupingRule === 'undefined' || !(rule instanceof CSSGroupingRule)) return false;
-  // En @scope las reglas internas son relativas a su propia raíz: reescribirlas
-  // las rompería. Es una sintaxis que el backend no genera; se deja intacta.
-  return rule.constructor?.name !== 'CSSScopeRule';
+  return typeof CSSGroupingRule !== 'undefined' && rule instanceof CSSGroupingRule;
 }
 
 /** Devuelve `false` si la regla no se pudo aislar y hay que descartarla. */
-function scopeStyleRule(rule: CSSStyleRule, context: ScopeContext): boolean {
+function scopeStyleRule(rule: CSSStyleRule, context: ScopeContext, isNested: boolean): boolean {
   const original = rule.selectorText;
+  if (readsPage(original)) return false;
   const scoped = splitSelectorList(original)
-    .map((selector) => scopeSelector(selector, context))
+    .map((selector) => (isNested && isRelative(selector) ? selector : scopeSelector(selector, context)))
     .join(', ');
 
   if (scoped === original) return true;
@@ -204,6 +207,27 @@ export function splitSelectorList(selectorList: string): string[] {
   parts.push(selectorList.slice(start));
 
   return parts.map((part) => part.trim()).filter((part) => part.length > 0);
+}
+
+/** Una regla anidada ya depende de la que la contiene, salvo que use `&` en otro sitio que al empezar: `#host:not(&)`. */
+const isRelative = (selector: string): boolean => selector.startsWith('&') || !selector.includes('&');
+
+/**
+ * ¿Se cumple o no según lo que haya fuera de la sección? El prefijo solo limita
+ * a qué elementos se aplica: `:is(body:has([value^="a"]) *)` mira toda la
+ * página. Pasa cuando el argumento de `:is()`, `:not()`... tiene más de un
+ * elemento y comprueba atributos o contenido.
+ */
+function readsPage(selectorList: string): boolean {
+  let rest = selectorList.replace(/"(?:\\.|[^"\\])*"|\\./g, '').replace(/\[[^\]]*\]/g, '[]');
+  // De dentro afuera: cada `:pseudo(...)` ya revisado se cambia por `[]` si comprobaba algo.
+  for (;;) {
+    const [found, name, args] = /:([\w-]+)\(([^()]*)\)/.exec(rest) ?? [];
+    if (found === undefined) return false;
+    const reads = name === 'has' || args.includes('[]');
+    if (name !== 'has' && args.split(',').some((part) => part.includes('[]') && /[\s>+~]/.test(part.trim()))) return true;
+    rest = rest.replace(found, reads ? '[]' : '');
+  }
 }
 
 function scopeSelector(selector: string, context: ScopeContext): string {

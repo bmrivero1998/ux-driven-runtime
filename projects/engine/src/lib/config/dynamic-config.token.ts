@@ -1,9 +1,9 @@
-import { InjectionToken } from '@angular/core';
+import { InjectionToken } from '@uxdriven/core';
 
 // Interfaz para definir qué puede configurar el usuario
 export interface DynamicLibraryConfig {
   apiUrl?: string;
-  // --- MEJORA PARA CSS FRAMEWORKS ---
+  // --- MEJORA PARA CSS FRAMEWORKS --- (un texto vacío: ninguna clase)
   errorClassName?: string;   // Ej: 'is-invalid' (Bootstrap) o 'border-red-500' (Tailwind)
   successClassName?: string; // Ej: 'is-valid' (Bootstrap) o 'border-green-500' (Tailwind)
   defaultErrorMessages?:DefaultErrorMessages

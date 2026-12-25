@@ -17,9 +17,50 @@ describe('css-scoper', () => {
       .map((r) => r.selectorText);
   }
 
+  describe('lo que mira o toca la página no pasa', () => {
+    it('elimina las reglas @scope, también dentro de otras', () => {
+      expect(scopeCss('@scope (html) { #host { color: red } }', SCOPE)).toBe('');
+      expect(scopeCss('@media all { @scope (html) { #host { color: red } } }', SCOPE)).not.toContain('#host');
+      expect(scopeCss('p { @scope (html) { #host { color: red } } }', SCOPE)).not.toContain('#host');
+    });
+
+    it('una regla anidada que usa & para salir recibe el prefijo; las demás quedan igual', () => {
+      const css = scopeCss('p { #host:not(&) { color: red } .oscuro & { color: blue } &:hover { color: green } b { color: gray } }', SCOPE);
+      expect(css).toContain(`${W} #host:not(&)`);
+      expect(css).toContain(`${W} .oscuro &`);
+      expect(css).toMatch(/[^)] &:hover/);
+      expect(css).not.toContain(`${W} b`);
+      expect(css).not.toContain(`${W} & b`);
+      expect(scopeCss(css, SCOPE)).toBe(css);
+    });
+
+    it('descarta los selectores que comprueban algo de fuera de la sección', () => {
+      for (const selector of [
+        ':is(body:has(input[value^="Z"]) *)',
+        'p:not(body:has(.x) *)',
+        ':where(input[value^="Z"] ~ * *)',
+        ':is(:is(body:has([a])) p)',
+        'p:nth-child(1 of [data-x] *)',
+      ]) {
+        expect(selectors(`${selector} { color: red }`)).withContext(selector).toEqual([]);
+        expect(scopeCss(`i { &${selector.slice(selector.indexOf(':'))} { color: red } }`, SCOPE)).withContext(selector).not.toContain('red');
+      }
+    });
+
+    it('conserva los selectores habituales con :is, :not y :has', () => {
+      for (const selector of ['p:not(:has(img))', ':is(h1, h2) > .a', ':is(.a > h2, .b h2)', 'input:not([type="a b"])', 'li:nth-child(2n+1)', '.card:has(> img[alt])']) {
+        expect(selectors(`${selector} { color: red }`).length).withContext(selector).toBe(1);
+      }
+    });
+  });
+
   describe('scopeClassFor', () => {
     it('antepone dynamic- al id de contenido', () => {
       expect(scopeClassFor('compiled-123-abc')).toBe('dynamic-compiled-123-abc');
+    });
+
+    it('un id con espacios da una sola clase válida', () => {
+      expect(scopeClassFor('mi  sección 1')).toBe('dynamic-mi-sección-1');
     });
   });
 
@@ -189,8 +230,8 @@ describe('css-scoper', () => {
       );
 
       expect(css).toContain('@keyframes dynamic-sec1__aparecer');
-      // El navegador normaliza el shorthand: el nombre pasa al final.
-      expect(css).toMatch(/animation:[^;]*running dynamic-sec1__aparecer;/);
+      // El navegador normaliza el shorthand: el nombre pasa al final. Firefox y WebKit omiten los valores por defecto (`running`).
+      expect(css).toMatch(/animation: 1s ease-in[^;]* dynamic-sec1__aparecer;/);
       expect(css).toMatch(/animation-name:\s*dynamic-sec1__aparecer/);
       expect(css).not.toMatch(/@keyframes aparecer/);
     });

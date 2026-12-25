@@ -1,0 +1,15 @@
+{
+  // El widget, con su propia versión de RxJS: avisa si se usa algo que no tiene (ver scripts/mini-rxjs.js).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [],
+    "paths": {
+      "rxjs": ["./projects/runtime/src/lib/rxjs/mini-rxjs.ts"],
+      "rxjs/operators": ["./projects/runtime/src/lib/rxjs/mini-rxjs.ts"],
+      "@uxdriven/core": ["./projects/core/src/public-api.ts"],
+      "@uxdriven/engine/authoring": ["./projects/engine/src/authoring.ts"],
+      "@uxdriven/engine": ["./projects/engine/src/public-api.ts"]
+    }
+  },
+  "include": ["projects/runtime/src/main.ts", "projects/engine/src/dev.d.ts"]
+}

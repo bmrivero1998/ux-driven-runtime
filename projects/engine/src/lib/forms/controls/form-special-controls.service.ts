@@ -1,6 +1,4 @@
-import { HttpClient } from '@angular/common/http';
-import { inject, Injectable, Injector, Renderer2, RendererFactory2 } from '@angular/core';
-import { FormControl } from '@angular/forms';
+import { FormControl, HttpClient, Injector, Renderer2, RendererFactory2, inject } from '@uxdriven/core';
 import { Observable, catchError, debounceTime, defer, distinctUntilChanged, from, map, of, switchMap, throwError } from 'rxjs';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
 import {
@@ -9,6 +7,8 @@ import {
   FormFieldMapping,
   MultiSelectConfig,
 } from '../../models/form-field-mapping.model';
+import { text as uxText } from '../../i18n/i18n';
+import { sanitizeHtml } from '../../dom/sanitize-html';
 import { resolveTrustedUrl } from './trusted-url';
 
 /** Un datalist con cientos de opciones es inusable; se muestran las primeras. */
@@ -23,13 +23,12 @@ const MAX_SUGGESTIONS = 50;
  * se guardan en el `externalInstances` del formulario que las creó, para
  * poder actualizarlas o destruirlas sin volver a buscarlas en el DOM.
  */
-@Injectable({
-  providedIn: 'root',
-})
 export class FormSpecialControlsService {
   private renderer: Renderer2;
   private readonly injector = inject(Injector);
   private readonly config = inject(DYNAMIC_CONFIG, { optional: true });
+
+  static readonly deps = [RendererFactory2];
 
   constructor(rendererFactory: RendererFactory2) {
     this.renderer = rendererFactory.createRenderer(null, null);
@@ -164,8 +163,10 @@ export class FormSpecialControlsService {
     if (mapping.richTextConfig) {
       const instance = externalInstances.get(`${mapping.controlName}-editor`);
       if (instance && mapping.richTextConfig.editorType === 'quill') {
+        // Si es lo que ya hay, viene del editor: reescribirlo movería el cursor.
         if (instance.root.innerHTML !== value) {
-          instance.root.innerHTML = value || '';
+          const clean = sanitizeHtml(value);
+          if (instance.root.innerHTML !== clean) instance.root.innerHTML = clean;
         }
       }
     }
@@ -217,11 +218,11 @@ export class FormSpecialControlsService {
               ['clean'],
             ],
           },
-          placeholder: 'Escribe aquí...',
+          placeholder: uxText('editor'),
         });
 
         if (control.value) {
-          quill.root.innerHTML = control.value;
+          quill.root.innerHTML = sanitizeHtml(control.value);
         }
 
         quill.on('text-change', () => {
@@ -466,6 +467,7 @@ export class FormSpecialControlsService {
   }
 
   private createPasswordToggle(input: HTMLInputElement, container: HTMLElement): void {
+    if (input.nextElementSibling?.classList.contains('password-toggle')) return; // ya lo tiene
     const wrapper = this.renderer.createElement('div');
     this.renderer.setStyle(wrapper, 'position', 'relative');
     this.renderer.setStyle(wrapper, 'display', 'inline-block');
@@ -478,9 +480,11 @@ export class FormSpecialControlsService {
 
     const toggleBtn = this.renderer.createElement('button');
     this.renderer.setAttribute(toggleBtn, 'type', 'button');
+    this.renderer.setAttribute(toggleBtn, 'aria-label', uxText('showPassword'));
+    this.renderer.setAttribute(toggleBtn, 'aria-pressed', 'false');
     this.renderer.addClass(toggleBtn, 'password-toggle');
     this.renderer.setStyle(toggleBtn, 'position', 'absolute');
-    this.renderer.setStyle(toggleBtn, 'right', '10px');
+    this.renderer.setStyle(toggleBtn, 'insetInlineEnd', '10px');
     this.renderer.setStyle(toggleBtn, 'top', '50%');
     this.renderer.setStyle(toggleBtn, 'transform', 'translateY(-50%)');
     this.renderer.setStyle(toggleBtn, 'background', 'transparent');
@@ -497,6 +501,7 @@ export class FormSpecialControlsService {
     this.renderer.listen(toggleBtn, 'click', () => {
       const isPassword = input.type === 'password';
       input.type = isPassword ? 'text' : 'password';
+      this.renderer.setAttribute(toggleBtn, 'aria-pressed', String(isPassword));
 
       this.renderer.removeClass(eyeIcon, isPassword ? 'fa-eye' : 'fa-eye-slash');
       this.renderer.addClass(eyeIcon, isPassword ? 'fa-eye-slash' : 'fa-eye');
@@ -512,7 +517,7 @@ export class FormSpecialControlsService {
       this.renderer.setProperty(
         displayEl,
         'textContent',
-        `${selected.slice(0, config.maxSelections).join(separator)} y ${selected.length - config.maxSelections} más`,
+        uxText('more', { list: selected.slice(0, config.maxSelections).join(separator), n: selected.length - config.maxSelections }),
       );
     } else {
       this.renderer.setProperty(displayEl, 'textContent', text);

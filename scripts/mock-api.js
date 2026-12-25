@@ -1,10 +1,14 @@
 /**
- * API de prueba para el playground, sin dependencias:
+ * API de DEMOSTRACIÓN, sin dependencias. Solo para desarrollo: los datos son
+ * inventados, la contraseña es pública y todo se pierde al cerrarla.
  *   - `POST|PUT /api/archivos`   recibe subidas de archivos
  *   - `GET /api/ciudades?q=...`  sugerencias para el autocompletado
+ *   - `POST /api/login`, `POST /api/logout`, `GET /api/me`, `GET /api/pedidos`
+ *     una sesión con cookie httpOnly. Entra con demo@ejemplo.com / demo. Está en
+ *     projects/create, porque un proyecto nuevo se la lleva como `api-demo.mjs`
  *
- *   npm run mock-api          # escucha en http://localhost:3001
- *   npm start                 # el playground redirige /api a ese puerto (ver proxy.conf.json)
+ * `npm start` y `npm run playground` la usan solos si no hay otra API en el
+ * puerto 3001, y también `npm run preview`. Aparte: `npm run mock-api`.
  *
  * Lee el cuerpo despacio (64 KB cada 80 ms) para que el avance se vea incluso
  * con archivos pequeños. Respuestas especiales según el nombre del archivo:
@@ -13,6 +17,7 @@
  *   - contiene "vacio"  -> 200 sin cuerpo
  */
 const http = require('http');
+const net = require('net');
 
 const CHUNK_BYTES = 64 * 1024;
 const CHUNK_DELAY_MS = 80;
@@ -73,6 +78,9 @@ function handleCities(req, res) {
   setTimeout(() => send(res, 200, matches), 150);
 }
 
+/** La sesión, que es también la API de los proyectos nuevos. */
+const session = import('../projects/create/templates/tienda/api-demo.mjs');
+
 function createServer() {
   return http.createServer((req, res) => {
     const path = (req.url || '').split('?')[0];
@@ -81,14 +89,37 @@ function createServer() {
     } else if (path === '/api/ciudades' && req.method === 'GET') {
       handleCities(req, res);
     } else {
-      send(res, 404, { error: 'No encontrado' });
+      session.then(({ apiDemo }) => apiDemo(req, res)).catch(() => send(res, 500, { error: 'Fallo de la API de demostración' }));
     }
   });
 }
 
-module.exports = { handleUpload, handleCities, createServer };
+const OWN_API = 'http://localhost:3001';
+const demo = createServer().listeners('request')[0];
+let noticed = false;
+
+/** Para `proxy`: a tu API si está encendida; si no, responde la de demostración. */
+function apiOrDemo(req, res) {
+  return new Promise((resolve) => {
+    const { hostname, port } = new URL(OWN_API);
+    const probe = net.connect(port, hostname);
+    probe.once('connect', () => {
+      probe.destroy();
+      noticed = false;
+      resolve(OWN_API + req.url);
+    });
+    probe.once('error', () => {
+      if (!noticed) console.log(`No hay una API en el puerto ${port}: responde la de demostración (scripts/mock-api.js).`);
+      noticed = true;
+      demo(req, res);
+      resolve();
+    });
+  });
+}
+
+module.exports = { apiOrDemo, handleUpload, handleCities, createServer };
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3001;
-  createServer().listen(port, () => console.log(`API de prueba en http://localhost:${port}  (POST /api/archivos)`));
+  createServer().listen(port, () => console.log(`API de demostración en http://localhost:${port}`));
 }

@@ -1,19 +1,23 @@
 /**
  * Playground: una página host de mentira para desarrollar y probar el widget.
  *
- * A propósito NO usa Angular: consume `<ux-driven-viewer>` igual que lo haría
+ * No usa la API interna: consume `<ux-driven-viewer>` igual que lo haría
  * cualquier host real (propiedades JS + eventos del DOM). Lo único que comparte
  * con el runtime es que lo importa desde el código fuente para tener recarga
  * en caliente con `npm start`.
  */
 import '../../runtime/src/main';
 
-/** Esquemas servidos desde examples/schemas (ver `assets` en angular.json). */
+/** Esquemas servidos desde examples/schemas (ver scripts/serve.js). */
 const EXAMPLES: Record<string, string> = {
+  'Contacto (archivo de pantalla)': 'screens/contacto.js',
+  'Tienda (pantalla en JavaScript)': 'screens/tienda.js',
+  'Componentes (sin escribir HTML)': 'schemas/componentes.json',
+  'Pasos, radios, archivo y tabla': 'schemas/solicitud.json',
   'Static y dynamic (actualizar secciones)': 'schemas/secciones.json',
   'Formulario de varios pasos': 'schemas/pasos.json',
-  'Autocompletado (necesita npm run mock-api)': 'schemas/autocompletado.json',
-  'Subida de archivos (necesita npm run mock-api)': 'schemas/archivos.json',
+  'Autocompletado': 'schemas/autocompletado.json',
+  'Subida de archivos': 'schemas/archivos.json',
   'Tailwind (el playground lo carga por CDN)': 'schemas/tailwind.json',
   'Landing estática': 'schemas/landing.json',
   'Formulario básico': 'schemas/formulario-basico.json',
@@ -37,11 +41,13 @@ const WIDGET_EVENTS = [
 interface Section {
   id_DocumentHTMLCSS: string;
   renderType: 'static' | 'dynamic';
-  htmlComponent: string;
+  htmlComponent?: string;
+  components?: unknown[];
 }
 
 type ViewerElement = HTMLElement & {
   localSchema?: unknown;
+  screen?: unknown;
   /** Lo publica el widget en el propio elemento (ver docs/updating-content.md). */
   updateSections?: (sections: unknown) => { mode: string; changedIds: string[]; issues: string[] };
 };
@@ -81,9 +87,20 @@ function logEvent(name: string, detail: unknown): void {
 async function loadExample(url: string): Promise<void> {
   status.textContent = `Cargando ${url}…`;
   try {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    currentSchema = await response.json();
+    if (url.endsWith('.js')) {
+      const module = await import(new URL(url, document.baseURI).href);
+      if (!module.default) {
+        currentSchema = [];
+        viewer.screen = module;
+        status.textContent = url;
+        return;
+      }
+      currentSchema = module.default;
+    } else {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      currentSchema = await response.json();
+    }
     viewer.localSchema = structuredClone(currentSchema);
     status.textContent = url;
   } catch (error) {
@@ -104,9 +121,16 @@ function changeSection(renderType: Section['renderType']): void {
     return;
   }
 
-  const stamp = `<small class="pg-stamp"> · actualizada ${new Date().toLocaleTimeString()}</small>`;
-  target.htmlComponent = target.htmlComponent.replace(/<small class="pg-stamp">.*?<\/small>/, '');
-  target.htmlComponent = target.htmlComponent.replace(/(<\/(?:span|footer|nav|div|p|form)>)$/, `${stamp}$1`);
+  const time = new Date().toLocaleTimeString();
+  if (target.components) {
+    const others = target.components.filter((component) => (component as { class?: string }).class !== 'pg-stamp');
+    target.components = [...others, { type: 'text', as: 'small', class: 'pg-stamp', text: `actualizada ${time}` }];
+  } else {
+    const stamp = `<small class="pg-stamp"> · actualizada ${time}</small>`;
+    target.htmlComponent = (target.htmlComponent ?? '')
+      .replace(/<small class="pg-stamp">.*?<\/small>/, '')
+      .replace(/(<\/(?:span|footer|nav|div|p|form)>)$/, `${stamp}$1`);
+  }
 
   viewer.updateSections([structuredClone(target)]);
 }

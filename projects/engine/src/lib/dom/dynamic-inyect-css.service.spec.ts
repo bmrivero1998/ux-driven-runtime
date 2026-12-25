@@ -1,7 +1,6 @@
-import { TestBed } from '@angular/core/testing';
+import { DOCUMENT, Renderer2, RendererFactory2 } from '@uxdriven/core';
+import { TestBed } from '@uxdriven/core/testing';
 import { DynamicInyectCssService } from './dynamic-inyect-css.service';
-import { Renderer2, RendererFactory2 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
 
 describe('DynamicInyectCssService', () => {
   let service: DynamicInyectCssService;

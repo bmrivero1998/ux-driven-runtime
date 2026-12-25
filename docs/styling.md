@@ -67,10 +67,14 @@ Por debajo, cada selector se reescribe como `:where(.dynamic-compiled-123) .card
 | `.dynamic-<id> { … }` | Estila el propio contenedor de la sección. |
 | `body { … }`, `html { … }`, `:root { … }` | Significan "la raíz de la sección", no la página. Las variables CSS de `:root` quedan definidas solo para esa sección. |
 | `@media`, `@supports`, `@container`, `@layer { … }` | Sus reglas internas también se aíslan. |
-| CSS anidado (`.a { .b { … } }`) | Se aísla la regla exterior; las anidadas la heredan. |
+| CSS anidado (`.a { .b { … } }`) | Se aísla la regla exterior; las anidadas la heredan. Si usan `&` en otro sitio que al empezar (`.oscuro &`), también se aíslan. |
 | `@keyframes nombre` | Se renombra a `dynamic-<id>__nombre` y se actualizan `animation` / `animation-name`, así dos secciones pueden usar el mismo nombre sin pisarse. |
 | `@import` | **Se elimina.** Carga recursos externos y no se permite. |
+| `@scope` | **Se elimina.** Podría apuntar a la página. |
+| `:is()`, `:not()` o `:where()` con varios elementos y un atributo o `:has()` dentro: `:is(body:has([value^="a"]) *)` | **Se elimina.** Comprobaría datos de la página. `:is(.a > h2, .b h2)` y `:not(:has(img))` sí valen. |
 | `@font-face`, `@property`, `@page` | Se dejan tal cual: sus nombres son globales por definición y no se pueden aislar con selectores. Si dos secciones declaran la misma `font-family` con fuentes distintas, gana la última. |
+
+Los `<style>` del `htmlComponent` siguen las mismas reglas.
 
 Una regla cuyo selector el navegador no admite tras reescribirlo se descarta en lugar de dejarla sin aislar.
 
@@ -78,7 +82,7 @@ Una regla cuyo selector el navegador no admite tras reescribirlo se descarta en 
 
 El aislamiento va en una sola dirección: protege a la página de la sección, pero **la página sigue afectando a la sección**. El widget no usa Shadow DOM a propósito, para que el Bootstrap del host, sus `data-bs-*` y las anclas entre secciones sigan funcionando. Una regla del host como `h1 { color: red }` colorea también los `h1` de las secciones, salvo que la sección declare su propio estilo.
 
-### Para quien usa la librería Angular
+### Para quien usa el motor como librería
 
 `DynamicViewerComponent` pone la clase `dynamic-<contentId>` en su elemento anfitrión y aísla su `cssContentString` contra ella. Si inyectas CSS por tu cuenta con `DynamicInyectCssService`, pasa `{ scopeClass }` como cuarto argumento, o usa directamente `scopeCss(css, scopeClass)`.
 
@@ -89,10 +93,10 @@ El motor marca cada campo según su estado:
 | Estado | Clase por defecto |
 |---|---|
 | Inválido (tras interactuar) | `is-invalid` |
-| Válido (tras interactuar) | `is-valid` |
+| Válido (tras interactuar) | `is-valid`. En una [app](apps.md), ninguna. |
 | Deshabilitado | `disabled` |
 
-Son las clases de Bootstrap. Se cambian con `error-class` / `success-class` en el widget (ver arriba) o, como librería Angular, con `DYNAMIC_CONFIG` (`errorClassName`, `successClassName`).
+Son las clases de Bootstrap. Se cambian con `error-class` / `success-class` en el widget (ver arriba) o, usando el motor como librería, con `DYNAMIC_CONFIG` (`errorClassName`, `successClassName`).
 
 El texto del error se escribe en el elemento indicado por `errorDisplaySelector` de cada mapping; ver [validators.md](validators.md).
 

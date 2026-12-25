@@ -1,8 +1,10 @@
-import { HttpClient, HttpErrorResponse, HttpEvent, HttpEventType } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
-import { Observable, combineLatest, distinctUntilChanged, map, startWith, catchError, throwError } from 'rxjs';
+import { HttpClient, HttpErrorResponse, HttpEvent, HttpEventType, inject } from '@uxdriven/core';
+import { Observable, combineLatest, distinctUntilChanged, map, startWith, catchError, defer, of, switchMap, throwError } from 'rxjs';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
-import { FileUploadConfig } from '../../models/form-field-mapping.model';
+import { customUploader } from '../../extensions/registry';
+import { FileUploadConfig, FileUploader, UploadValues } from '../../models/form-field-mapping.model';
+import { text } from '../../i18n/i18n';
+import { valueAt } from '../../util/value-at';
 import { resolveTrustedUrl } from './trusted-url';
 
 /** Estado de una subida en curso. */
@@ -14,22 +16,22 @@ export interface UploadState {
   result?: unknown;
 }
 
-/** La subida no se pudo hacer. `message` está listo para mostrarse al usuario. */
+/** La subida no se pudo hacer. `message` está listo para mostrarse al usuario; si es una función, sigue al idioma actual. */
 export class FileUploadError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string | (() => string)) {
+    super(typeof message === 'string' ? message : undefined);
     this.name = 'FileUploadError';
+    if (typeof message === 'function') Object.defineProperty(this, 'message', { get: message });
   }
 }
 
 /**
  * Sube archivos a la `uploadUrl` configurada en un campo, con avance.
  *
- * Una petición por archivo, en paralelo, multipart/form-data. Cancelar la
- * suscripción aborta las peticiones. No fija cabeceras: para autenticar usa
- * un interceptor de `HttpClient` en tu aplicación.
+ * Una petición por archivo, en paralelo. Cancelar la suscripción las aborta.
+ * Nada depende de un backend concreto: el cuerpo, las cabeceras y cómo leer la
+ * respuesta se configuran, y `upload` sustituye a la petición entera.
  */
-@Injectable({ providedIn: 'root' })
 export class FileUploadTransferService {
   private readonly http = inject(HttpClient);
   private readonly config = inject(DYNAMIC_CONFIG, { optional: true });
@@ -41,8 +43,8 @@ export class FileUploadTransferService {
   public resolveUrl(url: string, extraOrigins: string[] = []): string {
     try {
       return resolveTrustedUrl(url, this.config, extraOrigins, 'subida');
-    } catch (error) {
-      throw new FileUploadError(error instanceof Error ? error.message : 'La URL de subida no es válida.');
+    } catch {
+      throw new FileUploadError(() => text(url?.trim() ? 'file.untrustedUrl' : 'file.noUrl'));
     }
   }
 
@@ -51,28 +53,19 @@ export class FileUploadTransferService {
    * `done` con la respuesta. Falla con `FileUploadError`.
    */
   public upload(files: File[], config: FileUploadConfig, extraOrigins: string[] = []): Observable<UploadState> {
-    let url: string;
+    let send: (file: File) => Observable<FileProgress>;
     try {
-      url = this.resolveUrl(config.uploadUrl ?? '', extraOrigins);
+      send = config.upload ? this.customUpload(config.upload) : this.request(config, extraOrigins);
     } catch (error) {
       return throwError(() => error);
     }
 
-    const method = config.method === 'PUT' ? 'PUT' : 'POST';
-    const fieldName = config.fieldName || 'file';
-
-    const transfers = files.map((file) => {
-      const body = new FormData();
-      body.append(fieldName, file, file.name);
-
-      return this.http
-        .request(method, url, { body, observe: 'events', reportProgress: true, responseType: 'text' })
-        .pipe(
-          map((event) => this.toProgress(event, file)),
-          startWith<FileProgress>({ loaded: 0, total: file.size, done: false }),
-          catchError((error) => throwError(() => this.toUploadError(error, file))),
-        );
-    });
+    const transfers = files.map((file) =>
+      send(file).pipe(
+        startWith<FileProgress>({ loaded: 0, total: file.size, done: false }),
+        catchError((error) => throwError(() => this.toUploadError(error, file, config.errorPath))),
+      ),
+    );
 
     return combineLatest(transfers).pipe(
       map((states): UploadState => {
@@ -83,34 +76,90 @@ export class FileUploadTransferService {
 
         if (!done) return { status: 'uploading', progress };
 
-        const results = states.map((state) => this.parseBody(state.body));
+        const results = states.map((state) => state.result ?? null);
         return { status: 'done', progress: 100, result: files.length > 1 || config.multiple ? results : results[0] };
       }),
       distinctUntilChanged((a, b) => a.status === b.status && a.progress === b.progress),
     );
   }
 
-  private toProgress(event: HttpEvent<string>, file: File): FileProgress {
+  /** Una petición por archivo a `uploadUrl`. */
+  private request(config: FileUploadConfig, extraOrigins: string[]): (file: File) => Observable<FileProgress> {
+    const url = this.resolveUrl(config.uploadUrl ?? '', extraOrigins);
+    const method = config.method === 'PUT' || config.method === 'PATCH' ? config.method : 'POST';
+
+    return (file) =>
+      combineLatest([valuesFor(config.headers, file), valuesFor(config.data, file)]).pipe(
+        switchMap(([headers, data]) => {
+          let body: File | FormData = file;
+          if (config.bodyType !== 'binary') {
+            body = new FormData();
+            // Antes que el archivo: hay servidores que leen el cuerpo en orden (S3, por ejemplo).
+            for (const [name, value] of Object.entries(data)) body.append(name, value);
+            body.append(config.fieldName || 'file', file, file.name);
+          }
+          return this.http.request(method, url, { body, headers, observe: 'events', reportProgress: true, responseType: 'text' });
+        }),
+        map((event) => this.toProgress(event, file, config.resultPath)),
+      );
+  }
+
+  /** La función de la página, con la misma forma que una petición: avisa del avance y se puede cancelar. */
+  private customUpload(upload: string | FileUploader): (file: File) => Observable<FileProgress> {
+    const run = typeof upload === 'function' ? upload : customUploader(upload);
+    if (!run) throw new FileUploadError(`La subida "${upload}" no está registrada con UXDriven.uploader.`);
+
+    return (file) =>
+      new Observable((observer) => {
+        const controller = new AbortController();
+        const onProgress = (percent: number) =>
+          observer.next({ loaded: (Math.min(Math.max(Number(percent) || 0, 0), 100) / 100) * file.size, total: file.size, done: false });
+        Promise.resolve()
+          .then(() => run(file, { onProgress, signal: controller.signal }))
+          .then(
+            (result) => {
+              observer.next({ loaded: file.size, total: file.size, done: true, result });
+              observer.complete();
+            },
+            (error) => observer.error(error),
+          );
+        return () => controller.abort();
+      });
+  }
+
+  private toProgress(event: HttpEvent<string>, file: File, resultPath: string | undefined): FileProgress {
     if (event.type === HttpEventType.UploadProgress) {
       return { loaded: event.loaded, total: event.total ?? file.size, done: false };
     }
     if (event.type === HttpEventType.Response) {
-      return { loaded: file.size, total: file.size, done: true, body: event.body };
+      const response = this.parseBody(event.body);
+      const result = resultPath ? valueAt(response, resultPath) : response;
+      if (resultPath && result === undefined) {
+        throw new FileUploadError(() => text('file.noPath', { name: file.name, path: resultPath }));
+      }
+      return { loaded: file.size, total: file.size, done: true, result };
     }
     return { loaded: 0, total: file.size, done: false };
   }
 
-  private toUploadError(error: unknown, file: File): FileUploadError {
+  private toUploadError(error: unknown, file: File, errorPath: string | undefined): FileUploadError {
     if (error instanceof FileUploadError) return error;
 
+    const localized = (key: 'offline' | 'rejectedSize' | 'rejectedType' | 'forbidden' | 'failedStatus' | 'failed', status?: number) =>
+      new FileUploadError(() => text(`file.${key}`, { name: file.name, status }));
+
     if (error instanceof HttpErrorResponse) {
-      if (error.status === 0) return new FileUploadError(`No se pudo subir "${file.name}": sin conexión con el servidor.`);
-      if (error.status === 413) return new FileUploadError(`El servidor rechazó "${file.name}": el archivo es demasiado grande.`);
-      if (error.status === 415) return new FileUploadError(`El servidor rechazó "${file.name}": tipo de archivo no admitido.`);
-      if (error.status === 401 || error.status === 403) return new FileUploadError(`No tienes permiso para subir "${file.name}".`);
-      return new FileUploadError(`No se pudo subir "${file.name}" (HTTP ${error.status}).`);
+      const reason = errorPath && typeof error.error === 'string' ? valueAt(this.parseBody(error.error), errorPath) : undefined;
+      if (typeof reason === 'string' && reason) return new FileUploadError(reason);
+      if (error.status === 0) return localized('offline');
+      if (error.status === 413) return localized('rejectedSize');
+      if (error.status === 415) return localized('rejectedType');
+      if (error.status === 401 || error.status === 403) return localized('forbidden');
+      return localized('failedStatus', error.status);
     }
-    return new FileUploadError(`No se pudo subir "${file.name}".`);
+    // El motivo que da la función de la página. Los que lanza el navegador (`fetch` sin red) no son para el usuario.
+    if (error instanceof Error && !(error instanceof TypeError || error instanceof DOMException) && error.message) return new FileUploadError(error.message);
+    return localized('failed');
   }
 
   /** JSON si lo es, texto si no, `null` si la respuesta viene vacía. */
@@ -128,5 +177,12 @@ interface FileProgress {
   loaded: number;
   total: number;
   done: boolean;
-  body?: string | null;
+  result?: unknown;
+}
+
+/** Cabeceras o datos extra, que pueden ser fijos o calcularse para cada archivo. Los que no tienen valor no se envían. */
+function valuesFor(values: UploadValues | undefined, file: File): Observable<Record<string, string>> {
+  const toText = (record: Record<string, unknown> | undefined) =>
+    Object.fromEntries(Object.entries(record ?? {}).flatMap(([name, value]) => (value === undefined || value === null ? [] : [[name, String(value)]])));
+  return typeof values === 'function' ? defer(async () => toText(await values(file))) : of(toText(values));
 }

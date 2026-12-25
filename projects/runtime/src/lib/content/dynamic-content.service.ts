@@ -1,18 +1,14 @@
-import { Injectable } from '@angular/core';
+import { HttpClient } from '@uxdriven/core';
 import { delay, map, Observable, of } from 'rxjs';
 import {
   ApiDrivenContent,
   DynamicApiResponse,
-} from '@ux-driven-viewer/engine';
-import { HttpClient } from '@angular/common/http';
-
-@Injectable({
-  providedIn: 'root',
-})
-
+} from '@uxdriven/engine';
 
 export class DynamicContentService {
   //private readonly apiUrl = 'http://localhost:3000/api/html-css/';
+  static readonly deps = [HttpClient];
+
   constructor(private readonly http: HttpClient) {}
   /**
    * Realiza una petición GET a la API para obtener el contenido dinámico.

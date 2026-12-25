@@ -1,0 +1,14 @@
+{
+  "name": "@uxdriven/core",
+  "description": "El núcleo de UXDriven: inyección de dependencias, componentes, formularios reactivos y HTTP, sin framework.",
+  "keywords": ["uxdriven", "custom-elements", "web-components", "dependency-injection", "reactive-forms"],
+  "type": "module",
+  "module": "index.js",
+  "types": "types/public-api.d.ts",
+  "exports": { ".": { "types": "./types/public-api.d.ts", "default": "./index.js" } },
+  "files": ["index.js", "types"],
+  "peerDependencies": {
+    "rxjs": "^7.8.0"
+  },
+  "sideEffects": false
+}

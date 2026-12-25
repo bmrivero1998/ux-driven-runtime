@@ -1,0 +1,240 @@
+import { FormControl } from '@uxdriven/core';
+import { button, column, component, css, file, html, input, radio, row, section, step, steps, table, text } from './authoring';
+import { screen } from './screen';
+import { registerAction, registerValidator } from '../extensions/registry';
+import { expandComponents } from '../components/expand-components';
+import { resolveValidator } from '../forms/validation/validators.helper';
+import { validateSchema } from '../schema/validate-schema';
+import { reactive } from '../reactive/reactive';
+import { UIComponent } from '../models/component.model';
+
+const errors: string[] = [];
+function paint(...components: UIComponent[]) {
+  errors.length = 0;
+  const result = expandComponents({ id_DocumentHTMLCSS: 's', cssComponent: '.s{}', components }, (e) => errors.push(e)) as any;
+  const root = document.createElement('div');
+  root.innerHTML = result.htmlComponent;
+  return { result, root, find: (selector: string) => root.querySelector(selector) as HTMLElement };
+}
+const issuesOf = (...components: unknown[]) =>
+  validateSchema([{ id_DocumentHTMLCSS: 's', renderType: 'static', components }]).map((i) => `${i.path} ${i.code}`);
+
+/** Lo mismo que se enviaría desde un servidor. */
+const json = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
+describe('pantallas en JavaScript', () => {
+  it('un verdadero o falso se escribe en los atributos `aria` que lo admiten; en lo demás se omite', () => {
+    expect(html`<button aria-expanded="${false}" aria-pressed="${true}" aria-label="${false}" class="${false}">${true}</button>`.html).toBe(
+      '<button aria-expanded="false" aria-pressed="true" aria-label="" class=""></button>',
+    );
+  });
+
+  it('section produce JSON plano, con las opciones primero y opcionales', () => {
+    const made = section('s', { css: css`a { color: ${'red'}; }`, values: { a: 1 } }, input('a', { required: true }), row('hola', false, null, [button('Ok')]));
+    expect(json(made) as unknown).toEqual({
+      id_DocumentHTMLCSS: 's',
+      renderType: 'dynamic',
+      cssComponent: 'a { color: red; }',
+      formInitialData: { a: 1 },
+      components: [
+        { type: 'input', name: 'a', required: true },
+        { type: 'container', direction: 'row', children: [{ type: 'text', as: 'span', text: 'hola' }, { type: 'button', text: 'Ok' }] },
+      ],
+    });
+    expect(section('s', text('x')).components!.length).toBe(1);
+    expect(column({ class: 'c' }, 'a').class).toBe('c');
+  });
+
+  it('html escapa los valores, también en atributos, e inserta plantillas y componentes en su sitio', () => {
+    const evil = `'"><img src=x onerror=alert(1)>`;
+    const { root, find } = paint(
+      html`<div title='${evil}'>${evil}<ul>${[1, 2].map((n) => html`<li>${n}</li>`)}</ul><div id="p">${html`<b>${input('a')}</b>`}</div>${false}${null}</div>`,
+    );
+    expect(root.querySelector('img')).toBeNull();
+    expect(find('div').title).toBe(evil);
+    expect(root.querySelectorAll('li').length).toBe(2);
+    expect(find('#p b input').getAttribute('name')).toBe('a');
+  });
+
+  it('un dato con forma de componente se muestra como texto, salvo que se pida con column', () => {
+    const warn = spyOn(console, 'warn');
+    const fromApi = JSON.parse('{"type":"html","html":"<form><b>crudo</b></form>"}');
+    const { root } = paint(
+      html`<p>${fromApi}${[JSON.parse('{"type":"button","text":"Ver","action":"borrar"}')]}</p>`,
+      table({ columns: [{ label: 'Nota', cell: (fila) => fila.nota }], rows: [{ nota: fromApi }] }),
+    );
+    expect(root.querySelectorAll('form, b, button').length).toBe(0);
+    expect(warn).toHaveBeenCalledTimes(3);
+    expect(warn.calls.first().args[0]).toContain('column(dato)');
+
+    expect(paint(html`<p>${column(fromApi)}</p>`).find('b').textContent).toBe('crudo');
+  });
+
+  it('una copia de un componente, o uno guardado en los datos de la pantalla, sigue siendo un componente', () => {
+    const campo = input('a');
+    const data = reactive({ aviso: html`<b>ok</b>` });
+    const { find, root } = paint(html`<p>${{ ...campo, value: 'x' }}${data.aviso}</p>`);
+    expect(root.querySelector('input')).not.toBeNull();
+    expect(find('b').textContent).toBe('ok');
+  });
+
+  it('un componente propio puede colocar uno a uno los hijos que vienen en un JSON', () => {
+    component('t-lista', { template: ({ children }) => html`<ul>${children.map((child) => html`<li>${child}</li>`)}</ul>` });
+    const { find } = paint({ type: 't-lista', children: [{ type: 'button', text: 'Ok' }] });
+    expect(find('li button').textContent).toBe('Ok');
+  });
+
+  it('un valor no puede hacerse pasar por el hueco de un componente', () => {
+    const { root, find } = paint(html`<p title="${'<!--ux-slot-->'}">${'<!--ux-slot-->'}</p><i>${input('a')}</i>`);
+    expect(find('i input')).not.toBeNull();
+    expect(root.querySelectorAll('input').length).toBe(1);
+  });
+
+  it('steps y step aceptan opciones y contenido, como los demás contenedores', () => {
+    const made = steps({ submitText: 'Pagar' }, step('Datos', radio('talla', { options: ['S'] })), step('Foto', { id: 'foto' }, file('foto'), 'Hola'));
+    expect(json(made)).toEqual({
+      type: 'steps',
+      submitText: 'Pagar',
+      children: [
+        { type: 'step', title: 'Datos', children: [{ type: 'radio', name: 'talla', options: ['S'] }] },
+        { type: 'step', title: 'Foto', id: 'foto', children: [{ type: 'file', name: 'foto' }, { type: 'text', as: 'span', text: 'Hola' }] },
+      ],
+    });
+  });
+
+  it('table resuelve las celdas escritas con una función: el resultado es JSON', () => {
+    const made = table({
+      columns: [
+        { key: 'nombre', label: 'Nombre' },
+        { label: 'Total', align: 'right', cell: ({ precio, cantidad }) => html`<b>${precio * cantidad}</b>` },
+      ],
+      rows: [{ nombre: 'Café', precio: 5, cantidad: 2 }, { nombre: '<i>Té</i>', precio: 1, cantidad: 1 }],
+    });
+    const { root } = paint(json(made));
+    expect(Array.from(root.querySelectorAll('tbody tr'), (tr) => Array.from(tr.children, (cell) => cell.innerHTML))).toEqual([
+      ['Café', '<b>10</b>'],
+      ['&lt;i&gt;Té&lt;/i&gt;', '<b>1</b>'],
+    ]);
+    expect(issuesOf(made)).toEqual([]);
+    expect(table({ columns: [{ label: 'x', cell: () => 'x' }], rows: undefined as any }).columns[0].cells).toEqual([]);
+  });
+});
+
+describe('extensiones', () => {
+  it('exige un guion en el nombre, para no chocar con los del motor', () => {
+    const template = () => null;
+    for (const name of ['tarjeta', 'Mi-Tarjeta', '-x', '']) expect(() => component(name as any, { template })).toThrowError(/guion/);
+    expect(() => registerValidator('rfc', () => true)).toThrowError(/guion/);
+    expect(() => component('x-y', {} as any)).toThrowError(/template/);
+    expect(() => registerAction('submit_form', () => null)).toThrowError(/formSubmit/);
+  });
+
+  it('un componente recibe props con sus valores por defecto e hijos, y aporta su CSS una sola vez', () => {
+    const card = component('t-card', {
+      props: { titulo: 'string', nivel: { type: 'number', default: 3 } },
+      css: '.t{}',
+      template: ({ titulo, nivel, children }) => html`<section data-nivel="${nivel}"><h3>${titulo}</h3>${children}</section>`,
+    });
+    const { result, root } = paint(card({ titulo: '<b>' }, input('a')), { type: 't-card', titulo: 'x', nivel: 5 });
+    const [first, second] = Array.from(root.querySelectorAll('section'));
+    expect(first.querySelector('h3')!.textContent).toBe('<b>');
+    expect(first.querySelector('input')).not.toBeNull();
+    expect([first.dataset['nivel'], second.dataset['nivel']]).toEqual(['3', '5']);
+    expect(result.cssComponent).toBe('.t{}\n.s{}');
+    expect(result.formMappings.length).toBe(1);
+  });
+
+  it('con field, el motor conecta el control y pone etiqueta, error y reglas', () => {
+    component('t-range', { field: true, template: () => html`<input type="range" max="9">` });
+    const { result, find } = paint({ type: 't-range', name: 'nivel', label: 'Nivel', required: true, value: 4, showIf: 'true' });
+    const [mapping] = result.formMappings;
+    const control = find(mapping.domSelector) as HTMLInputElement;
+    expect([control.type, control.name, control.id]).toEqual(['range', 'nivel', 's-nivel']);
+    expect((find('label') as HTMLLabelElement).htmlFor).toBe(control.id);
+    expect(find(mapping.errorDisplaySelector)).not.toBeNull();
+    expect([mapping.defaultValue, mapping.showIf, mapping.validatorConfig[0].type]).toEqual([4, 'true', 'required']);
+  });
+
+  it('un fallo en una plantilla o un componente que se incluye a sí mismo no rompe lo demás', () => {
+    component('t-falla', { template: () => { throw new Error('ups'); } });
+    component('t-bucle', { template: () => ({ type: 't-bucle' }) });
+    const { find } = paint({ type: 't-falla' }, { type: 't-bucle' }, text('sigo'));
+    expect(find('.ux-text').textContent).toBe('sigo');
+    expect(errors.length).toBe(2);
+    expect(errors[0]).toContain('ups');
+    expect(issuesOf({ type: 't-falla' })).toEqual(['[0].components template-error']);
+  });
+
+  it('un botón lleva sus datos en data-*, sin poder pisar otros atributos', () => {
+    const { find } = paint(button('x', { action: 'comprar', params: { idProducto: 5, 'x onclick': 'a', dynamicAction: 'otra' } }));
+    const el = find('button');
+    expect(el.dataset['idProducto']).toBe('5');
+    expect(el.dataset['dynamicAction']).toBe('comprar');
+    expect(el.hasAttribute('onclick')).toBeFalse();
+  });
+
+  it('un validador propio puede dar el motivo; vacío no se evalúa y si falla no deja pasar', () => {
+    registerValidator('t-par', (value, option) => value % 2 === 0 || (option ? `Falta ${option}` : false));
+    registerValidator('t-roto', () => { throw new Error('ups'); });
+    const run = (type: string, option: unknown, value: unknown) => resolveValidator(type, option)!(new FormControl(value));
+    expect(run('t-par', 1, 2)).toBeNull();
+    expect(run('t-par', 'uno', 3)).toEqual({ 't-par': 'Falta uno' });
+    expect(run('t-par', undefined, 3)).toEqual({ 't-par': true });
+    expect(run('t-par', 1, '')).toBeNull();
+    spyOn(console, 'error');
+    expect(run('t-roto', 1, 'a')).toEqual({ 't-roto': true });
+  });
+
+  it('validateSchema comprueba props, validadores e hijos de lo registrado', () => {
+    component('t-props', { props: { n: { type: 'number', required: true } }, template: () => null });
+    registerValidator('t-valido', () => true);
+    expect(issuesOf({ type: 't-props', n: 1, children: [{ type: 'input', name: 'a', validators: ['t-valido', { type: 'min', value: 2 }] }] })).toEqual([]);
+    expect(
+      issuesOf({ type: 't-nada' }, { type: 't-props', otra: 1, children: [{ type: 'mapa' }] }, { type: 'input', name: 'b', validators: ['t-nada', { type: 'min' }] }),
+    ).toEqual([
+      '[0].components[0].type invalid-value',
+      '[0].components[1].n missing-field',
+      '[0].components[1].otra unknown-field',
+      '[0].components[1].children[0].type invalid-value',
+      '[0].components[2].validators[0].type invalid-value',
+      '[0].components[2].validators[1].value missing-field',
+    ]);
+  });
+
+  describe('un dato con forma de componente se ve como texto', () => {
+    const data: any = JSON.parse('{"type":"html","html":"<button>x</button>"}');
+    const card = component('t-dato', { template: ({ children }) => html`<i>${children}</i>` });
+    const paint = (template: any) => {
+      const root = document.createElement('div');
+      // Como en la app: la sección pasa por JSON.
+      root.innerHTML = expandComponents(JSON.parse(JSON.stringify(screen({ template }))) as any).htmlComponent!;
+      return root;
+    };
+    beforeEach(() => spyOn(console, 'warn'));
+
+    it('devuelto por la plantilla, en una lista o como contenido de un componente', () => {
+      const templates = [() => data, () => [html`<h1>a</h1>`, data], () => card({ children: [data] }), () => card({ children: data }), () => card({}, data), () => card({}, [[data]])];
+      for (const template of templates) {
+        const root = paint(template);
+        expect([root.querySelector('button'), root.textContent!.includes('[object Object]')]).withContext(String(template)).toEqual([null, true]);
+      }
+    });
+
+    it('devuelto tal cual por la plantilla de un componente que lo recibe como propiedad', () => {
+      const raw = component('t-dato-tal-cual', { template: ({ dato }: any) => dato });
+      const deep = component('t-dato-dentro', { template: ({ fila }: any) => [html`<h1>a</h1>`, fila.celdas] });
+      const own = component('t-propio', { template: ({ texto }: any) => ({ type: 'button', label: texto, action: 'ver' }) as any });
+      expect(paint(() => raw({ dato: data })).querySelector('button')).toBeNull();
+      expect(paint(() => deep({ fila: { celdas: [data] } })).querySelector('button')).toBeNull();
+      expect(paint(() => own({ texto: 'x' })).querySelector('button')).not.toBeNull();
+    });
+
+    it('lo creado con las funciones, `column(dato)` y un JSON con `children` se insertan', () => {
+      const own = html`<button>x</button>`;
+      const templates = [() => own, () => [own], () => card({ children: [own] }), () => card({}, own), () => column(data), () => card({}, column(data))];
+      for (const template of templates) expect(paint(template).querySelector('button')).withContext(String(template)).not.toBeNull();
+      const { htmlComponent } = expandComponents({ id_DocumentHTMLCSS: 's', components: [{ type: 't-dato', children: [data] }] } as any);
+      expect(htmlComponent).toContain('<i><button>');
+    });
+  });
+});

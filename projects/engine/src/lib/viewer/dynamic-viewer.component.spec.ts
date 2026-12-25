@@ -1,7 +1,6 @@
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { SimpleChange } from '@angular/core';
+import { SimpleChange } from '@uxdriven/core';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@uxdriven/core/testing';
 import { DynamicViewerComponent } from './dynamic-viewer.component';
-import { ReactiveFormsModule } from '@angular/forms';
 import { DynamicInyectCssService } from '../dom/dynamic-inyect-css.service';
 import { FormDomSynchronizerService } from '../forms/sync/form-dom-synchronizer.service';
 import { DynamicValidationService } from '../forms/validation/dynamic-validation.service';
@@ -55,6 +54,7 @@ describe('DynamicViewerComponent', () => {
 
     domInteractionsSpy = jasmine.createSpyObj('DomInteractionsService', [
       'setupFormSubmitPrevention',
+      'prepareForms',
       'setupActionClickListeners',
       'setupKeyFiltering',
       'setupNavigationLinks',
@@ -68,8 +68,7 @@ describe('DynamicViewerComponent', () => {
     domInteractionsSpy.setupNavigationLinks.and.returnValue([]);
     domInteractionsSpy.setupFileInputs.and.returnValue([]);
 
-    await TestBed.configureTestingModule({
-      imports: [DynamicViewerComponent, ReactiveFormsModule],
+    TestBed.configureTestingModule({
       providers: [
         { provide: DynamicInyectCssService, useValue: cssInjectorSpy },
         { provide: FormDomSynchronizerService, useValue: synchronizerSpy },
@@ -78,7 +77,7 @@ describe('DynamicViewerComponent', () => {
         { provide: DomInteractionsService, useValue: domInteractionsSpy },
         { provide: DYNAMIC_CONFIG, useValue: { errorClassName: 'is-invalid', successClassName: 'is-valid' } },
       ],
-    }).compileComponents();
+    });
 
     fixture = TestBed.createComponent(DynamicViewerComponent);
     component = fixture.componentInstance;
@@ -151,7 +150,11 @@ describe('DynamicViewerComponent', () => {
       ];
       fixture.detectChanges();
 
-      expect(validationServiceSpy.createAsyncValidator).toHaveBeenCalledWith(component.formMappings![0].asyncValidator!);
+      expect(validationServiceSpy.createAsyncValidator).toHaveBeenCalledWith(
+        component.formMappings![0].asyncValidator!,
+        component.allowedOrigins,
+        jasmine.any(Function),
+      );
     });
   });
 
@@ -242,7 +245,8 @@ describe('DynamicViewerComponent', () => {
         component.dynamicForm,
         component.htmlContainerRef.nativeElement,
         component.formMappings!,
-        [] // orígenes de confianza para las URLs del JSON (sin allowedOrigins)
+        [], // orígenes de confianza para las URLs del JSON (sin allowedOrigins)
+        jasmine.any(Function),
       );
     });
 

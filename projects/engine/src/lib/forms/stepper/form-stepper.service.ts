@@ -1,4 +1,4 @@
-import { Injectable, Renderer2, RendererFactory2 } from '@angular/core';
+import { Renderer2, RendererFactory2 } from '@uxdriven/core';
 import { FormStepper, FormStepperOptions } from './form-stepper';
 
 /**
@@ -6,9 +6,10 @@ import { FormStepper, FormStepperOptions } from './form-stepper';
  * `Renderer2` (que no se puede inyectar en una clase suelta) sin que el
  * componente tenga que crearlo.
  */
-@Injectable({ providedIn: 'root' })
 export class FormStepperService {
   private readonly renderer: Renderer2;
+
+  static readonly deps = [RendererFactory2];
 
   constructor(rendererFactory: RendererFactory2) {
     this.renderer = rendererFactory.createRenderer(null, null);

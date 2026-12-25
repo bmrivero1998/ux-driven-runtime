@@ -1,25 +1,43 @@
-import { SafeHtml } from '@angular/platform-browser';
+import { SafeHtml } from '@uxdriven/core';
+import { UIComponent } from './component.model';
 import {
   ButtonConfig,
   FormFieldMapping,
 } from './form-field-mapping.model';
 
 export interface ApiDrivenContent {
-  htmlComponent: string; // El HTML crudo
-  cssComponent?: string; // El CSS para este contenido
-  cssLinks?: string[]; // Hojas de estilo externas que necesita la sección (Bootstrap, Tailwind compilado...). Solo se cargan desde orígenes de confianza.
-  id_DocumentHTMLCSS: string; // Un ID único para este bloque de contenido/CSS
-  configuracion?: string; // Configuración adicional, como un ID de formulario o nombre
-  formId?: string; // Un ID específico para el formulario (si es diferente de id_DocumentHTMLCSS)
-  formMappings?: FormFieldMapping[]; // Los mapeos para el FormDomSynchronizerService
-  formInitialData?: any; // Datos iniciales para el FormGroup
-  validators?: any[]; // Validadores para el FormGroup
-  otros?: any; // Otros datos adicionales
-  buttonConfigs?: ButtonConfig[]; // Configuración de botones
-  dataBindings?: DataBinding[]; // Mapeos de datos para actualizar el DOM
-  tableBindings?: TableBinding[]; // Mapeos de tablas para renderizar datos
-  renderType: 'static' | 'dynamic'; // Tipo de renderizado: 'static' para contenido estático, 'dynamic' para contenido dinámico
-  dynamicContentId?: string; // Un ID opcional para identificar el contenido dinámico
+  /** Componentes de la sección, en lugar de `htmlComponent` (ver docs/components.md) */
+  components?: UIComponent[];
+  /** El HTML crudo. Obligatorio si no hay `components` */
+  htmlComponent?: string;
+  /** El CSS para este contenido */
+  cssComponent?: string;
+  /** Hojas de estilo externas que necesita la sección (Bootstrap, Tailwind compilado...). Solo se cargan desde orígenes de confianza. */
+  cssLinks?: string[];
+  /** Un ID único para este bloque de contenido/CSS */
+  id_DocumentHTMLCSS: string;
+  /** Configuración adicional, como un ID de formulario o nombre */
+  configuracion?: string;
+  /** Un ID específico para el formulario (si es diferente de id_DocumentHTMLCSS) */
+  formId?: string;
+  /** Los mapeos para el FormDomSynchronizerService */
+  formMappings?: FormFieldMapping[];
+  /** Datos iniciales para el FormGroup */
+  formInitialData?: any;
+  /** Validadores para el FormGroup */
+  validators?: any[];
+  /** Otros datos adicionales */
+  otros?: any;
+  /** Configuración de botones */
+  buttonConfigs?: ButtonConfig[];
+  /** Mapeos de datos para actualizar el DOM */
+  dataBindings?: DataBinding[];
+  /** Mapeos de tablas para renderizar datos */
+  tableBindings?: TableBinding[];
+  /** Tipo de renderizado: 'static' para contenido estático, 'dynamic' para contenido dinámico */
+  renderType: 'static' | 'dynamic';
+  /** Un ID opcional para identificar el contenido dinámico */
+  dynamicContentId?: string;
 }
 
 export interface DataBinding {
@@ -58,6 +76,8 @@ export interface DynamicClickPayload {
   action: string; // El nombre de la acción (ej. el 'name' o 'data-action' del botón)
   clickedElement?: HTMLElement; // El elemento HTML que fue clickeado (opcional)
   originalEvent?: Event; // El evento original del DOM (opcional)
+  args?: Array<string | number | boolean | null>; // Los argumentos: en `@click="borrar(5)"`, `[5]`
+  value?: any; // Con `@input` o `@change`, el valor del campo
   payload?: any; // Cualquier dato adicional que se quiera enviar con el clic
   formId?: string; // Un ID de formulario asociado al clic, si aplica
   formData?: { [key: string]: any }; // Datos del formulario asociados al clic, si aplica

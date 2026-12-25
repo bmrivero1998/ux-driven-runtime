@@ -1,21 +1,20 @@
-import { createCustomElement } from '@angular/elements';
-import { createApplication } from '@angular/platform-browser';
-import { provideHttpClient } from '@angular/common/http';
-import { runtimeConfig } from './runtime.config';
+import { DYNAMIC_CONFIG, http, sessionInterceptor } from '@uxdriven/engine';
+import { DEFAULT_XSRF, HTTP_INTERCEPTORS, Injector, ROOT_PROVIDERS, createCustomElement } from '@uxdriven/core';
+import * as api from './api';
 import { UXDrivenViewerWidgetComponent } from './lib/widget/ux-driven-viewer.component';
 
-/**
- * Punto de entrada del runtime: crea la aplicación Angular (sin componente
- * raíz) y registra `<ux-driven-viewer>` como custom element.
- */
-(async () => {
-  const app = await createApplication({
-    providers: [...runtimeConfig.providers, provideHttpClient()],
-  });
+/** Punto de entrada del runtime: registra `<ux-driven-viewer>` y publica `UXDriven` (pantallas en JS, extensiones, apps, avisos y ventanas). */
+const TAG = 'ux-driven-viewer';
 
-  const dynamicElement = createCustomElement(UXDrivenViewerWidgetComponent, {
-    injector: app.injector,
-  });
+Object.assign(globalThis, { UXDriven: { ...api } });
 
-  customElements.define('ux-driven-viewer', dynamicElement);
-})();
+// La página puede cargar el script dos veces; registrar dos veces lanza un error.
+if (!customElements.get(TAG)) {
+  const injector = new Injector([
+    ...ROOT_PROVIDERS,
+    { provide: DYNAMIC_CONFIG, useValue: { errorClassName: 'is-invalid', successClassName: 'is-valid' } },
+    { provide: HTTP_INTERCEPTORS, useValue: [sessionInterceptor] },
+    { provide: DEFAULT_XSRF, useValue: () => http.config.csrf === undefined },
+  ]);
+  customElements.define(TAG, createCustomElement(UXDrivenViewerWidgetComponent, injector));
+}

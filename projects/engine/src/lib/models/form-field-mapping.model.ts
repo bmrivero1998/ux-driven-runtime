@@ -1,4 +1,4 @@
-import { FormGroup } from '@angular/forms';
+import { FormGroup } from '@uxdriven/core';
 
 export interface FormFieldMapping {
   controlName: string; // Nombre del FormControl en tu FormGroup (ej. 'username')
@@ -54,11 +54,16 @@ export interface ButtonConfig {
 
 
 export interface AsyncValidatorConfig {
-  endpoint: string;      // Ruta relativa a la apiUrl (ej: '/validate-user')
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE'; // Método HTTP a usar
-  debounceTime?: number; // Tiempo de espera en ms (default: 500)
-  errorKey: string;      // Clave del error (ej: 'userTaken')
-  message: string;       // Mensaje a mostrar si falla
+  /** Ruta relativa a la apiUrl (ej: '/validate-user') */
+  endpoint: string;
+  /** Método HTTP a usar */
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  /** Tiempo de espera en ms (default: 500) */
+  debounceTime?: number;
+  /** Clave del error (ej: 'userTaken') */
+  errorKey: string;
+  /** Mensaje a mostrar si falla */
+  message: string;
 }
 
 /** Estado de la subida de un campo con `fileUploadConfig.uploadUrl`. */
@@ -127,7 +132,7 @@ export interface FilePayload {
   // Para autocomplete/combobox
 export interface AutoCompleteConfig {
   /**
-   * Sugerencias: una lista fija o, solo desde la librería Angular (una función
+   * Sugerencias: una lista fija o, solo usando el motor como librería (una función
    * no cabe en un JSON), una función que las devuelve para lo escrito.
    */
   source?: string[] | ((query: string) => Promise<Array<string | AutoCompleteSuggestion>>);
@@ -173,14 +178,49 @@ export interface FileUploadConfig {
    */
   uploadUrl?: string;
   /** Método HTTP de la subida. Por defecto `POST`. */
-  method?: 'POST' | 'PUT';
+  method?: 'POST' | 'PUT' | 'PATCH';
   /** Nombre del campo del formulario multipart que lleva el archivo. Por defecto `file`. */
   fieldName?: string;
+  /** Qué se envía: un formulario `multipart` (por defecto), o `binary`, solo el contenido del archivo (URLs prefirmadas de S3 y similares). */
+  bodyType?: 'multipart' | 'binary';
+  /** Cabeceras de la petición. Desde JavaScript puede ser una función, por ejemplo para leer un token en ese momento. */
+  headers?: UploadValues;
+  /** Más campos para el formulario `multipart`, junto al archivo. También admite una función. */
+  data?: UploadValues;
+  /** Qué parte de la respuesta es el valor del campo: `data.url`. Por defecto, la respuesta entera. */
+  resultPath?: string;
+  /** Dónde viene el motivo en una respuesta de error: `error.message`. Sin él se usa un mensaje según el código HTTP. */
+  errorPath?: string;
+  /**
+   * Sustituye a la petición: el nombre de una función registrada con
+   * `UXDriven.uploader` o, desde JavaScript, la propia función.
+   */
+  upload?: string | FileUploader;
   /** Elemento donde mostrar el avance: un `<progress>` (se le asigna `value`) o cualquier otro (se escribe `45%`). */
   progressSelector?: string;
   /** Elemento donde listar los archivos elegidos: un `<ul>`/`<ol>` (un `<li>` por archivo) o cualquier otro (texto separado por comas). */
   fileListSelector?: string;
+  /** Botón que quita lo elegido y cancela la subida. Solo se ve si hay algo que quitar. */
+  clearSelector?: string;
 }
+
+/** Lo que valga `null` o `undefined` no se envía. */
+type Values = Record<string, string | number | boolean | null | undefined>;
+export type UploadValues = Values | ((file: File) => Values | Promise<Values>);
+
+/**
+ * Sube un archivo como haga falta y devuelve el valor que tendrá el campo. Si
+ * lanza un `Error`, su mensaje se muestra en el campo.
+ */
+export type FileUploader = (
+  file: File,
+  context: {
+    /** Informa del avance, de 0 a 100. Opcional. */
+    onProgress: (percent: number) => void;
+    /** Se activa si el usuario quita el archivo o sale de la pantalla: pásalo a `fetch`. */
+    signal: AbortSignal;
+  },
+) => unknown;
 
   // Para sliders/carousels
     export interface SliderConfig {

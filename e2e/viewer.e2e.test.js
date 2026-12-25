@@ -6,7 +6,7 @@ const { test, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { chromium } = require('playwright');
+const { launchBrowser } = require('../scripts/browser');
 const { createE2eServer } = require('./server');
 
 const SCHEMAS = path.resolve(__dirname, '..', 'examples', 'schemas');
@@ -20,8 +20,7 @@ before(async () => {
   server = createE2eServer();
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}`;
-  const executablePath = process.env.PW_CHROMIUM_PATH || undefined;
-  browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();
@@ -97,7 +96,8 @@ test('stepper: valida al avanzar, permite volver y envía', async () => {
   await viewer().getByText('Correo inválido').waitFor();
   assert.equal((await events('stepChanged')).length, initialSteps);
 
-  await viewer().locator('#correo').fill('ana@correo.com');
+  await viewer().locator('#correo').press('ControlOrMeta+a'); // en Firefox, `fill` no borra lo que ya hay en un correo
+  await page.keyboard.type('ana@correo.com');
   await next.click();
   await waitEvents('stepChanged', initialSteps + 1);
   let step = (await events('stepChanged')).at(-1).detail;
@@ -278,4 +278,452 @@ test('aislamiento CSS: el host entra, el widget no sale', async () => {
   assert.notEqual(await style('#other-p', 'color'), 'rgb(0, 128, 0)');
   assert.notEqual(await style('#host-h1', 'fontSize'), '40px');
   assert.notEqual(await style('body', 'backgroundColor'), 'rgb(1, 2, 3)');
+});
+
+test('modal: se abre al asignar modalSchema por primera vez y se cierra', async () => {
+  await open();
+  await load([{ id_DocumentHTMLCSS: 'fondo', renderType: 'static', htmlComponent: '<p>Fondo</p>' }]);
+  const opened = await page.evaluate(() => {
+    const el = document.getElementById('viewer');
+    el.modalSchema = [{ id_DocumentHTMLCSS: 'aviso', renderType: 'dynamic', components: [{ type: 'text', id: 'aviso', text: 'Hola' }] }];
+    // Síncrono: el host puede leer el DOM en la línea siguiente.
+    const frame = document.querySelector('app-modal-frame');
+    return { text: frame?.querySelector('#aviso')?.textContent, position: frame && getComputedStyle(frame).position };
+  });
+  assert.deepEqual(opened, { text: 'Hola', position: 'fixed' });
+  await page.locator('app-modal-frame .btn-close').click();
+  assert.equal(await page.locator('app-modal-frame').count(), 0);
+});
+
+test('modal del JSON: con teclado y lector de pantalla', async () => {
+  await open();
+  await load([{ id_DocumentHTMLCSS: 'fondo', renderType: 'static', components: [{ type: 'button', text: 'Editar', action: 'editar' }] }]);
+  await page.evaluate(() => {
+    const el = document.getElementById('viewer');
+    el.addEventListener('actionTriggered', () => {
+      el.modalSchema = [{
+        id_DocumentHTMLCSS: 'editar', renderType: 'dynamic', formId: 'f',
+        dataBindings: [{ selector: '#modal-title-display', value: 'Editar cliente' }],
+        components: [{ type: 'input', name: 'nombre', label: 'Nombre' }, { type: 'radio', name: 'tipo', label: 'Tipo', options: ['a', 'b'] }],
+      }];
+    });
+  });
+  const opener = page.getByRole('button', { name: 'Editar' });
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Editar cliente' });
+  assert.equal(await dialog.getAttribute('aria-modal'), 'true');
+  const focused = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') || document.activeElement.name || document.activeElement.tagName);
+  assert.equal(await focused(), 'nombre');
+  const seen = [];
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab');
+    seen.push(await focused());
+  }
+  assert.deepEqual(seen, ['editar-tipo', 'Cerrar', 'nombre', 'editar-tipo']);
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await focused(), 'editar-tipo');
+
+  await page.keyboard.press('Escape');
+  assert.equal(await dialog.count(), 0);
+  assert.equal(await opener.evaluate((button) => button === document.activeElement), true);
+
+  // Sin campos, el foco va a la ventana: se lee su título.
+  await page.evaluate(() => (document.getElementById('viewer').modalSchema = [{ id_DocumentHTMLCSS: 'aviso', renderType: 'dynamic', htmlComponent: '<p>Hola</p>' }]));
+  assert.equal(await page.getByRole('dialog').evaluate((one) => one === document.activeElement), true);
+});
+
+test('el bundle no toca la página: sin zone.js, y legible aunque el host no declare UTF-8', () => {
+  const bundle = fs.readFileSync(path.resolve(__dirname, '..', 'dist', 'elements', 'ux-driven-viewer.js'), 'utf8');
+  assert.ok(!bundle.includes('__zone_symbol__'));
+  assert.ok(!/[^\x00-\x7f]/.test(bundle), 'El bundle tiene caracteres fuera de ASCII');
+});
+
+test('el script de producción no avisa de cómo escribir la plantilla, pero la sanea igual', async () => {
+  const results = [];
+  for (const name of ['ux-driven-viewer.js', 'ux-driven-viewer.dev.js']) {
+    const page = await browser.newPage();
+    const warnings = [];
+    page.on('console', (message) => message.type() === 'warning' && warnings.push(message.text()));
+    await page.setContent('<ux-driven-viewer></ux-driven-viewer>');
+    await page.addScriptTag({ path: path.resolve(__dirname, '..', 'dist', 'elements', name) });
+    const seen = await page.evaluate(async () => {
+      const viewer = document.querySelector('ux-driven-viewer');
+      const errors = [];
+      viewer.addEventListener('errorOccurred', (event) => errors.push(event.detail));
+      viewer.localSchema = [
+        { id_DocumentHTMLCSS: 'a', renderType: 'dynamic', htmlComponent: '<b onclick="x()" (click)="x()" v-on:click="x()" :href="x" *ngIf="x" @click="x.y()" @otro="x">uno</b><mi-caja>dos</mi-caja><script>x()<' + '/script>' },
+        { id_DocumentHTMLCSS: 'a', renderType: 'dynamic', htmlComponent: 'repetida' },
+      ];
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      let route = '';
+      document.body.insertAdjacentHTML('beforeend', '<div id="app"></div>');
+      try {
+        UXDriven.createApp({ routes: { '/': { screen: { template: 'x' }, requiresAuth: true } } });
+      } catch (error) {
+        route = error.message;
+      }
+      return { html: viewer.querySelector('b').parentElement.innerHTML, errors, route };
+    });
+    results.push({ ...seen, hints: warnings.filter((text) => /^\[(html|UXDriven)\]/.test(text)).length });
+    await page.close();
+  }
+  const [{ hints, ...production }, { hints: devHints, ...dev }] = results;
+  assert.deepEqual(production, dev);
+  assert.equal(production.html, '<b>uno</b>dos');
+  assert.equal(production.errors.length, 1);
+  assert.match(production.route, /"requiresAuth" no es una opción/);
+  assert.equal(hints, 0);
+  assert.ok(devHints >= 7, String(devHints));
+});
+
+test('componentes: un formulario completo sin escribir HTML', async () => {
+  await open();
+  await load(schema('componentes'));
+  assert.deepEqual((await events('errorOccurred')).map((e) => e.detail), []);
+  const field = (label) => viewer().getByLabel(label, { exact: true });
+  const error = (name) => viewer().locator(`[id="registro-${name}-error"]`).textContent();
+  const submit = viewer().getByRole('button', { name: 'Crear cuenta' });
+
+  // Vacío: no se envía, y se ven el mensaje propio y el de por defecto.
+  await submit.click();
+  assert.equal(await error('correo'), 'Escribe tu correo');
+  assert.equal(await error('nombre'), 'Este campo es obligatorio.');
+  assert.equal(await countEvents('formSubmit'), 0);
+
+  await viewer().getByLabel('Nombre *').fill('Ana');
+  await viewer().getByLabel('Correo *').fill('ana@ejemplo.com');
+  await viewer().getByLabel('Contraseña *', { exact: true }).fill('12345678');
+  await viewer().getByLabel('Repite la contraseña *').fill('otra');
+  assert.equal(await error('clave2'), 'Las contraseñas no coinciden');
+  await viewer().getByLabel('Repite la contraseña *').fill('12345678');
+  await viewer().getByLabel('Acepto las condiciones *').check();
+
+  // Condición: el campo entero (con su etiqueta) aparece y desaparece.
+  const company = viewer().getByLabel('Nombre de la empresa *');
+  assert.equal(await viewer().getByText('Nombre de la empresa').isVisible(), false);
+  await viewer().getByLabel('Tipo de cuenta *').selectOption('empresa');
+  await company.waitFor({ state: 'visible' });
+  await company.fill('ACME');
+
+  // Enter en un campo envía, como en cualquier formulario.
+  await field('Comentario').fill('Hola');
+  await company.press('Enter');
+  await waitEvents('formSubmit', 1);
+  const [{ detail }] = await events('formSubmit');
+  assert.ok(JSON.stringify(detail).includes(JSON.stringify({
+    nombre: 'Ana', correo: 'ana@ejemplo.com', clave: '12345678', clave2: '12345678',
+    tipo: 'empresa', empresa: 'ACME', comentario: 'Hola', acepta: true,
+  })), JSON.stringify(detail));
+
+  await viewer().getByRole('button', { name: 'Ya tengo cuenta' }).click();
+  await page.waitForFunction(() => window.__events.some((e) => e.name === 'actionTriggered' && e.detail.action === 'ir_a_login'));
+});
+
+test('pantalla en JavaScript: componente, campo, validador y acción propios', async () => {
+  await open();
+  await page.evaluate(async () => {
+    document.getElementById('viewer').localSchema = (await import('/screens/tienda.js')).default;
+  });
+  await waitEvents('ready', 1);
+  assert.deepEqual((await events('errorOccurred')).map((e) => e.detail), []);
+
+  // Componente con plantilla, y su CSS aplicado.
+  const cards = viewer().locator('article.producto');
+  assert.equal(await cards.count(), 3);
+  assert.equal(await cards.first().evaluate((el) => getComputedStyle(el).borderTopStyle), 'solid');
+  assert.equal(await viewer().locator('.oferta').count(), 1);
+
+  // La acción registrada cambia otra sección sin tocar lo ya escrito.
+  const name = viewer().getByLabel('Nombre *');
+  await name.fill('Ana');
+  await cards.nth(0).getByRole('button', { name: 'Agregar' }).click();
+  await viewer().locator('li', { hasText: 'Café' }).waitFor();
+  await cards.nth(1).getByRole('button', { name: 'Agregar' }).click();
+  await viewer().locator('li', { hasText: 'Taza' }).waitFor();
+  assert.deepEqual(await viewer().locator('li').allTextContents(), ['Café', 'Taza']);
+  assert.equal(await name.inputValue(), 'Ana');
+  assert.equal(await countEvents('actionTriggered'), 2);
+
+  // Validador propio, con su motivo; el campo propio obligatorio también frena el envío.
+  const submit = viewer().getByRole('button', { name: 'Pedir' });
+  await viewer().getByLabel('Código postal *').fill('12');
+  await submit.click();
+  assert.equal(await viewer().locator('[id="entrega-cp-error"]').textContent(), 'El código postal tiene 5 dígitos');
+  assert.equal(await viewer().locator('[id="entrega-servicio-error"]').textContent(), 'Elige una opción');
+  assert.equal(await countEvents('formSubmit'), 0);
+
+  await viewer().getByLabel('Código postal *').fill('06700');
+  await viewer().getByRole('radio', { name: '4' }).check();
+  await submit.click();
+  await waitEvents('formSubmit', 1);
+  const [{ detail }] = await events('formSubmit');
+  assert.ok(JSON.stringify(detail).includes('{"nombre":"Ana","cp":"06700","servicio":"4"}'), JSON.stringify(detail));
+});
+
+test('acciones propias: también en un modal, y un fallo se informa', async () => {
+  await open();
+  await load([{ id_DocumentHTMLCSS: 's', renderType: 'dynamic', components: [{ type: 'button', text: 'Falla', action: 'fallar' }] }]);
+  await page.evaluate(() => {
+    window.__calls = [];
+    UXDriven.action('fallar', async () => { throw new Error('sin red'); });
+    UXDriven.action('guardar-nota', ({ values, params, valid, viewer }) => {
+      window.__calls.push({ values, params, valid, isViewer: viewer === document.getElementById('viewer') });
+    });
+  });
+  await viewer().getByRole('button', { name: 'Falla' }).click();
+  await waitEvents('errorOccurred', 1);
+  assert.equal((await events('errorOccurred'))[0].detail, 'La acción "fallar" falló: sin red');
+
+  await page.evaluate(() => {
+    const { section, input, button } = UXDriven;
+    document.getElementById('viewer').modalSchema = [
+      section('m', input('nota', { value: 'Hola' }), button('Guardar', { action: 'guardar-nota', params: { id: 7 } })),
+    ];
+  });
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await page.waitForFunction(() => window.__calls.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.__calls[0]), { values: { nota: 'Hola' }, params: { id: '7' }, valid: true, isViewer: true });
+});
+
+test('archivo de pantalla: data, styles, template, fields y actions', async () => {
+  await open();
+  await page.evaluate(() => document.getElementById('viewer').setAttribute('screen', '/screens/contacto.js'));
+  await waitEvents('ready', 1);
+  assert.deepEqual((await events('errorOccurred')).map((e) => e.detail), []);
+  assert.equal(await viewer().locator('h1').textContent(), 'Contacto');
+  assert.equal(await viewer().locator('.contacto').evaluate((el) => getComputedStyle(el).maxWidth), '480px');
+
+  // Cambiar un dato actualiza la pantalla, sin perder lo escrito ni el foco.
+  await viewer().getByLabel('Correo *').fill('ana@ejemplo.com');
+  const like = viewer().getByRole('button', { name: 'Me gusta' });
+  await like.focus();
+  await page.keyboard.press('Enter');
+  await viewer().getByText('Le gusta a 1').waitFor();
+  assert.equal(await like.evaluate((el) => el === document.activeElement), true);
+  await page.keyboard.press('Enter');
+  await viewer().getByText('Le gusta a 2').waitFor();
+  assert.equal(await viewer().getByLabel('Correo *').inputValue(), 'ana@ejemplo.com');
+
+  // Envío: primero falta un campo; después, la acción asíncrona pinta antes y después de esperar.
+  const send = viewer().getByRole('button', { name: 'Enviar' });
+  await send.click();
+  assert.equal(await countEvents('formSubmit'), 0);
+  await viewer().getByLabel('Mensaje *').fill('Hola');
+  await send.click();
+  await viewer().getByText('Enviando').waitFor();
+  await viewer().getByText('Gracias, ana@ejemplo.com').waitFor();
+  assert.equal(await countEvents('formSubmit'), 1);
+});
+
+test('archivo de pantalla: cada visor tiene sus datos, y los errores se informan', async () => {
+  await open();
+  const result = await page.evaluate(async () => {
+    const module = await import('/screens/contacto.js');
+    const viewer = document.getElementById('viewer');
+    const other = document.createElement('ux-driven-viewer');
+    document.body.append(other);
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 50));
+    viewer.screen = module;
+    other.screen = { ...module, data: { ...module.data, titulo: '<b>Otro</b>' } };
+    await wait();
+    viewer.querySelector('[data-dynamic-action="like"]').click();
+    await wait();
+    const texts = [viewer, other].map((v) => v.querySelector('.likes').textContent + '|' + v.querySelector('h1').textContent);
+    other.remove();
+    viewer.screen = { template: '<p>{{ nada }}{{ a + b }}</p>' };
+    await wait();
+    viewer.screen = {};
+    await wait();
+    viewer.screen = 'https://otro.example.com/x.js';
+    return { texts, moduleLikes: module.data.likes };
+  });
+  assert.deepEqual(result, { texts: ['Le gusta a 1|Contacto', 'Le gusta a 0|<b>Otro</b>'], moduleLikes: 0 });
+  await waitEvents('errorOccurred', 4);
+  const details = (await events('errorOccurred')).map((e) => e.detail).join('\n');
+  for (const part of ['nada', 'a + b', '"template"', 'otro origen']) assert.ok(details.includes(part), details);
+});
+
+test('radio, archivo, pasos y tabla: un formulario completo con el teclado', async () => {
+  await open();
+  await page.evaluate(() => UXDriven.action('ver_pedido', ({ params }) => { window.pedido = params; }));
+  await load(schema('solicitud'));
+  const step = (name) => viewer().getByRole('group', { name });
+  const next = viewer().getByRole('button', { name: 'Siguiente' });
+
+  // Cada paso valida lo suyo. Enter avanza, no envía.
+  await viewer().getByLabel('Nombre *').press('Enter');
+  const motivo = viewer().getByRole('radiogroup', { name: 'Motivo' });
+  await motivo.getByText('Este campo es obligatorio.').waitFor();
+  assert.equal(await motivo.getAttribute('aria-invalid'), 'true');
+  assert.equal(await step('Pruebas').isVisible(), false);
+
+  await viewer().getByLabel('Nombre *').fill('Ana');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Space');
+  assert.equal(await motivo.getByLabel('Llegó roto').isChecked(), true);
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await motivo.getByLabel('No es lo que pedí').isChecked(), true);
+  await viewer().getByLabel('Nombre *').press('Enter');
+  await step('Pruebas').waitFor();
+  assert.equal(await step('Pruebas').evaluate((el) => el === document.activeElement), true);
+  assert.equal(await viewer().locator('[aria-current="step"]').textContent(), '2 Pruebas');
+
+  // El archivo se sube, y su valor es la parte de la respuesta que se pidió.
+  await next.click();
+  await viewer().getByText('Adjunta una foto o la factura').waitFor();
+  const input = viewer().locator('input[type="file"]');
+  const pick = (name) => input.setInputFiles({ name, mimeType: 'image/png', buffer: Buffer.alloc(200 * 1024, 1) });
+  await pick('foto.png');
+  await viewer().getByRole('progressbar', { name: 'Subiendo Foto o factura' }).waitFor();
+  await page.waitForFunction(() => window.__events.some((e) => e.detail?.status === 'done'));
+  await viewer().getByRole('progressbar').waitFor({ state: 'hidden' });
+  await viewer().getByText('foto.png (200 KB)').waitFor();
+  await viewer().getByRole('button', { name: 'Quitar' }).click();
+  assert.equal(await viewer().getByText('foto.png').count(), 0);
+  await pick('otra.png');
+  await page.waitForFunction(() => window.__events.filter((e) => e.detail?.status === 'done').length === 2);
+
+  await next.click();
+  await viewer().getByLabel('Saldo en la tienda').check();
+  await viewer().getByRole('button', { name: 'Enviar solicitud' }).click();
+  await waitEvents('formSubmit', 1);
+  const { foto, ...values } = (await events('formSubmit'))[0].detail.solicitud;
+  assert.match(foto, /^\/archivos\//);
+  assert.deepEqual(values, { nombre: 'Ana', motivo: 'distinto', metodo: 'saldo' });
+
+  // La tabla: formatos y acciones con los datos de su fila.
+  const pedidos = viewer().getByRole('table', { name: 'Tus pedidos' });
+  await pedidos.getByRole('row', { name: 'Taza 18 nov 2026 Mérida $1,090.50' }).waitFor();
+  await pedidos.getByRole('button', { name: 'Ver Taza' }).click();
+  assert.deepEqual(await page.evaluate(() => window.pedido), { id: 'b2' });
+});
+
+test('tabla en una pantalla estrecha: se desplaza ella, también con el teclado, y no la página', async () => {
+  await page.setViewportSize({ width: 380, height: 700 });
+  await open();
+  await load(schema('solicitud'));
+  assert.equal(await viewer().evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  const region = viewer().getByRole('region', { name: 'Tus pedidos' });
+  await region.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction((el) => el.scrollLeft > 0, await region.elementHandle());
+});
+
+test('volver a pintar por un cambio de datos conserva el paso, los radios y la subida en curso', async () => {
+  await open();
+  await page.evaluate(() => {
+    const { html, steps, step, store, button } = UXDriven;
+    const reloj = (window.reloj = store({ hora: 1 }));
+    window.uploads = [];
+    document.getElementById('viewer').screen = {
+      data: { reloj },
+      template: ({ reloj, fields }) => html`
+        <p class="hora">Son las ${reloj.hora}</p>
+        ${steps(step('Talla', fields.talla, fields.nota), step('Foto', fields.foto), step('Fin', html`<p>Listo</p>`))}
+      `,
+      fields: {
+        talla: { type: 'radio', label: 'Talla', options: ['S', 'M'], required: true },
+        nota: { label: 'Nota', required: true },
+        foto: {
+          type: 'file',
+          label: 'Foto',
+          required: true,
+          upload: (file, { onProgress, signal }) =>
+            new Promise((resolve) => window.uploads.push({ name: file.name, signal, onProgress, finish: () => resolve({ clave: file.name }) })),
+        },
+      },
+      actions: { submit: ({ values }) => { window.sent = values; } },
+    };
+  });
+  const tick = async (hora) => {
+    await page.evaluate((value) => { window.reloj.hora = value; }, hora);
+    await viewer().getByText(`Son las ${hora}`).waitFor();
+  };
+
+  // Radios: la opción elegida, el foco y los errores que ya se veían.
+  await viewer().getByRole('button', { name: 'Siguiente' }).click();
+  await viewer().getByLabel('M', { exact: true }).check();
+  assert.equal(await viewer().getByText('Este campo es obligatorio.').count(), 1);
+  await tick(2);
+  assert.equal(await viewer().getByLabel('M', { exact: true }).isChecked(), true);
+  assert.equal(await viewer().getByLabel('M', { exact: true }).evaluate((el) => el === document.activeElement), true);
+  assert.equal(await viewer().getByText('Este campo es obligatorio.').count(), 1);
+  await viewer().getByLabel('Nota').fill('ok');
+  await viewer().getByRole('button', { name: 'Siguiente' }).click();
+
+  // Subida: sigue su curso en la pantalla nueva, y no se vuelve al primer paso.
+  await viewer().locator('input[type="file"]').setInputFiles({ name: 'gato.png', mimeType: 'image/png', buffer: Buffer.alloc(2048) });
+  await page.waitForFunction(() => window.uploads.length === 1);
+  await page.evaluate(() => window.uploads[0].onProgress(30));
+  const changes = await countEvents('stepChanged');
+  await tick(3);
+  await viewer().getByRole('group', { name: 'Foto' }).waitFor();
+  assert.equal(await countEvents('stepChanged'), changes);
+  assert.equal(await viewer().getByRole('progressbar').getAttribute('value'), '30');
+  await viewer().getByText('gato.png (2 KB)').waitFor();
+  assert.equal(await viewer().locator('input[type="file"]').evaluate((el) => el.files[0].name), 'gato.png');
+  assert.equal(await page.evaluate(() => window.uploads[0].signal.aborted), false);
+  await page.evaluate(() => window.uploads[0].finish());
+  await viewer().getByRole('progressbar').waitFor({ state: 'hidden' });
+  await tick(4);
+  await viewer().getByText('gato.png (2 KB)').waitFor();
+
+  await viewer().getByRole('button', { name: 'Siguiente' }).click();
+  await viewer().getByRole('button', { name: 'Enviar' }).click();
+  await page.waitForFunction(() => window.sent);
+  assert.deepEqual(await page.evaluate(() => window.sent), { talla: 'M', nota: 'ok', foto: { clave: 'gato.png' } });
+  assert.deepEqual((await events('errorOccurred')).map((e) => e.detail), []);
+});
+
+test('volver a pintar mientras el usuario escribe, elige un archivo o usa una tabla desplazada', async () => {
+  await page.setViewportSize({ width: 380, height: 700 });
+  await open();
+  await page.evaluate(() => {
+    const { html, table, store } = UXDriven;
+    const datos = (window.datos = store({ n: 0, filas: ['Café', 'Taza', 'Plato'].map((nombre, id) => ({ id, nombre, detalle: 'x'.repeat(60) })) }));
+    document.getElementById('viewer').screen = {
+      data: { datos },
+      template: ({ datos, fields }) => html`
+        <p>Van ${datos.n}</p>
+        ${datos.n < 100 && [fields.nota, fields.foto]}
+        ${table({
+          columns: [{ key: 'nombre', label: 'Nombre' }, { key: 'detalle', label: 'Detalle' }],
+          rows: datos.filas,
+          actions: [{ text: 'Quitar', action: 'quitar' }],
+        })}
+      `,
+      fields: {
+        nota: { label: 'Nota' },
+        foto: { type: 'file', label: 'Foto', upload: (file, { signal }) => new Promise(() => { window.signal = signal; }) },
+      },
+      actions: { quitar: ({ data, params }) => { data.datos.filas = data.datos.filas.filter(({ id }) => String(id) !== params.id); } },
+    };
+  });
+
+  await viewer().getByLabel('Nota').click();
+  const timer = await page.evaluate(() => setInterval(() => { window.datos.n++; }, 20));
+  await page.keyboard.type('hola mundo', { delay: 25 });
+  await page.evaluate((id) => clearInterval(id), timer);
+  assert.equal(await viewer().getByLabel('Nota').inputValue(), 'hola mundo');
+
+  const picking = page.waitForEvent('filechooser');
+  await viewer().locator('input[type="file"]').click();
+  const chooser = await picking;
+  await page.evaluate(() => { window.datos.n = 90; });
+  await viewer().getByText('Van 90').waitFor();
+  await chooser.setFiles({ name: 'tarde.png', mimeType: 'image/png', buffer: Buffer.alloc(2048) });
+  await viewer().getByText('tarde.png (2 KB)').waitFor();
+
+  await viewer().getByRole('button', { name: 'Quitar Café' }).click();
+  await viewer().getByRole('button', { name: 'Quitar Café' }).waitFor({ state: 'detached' });
+  assert.equal(await viewer().getByRole('button', { name: 'Quitar Taza' }).evaluate((el) => el === document.activeElement), true);
+  assert.ok((await viewer().locator('.ux-table-scroll').evaluate((el) => el.scrollLeft)) > 0);
+
+  // Sin ningún campo ya en la pantalla, la subida se cancela.
+  assert.equal(await page.evaluate(() => window.signal.aborted), false);
+  await page.evaluate(() => { window.datos.n = 100; });
+  await page.waitForFunction(() => window.signal.aborted);
 });

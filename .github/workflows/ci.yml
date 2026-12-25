@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call: # lo usa publish.yml
 
 permissions:
   contents: read
@@ -18,8 +19,13 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npm run test:ci
+      # Otra vez, con la versión pequeña de RxJS que lleva el widget.
+      - run: npm test
+        env:
+          MINI_RXJS: 1
 
   e2e:
     needs: build-and-test

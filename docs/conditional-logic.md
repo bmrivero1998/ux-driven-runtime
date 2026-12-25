@@ -101,7 +101,7 @@ Si el `domSelector` apunta a un contenedor (por ejemplo un `<div class="mb-3">` 
 
 ## Configuración
 
-Opciones de `DYNAMIC_CONFIG` (solo al usar la librería Angular directamente):
+Opciones de `DYNAMIC_CONFIG` (solo al usar el motor como librería):
 
 | Opción | Efecto |
 |---|---|

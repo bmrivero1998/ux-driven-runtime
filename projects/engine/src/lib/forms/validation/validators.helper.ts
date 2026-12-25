@@ -1,8 +1,9 @@
-import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
+import { CustomValidator, customValidator } from '../../extensions/registry';
+import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@uxdriven/core';
 
 /**
  * Traduce un tipo de validador (string, viene del backend) a un ValidatorFn real.
- * Función pura: sin dependencias de Angular DI, fácil de testear con Jest/Jasmine
+ * Función pura: sin inyección de dependencias, fácil de probar
  * sin necesidad de TestBed.
  *
  * @param type Tipo de validador; no distingue mayúsculas (ej. 'required', 'minLength')
@@ -37,10 +38,29 @@ export function resolveValidator(
         control.value === value ? null : { matchValue: { valid: false, value } };
     case 'matchcontrol':
       return matchControlValidator(String(value));
-    default:
+    default: {
+      const custom = customValidator(type);
+      if (custom) return adaptCustomValidator(type, value, custom);
       onUnknownType?.(type);
       return null;
+    }
   }
+}
+
+/** Convierte un validador de la página (`true`, `false` o un motivo) en un ValidatorFn. */
+function adaptCustomValidator(type: string, option: unknown, validate: CustomValidator): ValidatorFn {
+  return (control) => {
+    if (control.value === null || control.value === undefined || control.value === '') return null;
+    let result: ReturnType<CustomValidator>;
+    try {
+      result = validate(control.value, option, control);
+    } catch (error) {
+      // Ante la duda no se deja pasar el valor.
+      console.error(`El validador "${type}" falló:`, error);
+      result = false;
+    }
+    return typeof result === 'string' || result === false ? { [type]: result || true } : null;
+  };
 }
 
 /**

@@ -1,5 +1,4 @@
-import { DOCUMENT } from '@angular/common';
-import { Inject, Injectable, Renderer2, RendererFactory2 } from '@angular/core';
+import { DOCUMENT, Renderer2, RendererFactory2 } from '@uxdriven/core';
 import { scopeCss } from './css-scoper';
 
 export interface InjectCssOptions {
@@ -11,15 +10,14 @@ export interface InjectCssOptions {
   scopeClass?: string;
 }
 
-@Injectable({
-  providedIn: 'root',
-})
 export class DynamicInyectCssService {
   private styleElementIdPrefix = 'dynamic-style-';
   private renderer: Renderer2;
 
+  static readonly deps = [DOCUMENT, RendererFactory2];
+
   constructor(
-    @Inject(DOCUMENT) private document: Document,
+    private document: Document,
     rendererFactory: RendererFactory2
   ) {
     this.renderer = rendererFactory.createRenderer(null, null);
@@ -72,7 +70,7 @@ export class DynamicInyectCssService {
     let styleElement: any;
     
     if (targetElement) {
-      styleElement = targetElement.querySelector(`style[id="${styleId}"]`);
+      styleElement = targetElement.querySelector(`style[id="${CSS.escape(styleId)}"]`);
     } else {
       styleElement = this.document.getElementById(styleId);
     }

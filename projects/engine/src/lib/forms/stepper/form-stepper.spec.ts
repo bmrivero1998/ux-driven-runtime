@@ -1,7 +1,7 @@
-import { TestBed } from '@angular/core/testing';
-import { FormControl, FormGroup, Validators } from '@angular/forms';
+import { FormControl, FormGroup, Validators } from '@uxdriven/core';
+import { TestBed } from '@uxdriven/core/testing';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';
-import { FormStepper, StepChange } from './form-stepper';
+import { FormStepper, StepChange, StepperState } from './form-stepper';
 import { FormStepperService } from './form-stepper.service';
 
 describe('FormStepper', () => {
@@ -30,7 +30,7 @@ describe('FormStepper', () => {
       <button id="send" type="submit" data-show-on-step="last">Enviar</button>
     </form>`;
 
-  function build(html = HTML, mappings = MAPPINGS): FormStepper | null {
+  function build(html = HTML, mappings = MAPPINGS, restore?: StepperState): FormStepper | null {
     container.innerHTML = html;
     changes = [];
     return TestBed.inject(FormStepperService).create({
@@ -38,6 +38,7 @@ describe('FormStepper', () => {
       container,
       form,
       mappings,
+      restore,
       onChange: (change) => changes.push(change),
     });
   }
@@ -66,6 +67,26 @@ describe('FormStepper', () => {
     form.get('nombre')!.setValue('Ana');
     form.get('email')!.setValue('ana@correo.com');
   };
+
+  it('solo se puede ir con el teclado a los pasos alcanzados', () => {
+    const titles = () => [...container.querySelectorAll<HTMLElement>('.step-title')];
+    const press = (title: HTMLElement, key: string) => title.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    const reachable = () => titles().map((title) => [title.getAttribute('role'), title.getAttribute('tabindex')]);
+    expect(reachable()).toEqual([[null, '-1'], [null, null], [null, null]]);
+    press(titles()[1], 'Enter');
+    expect(stepper.index).toBe(0);
+
+    fill();
+    stepper.next();
+    expect(reachable()).toEqual([['button', '0'], [null, '-1'], [null, null]]);
+    press(titles()[0], 'a');
+    expect(stepper.index).toBe(1);
+    expect(press(titles()[0], ' ')).toBeFalse(); // no desplaza la página
+    expect(stepper.index).toBe(0);
+    expect(reachable()[1]).toEqual(['button', '0']);
+    press(titles()[1], 'Enter');
+    expect(stepper.index).toBe(1);
+  });
 
   describe('descubrimiento', () => {
     it('encuentra los pasos en el orden del HTML, con su id y título', () => {
@@ -355,5 +376,35 @@ describe('FormStepper', () => {
     (container.querySelectorAll('[data-dynamic-stepper-nav] li')[0] as HTMLElement).click();
 
     expect(stepper.index).toBe(1);
+  });
+
+  describe('restore', () => {
+    const again = (restore: StepperState) => {
+      stepper.destroy();
+      stepper = build(HTML, MAPPINGS, restore)!;
+    };
+
+    it('sigue en el paso donde estaba, sin avisar de un cambio', () => {
+      fill();
+      stepper.next();
+      stepper.next();
+      stepper.previous();
+      again(stepper.state);
+
+      expect([stepper.index, changes]).toEqual([1, []]);
+      expect(stepper.goTo('fin')).toBeTrue();
+    });
+
+    it('si ese paso ya no existe, empieza desde el principio', () => {
+      again({ stepId: 'borrado', furthest: 2, completed: ['borrado'] });
+      expect([stepper.index, changes.length, stepper.goTo('fin')]).toEqual([0, 1, false]);
+    });
+  });
+
+  it('al cambiar de paso lleva el foco al paso, si puede recibirlo', () => {
+    container.querySelector<HTMLElement>('#paso2')!.tabIndex = -1;
+    fill();
+    stepper.next();
+    expect(document.activeElement?.id).toBe('paso2');
   });
 });

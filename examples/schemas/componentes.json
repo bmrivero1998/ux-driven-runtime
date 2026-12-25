@@ -1,0 +1,60 @@
+[
+  {
+    "id_DocumentHTMLCSS": "registro",
+    "renderType": "dynamic",
+    "cssComponent": ".registro { max-width: 640px; margin: 0 auto; padding: 32px 16px; }",
+    "components": [
+      {
+        "type": "container",
+        "class": "registro",
+        "children": [
+          { "type": "text", "as": "h1", "text": "Crea tu cuenta" },
+          { "type": "text", "text": "Esta pantalla no tiene HTML: solo componentes." },
+          {
+            "type": "container",
+            "direction": "row",
+            "children": [
+              { "type": "input", "name": "nombre", "label": "Nombre", "required": true, "minLength": 2, "autocomplete": "name" },
+              {
+                "type": "input", "name": "correo", "label": "Correo", "inputType": "email", "required": true, "autocomplete": "email",
+                "messages": { "required": "Escribe tu correo", "email": "Ese correo no parece válido" }
+              }
+            ]
+          },
+          {
+            "type": "container",
+            "direction": "row",
+            "children": [
+              {
+                "type": "input", "name": "clave", "label": "Contraseña", "inputType": "password", "required": true, "minLength": 8,
+                "help": "Mínimo 8 caracteres", "autocomplete": "new-password"
+              },
+              {
+                "type": "input", "name": "clave2", "label": "Repite la contraseña", "inputType": "password", "required": true,
+                "matches": "clave", "messages": { "matches": "Las contraseñas no coinciden" }, "autocomplete": "new-password"
+              }
+            ]
+          },
+          {
+            "type": "select", "name": "tipo", "label": "Tipo de cuenta", "placeholder": "Elige una opción", "required": true,
+            "options": [{ "value": "personal", "label": "Personal" }, { "value": "empresa", "label": "Empresa" }]
+          },
+          {
+            "type": "input", "name": "empresa", "label": "Nombre de la empresa", "required": true,
+            "showIf": "form.tipo === 'empresa'"
+          },
+          { "type": "input", "name": "comentario", "label": "Comentario", "multiline": true, "maxLength": 200 },
+          { "type": "checkbox", "name": "acepta", "label": "Acepto las condiciones", "required": true },
+          {
+            "type": "container",
+            "direction": "row",
+            "children": [
+              { "type": "button", "text": "Crear cuenta" },
+              { "type": "button", "text": "Ya tengo cuenta", "action": "ir_a_login" }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

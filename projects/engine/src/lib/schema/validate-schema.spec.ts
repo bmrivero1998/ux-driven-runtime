@@ -2,10 +2,12 @@ import { formatSchemaIssue, SchemaIssue, validateSchema } from './validate-schem
 
 import archivos from '../../../../../examples/schemas/archivos.json';
 import autocompletado from '../../../../../examples/schemas/autocompletado.json';
+import componentes from '../../../../../examples/schemas/componentes.json';
 import formularioBasico from '../../../../../examples/schemas/formulario-basico.json';
 import formularioCompleto from '../../../../../examples/schemas/formulario-completo.json';
 import landing from '../../../../../examples/schemas/landing.json';
 import pasos from '../../../../../examples/schemas/pasos.json';
+import solicitud from '../../../../../examples/schemas/solicitud.json';
 import tailwind from '../../../../../examples/schemas/tailwind.json';
 import secciones from '../../../../../examples/schemas/secciones.json';
 
@@ -30,10 +32,12 @@ describe('validateSchema', () => {
     const examples: Record<string, unknown> = {
       'archivos.json': archivos,
       'autocompletado.json': autocompletado,
+      'componentes.json': componentes,
       'formulario-basico.json': formularioBasico,
       'formulario-completo.json': formularioCompleto,
       'landing.json': landing,
       'pasos.json': pasos,
+      'solicitud.json': solicitud,
       'tailwind.json': tailwind,
       'secciones.json': secciones,
     };
@@ -63,6 +67,58 @@ describe('validateSchema', () => {
     const issues = validateSchema([section(), 'hola', null]);
     expect(pathsOf(issues)).toEqual(['[1]', '[2]']);
     expect(issues[0].code).toBe('not-object');
+  });
+
+  describe('components', () => {
+    const check = (...components: unknown[]) =>
+      validateSchema([{ id_DocumentHTMLCSS: 's', renderType: 'static', components }]).map((i) => `${i.path} ${i.code}`);
+
+    it('sustituye a htmlComponent, y avisa si vienen los dos', () => {
+      expect(check({ type: 'text', text: 'Hola' })).toEqual([]);
+      expect(validateSchema([section({ components: [] })]).map((i) => i.path)).toEqual(['[0].htmlComponent']);
+    });
+
+    it('señala componentes desconocidos, incompletos y anidados con su ruta', () => {
+      expect(check('x', {}, { type: 'mapa' }, { type: 'constructor' }, { type: 'container', children: [{ type: 'input' }] })).toEqual([
+        '[0].components[0] not-object',
+        '[0].components[1].type missing-field',
+        '[0].components[2].type invalid-value',
+        '[0].components[3].type invalid-value',
+        '[0].components[4].children[0].name missing-field',
+      ]);
+    });
+
+    it('comprueba nombres, reglas, opciones y referencias entre campos', () => {
+      expect(
+        check(
+          { type: 'input', name: 'a', matches: 'nada', pattern: '(', min: 3, messages: { requerido: 'x' } },
+          { type: 'input', name: 'a', inputType: 'color' },
+          { type: 'select', name: 'b.c', options: ['x', 5, { value: 1 }] },
+          { type: 'button', text: 'Ok', disableWhen: 'controlIsInvalid:zzz' },
+          { type: 'button', text: 'Ok', disableWhen: 'controlIsInvalid:a' },
+        ),
+      ).toEqual([
+        '[0].components[0].messages.requerido unknown-field',
+        '[0].components[0].pattern invalid-value',
+        '[0].components[0].min invalid-value',
+        '[0].components[0].matches control-not-found',
+        '[0].components[1].inputType invalid-value',
+        '[0].components[1].name duplicate-control',
+        '[0].components[2].name invalid-value',
+        '[0].components[2].options[1] invalid-type',
+        '[0].components[2].options[2].label missing-field',
+        '[0].components[3].disableWhen control-not-found',
+      ]);
+    });
+
+    it('los formMappings a mano encuentran los campos de un componente html', () => {
+      const json = [{
+        id_DocumentHTMLCSS: 's', renderType: 'static',
+        components: [{ type: 'html', html: '<input id="x">' }],
+        formMappings: [{ controlName: 'x', domSelector: '#x' }, { controlName: 'y', domSelector: '#y' }],
+      }];
+      expect(pathsOf(validateSchema(json))).toEqual(['[0].formMappings[1].domSelector']);
+    });
   });
 
   it('exige id_DocumentHTMLCSS, renderType y htmlComponent', () => {
@@ -167,7 +223,7 @@ describe('validateSchema', () => {
         section({
           formMappings: [
             mapping({
-              fileUploadConfig: { method: 'PATCH', maxSize: 'grande', maxCount: 1.5 },
+              fileUploadConfig: { method: 'GET', maxSize: 'grande', maxCount: 1.5 },
               asyncValidator: { endpoint: '/x', method: 'GET' },
               autoCompleteConfig: {},
             }),
@@ -341,5 +397,60 @@ describe('validateSchema', () => {
       '[0].x: mal',
     );
     expect(formatSchemaIssue({ path: '', message: 'mal', code: 'not-array', severity: 'error' })).toBe('mal');
+  });
+
+  describe('radio, file, steps y table', () => {
+    const check = (...components: unknown[]) =>
+      validateSchema([{ id_DocumentHTMLCSS: 's', renderType: 'static', components }]).map((i) => `${i.path.replace('[0].components', '')} ${i.code} ${i.severity}`);
+
+    it('acepta lo correcto, también con funciones', () => {
+      expect(
+        check(
+          { type: 'radio', name: 'a', options: ['x', { value: 1, label: 'Uno' }], direction: 'row' },
+          { type: 'file', name: 'b', maxSize: '5MB', headers: () => ({}), data: { a: 1 }, upload: async () => 'ok' },
+          { type: 'steps', children: [{ type: 'step', title: 'Uno', children: [{ type: 'input', name: 'c' }] }] },
+          { type: 'table', columns: [{ key: 'x', label: 'X' }, { label: 'Y', cells: [[{ type: 'text', text: 'y' }]] }], rows: [{ x: 1 }], actions: [{ text: 'Ver', action: 'ver' }] },
+        ),
+      ).toEqual([]);
+    });
+
+    it('avisa de lo que falta o está mal, con su ruta', () => {
+      expect(
+        check(
+          { type: 'radio', name: 'a', options: [{ label: 'Uno' }], direction: 'diagonal' },
+          { type: 'file', name: 'b', maxSize: 'mucho', method: 'GET', upload: 'mi-inexistente' },
+          { type: 'steps', children: [{ type: 'step', children: [{ type: 'input' }] }] },
+          { type: 'table', columns: [{ label: 'X' }, { key: 'p', label: 'P', format: 'money' }, { label: 'Y', cells: [[{ type: 'nada' }]] }], rows: [1], actions: [{ text: 'Ver' }] },
+        ).sort(),
+      ).toEqual([
+        '[0].direction invalid-value error',
+        '[0].options[0].value missing-field error',
+        '[1].maxSize invalid-value error',
+        '[1].method invalid-value error',
+        '[1].upload invalid-value error',
+        '[2].children[0].children[0].name missing-field error',
+        '[2].children[0].title missing-field error',
+        '[3].actions[0].action missing-field error',
+        '[3].columns[0].key missing-field error',
+        '[3].columns[1].currency missing-field warning',
+        '[3].columns[2].cells[0][0].type invalid-value error',
+        '[3].rows[0] not-object error',
+      ]);
+    });
+
+    it('avisa de un `id` que el saneado quitaría o que no sirve', () => {
+      expect(
+        check(
+          { type: 'input', name: 'a', id: 'form_tracking_a' },
+          { type: 'input', name: 'b', id: 'submit' },
+          { type: 'button', text: 'x', id: 'con espacios' },
+        ).map((issue) => issue.replace(/ .*? /, ' ')),
+      ).toEqual(['[1].id error', '[2].id error']);
+    });
+
+    it('solo admite un formulario por pasos en cada sección', () => {
+      const steps = (name: string) => ({ type: 'steps', children: [{ type: 'step', title: 'x', children: [{ type: 'input', name }] }] });
+      expect(check(steps('a'), steps('b')).length).toBeGreaterThan(0);
+    });
   });
 });

@@ -1,5 +1,5 @@
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { FormControl, FormGroup, Validators } from '@angular/forms';
+import { FormControl, FormGroup, Validators } from '@uxdriven/core';
+import { TestBed, fakeAsync, tick } from '@uxdriven/core/testing';
 import { DomInteractionsService, DomInteractionsContext } from './dom-interactions.service';
 
 describe('DomInteractionsService', () => {
@@ -46,9 +46,64 @@ describe('DomInteractionsService', () => {
       const form = document.createElement('form');
       container.appendChild(form);
 
-      service.setupFormSubmitPrevention(ctx(), () => {});
+      service.setupFormSubmitPrevention(ctx({ isForm: true }), () => {});
 
       expect(form.hasAttribute('novalidate')).toBeTrue();
+    });
+
+    it('sin formMappings el motor no valida nada: lo sigue haciendo el navegador', () => {
+      const form = document.createElement('form');
+      form.innerHTML = '<input required><button>Enviar</button>';
+      container.appendChild(form);
+      const onSubmit = jasmine.createSpy('onSubmit');
+      service.setupFormSubmitPrevention(ctx(), onSubmit);
+
+      form.querySelector('button')!.click();
+      expect(onSubmit).not.toHaveBeenCalled();
+      form.querySelector('input')!.value = 'x';
+      form.querySelector('button')!.click();
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it('los demás scripts ven el submit antes que el motor, y solo si se va a enviar', () => {
+      container.innerHTML = '<form><input name="correo"><button>Enviar</button></form>';
+      const form = container.querySelector('form')!;
+      const log: string[] = [];
+      let ready = false;
+      const unlisten = service.setupFormSubmitPrevention(ctx({ isForm: true }), () => log.push('motor'), undefined, undefined, () => ready);
+      const watch = (where: string) => (event: Event) => (log.push(where), event.preventDefault());
+      const captured = watch('document, captura');
+      const bubbled = watch('document');
+      document.addEventListener('submit', captured, true);
+      document.addEventListener('submit', bubbled);
+      form.addEventListener('submit', watch('form'));
+
+      form.querySelector('button')!.click();
+      form.requestSubmit(); // sin botón, como Enter en un formulario que no lo tiene
+      expect(log).toEqual(['motor', 'motor']);
+      log.length = 0;
+      ready = true;
+      form.querySelector('button')!.click();
+      expect(log).toEqual(['document, captura', 'form', 'document', 'motor']);
+
+      document.removeEventListener('submit', captured, true);
+      document.removeEventListener('submit', bubbled);
+      unlisten.forEach((stop) => stop());
+    });
+
+    it('envía igualmente, y una sola vez, si otro script detiene el evento o en un shadow DOM', async () => {
+      const root = container.attachShadow({ mode: 'open' });
+      const inside = root.appendChild(document.createElement('div'));
+      inside.innerHTML = '<form><button>Enviar</button></form>';
+      const onSubmit = jasmine.createSpy('onSubmit');
+      service.setupFormSubmitPrevention(ctx({ container: inside }), onSubmit);
+      inside.querySelector('button')!.click();
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+
+      inside.querySelector('form')!.addEventListener('submit', (event) => event.stopPropagation());
+      inside.querySelector('button')!.click();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(onSubmit).toHaveBeenCalledTimes(2);
     });
 
     it('no delega el submit cuando lo dispara un botón con data-dynamic-action', () => {
@@ -92,6 +147,18 @@ describe('DomInteractionsService', () => {
 
       expect(onAction).not.toHaveBeenCalled();
     });
+  });
+
+  it('la acción puede estar en cualquier elemento, y en `<a href="#">` no vuelve arriba', () => {
+    container.innerHTML = '<div data-dynamic-action="abrir"><b>x</b></div><a href="#" data-dynamic-action="ver">y</a>';
+    const actions: string[] = [];
+    const scroll = spyOn(window, 'scrollTo');
+    service.setupNavigationLinks(ctx(), 0, ({ action }) => actions.push(action), () => undefined);
+    service.setupActionClickListeners(ctx(), ({ action }) => actions.push(action));
+    container.querySelector('b')!.click();
+    container.querySelector('a')!.click();
+    expect(actions).toEqual(['abrir', 'ver']);
+    expect(scroll).not.toHaveBeenCalled();
   });
 
   describe('setupKeyFiltering', () => {
@@ -205,6 +272,52 @@ describe('DomInteractionsService', () => {
 
       expect(window.scrollTo as jasmine.Spy).not.toHaveBeenCalled();
       expect(onAction).toHaveBeenCalledWith(jasmine.objectContaining({ payload: { route: '/some/route', scrolled: false } }));
+    });
+
+    it('lo que abre el navegador no se cancela ni se informa, y el clic sigue su camino', () => {
+      container.innerHTML = `
+        <a href="https://otra.example.com/">Fuera</a><a href="mailto:a@b.co">Correo</a><a href="tel:1">Tel</a>
+        <a href="/x" target="_blank">Pestaña</a><a href="/x" download>Bajar</a><a href="blob:${location.origin}/1">Blob</a><a href="/x">Ctrl</a>`;
+      const onAction = jasmine.createSpy('onAction');
+      service.setupNavigationLinks(ctx(), 0, onAction, jasmine.createSpy());
+      const prevented: boolean[] = [];
+      document.body.append(container);
+      const outside = (event: Event) => {
+        prevented.push(event.defaultPrevented);
+        event.preventDefault();
+      };
+      document.addEventListener('click', outside);
+
+      container.querySelectorAll('a').forEach((link) => link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: link.textContent === 'Ctrl' })));
+      document.removeEventListener('click', outside);
+      container.remove();
+
+      expect(prevented).toEqual([false, false, false, false, false, false, false]);
+      expect(onAction).not.toHaveBeenCalled();
+    });
+
+    it('no hace nada si otro script ya anuló el clic', () => {
+      container.innerHTML = '<a href="/x">x</a>';
+      const onAction = jasmine.createSpy('onAction');
+      service.setupNavigationLinks(ctx(), 0, onAction, jasmine.createSpy());
+      const link = container.querySelector('a')!;
+      link.addEventListener('click', (event) => event.preventDefault());
+      link.click();
+      expect(onAction).not.toHaveBeenCalled();
+    });
+
+    it('un ancla lleva también el foco del teclado, sin dejar rastro', () => {
+      container.innerHTML = '<a href="#d%C3%B3nde">Ir</a><section id="dónde"><p>x</p></section>';
+      document.body.append(container);
+      const target = container.querySelector<HTMLElement>('section')!;
+      let focused = 0;
+      target.addEventListener('focus', () => focused++);
+      const onError = jasmine.createSpy('onError');
+      service.setupNavigationLinks(ctx(), 0, jasmine.createSpy(), onError);
+      container.querySelector('a')!.click();
+      expect([focused, target.hasAttribute('tabindex')]).toEqual([1, false]);
+      expect(onError).not.toHaveBeenCalled();
+      container.remove();
     });
   });
 

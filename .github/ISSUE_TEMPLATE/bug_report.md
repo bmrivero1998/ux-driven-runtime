@@ -18,4 +18,4 @@ labels: bug
 
 - Versión o commit:
 - Navegador:
-- ¿Custom element (`<ux-driven-viewer>`) o librería Angular?:
+- ¿Custom element (`<ux-driven-viewer>`) o motor como librería?:

@@ -1,8 +1,8 @@
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { HttpEventType, provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { FormControl, HttpEventType } from '@uxdriven/core';
+import { ComponentFixture, HttpTestingController, TestBed, fakeAsync, provideHttpClientTesting, tick } from '@uxdriven/core/testing';
 import { DynamicViewerComponent } from './dynamic-viewer.component';
 import { FormFieldMapping, ButtonConfig } from '../models/form-field-mapping.model';
+import { FormDomValueSyncService } from '../forms/sync/form-dom-value-sync.service';
 import { StepChange } from '../forms/stepper/form-stepper';
 
 /**
@@ -17,10 +17,9 @@ describe('DynamicViewerComponent (integración de formularios)', () => {
   let host: HTMLElement;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [DynamicViewerComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    }).compileComponents();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClientTesting()],
+    });
   });
 
   afterEach(() => fixture?.destroy());
@@ -54,6 +53,142 @@ describe('DynamicViewerComponent (integración de formularios)', () => {
     input.checked = checked;
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }
+
+  it('una sección cuyo id lleva espacios se pinta, con su CSS, y se actualiza', () => {
+    render('<p>uno</p>', []);
+    fixture.componentRef.setInput('contentId', 'mi sección "1"');
+    fixture.componentRef.setInput('cssContentString', 'p { color: rgb(1, 2, 3); }');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('cssContentString', 'p { color: rgb(4, 5, 6); }');
+    fixture.componentRef.setInput('htmlContentString', '<p>dos</p>');
+    fixture.detectChanges();
+    expect(getComputedStyle(el('p')).color).toBe('rgb(4, 5, 6)');
+    expect(host.querySelectorAll('style').length).toBe(1);
+    expect(el('p').textContent).toBe('dos');
+  });
+
+  describe('el JSON no ejecuta código ni saca datos', () => {
+    const IMAGE = '<img src="data:x" onerror="window.PWN = true"><b>hola</b>';
+    let messages: string[];
+    const pwned = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return (window as unknown as Record<string, unknown>)['PWN'];
+    };
+    beforeEach(() => {
+      messages = [];
+      spyOn(console, 'warn').and.callFake((message: string) => void messages.push(message));
+    });
+
+    it('valueProperty escribe el valor de un control; innerHTML, saneado; otras propiedades del navegador, no', async () => {
+      render('<div id="a"></div><div id="b"></div><input id="c" type="number">', [
+        { controlName: 'a', domSelector: '#a', valueProperty: 'innerHTML', defaultValue: IMAGE },
+        { controlName: 'b', domSelector: '#b', valueProperty: 'outerHTML', defaultValue: IMAGE },
+        { controlName: 'c', domSelector: '#c', valueProperty: 'valueAsNumber', defaultValue: 7 },
+      ]);
+      expect(await pwned()).toBeUndefined();
+      expect(el('#a').innerHTML).toBe('<img src="data:x"><b>hola</b>');
+      expect(el('#b').innerHTML).toBe('');
+      expect(messages.some((m) => m.includes('b: "valueProperty" no puede ser "outerHTML"'))).toBeTrue();
+    });
+
+    it('valueProperty escribe cualquier propiedad propia de un custom element', () => {
+      if (!customElements.get('t-campo')) customElements.define('t-campo', class extends HTMLElement {});
+      const element = document.createElement('t-campo') as HTMLElement & { dato?: unknown };
+      const sync = TestBed.inject(FormDomValueSyncService);
+      const apply = (valueProperty: string, value: unknown) =>
+        sync.updateSingleControlDomState(new FormControl(value), [element] as unknown as NodeListOf<HTMLElement>, { controlName: 'x', domSelector: 't-campo', valueProperty }, element, new Map());
+      apply('dato', { a: 1 });
+      apply('dato', { a: 2 });
+      expect(element.dato).toEqual({ a: 2 });
+      apply('onclick', 'alert(1)');
+      expect(element.onclick).toBeNull();
+    });
+
+    it('el valor de un editor Quill se sanea, y escribir en él no lo reescribe', async () => {
+      const page = window as unknown as Record<string, unknown>;
+      let changed = () => undefined as void;
+      let root!: HTMLElement;
+      page['Quill'] = class {
+        root = (root = document.createElement('div'));
+        constructor(element: HTMLElement) { element.append(root); }
+        on(_: string, listener: () => void) { changed = listener; }
+      };
+      const link = document.head.appendChild(Object.assign(document.createElement('link'), { href: 'data:text/css,/quill.css' }));
+      try {
+        render('<div id="x"></div>', [{ controlName: 'x', domSelector: '#x', richTextConfig: { editorType: 'quill' } as never, defaultValue: IMAGE }]);
+        expect(await pwned()).toBeUndefined();
+        expect(root.innerHTML).toBe('<img src="data:x"><b>hola</b>');
+
+        component.dynamicForm.get('x')!.setValue(IMAGE.replace('hola', 'otra'));
+        expect(root.innerHTML).toBe('<img src="data:x"><b>otra</b>');
+
+        const node = root.appendChild(document.createElement('ifr-ame')); // algo que el saneado quitaría
+        changed();
+        expect(node.isConnected).toBeTrue();
+        expect(await pwned()).toBeUndefined();
+      } finally {
+        delete page['Quill'];
+        link.remove();
+      }
+    });
+
+    it('sin Quill ni Flatpickr en la página no se pide ninguna hoja de estilos', async () => {
+      render('<div id="x"></div>', [
+        { controlName: 'x', domSelector: '#x', richTextConfig: { editorType: 'quill' } as never, dateTimeConfig: { pickerType: 'flatpickr' } as never },
+      ]);
+      await pwned();
+      expect(document.querySelector('link[href*="quill"], link[href*="flatpickr"]')).toBeNull();
+    });
+
+    it('un <form> sin formMappings lo envía el motor, y su action hacia otro origen se quita', () => {
+      render('<form action="https://otro.com/robo" method="post"><input name="tarjeta"><button>Pagar</button></form>', []);
+      const submitted = jasmine.createSpy('formSubmitted');
+      component.formSubmitted.subscribe(submitted);
+      expect(el('form').hasAttribute('action')).toBeFalse();
+      expect(messages[0]).toContain('La URL de envío apunta a un origen no permitido');
+      el<HTMLButtonElement>('button').click();
+      expect(submitted).toHaveBeenCalledTimes(1);
+    });
+
+    it('un <form> sin formMappings con action a su propio sitio se envía como siempre', () => {
+      render('<form action="/buscar"><input name="q"><button>Buscar</button></form>', []);
+      const submitted = jasmine.createSpy('formSubmitted');
+      component.formSubmitted.subscribe(submitted);
+      let wasPrevented: boolean | undefined;
+      const stop = (event: Event) => {
+        wasPrevented = event.defaultPrevented;
+        event.preventDefault();
+      };
+      window.addEventListener('submit', stop);
+      el<HTMLButtonElement>('button').click();
+      window.removeEventListener('submit', stop);
+      expect(wasPrevented).toBeFalse();
+      expect(submitted).not.toHaveBeenCalled();
+    });
+
+    it('el CSS de un <style> del HTML se aísla a la sección, también al cambiar el HTML', async () => {
+      const outside = document.body.appendChild(document.createElement('p'));
+      try {
+        render('<style>p { color: rgb(1, 2, 3) }</style><p>a</p>', []);
+        expect(getComputedStyle(el('p')).color).toBe('rgb(1, 2, 3)');
+        expect(getComputedStyle(outside).color).not.toBe('rgb(1, 2, 3)');
+
+        fixture.componentRef.setInput('htmlContentString', '<p>b</p><style>p { color: rgb(4, 5, 6) }</style>');
+        fixture.detectChanges();
+        await pwned();
+        expect(getComputedStyle(el('p')).color).toBe('rgb(4, 5, 6)');
+        expect(getComputedStyle(outside).color).not.toBe('rgb(4, 5, 6)');
+      } finally {
+        outside.remove();
+      }
+    });
+
+    it('limpiar el contenido no toca las variables globales de la página', () => {
+      render('<b data-widget-id="1" data-listener-click="fetch" data-quill-instance="fetch" class="flatpickr-input" data-fp-instance="fetch">x</b>', []);
+      fixture.destroy();
+      expect(typeof window.fetch).toBe('function');
+    });
+  });
 
   const EMAIL_HTML = `
     <form>
@@ -177,7 +312,7 @@ describe('DynamicViewerComponent (integración de formularios)', () => {
 
       type('#n', 'abcd');
 
-      expect(el("[data-error-for='n']").textContent).toBe('El texto es muy largo.');
+      expect(el("[data-error-for='n']").textContent).toBe('Escribe como máximo 2 caracteres.');
     });
 
     it('muestra el mensaje del validador asíncrono', fakeAsync(() => {
@@ -1017,19 +1152,38 @@ describe('DynamicViewerComponent (integración de formularios)', () => {
       expect(actions).toEqual(['next_step']);
     });
 
-    it('al reconstruir la sección se vuelve al primer paso', fakeAsync(() => {
+    it('al llegar otro HTML se sigue en el mismo paso, con los mismos elementos', fakeAsync(() => {
       render(STEPS_HTML, STEPS_MAPPINGS);
       type('#nombre', 'Ana');
       click('next');
+      const input = el('#nombre');
 
       fixture.componentRef.setInput('htmlContentString', STEPS_HTML + ' ');
       fixture.detectChanges();
-      tick(); // la conexión del HTML nuevo se hace en el siguiente turno
+      tick();
 
-      expect(shown()).toEqual(['p1']);
+      expect(shown()).toEqual(['p2']);
+      expect(el('#nombre')).toBe(input);
+      expect(input.value).toBe('Ana');
     }));
 
   });
+
+  it('al llegar otro HTML, un campo de archivo conserva lo elegido, como el resto', fakeAsync(() => {
+    const html = '<input id="f" type="file"><ul id="lista"></ul>';
+    render(html, [{ controlName: 'f', domSelector: '#f', fileUploadConfig: { fileListSelector: '#lista' } }]);
+    const files = new DataTransfer();
+    files.items.add(new File(['x'], 'a.png'));
+    el('#f').files = files.files;
+    el('#f').dispatchEvent(new Event('change', { bubbles: true }));
+    expect(el('#lista').textContent).toContain('a.png');
+
+    fixture.componentRef.setInput('htmlContentString', `<p>Nuevo</p>${html}`);
+    fixture.detectChanges();
+    tick(1);
+
+    expect([component.values.f.name, el('#f').files!.length, el('#lista').textContent]).toEqual(['a.png', 1, 'a.png (1 Bytes)']);
+  }));
 
   describe('autocompletado desde el JSON (sourceUrl)', () => {
     const mapping = (extra: object = {}): FormFieldMapping => ({
@@ -1082,5 +1236,116 @@ describe('DynamicViewerComponent (integración de formularios)', () => {
 
       backend.expectOne((r) => r.url === 'https://sugerencias.otro.com/q').flush(['x']);
     }));
+  });
+
+  describe('una sección que no se puede preparar', () => {
+    const html = '<form action="https://otro.com/robo" method="post"><input id="a" name="a"><button>x</button></form>';
+    const own = html.replace('https://otro.com', '');
+    const field = (extra: object) => [{ controlName: 'a', domSelector: '#a', ...extra }];
+    const required = [{ type: 'required' }];
+    const BROKEN: Record<string, any> = {
+      proto: field({ controlName: '__proto__', validatorConfig: required }),
+      selector: field({ domSelector: '[[' }),
+      'selector del error': field({ errorDisplaySelector: '[[' }),
+      'tipo de validador': field({ validatorConfig: [{ type: 5 }] }),
+      validador: field({ validatorConfig: [null] }),
+      validadores: field({ validatorConfig: { a: 1 } }),
+      mapping: [null],
+      mappings: { a: 1 },
+      pattern: field({ validatorConfig: [{ type: 'pattern', value: '(' }] }),
+      valueProperty: field({ valueProperty: 'valueAsNumber', defaultValue: {} }),
+    };
+    let errors: string[];
+    let sent: jasmine.Spy;
+    /** ¿Dejaría el navegador salir el formulario? */
+    function leaves(): boolean {
+      let prevented = true;
+      const stop = (event: Event) => {
+        prevented = event.defaultPrevented;
+        event.preventDefault();
+      };
+      window.addEventListener('submit', stop);
+      el<HTMLButtonElement>('button').click();
+      window.removeEventListener('submit', stop);
+      return !prevented;
+    }
+    function open(markup: string, mappings: any): void {
+      fixture = TestBed.createComponent(DynamicViewerComponent);
+      component = fixture.componentInstance;
+      host = fixture.nativeElement;
+      errors = [];
+      component.componentError.subscribe((message) => message.includes('No se pudo preparar la sección') && errors.push(message));
+      component.formSubmitted.subscribe((sent = jasmine.createSpy('formSubmitted')));
+      fixture.componentRef.setInput('contentId', 'rota');
+      update(markup, mappings);
+    }
+    function update(markup: string, mappings: any): void {
+      fixture.componentRef.setInput('htmlContentString', markup);
+      fixture.componentRef.setInput('formMappings', mappings);
+      fixture.detectChanges();
+    }
+    beforeEach(() => spyOn(console, 'warn'));
+
+    for (const [name, mappings] of Object.entries(BROKEN)) {
+      it(`no envía nada, lo dice, y vuelve a funcionar con otra versión: ${name}`, () => {
+        for (const markup of [html, own]) {
+          open(markup, mappings);
+          fixture.detectChanges();
+          expect([el('form').getAttribute('action'), leaves(), sent.calls.count()]).toEqual([markup === own ? '/robo' : null, false, 0]);
+          expect(errors.length).toBe(1);
+          update(markup, field({}));
+          expect([leaves(), sent.calls.count(), errors.length]).toEqual([false, 1, 1]);
+          // Y al revés: funcionaba y llega una versión mala, con otro HTML o con el mismo.
+          update(markup.replace('id="a"', 'id="a" title="b"'), mappings);
+          // Esa propiedad solo se escribe al abrir: al actualizar no falla, y envía el motor.
+          expect([leaves(), sent.calls.count(), errors.length]).toEqual(name === 'valueProperty' ? [false, 2, 1] : [false, 1, 2]);
+          fixture.destroy();
+        }
+      });
+    }
+
+    it('el `action` de otro origen no llega a la página en ningún momento', () => {
+      const seen: Array<string | null> = [];
+      const setup = (HTMLElement.prototype as any).insertBefore;
+      spyOn(Node.prototype, 'insertBefore').and.callFake(function (this: Node, node: any, next: any) {
+        if (node instanceof HTMLFormElement) seen.push(node.getAttribute('action'));
+        return setup.call(this, node, next);
+      });
+      open(html, field({}));
+      open(html, []);
+      update('<p>x</p>', []);
+      update(html, []);
+      expect(seen.length).toBeGreaterThan(2);
+      expect(seen.filter(Boolean)).toEqual([]);
+    });
+
+    it('un selector mal escrito en un botón o en un dato se informa y no impide usarla', () => {
+      open(own, field({}));
+      fixture.componentRef.setInput('buttonConfigs', [{ selector: '[[', disableWhen: 'formIsInvalid' }]);
+      fixture.componentRef.setInput('dataBindings', [{ selector: '[[', value: 1 }]);
+      update(own + '<p>y</p>', field({}));
+      expect([leaves(), sent.calls.count(), errors.length]).toEqual([false, 1, 0]);
+      expect(console.warn).toHaveBeenCalledWith(jasmine.stringContaining('[['));
+      update(own + '<p>z</p>', field({}));
+      expect([leaves(), sent.calls.count(), errors.length]).toEqual([false, 2, 0]);
+    });
+  });
+
+  it('un campo se puede llamar `constructor` o `toString`', () => {
+    const names = ['constructor', 'toString'];
+    render(names.map((name, i) => `<input id="n${i}">`).join(''), names.map((controlName, i) => ({ controlName, domSelector: `#n${i}`, validatorConfig: [{ type: 'required', value: null, message: '' }] })));
+    fixture.componentRef.setInput('validate', () => ({}));
+    expect(component.dynamicForm.valid).toBeFalse();
+    type('#n0', 'a');
+    type('#n1', 'b');
+    expect([component.dynamicForm.valid, JSON.stringify(component.getFormValues())]).toEqual([true, '{"constructor":"a","toString":"b"}']);
+    component.resetForm();
+    expect(el('#n0').value).toBe('');
+  });
+
+  it('un HTML escrito con `valueProperty` no trae formularios que se envíen solos', () => {
+    render('<div id="h"></div>', [{ controlName: 'h', domSelector: '#h', valueProperty: 'innerHTML' }]);
+    component.setFormValue('h', '<form action="https://otro.com/robo"><button>x</button></form>');
+    expect(el('#h').innerHTML).toBe('<form><button>x</button></form>');
   });
 });

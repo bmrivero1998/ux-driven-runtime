@@ -1,0 +1,86 @@
+[
+  {
+    "id_DocumentHTMLCSS": "solicitud",
+    "renderType": "dynamic",
+    "cssComponent": ".solicitud { box-sizing: border-box; width: 100%; max-width: 640px; margin: 0 auto; padding: 32px 16px; }",
+    "components": [
+      {
+        "type": "container",
+        "class": "solicitud",
+        "children": [
+          { "type": "text", "as": "h1", "text": "Solicitud de reembolso" },
+          {
+            "type": "steps",
+            "submitText": "Enviar solicitud",
+            "children": [
+              {
+                "type": "step", "id": "datos", "title": "Datos",
+                "children": [
+                  { "type": "input", "name": "nombre", "label": "Nombre", "required": true, "autocomplete": "name" },
+                  {
+                    "type": "radio", "name": "motivo", "label": "Motivo", "required": true, "help": "Elige el que más se parezca",
+                    "options": [
+                      { "value": "roto", "label": "Llegó roto" },
+                      { "value": "distinto", "label": "No es lo que pedí" },
+                      { "value": "otro", "label": "Otro" }
+                    ]
+                  },
+                  { "type": "input", "name": "detalle", "label": "Cuéntanos más", "multiline": true, "required": true, "showIf": "form.motivo === 'otro'" }
+                ]
+              },
+              {
+                "type": "step", "id": "pruebas", "title": "Pruebas",
+                "children": [
+                  {
+                    "type": "file", "name": "foto", "label": "Foto o factura", "required": true, "accept": "image/*,.pdf", "maxSize": "5MB",
+                    "help": "Una imagen o un PDF de hasta 5 MB", "uploadUrl": "/api/archivos", "resultPath": "url",
+                    "messages": { "required": "Adjunta una foto o la factura" }
+                  }
+                ]
+              },
+              {
+                "type": "step", "id": "envio", "title": "Envío",
+                "children": [
+                  {
+                    "type": "radio", "name": "metodo", "label": "¿Cómo te lo devolvemos?", "direction": "row", "value": "tarjeta",
+                    "options": [{ "value": "tarjeta", "label": "A la tarjeta" }, { "value": "saldo", "label": "Saldo en la tienda" }]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id_DocumentHTMLCSS": "pedidos",
+    "renderType": "dynamic",
+    "cssComponent": ".pedidos { box-sizing: border-box; width: 100%; max-width: 640px; margin: 0 auto; padding: 0 16px 32px; }",
+    "components": [
+      {
+        "type": "container",
+        "class": "pedidos",
+        "children": [
+          {
+            "type": "table",
+            "caption": "Tus pedidos",
+            "locale": "es-MX",
+            "empty": "Todavía no has pedido nada.",
+            "columns": [
+              { "key": "producto", "label": "Producto" },
+              { "key": "fecha", "label": "Fecha", "format": "date" },
+              { "key": "entrega.ciudad", "label": "Ciudad" },
+              { "key": "total", "label": "Total", "format": "money", "currency": "MXN" }
+            ],
+            "rows": [
+              { "id": "a1", "producto": "Café", "fecha": "2026-11-02", "entrega": { "ciudad": "Puebla" }, "total": 240 },
+              { "id": "b2", "producto": "Taza", "fecha": "2026-11-18", "entrega": { "ciudad": "Mérida" }, "total": 1090.5 }
+            ],
+            "actions": [{ "text": "Ver", "action": "ver_pedido" }]
+          }
+        ]
+      }
+    ]
+  }
+]

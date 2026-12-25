@@ -42,6 +42,30 @@ viewer.addEventListener('ready', () => { /* se emite también tras un fallo de l
 
 Cuando el contenido real llega, reemplaza a la página de error y se reporta como `initial`.
 
+### `event.code`
+
+El texto de `errorOccurred` es para leerlo: cambia con el [idioma](i18n.md) y puede cambiar entre versiones. Para saber por código qué pasó, el evento trae `code` (además de `detail`, que sigue siendo el texto):
+
+| `code` | Qué pasó |
+|---|---|
+| `form-invalid` | Se intentó enviar un formulario con errores. El usuario ya los ve, y el foco va al primero. |
+| `form-pending` | Se intentó enviar mientras algo seguía en curso, como una subida. En una app, el usuario ve un aviso. |
+| `load-failed` | Falló la petición del contenido. |
+| `screen-failed` | Una [pantalla en JavaScript](javascript.md) no se pudo abrir: falta el archivo o su plantilla lanzó un error. |
+
+En los demás casos no hay `code`.
+
+```js
+viewer.addEventListener('errorOccurred', (e) => {
+  if (e.code === 'form-invalid') return; // no es un fallo
+  registrar(e.detail);
+});
+```
+
+## Cuando falla una acción
+
+Una acción de una [pantalla en JavaScript](javascript.md) que falla emite `errorOccurred` y escribe el error en la consola. En una app con `createApp`, el usuario ve además un aviso, que [se puede cambiar](apps.md#cuando-algo-falla). El widget suelto no muestra nada por su cuenta: decide tu página.
+
 ## Mostrar tu propia página de error
 
 Con `show-error-page="false"` el widget no pinta nada al fallar la primera carga y solo emite `errorOccurred`, para que el host muestre la suya:

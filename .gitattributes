@@ -1,0 +1,2 @@
+# Los paquetes de npm llevan los archivos tal cual: con LF aunque se publiquen desde Windows.
+* text=auto eol=lf

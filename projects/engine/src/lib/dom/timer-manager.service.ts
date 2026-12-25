@@ -1,4 +1,3 @@
-import { Injectable } from '@angular/core';
 
 /**
  * Encapsula el ciclo de vida de timers (setTimeout/setInterval) para que
@@ -10,7 +9,6 @@ import { Injectable } from '@angular/core';
  * total por instancia de componente, provéelo en el nivel del componente
  * (providers: [TimerManagerService]) en vez de root.
  */
-@Injectable({ providedIn: 'root' })
 export class TimerManagerService {
   private timeoutIds = new Set<number>();
   private intervalIds = new Set<number>();

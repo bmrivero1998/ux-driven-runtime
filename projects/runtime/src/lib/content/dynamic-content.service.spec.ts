@@ -1,5 +1,4 @@
-import { TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { provideHttpClientTesting, HttpTestingController, TestBed } from '@uxdriven/core/testing';
 import { DynamicContentService } from './dynamic-content.service';
 
 describe('DynamicContentService', () => {
@@ -9,8 +8,8 @@ describe('DynamicContentService', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       // Importamos el módulo de testing de HTTP
-      imports: [HttpClientTestingModule], 
-      providers: [DynamicContentService]
+      providers: [
+        provideHttpClientTesting(),DynamicContentService]
     });
 
     // Inyectamos el servicio y el controlador de mocks

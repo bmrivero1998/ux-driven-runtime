@@ -19,7 +19,7 @@
 
 ### Tipos de `validatorConfig[].type` soportados
 
-| Tipo | `value` requerido | Equivalente Angular |
+| Tipo | `value` requerido | Validador |
 |---|---|---|
 | `required` | no | `Validators.required`; además un checkbox sin marcar (`false`) cuenta como vacío |
 | `requiredTrue` | no | `Validators.requiredTrue` (checkboxes obligatorios) |
@@ -31,6 +31,8 @@
 | `max` | sí (number) | `Validators.max(value)` |
 | `matchValue` | sí (any) | Válido solo si el valor del control === `value` (un literal) |
 | `matchControl` | sí (`controlName`) | Válido solo si vale lo mismo que otro control del mismo formulario. Para "confirmar contraseña" |
+
+También puedes usar [validadores propios](javascript.md#validadores) por su nombre. Para una regla entre varios campos, en un archivo de pantalla, ver [`validate`](javascript.md#validar-el-formulario-entero).
 
 El `type` no distingue mayúsculas: `minLength` y `minlength` son equivalentes.
 
@@ -62,8 +64,10 @@ Se muestra el del primer error del campo, con esta prioridad:
 
 1. El `message` del validador correspondiente en `validatorConfig`.
 2. El `message` del `asyncValidator`, si el error es el suyo.
-3. El motivo que trae el propio error (archivos rechazados por tamaño, tipo o cantidad).
-4. Un mensaje por defecto según el tipo de error.
+3. El motivo que trae el propio error (archivos rechazados por tamaño, tipo o cantidad, o el de [`validate`](javascript.md#validar-el-formulario-entero)).
+4. Un mensaje por defecto según el tipo de error, que se puede [cambiar o traducir](i18n.md#los-textos-del-framework).
+
+Si el campo no tiene ninguno, se ve el del servidor, puesto con [`setErrors`](apps.md#errores-de-un-formulario). Ese no hace inválido el formulario.
 
 ### Valor inicial de cada campo
 
@@ -71,7 +75,9 @@ Por orden de prioridad: `formInitialData` de la sección, `defaultValue` del map
 
 ### Validación nativa del navegador
 
-El motor añade `novalidate` a cada `<form>` inyectado: la validación y los mensajes son siempre los del motor, no los globos del navegador.
+El motor añade `novalidate` a los `<form>` de una sección con `formMappings`: la validación y los mensajes son los del motor, no los globos del navegador. En una sin `formMappings` el motor no valida nada, así que lo sigue haciendo el navegador (`required`, `type="email"`…). En un [archivo de pantalla](javascript.md#campos), los campos escritos a mano los valida también el navegador, después de los de `fields`.
+
+Qué ven de los envíos los demás scripts de la página: [El evento `submit`](events.md#el-evento-submit-del-navegador).
 
 ### `keyFilter` (bloquea teclas mientras se escribe)
 
@@ -99,7 +105,7 @@ Muestra sugerencias con el `<datalist>` nativo del navegador, sin dependencias.
 
 | Opción | Qué hace |
 |---|---|
-| `source` | Una **lista fija** (`["Rojo", "Verde"]`). Desde la librería Angular también puede ser una **función** `(texto) => Promise<sugerencias>`; una función no cabe en un JSON. |
+| `source` | Una **lista fija** (`["Rojo", "Verde"]`). Usando el motor como librería también puede ser una **función** `(texto) => Promise<sugerencias>`; una función no cabe en un JSON. |
 | `sourceUrl` | Endpoint que devuelve las sugerencias: `GET <sourceUrl>?q=<lo escrito>`. Es la forma de usarlo desde el JSON. |
 | `queryParam` | Nombre del parámetro con lo escrito. Por defecto `q`. |
 | `minChars` | Mínimo de caracteres para buscar. Por defecto `2`. Con menos, no se pide nada y se vacía la lista. |
@@ -110,7 +116,7 @@ La respuesta es un arreglo de textos (`["Córdoba", "Corrientes"]`) o de objetos
 - Cada búsqueda **cancela la anterior**: una respuesta lenta de lo que ya se cambió no pisa a la actual.
 - Si la petición falla, la lista queda vacía y el campo sigue funcionando (se avisa por consola).
 - Lo que el usuario escribe se manda a `sourceUrl`, así que **solo a orígenes de confianza**: una URL relativa, o una absoluta del origen de la página, de `api-url` o de `allowed-origins`. Cualquier otra no hace ninguna petición. Ver [A dónde se puede enviar datos](security.md#a-dónde-se-pueden-enviar-datos).
-- Para actualizar las sugerencias desde el host, la librería Angular tiene `updateAutocompleteSuggestions(controlName, suggestions)`.
+- Para actualizar las sugerencias desde el host, `DynamicViewerComponent` tiene `updateAutocompleteSuggestions(controlName, suggestions)`.
 
 ### `fileUploadConfig` (para inputs `type="file"`)
 

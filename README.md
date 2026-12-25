@@ -1,20 +1,29 @@
 # ux-driven-viewer
 
-**Motor de UI dinámica (Backend-Driven UI) para Angular.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. La página host no necesita saber que hay Angular detrás.
+**Motor de UI dinámica (Backend-Driven UI), sin framework.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. Un solo script de 97 kB con gzip, sin Angular, React ni zone.js.
 
-[![CI](https://github.com/bmrivero1998/angular-by-api/actions/workflows/ci.yml/badge.svg)](https://github.com/bmrivero1998/angular-by-api/actions/workflows/ci.yml)
-![Angular](https://img.shields.io/badge/Angular-19-dd0031?logo=angular&logoColor=white)
+[![CI](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?logo=typescript&logoColor=white)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-green.svg)](LICENSE)
 
-## Uso rápido
+## Crear una app
+
+```bash
+npm create @uxdriven@beta mi-app
+cd mi-app
+npm install
+npm start
+```
+
+Requiere Node 20 o superior; en el navegador, Chrome y Edge 105, Firefox 115 o Safari 16.4 en adelante. Es una **beta**: funciona y está probada, pero algo puede cambiar antes de la 2.0.0. **Sigue con [Lo básico](docs/lo-basico.md): una página y ya puedes hacer una app.**
+
+## Uso rápido en una página
 
 ```html
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
 
 <ux-driven-viewer id="viewer"></ux-driven-viewer>
 
-<!-- Sin type="module": zone.js necesita el scope global clásico. -->
 <script src="ux-driven-viewer.js"></script>
 <script>
   const viewer = document.getElementById('viewer');
@@ -25,7 +34,7 @@
       renderType: 'static',
       htmlComponent:
         '<section class="saludo"><h1>Hola</h1>' +
-        '<button type="button" class="btn btn-primary" data-dynamic-action="saludar">Saludar</button></section>',
+        '<button type="button" class="btn btn-primary" @click="saludar">Saludar</button></section>',
       cssComponent: '.dynamic-hola .saludo { padding: 48px; text-align: center; }',
     },
   ];
@@ -34,7 +43,9 @@
 </script>
 ```
 
-En lugar de `localSchema` puedes indicar `api-url="https://tu-api.com/pantalla"` y el widget pedirá el JSON por su cuenta.
+`ux-driven-viewer.js` está en el paquete `@uxdriven/runtime`: `https://cdn.jsdelivr.net/npm/@uxdriven/runtime@beta`, o compílalo con `npm run build:runtime`.
+
+En lugar de `localSchema` puedes indicar `api-url="https://tu-api.com/pantalla"` y el widget pedirá el JSON por su cuenta. ¿Prefieres escribir la pantalla en un archivo `.js`, con plantilla y estilos? `<ux-driven-viewer screen="contacto.js">`: ver [Archivo de pantalla](docs/javascript.md#archivo-de-pantalla).
 
 ## Estilos: Bootstrap, Tailwind u otro
 
@@ -76,12 +87,24 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 
 | Tema | Contenido |
 |---|---|
-| [Primeros pasos](docs/getting-started.md) | Instalación en un host, atributos del elemento, requisitos. |
+| [**Lo básico**](docs/lo-basico.md) | **Empieza aquí.** Pantallas, listas, formularios, rutas y datos compartidos, en una página. |
+| [Primeros pasos](docs/getting-started.md) | Crear un proyecto, instalación en un host, atributos del elemento, requisitos. |
 | [Formato del JSON](docs/schema.md) | Secciones, convención de HTML, `buttonConfigs`, `dataBindings`, navegación, JSON Schema y `validateSchema`. |
+| [Crear una app](docs/apps.md) | `index.js`, rutas, controladores y publicación. |
+| [Herramientas](docs/tools.md) | `npm start`, errores en pantalla, compilación, vista previa y `ux.config.mjs` (puerto, carpeta, API). |
+| [Llamar a tu API](docs/http.md) | `http`: errores, reintentos y cómo adaptarlo a cualquier backend. |
+| [Sesión y rutas privadas](docs/session.md) | `session`: entrar, salir y renovar con cookies, JWT, OAuth, API key o un SDK. |
+| [Autocompletado y tipos](docs/types.md) | Que el editor complete `UXDriven`, los campos y las acciones, también en JavaScript. |
+| [Probar tu app](docs/testing.md) | Pruebas de acciones, stores y pantallas con `node:test`, Vitest o Jest. |
+| [Estado compartido](docs/state.md) | `store` y `watch`: datos que actualizan solos lo que los usa. |
+| [Avisos y ventanas](docs/dialogs.md) | `toast`, `confirm` y `modal`, desde la lógica. |
+| [Idiomas](docs/i18n.md) | `i18n` y `t`: textos en varios idiomas, plurales, y los del framework en inglés o a tu gusto. |
+| [Componentes](docs/components.md) | Pantallas sin escribir HTML: textos, campos, botones, radios, archivos, pasos, tablas y contenedores. |
+| [Pantallas en JavaScript y extensiones](docs/javascript.md) | Plantillas con `html` y `css`; componentes, validadores y acciones propios. |
 | [JSON Schema](schema/ux-driven-viewer.schema.json) | Contrato oficial del JSON (draft-07), para editores y backends. |
 | [Actualizar el contenido](docs/updating-content.md) | `static` vs `dynamic`, `updateSections`, `refresh`, `contentUpdated`. |
-| [Formularios de varios pasos](docs/steppers.md) | `data-dynamic-stepper`, validación por paso, indicador, `stepChanged`. |
-| [Subida de archivos](docs/file-upload.md) | `fileUploadConfig`, subida con avance, resultado en el formulario, orígenes permitidos. |
+| [Formularios de varios pasos](docs/steppers.md) | Componente `steps` o `data-dynamic-stepper`, validación por paso, indicador, `stepChanged`. |
+| [Subida de archivos](docs/file-upload.md) | Subida con avance a cualquier servidor, resultado en el formulario, orígenes permitidos. |
 | [Errores de carga](docs/errors.md) | Páginas de error, "Reintentar", `show-error-page`, `errorOccurred`. |
 | [Validadores y controles](docs/validators.md) | `formMappings`, validadores, `keyFilter`, máscaras, archivos. |
 | [Lógica condicional](docs/conditional-logic.md) | `showIf` / `hideIf`. |
@@ -93,30 +116,38 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 
 ```
 projects/
-├── engine/       Librería Angular: el motor (render, formularios, validación).
+├── core/         Lo que se necesita de un framework, en propio: inyección de
+│                 dependencias, componentes, formularios reactivos y HTTP.
+├── engine/       El motor (render, formularios, validación).
 ├── runtime/      El custom element <ux-driven-viewer>: motor + carga de contenido,
 │                 modal. Produce ux-driven-viewer.js.
+├── create/       `npm create @uxdriven`.
 └── playground/   Página host para desarrollar y probar.
+app/              Plantilla de una app de varias pantallas: lo que levanta `npm start`.
 examples/         Esquemas JSON y hosts de ejemplo.
 docs/             Documentación de uso.
-scripts/          Scripts de build.
+scripts/          Scripts de build y servidor de desarrollo.
 ```
 
-Las dependencias van en un solo sentido: `engine ← runtime ← playground`.
+Las dependencias van en un solo sentido: `core ← engine ← runtime ← playground`.
 
-- ¿Tu aplicación ya es Angular? Puedes usar la librería directamente: ver [`projects/engine`](projects/engine/README.md).
-- ¿Cualquier otra página? Usa el custom element, como en el ejemplo de arriba.
+- ¿Quieres controlar tú la carga del contenido? Usa el motor como librería: ver [`projects/engine`](projects/engine/README.md).
+- ¿Cualquier página, también dentro de Angular, React o Vue? Usa el custom element, como en el ejemplo de arriba.
 
 ## Desarrollo
 
-Requiere Node 20 o superior.
+Para contribuir, o para probar lo último. Requiere Node 20 o superior.
 
 ```bash
 npm install
-npm start              # playground en http://localhost:4200
-npm run build          # librería (dist/engine) + widget (dist/elements/ux-driven-viewer.js)
-npm run test:ci        # todas las pruebas, una sola pasada
-npm run mock-api       # API de prueba para la subida de archivos (puerto 3001)
+npm start              # tu app (carpeta app/) en http://localhost:4200
+npm run playground     # ejemplos y visor de eventos, en el mismo puerto
+npm run build:app      # dist/app, tu app lista para publicar
+npm run preview        # sirve dist/app como en producción, en http://localhost:4300
+npm run build          # todo: widget (dist/elements/ux-driven-viewer.js y su versión .dev), app y paquetes
+npm run build:packages # los paquetes de npm: dist/core, engine, runtime y create
+npm run test:ci        # las pruebas unitarias, de tipos y de las herramientas; las e2e, con test:e2e
+npm run mock-api       # API de demostración (puerto 3001); `npm start` ya la incluye
 ```
 
 El playground carga los esquemas de `examples/schemas` y muestra en vivo los eventos que emite el widget.
@@ -129,9 +160,8 @@ En estabilización. La estructura y el formato del JSON están definidos y los p
 
 Ya no queda código sin uso: todo lo que hay en el repositorio se ejecuta o se puede describir en el JSON. Limitaciones reales que siguen vigentes:
 
-- El bundle del custom element incluye Angular completo (no es una librería ligera para páginas sin Angular).
 - Ningún framework CSS viene incluido: Bootstrap, Tailwind u otro lo aporta la página (`<link>`) o se pide con `stylesheets` / `cssLinks`. Con otro framework, cambia las clases de validación con `error-class` / `success-class`.
-- Los mensajes de validación y de error están en español.
+- Los textos propios (validación, botones, errores) vienen en español e inglés; para otro idioma hay que traducirlos. Los avisos de la consola solo están en español. Ver [Idiomas](docs/i18n.md).
 
 ## Contribuir
 

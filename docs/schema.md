@@ -26,21 +26,27 @@ Es un **arreglo** de "secciones". Cada objeto:
 }
 ```
 
+En lugar de `htmlComponent` puedes usar `components` y dejar que el motor genere el HTML, los `formMappings` y los `buttonConfigs`: ver [Componentes](components.md).
+
 Reglas clave:
 
 - `id_DocumentHTMLCSS` identifica la sección: debe ser **único** en el arreglo. Es la clave con la que el widget compara y actualiza secciones.
 - `renderType` es obligatorio y decide cómo se actualiza la sección, no dónde se pinta (el orden es el del arreglo): una `static` recarga toda la pantalla al cambiar; una `dynamic` solo se actualiza a sí misma. Ver [Actualizar el contenido](updating-content.md).
 - `formId`, `formMappings`, `formInitialData` y `buttonConfigs` **solo van** si la sección trae un formulario real. Si no, se omiten del objeto (no se manda `null`).
+- Con `components`, el `formId` es también el `id` del `<form>` que se genera.
 - El `cssComponent` queda aislado a su sección automáticamente, sin importar si `renderType` es `"static"` o `"dynamic"`. No hace falta prefijar los selectores (si ya vienen con `.dynamic-` + `id_DocumentHTMLCSS`, se respetan). Ver [Estilos](styling.md).
 - `cssLinks` (opcional) es una lista de hojas de estilo externas que necesita la sección (Bootstrap, Tailwind compilado...). Solo se cargan si son relativas o de un origen de confianza. Ver [Estilos](styling.md#frameworks-css-bootstrap-tailwind-y-otros).
 - Puedes tener **múltiples forms independientes** en el mismo arreglo (cada uno con su propio `formId`) — todos se agregan al mismo `FormGroup` padre sin pisarse.
+- En `tableBindings`, las celdas, `header` y `label` admiten HTML, que se sanitiza. Para mostrar datos que escriben los usuarios usa el componente [`table`](components.md#table), que los escapa.
 - El HTML se sanitiza con `DOMPurify` antes de renderizarse — cualquier `<script>` u `onerror=`/`onclick=` inline se elimina. **No confíes en poder ejecutar JS arbitrario desde el HTML del JSON.**
 
 ## Convención de HTML esperada
 
+Solo para el HTML escrito a mano: los [componentes](components.md) ya la cumplen.
+
 - El elemento raíz del `<form>` inyectado debe llevar `data-dynamic-form="<formId>"`.
 - Cada `<div class="invalid-feedback">` de error debe llevar `data-error-for="<idDelInput>"` y coincidir con `errorDisplaySelector` del mapping.
-- Cualquier botón con acción debe llevar `data-dynamic-action="nombre_de_la_accion"` — dispara `actionTriggered`/`actionClicked` con ese nombre. Puedes agregar `data-*` extra (ej. `data-plan-name="VIP"`) y te llega dentro de `clickedElement`.
+- Un botón, o cualquier otro elemento, con acción lleva [`@click="nombre_de_la_accion"`](javascript.md#click-input-y-change) — dispara `actionTriggered`/`actionClicked` con ese nombre. Lo que pongas entre paréntesis (`@click="elegir('VIP', 2)"`) llega en `args`. Con `@input` y `@change`, `value` es lo que vale el campo.
 
 ## `buttonConfigs` — habilitar/deshabilitar botones
 
@@ -49,6 +55,8 @@ Reglas clave:
 ```
 
 > Mientras algo está pendiente (un archivo subiéndose, un validador asíncrono), `formIsInvalid` y `formIsInvalidOrPristine` **también deshabilitan** el botón: todavía no se puede enviar.
+
+Sin `buttonConfigs`, en el propio botón: `<button type="submit" data-disable-when="formIsInvalid">`.
 
 ### Condiciones planas (`disableWhen` como string simple)
 
@@ -72,9 +80,14 @@ Busca el elemento por selector y le setea `textContent` — útil para valores q
 
 | `href` | Comportamiento |
 |---|---|
-| `#idDeUnaSeccion` | Scroll suave automático a ese elemento (busca en **toda la página**, no solo dentro de la misma sección — funciona entre distintos bloques del JSON). Respeta `scroll-offset`. |
+| `#idDeUnaSeccion` | Scroll suave automático a ese elemento (busca en **toda la página**, no solo dentro de la misma sección — funciona entre distintos bloques del JSON). Respeta `scroll-offset`, y va directo si el usuario pidió menos movimiento. El foco del teclado sigue desde ahí. |
 | `#` (solo el gato, sin id) | Scroll suave al **top absoluto de la página** (`y=0`), ignorando `scroll-offset` a propósito. Úsalo para el logo/marca del navbar. |
-| Cualquier otro href (ruta real, URL externa) | **No navega solo.** Se emite `actionTriggered` con `action: 'navigate'` y `payload.route` — el host decide qué hacer (router, `window.location`, abrir pestaña, etc.). |
+| Una ruta de tu sitio (`/contacto`) | **No navega solo.** Se emite `actionTriggered` con `action: 'navigate'` y `payload.route` — el host decide qué hacer (router, `window.location`, etc.). |
+| Otro sitio, `mailto:`, `tel:`, o cualquiera con `download` o `target="_blank"` | Lo abre el navegador, sin emitir nada. También un clic con Ctrl, Cmd, Mayús o el botón central. |
+
+El clic llega siempre a los demás scripts de la página. Si uno lo anula con `preventDefault()`, el widget no hace nada.
+
+En una app con `createApp`, de todos los enlaces se encarga su router: ver [Navegar](apps.md#navegar).
 
 ## Contrato y validación
 
@@ -89,7 +102,7 @@ El engine trae además `validateSchema(json)`, sin dependencias, que comprueba l
 - Tipos de validador y condiciones de botón desconocidos, `value` ausente o de tipo incorrecto, expresiones regulares inválidas.
 
 ```ts
-import { validateSchema, formatSchemaIssue } from '@ux-driven-viewer/engine';
+import { validateSchema, formatSchemaIssue } from '@uxdriven/engine';
 
 const issues = validateSchema(json);
 issues.forEach((i) => console.log(i.severity, formatSchemaIssue(i)));

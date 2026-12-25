@@ -1,14 +1,18 @@
-import { Injectable } from '@angular/core';
+import { DomSanitizer } from '@uxdriven/core';
 import { BehaviorSubject, map, Observable } from 'rxjs';
 import {
   ApiDrivenContent,
   DisplayableInAppComponent,
   TableBindingColumn,
+  deepEqual,
+  escapeHtml,
+  expandComponents,
   formatSchemaIssue,
+  frameworkText,
+  languageVersion,
   validateSchema,
-} from '@ux-driven-viewer/engine';
+} from '@uxdriven/engine';
 import { DynamicContentService } from './dynamic-content.service';
-import { DomSanitizer } from '@angular/platform-browser';
 import { ERROR_PAGE_ID, buildErrorPage, classifyLoadError } from './error-pages';
 
 /**
@@ -33,8 +37,10 @@ interface Section {
   id: string;
   /** Lo que llegó (ya normalizado). Es contra lo que se compara un envío nuevo. */
   source: ApiDrivenContent;
-  /** Lo que se pinta: `source` con las tablas ya generadas, más los cambios en caliente (updateTable / updateBindingValue). */
+  /** Lo que se pinta: `source` con los componentes convertidos a HTML y las tablas ya generadas, más los cambios en caliente (updateTable / updateBindingValue). */
   rendered: ApiDrivenContent;
+  /** Con qué `languageVersion` se generó `rendered`. */
+  language: number;
 }
 
 /**
@@ -55,7 +61,6 @@ interface Section {
  * de modo que dos `<ux-driven-viewer>` en la misma página tienen su propia
  * memoria y no se pisan.
  */
-@Injectable()
 export class DynamicViewerService {
   private sections: Section[] = [];
   private readonly _content$ = new BehaviorSubject<ApiDrivenContent[]>([]);
@@ -69,11 +74,12 @@ export class DynamicViewerService {
    * reemplaza, y `updateSections` no se mezcla con ella.
    */
   private errorState = false;
+  private loadError: unknown;
 
   /** Cambia con cada recarga completa: invalida la identidad de TODAS las secciones. */
   private epoch = 0;
-  /** Cambia cuando se actualiza una sección concreta: invalida solo la suya. */
-  private readonly revisions = new Map<string, number>();
+
+  static readonly deps = [DynamicContentService, DomSanitizer];
 
   constructor(
     private dcs: DynamicContentService,
@@ -81,12 +87,12 @@ export class DynamicViewerService {
   ) {}
 
   /**
-   * Clave de identidad de una sección para `trackBy`. Mientras no cambie,
-   * Angular conserva el componente ya creado (y su formulario); al cambiar,
-   * lo destruye y crea uno nuevo.
+   * Clave de identidad de una sección. Mientras no cambie,
+   * el widget conserva el componente ya creado (y su formulario) y le pasa solo
+   * lo nuevo; al cambiar, lo destruye y crea otro.
    */
   public readonly trackSection = (_index: number, item: ApiDrivenContent): string =>
-    `${this.epoch}:${this.revisions.get(item.id_DocumentHTMLCSS) ?? 0}:${item.id_DocumentHTMLCSS}`;
+    `${this.epoch}:${item.id_DocumentHTMLCSS}`;
 
   /** Foto de las secciones que se están pintando. */
   public getContentValue(): ApiDrivenContent[] {
@@ -115,6 +121,7 @@ export class DynamicViewerService {
     this.epoch++;
     this.sections = [this.createSection(buildErrorPage(kind, status))];
     this.errorState = true;
+    this.loadError = error;
     this.publish();
     return { mode: 'initial', changedIds: [ERROR_PAGE_ID], issues: [] };
   }
@@ -212,9 +219,28 @@ export class DynamicViewerService {
     });
   }
 
+  /**
+   * Cambió el idioma: vuelve a generar las secciones que llevan textos o
+   * formatos del motor.
+   */
+  public changeLanguage(): void {
+    if (this.errorState) {
+      this.showErrorPage(this.loadError);
+      return;
+    }
+    const language = languageVersion();
+    for (const section of this.sections) {
+      if (section.language === language) continue; // la pantalla ya la pintó de nuevo
+      section.language = language;
+      const { tableBindings, dataBindings } = section.rendered;
+      // Con lo que haya cambiado en caliente (`updateTable`, `updateBindingValue`).
+      section.rendered = this.renderContent({ ...section.source, tableBindings, dataBindings });
+    }
+    this.publish();
+  }
+
   private replaceRendered(section: Section, rendered: ApiDrivenContent): void {
     section.rendered = rendered;
-    this.bumpRevision(section.id);
     this.publish();
   }
 
@@ -294,7 +320,6 @@ export class DynamicViewerService {
     this.sections = next.map((source) => {
       const old = previousById.get(source.id_DocumentHTMLCSS);
       if (old && !changed.has(source.id_DocumentHTMLCSS)) return old; // misma sección: mismo componente
-      this.bumpRevision(source.id_DocumentHTMLCSS);
       return this.createSection(source);
     });
     this.publish();
@@ -307,11 +332,12 @@ export class DynamicViewerService {
   }
 
   private createSection(source: ApiDrivenContent): Section {
-    return { id: source.id_DocumentHTMLCSS, source, rendered: this._processTableBindings(source) };
+    return { id: source.id_DocumentHTMLCSS, source, rendered: this.renderContent(source), language: languageVersion() };
   }
 
-  private bumpRevision(id: string): void {
-    this.revisions.set(id, (this.revisions.get(id) ?? 0) + 1);
+  private renderContent(source: ApiDrivenContent): ApiDrivenContent {
+    // Los fallos de las plantillas ya los informó `checkSchema`.
+    return this._processTableBindings(expandComponents(source, () => undefined));
   }
 
   private publish(): void {
@@ -422,17 +448,18 @@ export class DynamicViewerService {
     });
   }
 
+  /** `header`, `label` y las celdas admiten HTML, que se sanea con el resto. */
   private _processTableBindings(content: ApiDrivenContent): ApiDrivenContent {
     if (!content.tableBindings || !content.htmlComponent) return content;
-    let finalHtml = content.htmlComponent;
-    const container = document.createElement('div');
-    container.innerHTML = finalHtml;
+    // Inerte: en un `div` suelto las imágenes se cargan y su `onerror` se ejecuta, antes de sanear.
+    const template = document.createElement('template');
+    template.innerHTML = content.htmlComponent;
     content.tableBindings.forEach((tableBinding) => {
-      const tableElement = container.querySelector(tableBinding.tableSelector);
+      const tableElement = template.content.querySelector(tableBinding.tableSelector);
       if (tableElement) {
         let theadHtml = '<thead><tr>';
         tableBinding.columns.forEach((col) => (theadHtml += `<th scope="col">${col.header}</th>`));
-        if (tableBinding.actions && tableBinding.actions.length > 0) theadHtml += `<th scope="col">Acciones</th>`;
+        if (tableBinding.actions && tableBinding.actions.length > 0) theadHtml += `<th scope="col">${frameworkText('actions')}</th>`;
         theadHtml += '</tr></thead>';
         let tbodyHtml = '<tbody>';
         tableBinding.data.forEach((row) => {
@@ -444,8 +471,8 @@ export class DynamicViewerService {
             tbodyHtml += '<td>';
             tableBinding.actions.forEach((action) => {
               tbodyHtml += `<button type="button" class="${
-                action.cssClass || 'btn btn-sm'
-              }" data-dynamic-action="${action.action}" data-row-id="${row.id || ''}">${action.label}</button> `;
+                escapeHtml(action.cssClass || 'btn btn-sm')
+              }" data-dynamic-action="${escapeHtml(action.action)}" data-row-id="${escapeHtml(row.id || '')}">${action.label}</button> `;
             });
             tbodyHtml += '</td>';
           }
@@ -465,12 +492,12 @@ export class DynamicViewerService {
           tableElement.tagName === 'TABLE' ? theadHtml + tbodyHtml : `<table>${theadHtml}${tbodyHtml}</table>`;
       }
     });
-    return { ...content, htmlComponent: container.innerHTML };
+    return { ...content, htmlComponent: template.innerHTML };
   }
 
   /**
    * Transforma la respuesta del microservicio en objetos listos para renderizar.
-   * Incluye la sanitización de HTML para evitar bloqueos de seguridad de Angular.
+   * Incluye el saneado del HTML.
    */
   processApiResponse(data: any): DisplayableInAppComponent[] {
     try {
@@ -491,21 +518,4 @@ export class DynamicViewerService {
       return [];
     }
   }
-}
-
-/** Igualdad estructural de datos JSON. Las funciones (p. ej. `disableWhen`) se comparan por referencia. */
-function deepEqual(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-
-  const keysA = Object.keys(a as object);
-  const keysB = Object.keys(b as object);
-  if (keysA.length !== keysB.length) return false;
-
-  return keysA.every(
-    (key) =>
-      Object.prototype.hasOwnProperty.call(b, key) &&
-      deepEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
-  );
 }

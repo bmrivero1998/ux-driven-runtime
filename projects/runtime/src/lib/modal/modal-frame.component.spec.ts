@@ -1,7 +1,7 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormControl, FormGroup, Validators } from '@uxdriven/core';
+import { ComponentFixture, TestBed } from '@uxdriven/core/testing';
 import { ModalFrameComponent } from './modal-frame.component';
-import { FormControl, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
-import { ApiDrivenContent } from '@ux-driven-viewer/engine';
+import { ApiDrivenContent } from '@uxdriven/engine';
 
 /**
  * DynamicViewerComponent y sus colaboradores son todos `providedIn: 'root'`
@@ -17,9 +17,8 @@ describe('ModalFrameComponent', () => {
   let fixture: ComponentFixture<ModalFrameComponent>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [ModalFrameComponent, ReactiveFormsModule],
-    }).compileComponents();
+    TestBed.configureTestingModule({
+    });
 
     fixture = TestBed.createComponent(ModalFrameComponent);
     component = fixture.componentInstance;

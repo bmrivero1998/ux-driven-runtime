@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { text } from '../../i18n/i18n';
 import { FileUploadConfig } from '../../models/form-field-mapping.model';
 
 /**
@@ -6,24 +6,21 @@ import { FileUploadConfig } from '../../models/form-field-mapping.model';
  * como métodos privados sueltos dentro del componente. Aquí queda aislada,
  * pura y testeable con objetos File simulados.
  */
-@Injectable({ providedIn: 'root' })
 export class FileUploadService {
   validateFiles(files: File[], config: FileUploadConfig = {}): string[] {
     const errors: string[] = [];
 
     files.forEach((file) => {
       if (config.maxSize && file.size > config.maxSize) {
-        errors.push(
-          `El archivo ${file.name} excede el tamaño máximo de ${this.formatBytes(config.maxSize)}`
-        );
+        errors.push(text('file.tooBig', { name: file.name, size: this.formatBytes(config.maxSize) }));
       }
       if (config.accept && !this.checkFileType(file, config.accept)) {
-        errors.push(`El archivo ${file.name} no es de un tipo aceptado: ${config.accept}`);
+        errors.push(text('file.wrongType', { name: file.name, accept: config.accept }));
       }
     });
 
     if (config.maxCount && files.length > config.maxCount) {
-      errors.push(`Máximo ${config.maxCount} archivos permitidos`);
+      errors.push(text('file.tooMany', { n: config.maxCount }));
     }
 
     return errors;

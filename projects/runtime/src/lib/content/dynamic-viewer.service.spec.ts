@@ -1,8 +1,7 @@
-import { TestBed } from '@angular/core/testing';
-import { DomSanitizer } from '@angular/platform-browser';
-import { HttpErrorResponse } from '@angular/common/http';
+import { DomSanitizer, HttpErrorResponse } from '@uxdriven/core';
+import { TestBed } from '@uxdriven/core/testing';
 import { of, Subject } from 'rxjs';
-import { ApiDrivenContent } from '@ux-driven-viewer/engine';
+import { ApiDrivenContent } from '@uxdriven/engine';
 import { ContentChange, DynamicViewerService } from './dynamic-viewer.service';
 import { DynamicContentService } from './dynamic-content.service';
 
@@ -30,7 +29,7 @@ describe('DynamicViewerService', () => {
   beforeEach(() => {
     dcsSpy = jasmine.createSpyObj('DynamicContentService', ['getContent']);
     sanitizerSpy = jasmine.createSpyObj('DomSanitizer', ['bypassSecurityTrustHtml']);
-    sanitizerSpy.bypassSecurityTrustHtml.and.callFake((val) => val);
+    sanitizerSpy.bypassSecurityTrustHtml.and.callFake((val) => val as any);
 
     TestBed.configureTestingModule({
       providers: [
@@ -290,12 +289,12 @@ describe('DynamicViewerService', () => {
         expect(keys()[3]).toBe(keysBefore[3]);
       });
 
-      it('la sección cambiada recibe una identidad nueva: Angular recrea solo esa', () => {
+      it('la sección cambiada conserva su identidad: a su componente solo le llega lo nuevo', () => {
         const keysBefore = keys();
 
         service.setLocalContent(withNewsChanged());
 
-        expect(keys()[2]).not.toBe(keysBefore[2]);
+        expect(keys()[2]).toBe(keysBefore[2]);
       });
 
       it('un cambio en un campo anidado (formMappings) también cuenta', () => {
@@ -507,6 +506,34 @@ describe('DynamicViewerService', () => {
       expect(content.htmlComponent).toContain('button');
     });
 
+    it('procesar la tabla no ejecuta el HTML de la sección ni el de las celdas, y los atributos se escapan', async () => {
+      const page = window as unknown as Record<string, unknown>;
+      const image = '<img src="data:x" onerror="window.PWN = true">';
+      const [table] = tableContent.tableBindings!;
+      service.setLocalContent([
+        {
+          ...tableContent,
+          htmlComponent: `${image}<div id="myTable"></div>`,
+          tableBindings: [{ ...table, data: [{ id: '" onclick="PWN=1', name: image }], actions: [{ label: 'Ver', action: '"><i>', cssClass: '"><b>' }] }],
+        },
+      ]);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(page['PWN']).toBeUndefined();
+
+      const template = document.createElement('template');
+      template.innerHTML = service.getContentValue()[0].htmlComponent!;
+      const button = template.content.querySelector('button')!;
+      expect(button.getAttributeNames()).toEqual(['type', 'class', 'data-dynamic-action', 'data-row-id']);
+      expect(button.dataset['rowId']).toBe('" onclick="PWN=1');
+      expect(template.content.querySelector('i, b')).toBeNull();
+    });
+
+    it('las celdas, el encabezado y el texto de una acción admiten HTML', () => {
+      const [table] = tableContent.tableBindings!;
+      service.setLocalContent([{ ...tableContent, tableBindings: [{ ...table, data: [{ id: 1, name: '<b>John</b>' }] }] }]);
+      expect(service.getContentValue()[0].htmlComponent).toContain('<td><b>John</b></td>');
+    });
+
     it('actualiza los datos de la tabla de una sección dynamic', () => {
       service.setLocalContent([tableContent]);
 
@@ -533,8 +560,8 @@ describe('DynamicViewerService', () => {
       service.updateTable('table-doc', '#myTable', { data: [{ id: 2, name: 'Jane' }] });
 
       expect(service.getContentValue()[0]).toBe(before[0]);
-      expect(keys()[0]).toBe(keysBefore[0]);
-      expect(keys()[1]).not.toBe(keysBefore[1]);
+      expect(service.getContentValue()[1].htmlComponent).toContain('Jane');
+      expect(keys()).toEqual(keysBefore);
     });
 
     it('un cambio en caliente de la tabla no cuenta como cambio del JSON al reenviar el mismo contenido', () => {

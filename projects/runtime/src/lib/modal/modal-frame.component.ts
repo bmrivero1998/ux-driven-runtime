@@ -1,29 +1,164 @@
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
-import { FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common';
+import {
+  ComponentDef,
+  ComponentFactory,
+  ComponentRef,
+  EventEmitter,
+  FormGroup,
+  Injector,
+  OnDestroy,
+  OnInit,
+  View,
+  inject,
+} from '@uxdriven/core';
+import { keepFocus } from '../screen/keep-focus';
+import { ActionScope } from '../actions/action-scope';
 import { isCloseAction, isSaveAction, isSubmitAction } from '../actions/action-names';
-import { DynamicViewerComponent } from '@ux-driven-viewer/engine';
-import { ApiDrivenContent, DataBinding, DynamicFormSubmited } from '@ux-driven-viewer/engine';
+import { DynamicViewerComponent, DynamicClickPayload, frameworkText, localize } from '@uxdriven/engine';
+import { ApiDrivenContent, DynamicFormSubmited } from '@uxdriven/engine';
 
-@Component({
-  selector: 'app-modal-frame',
-  templateUrl: './modal-frame.component.html',
-  styleUrls: ['./modal-frame.component.css'],
-  standalone: true,
-  imports: [DynamicViewerComponent, CommonModule, ReactiveFormsModule],
-})
-export class ModalFrameComponent implements OnInit {
-  @Input() contentConfig!: ApiDrivenContent;
+export interface ModalActions {
+  scope: ActionScope;
+  form: () => DynamicViewerComponent | undefined;
+}
+/** Para que cada título tenga su propio `id`. */
+let count = 0;
+
+export type ModalAction = (payload: DynamicClickPayload, modal: ModalActions) => void;
+
+export class ModalFrameComponent implements View, OnInit, OnDestroy {
+  static readonly component: ComponentDef<ModalFrameComponent> = {
+    selector: 'app-modal-frame',
+    inputs: { contentConfig: true },
+    outputs: ['close', 'triggerAction'],
+    // Solo hijos directos (`>`): el contenido del modal puede traer sus propias clases `modal-*`.
+    styles: `
+      app-modal-frame {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        z-index: 1050; display: flex; align-items: center; justify-content: center;
+      }
+      app-modal-frame > .modal-backdrop {
+        position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        background-color: rgba(0, 0, 0, 0.5);
+      }
+      app-modal-frame > .modal > .modal-dialog {
+        position: relative; z-index: 1051; max-width: 600px; width: 90%;
+      }
+    `,
+  };
+
+  contentConfig!: ApiDrivenContent;
   
   // Canal para cerrar/destruir
-  @Output() close = new EventEmitter<any>();
+  close = new EventEmitter<any>();
   // Canal para avisar al padre (Persistencia)
-  @Output() triggerAction = new EventEmitter<any>();
+  triggerAction = new EventEmitter<any>();
 
   modalForm = new FormGroup({});
-  modalTitle = 'Información';
+  modalTitle = frameworkText('information');
 
-  constructor() {}
+  private readonly components = inject(ComponentFactory);
+  private readonly injector = inject(Injector);
+  private dialogElement!: HTMLElement;
+  private titleElement!: HTMLElement;
+  private bodyElement!: HTMLElement;
+  private viewer: ComponentRef<DynamicViewerComponent> | null = null;
+
+  createView(host: HTMLElement): void {
+    host.innerHTML = `
+      <div class="modal-backdrop fade show"></div>
+      <span tabindex="0"></span>
+      <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="ux-modal-title-${++count}">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title" id="ux-modal-title-${count}"></h5>
+              <button type="button" class="btn-close"></button>
+            </div>
+            <div class="modal-body"></div>
+          </div>
+        </div>
+      </div>
+      <span tabindex="0"></span>`;
+    this.dialogElement = host.querySelector('[role="dialog"]')!;
+    this.titleElement = host.querySelector('.modal-title')!;
+    this.bodyElement = host.querySelector('.modal-body')!;
+    host.querySelector('.modal-backdrop')!.addEventListener('click', () => this.onClose());
+    localize(host.querySelector<HTMLElement>('.btn-close')!, 'close', 'uxLabel');
+    host.querySelector('.btn-close')!.addEventListener('click', () => this.onClose());
+    host.addEventListener('keydown', (event) => {
+      // Esc también cierra una lista de sugerencias o cancela un acento a medias.
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) this.onClose();
+    });
+    // El tabulador no sale a la página de debajo: al pasar del final vuelve al principio, y al revés.
+    const [first, last] = host.querySelectorAll<HTMLElement>(':scope > span');
+    const controls = () => [...this.dialogElement.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex="0"]')];
+    first.addEventListener('focus', () => this.focusOneOf(controls().reverse()));
+    last.addEventListener('focus', () => this.focusOneOf(controls()));
+  }
+
+  /** Al abrirse: el foco va al primer campo o, si no hay, a la ventana. */
+  focus(): void {
+    this.focusOneOf(this.bodyElement.querySelectorAll('input, select, textarea'));
+  }
+
+  /** El primero que admita el foco: puede haber campos ocultos o desactivados. */
+  private focusOneOf(controls: Iterable<HTMLElement>): void {
+    for (const control of controls) {
+      control.focus();
+      if (control === document.activeElement) return;
+    }
+    this.dialogElement.focus();
+  }
+
+  /** ¿La pantalla tiene una acción con ese nombre? Gana a cerrar. */
+  isOwnAction: (action: string) => boolean = () => false;
+  /** Ejecuta la acción registrada por el host, si la hay. */
+  onAction?: ModalAction;
+  /** Lo que necesita una acción de este modal, que no está dentro del visor. */
+  private readonly actions: ModalActions = { scope: new ActionScope(() => this.bodyElement), form: () => this.viewer?.instance };
+
+  updateView(): void {
+    this.titleElement.textContent = this.modalTitle;
+
+    const config = this.contentConfig;
+    if (!config) {
+      this.viewer?.destroy();
+      this.viewer = null;
+      return;
+    }
+
+    if (!this.viewer) {
+      this.viewer = this.components.create(DynamicViewerComponent, { injector: this.injector });
+      this.viewer.setInput('parentForm', this.modalForm);
+      this.viewer.instance.formSubmitted.subscribe((event) => this.onFormSubmit(event));
+      this.viewer.instance.actionClicked.subscribe((event) => this.onActionClick(event));
+      this.bodyElement.appendChild(this.viewer.element);
+    }
+    this.viewer.setInput('contentId', config.id_DocumentHTMLCSS);
+    this.viewer.setInput('htmlContentString', config.htmlComponent);
+    this.viewer.setInput('cssContentString', config.cssComponent);
+    this.viewer.setInput('formMappings', config.formMappings);
+    this.viewer.setInput('formInitialData', config.formInitialData);
+    this.viewer.setInput('dataBindings', config.dataBindings);
+    this.viewer.setInput('buttonConfigs', config.buttonConfigs);
+    this.viewer.detectChanges();
+  }
+
+  /** Pinta el mismo contenido en otro idioma, con lo que el usuario ya había escrito. */
+  changeLanguage(content: ApiDrivenContent): void {
+    content.formInitialData = this.contentConfig.formInitialData;
+    this.contentConfig = content;
+    this.modalTitle = frameworkText('information');
+    this.ngOnInit(); // el título del contenido, si lo tiene
+    keepFocus(this.bodyElement, () => this.updateView());
+    this.viewer!.instance.changeLanguage();
+    this.actions.scope.paint();
+  }
+
+  ngOnDestroy(): void {
+    this.actions.scope.close();
+    this.viewer?.destroy();
+  }
 
   ngOnInit(): void {
     if (this.contentConfig?.dataBindings) {
@@ -57,10 +192,13 @@ export class ModalFrameComponent implements OnInit {
 
     // 1. CERRAR / CANCELAR (Se va el modal inmediatamente). Se compara por
     // palabras completas: `disclose` o `closet` no cierran nada.
-    if (isCloseAction(action)) {
+    if (isCloseAction(action) && !this.isOwnAction(action)) {
       this.onClose(null); 
       return;
     }
+
+    const isTyping = ['input', 'change'].includes(payload.originalEvent?.type);
+    if (!isTyping && this.actions.scope.isRunning(payload)) return;
 
     // Preparar el paquete de datos para el padre
     const dataToEmit = {
@@ -74,11 +212,14 @@ export class ModalFrameComponent implements OnInit {
     if (isSubmitAction(action) || isSaveAction(action)) {
         if (!this.modalForm.valid) {
             this.modalForm.markAllAsTouched();
+            this.viewer?.instance.focusFirstInvalid();
             return; // Si hay error, no emitimos nada
         }
+        this.viewer?.instance.setServerErrors({}); // eran de lo que se envió antes
     }
 
     // 3. EMITIR ACCIÓN (Persistencia: El modal sigue abierto)
     this.triggerAction.emit(dataToEmit);
+    this.onAction?.(payload, this.actions);
   }
 }

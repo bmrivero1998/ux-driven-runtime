@@ -1,5 +1,4 @@
-import { Renderer2 } from '@angular/core';
-import { AbstractControl, FormGroup } from '@angular/forms';
+import { AbstractControl, FormGroup, Renderer2 } from '@uxdriven/core';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';
 
 /** Acciones (`data-dynamic-action`) que mueven el stepper. */
@@ -19,6 +18,13 @@ export interface StepChange {
   completed: string[];
 }
 
+/** Por dónde va el usuario: sirve para seguir ahí si el HTML se vuelve a pintar. */
+export interface StepperState {
+  stepId: string;
+  furthest: number;
+  completed: string[];
+}
+
 export interface FormStepperOptions {
   /** Elemento con `data-dynamic-stepper`. Sus `[data-dynamic-step]` son los pasos. */
   root: HTMLElement;
@@ -28,6 +34,8 @@ export interface FormStepperOptions {
   mappings: FormFieldMapping[];
   renderer: Renderer2;
   onChange: (change: Omit<StepChange, 'formId'>) => void;
+  /** Empieza donde estaba, sin avisar de un cambio de paso. Si ese paso ya no existe, desde el principio. */
+  restore?: StepperState | null;
 }
 
 interface Step {
@@ -50,7 +58,7 @@ export class FormStepper {
   private currentIndex = 0;
   /** El paso más lejano al que se ha llegado: se puede volver a cualquiera hasta él. */
   private furthestIndex = 0;
-  private readonly completed = new Set<string>();
+  private completed = new Set<string>();
   private readonly navItems: HTMLElement[] = [];
   private readonly unlisteners: Array<() => void> = [];
 
@@ -58,9 +66,34 @@ export class FormStepper {
     this.steps = this.discoverSteps();
     if (this.steps.length === 0) return;
 
+    const { restore } = options;
+    const restored = this.steps.findIndex((step) => step.id === restore?.stepId);
+    if (restore && restored >= 0) {
+      this.currentIndex = restored;
+      this.furthestIndex = Math.max(restored, Math.min(restore.furthest, this.steps.length - 1));
+      this.completed = new Set(restore.completed);
+    }
+
     this.renderNav();
     this.render();
-    this.options.onChange(this.snapshot('init'));
+    if (restored < 0) this.options.onChange(this.snapshot('init'));
+  }
+
+  /**
+   * El HTML pudo cambiar. Si los pasos son los mismos, sigue donde estaba y
+   * devuelve `true`; si no, hay que crear otro.
+   */
+  public refresh(options: Pick<FormStepperOptions, 'root' | 'container' | 'mappings'>): boolean {
+    Object.assign(this.options, options);
+    const steps = this.discoverSteps();
+    const isSame = (step: Step, i: number) => {
+      const { id, title, element, controlNames } = this.steps[i];
+      return step.id === id && step.title === title && step.element === element && String(step.controlNames) === String(controlNames);
+    };
+    const nav = options.container.querySelector('[data-dynamic-stepper-nav]');
+    if (steps.length !== this.steps.length || !steps.every(isSame) || (nav && !nav.contains(this.navItems[0]))) return false;
+    if (steps.length > 0) this.render();
+    return true;
   }
 
   // ---------------------------------------------------------------------------
@@ -73,6 +106,10 @@ export class FormStepper {
 
   public get current(): Step {
     return this.steps[this.currentIndex];
+  }
+
+  public get state(): StepperState {
+    return { stepId: this.current.id, furthest: this.furthestIndex, completed: [...this.completed] };
   }
 
   public isFirst(): boolean {
@@ -137,6 +174,20 @@ export class FormStepper {
     if (index !== this.currentIndex) this.moveTo(index, 'goto');
     this.focusFirstInvalid(this.steps[index]);
     return index;
+  }
+
+  /** Va al paso donde está el campo, aunque sea uno al que aún no se llegó. */
+  public reveal(field: HTMLElement): void {
+    const index = this.steps.findIndex((step) => step.element.contains(field));
+    if (index >= 0 && index !== this.currentIndex) this.moveTo(index, 'goto');
+  }
+
+  /** Vuelve al principio, como si no se hubiera completado ningún paso. */
+  public restart(): void {
+    this.completed.clear();
+    this.furthestIndex = 0;
+    if (this.currentIndex > 0) this.moveTo(0, 'goto');
+    else this.render();
   }
 
   public destroy(): void {
@@ -209,6 +260,8 @@ export class FormStepper {
     this.currentIndex = index;
     this.furthestIndex = Math.max(this.furthestIndex, index);
     this.render();
+    // Solo tiene efecto si el paso puede recibir el foco (`tabindex="-1"`), como los del componente `steps`.
+    this.current.element.focus();
     this.options.onChange(this.snapshot(direction));
   }
 
@@ -247,6 +300,7 @@ export class FormStepper {
       } else {
         renderer.removeAttribute(item, 'aria-current');
       }
+      this.updateNavTitle(item.lastElementChild as HTMLElement, index);
     });
 
     this.options.container.querySelectorAll<HTMLElement>('[data-show-on-step]').forEach((element) => {
@@ -256,6 +310,16 @@ export class FormStepper {
         this.hide(element);
       }
     });
+  }
+
+  /** El título de un paso al que se puede volver es un botón, también con el teclado. El del actual conserva el foco si ya lo tenía. */
+  private updateNavTitle(title: HTMLElement, index: number): void {
+    const { renderer } = this.options;
+    if (index === this.currentIndex) renderer.setAttribute(title, 'tabindex', '-1');
+    else if (index <= this.furthestIndex) renderer.setAttribute(title, 'tabindex', '0');
+    else renderer.removeAttribute(title, 'tabindex');
+    if (index !== this.currentIndex && index <= this.furthestIndex) renderer.setAttribute(title, 'role', 'button');
+    else renderer.removeAttribute(title, 'role');
   }
 
   /**
@@ -305,7 +369,14 @@ export class FormStepper {
       renderer.appendChild(nav, item);
 
       // Volver a un paso ya alcanzado.
-      this.unlisteners.push(renderer.listen(item, 'click', () => this.goTo(index)));
+      this.unlisteners.push(
+        renderer.listen(item, 'click', () => this.goTo(index)),
+        renderer.listen(title, 'keydown', (event: KeyboardEvent) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault(); // la barra espaciadora desplazaría la página
+          this.goTo(index);
+        }),
+      );
       this.navItems.push(item);
     });
   }

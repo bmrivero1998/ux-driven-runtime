@@ -1,18 +1,22 @@
 {
-  "name": "@ux-driven-viewer/engine",
-  "version": "1.0.0",
-  "description": "Motor de UI dinámica (Backend-Driven UI) para Angular: renderiza HTML/CSS descrito en JSON y lo sincroniza con Reactive Forms.",
-  "license": "MIT",
+  "name": "@uxdriven/engine",
+  "description": "El motor de UXDriven: renderiza HTML y CSS descritos en JSON o JavaScript y los sincroniza con formularios reactivos. Sin framework.",
+  "keywords": ["uxdriven", "backend-driven-ui", "server-driven-ui", "json-forms", "dynamic-forms"],
+  "type": "module",
+  "module": "index.js",
+  "types": "types/public-api.d.ts",
+  "exports": {
+    ".": { "types": "./types/public-api.d.ts", "default": "./index.js" },
+    "./authoring": { "types": "./types/authoring.d.ts", "default": "./authoring.js" },
+    "./en": { "types": "./types/en.d.ts", "default": "./en.js" }
+  },
+  "files": ["index.js", "authoring.js", "en.js", "types"],
   "peerDependencies": {
-    "@angular/common": "^19.2.0",
-    "@angular/core": "^19.2.0",
-    "@angular/forms": "^19.2.0",
-    "@angular/platform-browser": "^19.2.0",
+    "@uxdriven/core": "workspace:^",
     "rxjs": "^7.8.0"
   },
   "dependencies": {
-    "dompurify": "^3.4.14",
-    "tslib": "^2.3.0"
+    "dompurify": "^3.4.14"
   },
   "sideEffects": false
 }
