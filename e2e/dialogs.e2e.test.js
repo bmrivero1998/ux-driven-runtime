@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { chromium } = require('playwright');
+const { browserName, launchBrowser } = require('../scripts/browser');
 const { createE2eServer } = require('./server');
 const { serveApp } = require('../scripts/lib/http');
 
@@ -42,7 +42,7 @@ before(async () => {
   });
   hostUrl = await listen(hostServer);
   appUrl = await listen(appServer);
-  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();
@@ -488,12 +488,27 @@ test('toast: con el ratón o el foco encima no se va; su botón ejecuta la acci�
   await toast.waitFor({ state: 'detached' });
 });
 
+/** Toca con el dedo. En Firefox, Playwright no puede: se imitan los eventos que manda el navegador. */
+const tap = (locator) =>
+  browserName !== 'firefox'
+    ? locator.tap()
+    : locator.evaluate((element) => {
+        const path = [];
+        for (let current = element; current; current = current.parentElement) path.push(current);
+        const fire = (type, targets = [element]) => targets.forEach((to) => to.dispatchEvent(new PointerEvent(type, { bubbles: targets.length === 1, pointerType: 'touch' })));
+        fire('pointerenter', path);
+        fire('pointerdown');
+        fire('pointerup');
+        fire('pointerleave', path);
+        element.click();
+      });
+
 test('toast: en una pantalla táctil, tocar uno no lo deja para siempre', async () => {
-  const phone = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 380, height: 640 } });
+  const phone = await browser.newContext({ hasTouch: true, isMobile: browserName !== 'firefox', viewport: { width: 380, height: 640 } });
   page = await phone.newPage();
   await openHost(() => UXDriven.toast('Guardado', { duration: 500 }));
-  await button('Abrir').tap();
-  await page.getByText('Guardado').tap();
+  await tap(button('Abrir'));
+  await tap(page.getByText('Guardado'));
   await page.locator('.ux-toast').waitFor({ state: 'detached', timeout: 3000 });
   await phone.close();
 });
@@ -544,9 +559,11 @@ test('toast con una ventana abierta: se ve encima, se puede pulsar y sigue ahí 
   assert.equal(await page.locator('.ux-toasts').count(), 0);
 });
 
-test('a 380 px nada se sale de la pantalla, y con movimiento reducido no hay animaciones', async () => {
-  await page.setViewportSize({ width: 380, height: 640 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+test('a 380 px nada se sale de la pantalla, y con movimiento reducido no hay animaciones', async (t) => {
+  const calm = await launchBrowser({ reducedMotion: true });
+  t.after(() => calm.close());
+  page = await calm.newPage({ reducedMotion: 'reduce', viewport: { width: 380, height: 640 } });
+  page.on('pageerror', (error) => errors.push(error.message));
   const long = 'Unapalabramuylargaquenocabeenunalinea'.repeat(4);
   await openHost((text) => UXDriven.confirm(text, { title: text, accept: 'Entendido, continuar', cancel: 'Volver a la página anterior' }), long);
   await button('Abrir').click();

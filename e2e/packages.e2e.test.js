@@ -10,7 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { promisify } = require('util');
-const { chromium } = require('playwright');
+const { launchBrowser } = require('../scripts/browser');
 const root = require('../package.json');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -92,7 +92,7 @@ before(async () => {
   fs.mkdirSync(stub);
   fs.writeFileSync(path.join(stub, 'package.json'), JSON.stringify({ name: 'esbuild', version: require(modules('esbuild/package.json')).version }));
   fs.writeFileSync(path.join(stub, 'index.js'), `module.exports = require(${JSON.stringify(modules('esbuild'))});`);
-  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();

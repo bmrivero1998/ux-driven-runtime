@@ -6,7 +6,7 @@ const { test, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { chromium } = require('playwright');
+const { launchBrowser } = require('../scripts/browser');
 const { createE2eServer } = require('./server');
 
 const SCHEMAS = path.resolve(__dirname, '..', 'examples', 'schemas');
@@ -20,8 +20,7 @@ before(async () => {
   server = createE2eServer();
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}`;
-  const executablePath = process.env.PW_CHROMIUM_PATH || undefined;
-  browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();
@@ -97,7 +96,8 @@ test('stepper: valida al avanzar, permite volver y envía', async () => {
   await viewer().getByText('Correo inválido').waitFor();
   assert.equal((await events('stepChanged')).length, initialSteps);
 
-  await viewer().locator('#correo').fill('ana@correo.com');
+  await viewer().locator('#correo').press('ControlOrMeta+a'); // en Firefox, `fill` no borra lo que ya hay en un correo
+  await page.keyboard.type('ana@correo.com');
   await next.click();
   await waitEvents('stepChanged', initialSteps + 1);
   let step = (await events('stepChanged')).at(-1).detail;

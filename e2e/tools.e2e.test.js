@@ -10,7 +10,7 @@ const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
-const { chromium } = require('playwright');
+const { launchBrowser } = require('../scripts/browser');
 const { buildApp } = require('../scripts/lib/build-app');
 const { loadConfig } = require('../scripts/lib/config');
 const { injectHead, rewriteTags } = require('../scripts/lib/html');
@@ -22,7 +22,7 @@ const running = new Set();
 
 before(async () => {
   temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'ux-tools-'));
-  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();

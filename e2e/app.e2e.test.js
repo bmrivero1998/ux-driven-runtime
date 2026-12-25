@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { chromium } = require('playwright');
+const { browserName, launchBrowser } = require('../scripts/browser');
 const { buildApp } = require('../scripts/lib/build-app');
 const { startPreview } = require('../scripts/lib/preview');
 
@@ -31,7 +31,7 @@ before(async () => {
   await buildApp({ app, out, widget: path.join(ROOT, 'dist/elements/ux-driven-viewer.js'), base: '/carpeta', log() {} });
   folderServer = await startPreview({ out, port: 0 });
   folderUrl = folderServer.url;
-  browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  browser = await launchBrowser();
 });
 after(async () => {
   await browser?.close();
@@ -304,6 +304,16 @@ test('enviar con un error lleva al primer campo mal; con una subida en curso, lo
   await page.waitForFunction(() => window.sent);
 });
 
+/** Como al componer una tilde, para los navegadores donde solo se puede imitar. Su `input` final va después de `compositionend`. */
+const compose = (field, data, end = false) =>
+  field.evaluate((element, [text, last]) => {
+    const fire = (type, isComposing) => element.dispatchEvent(new (type === 'input' ? InputEvent : CompositionEvent)(type, { bubbles: true, data: text, isComposing }));
+    if (!last) fire('compositionstart', false);
+    element.value = text;
+    if (last) fire('compositionend', false);
+    fire('input', !last);
+  }, [data, end]);
+
 test('volver a pintar no estropea un número, una fecha ni una tilde a medio escribir', async () => {
   await mount(() => {
     const datos = (window.datos = UXDriven.store({ n: 0 }));
@@ -339,12 +349,14 @@ test('volver a pintar no estropea un número, una fecha ni una tilde a medio esc
   const total = () => page.evaluate(() => window.datos.n);
   const shown = async () => Number((await page.getByRole('heading', { level: 1 }).textContent()).slice(4));
   const field = await page.getByLabel('Nota').elementHandle();
-  const cdp = await context.newCDPSession(page);
-  await cdp.send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 });
+  const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null;
+  if (cdp) await cdp.send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 });
+  else await compose(field, '´');
   await page.waitForTimeout(50);
   assert.equal(await field.evaluate((element) => element.isConnected), true);
   assert.ok((await shown()) < (await total()));
-  await cdp.send('Input.insertText', { text: 'á' });
+  if (cdp) await cdp.send('Input.insertText', { text: 'á' });
+  else await compose(field, 'á', true);
   await heading(`Van ${await total()}`);
   assert.equal(await page.getByLabel('Nota').inputValue(), 'á');
 });
@@ -374,8 +386,11 @@ test('el error que aparece al salir de un campo no se lleva el clic del botón q
   await page.getByText('Este campo es obligatorio.').waitFor();
 });
 
-test('un enlace interno lleva también el foco', async () => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+test('un enlace interno lleva también el foco', async (t) => {
+  const calm = await launchBrowser({ reducedMotion: true });
+  t.after(() => calm.close());
+  page = await calm.newPage({ reducedMotion: 'reduce' });
+  page.on('pageerror', (error) => errors.push(error.message));
   await mount(() => {
     const template = '<h1>Ayuda</h1><a href="#envios">Envíos</a><div style="height:2000px"></div><h2 id="envios">Envíos</h2><a href="/x">Tarifas</a>';
     UXDriven.createApp({ root: document.querySelector('#app'), routes: { '/': { template } } });
