@@ -21,10 +21,37 @@ export const COMPONENT_STYLES = `
 :where(.ux-help, .ux-field-error) { display: block; margin-top: 4px; font-size: 0.875em; }
 :where(.ux-help) { opacity: 0.75; }
 :where(.ux-field-error:empty) { display: none; }
+:where(.ux-options) { display: flex; flex-direction: column; gap: 8px; }
+:where(.ux-options.ux-row) { flex-direction: row; gap: 8px 20px; }
+:where(.ux-progress:not([hidden])) { display: block; box-sizing: border-box; width: 100%; margin-top: 8px; accent-color: #0b5ed7; }
+:where(.ux-files) { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; }
+:where(.ux-files > ul) { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+:where(.ux-files > ul:not(:empty)) { margin-right: 12px; }
+:where(.ux-files:has(li, button:not([hidden]))) { margin-top: 8px; }
+:where(.ux-steps-nav) { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; list-style: none; }
+:where(.ux-steps-nav > li) { display: flex; align-items: center; gap: 8px; }
+:where(.ux-steps-nav > li[data-step-state="active"]) { font-weight: 600; }
+:where(.ux-steps-nav > li[data-step-state="completed"]) { cursor: pointer; }
+:where(.ux-steps-nav .step-index) {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  width: 28px; height: 28px; border: 1px solid #868e96; border-radius: 50%;
+}
+:where(.ux-steps-nav > li:not([data-step-state="pending"]) .step-index) { color: #fff; background-color: #0b5ed7; border-color: #0b5ed7; }
+:where(.ux-step:focus) { outline: none; }
+:where(.ux-table-scroll) { max-width: 100%; overflow-x: auto; }
+:where(.ux-table) { width: 100%; border-collapse: collapse; }
+:where(.ux-table caption) { padding: 8px 0; text-align: left; font-weight: 600; }
+:where(.ux-table :is(th, td)) { padding: 8px 12px; text-align: left; vertical-align: middle; border-bottom: 1px solid #ced4da; }
+:where(.ux-table tbody th) { font-weight: inherit; }
+:where(.ux-table .ux-center) { text-align: center; }
+:where(.ux-table .ux-right) { text-align: right; }
+:where(.ux-table .ux-nowrap) { white-space: nowrap; }
+:where(.ux-table .ux-empty) { padding: 24px 12px; text-align: center; }
 :where(.ux-button) {
   padding: 8px 16px; font: inherit; color: inherit; background-color: transparent;
   border: 1px solid #868e96; border-radius: 6px; cursor: pointer;
 }
+:where(.ux-button.btn-sm) { padding: 4px 10px; font-size: 0.875em; }
 :where(.ux-button-primary) { color: #fff; background-color: #0b5ed7; border-color: #0b5ed7; }
 :where(.ux-button:disabled) { opacity: 0.6; cursor: not-allowed; }
 `;

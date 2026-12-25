@@ -1,5 +1,7 @@
 # Subida de archivos
 
+> Con [`components`](components.md#file) o una [pantalla en JavaScript](javascript.md) basta `{ "type": "file", "name": "contrato", "uploadUrl": "/api/archivos" }`: el HTML y los selectores los pone el motor. Las opciones son las de esta página.
+
 Un campo `<input type="file">` se declara con `fileUploadConfig` en su `formMapping`. El motor valida lo que el usuario elige y, si indicas una `uploadUrl`, **lo sube por ti**, con avance, y deja el resultado en el formulario.
 
 ```json
@@ -27,10 +29,10 @@ Un campo `<input type="file">` se declara con `fileUploadConfig` en su `formMapp
 | `multiple` | Permite elegir varios archivos. |
 | `maxCount` | Cantidad máxima de archivos (con `multiple`). |
 | `uploadUrl` | Si se indica, los archivos válidos se **suben** a esta URL. Sin ella solo se valida y se avisa con `fileSelected`: la subida la haces tú. Ver [A dónde se puede subir](#a-dónde-se-puede-subir). |
-| `method` | `POST` (por defecto) o `PUT`. |
-| `fieldName` | Nombre del campo multipart que lleva el archivo. Por defecto `file`. |
+| `method`, `fieldName`, `bodyType`, `headers`, `data`, `resultPath`, `errorPath`, `upload` | Ver [Adaptarla a tu servidor](#adaptarla-a-tu-servidor). |
 | `progressSelector` | Elemento donde mostrar el avance: un `<progress>` (se le asigna `value`, con `max` 100) o cualquier otro (se escribe `45%`). |
 | `fileListSelector` | Elemento donde listar los archivos elegidos con su tamaño: un `<ul>` / `<ol>` (un `<li>` por archivo) o cualquier otro (texto separado por comas). |
+| `clearSelector` | Botón que quita lo elegido y cancela la subida. Solo se ve si hay algo que quitar, o un archivo rechazado cuyo error descartar. |
 
 ## Qué pasa al elegir un archivo
 
@@ -39,10 +41,10 @@ Un campo `<input type="file">` se declara con `fileUploadConfig` en su `formMapp
 3. Con `uploadUrl`, empieza la subida:
    - El campo queda **pendiente**: el formulario no es válido, no se puede enviar y los botones con `disableWhen: "formIsInvalid"` (o `formIsInvalidOrPristine`, `formIsPending`) se deshabilitan.
    - El avance se muestra en `progressSelector` y se emite `fileUploadChanged` (`status: "uploading"`).
-4. **Al terminar bien**, el valor del campo pasa a ser **la respuesta del servidor** (el JSON ya interpretado; texto si no es JSON). Si la respuesta viene vacía, el valor es el nombre del archivo. Con `multiple`, es un arreglo en el mismo orden de los archivos. Se emite `fileUploadChanged` con `status: "done"` y `result`.
+4. **Al terminar bien**, el valor del campo pasa a ser **la respuesta del servidor** (el JSON ya interpretado; texto si no es JSON), o la parte que indique `resultPath`. Si la respuesta viene vacía, el valor es el nombre del archivo. Con `multiple`, es un arreglo en el mismo orden de los archivos. Se emite `fileUploadChanged` con `status: "done"` y `result`.
 5. **Si falla**, el campo queda sin valor y con el error, el motivo se muestra en `errorDisplaySelector` (con el nombre del archivo) y el input se vacía para poder volver a elegir el mismo archivo. Se emite `fileUploadChanged` con `status: "error"`.
 
-Elegir otros archivos mientras se sube **cancela** la subida anterior (se aborta la petición); destruir el formulario también.
+Elegir otros archivos mientras se sube **cancela** la subida anterior (se aborta la petición); vaciar el campo o destruir el formulario, también. En un [archivo de pantalla](javascript.md#archivo-de-pantalla), si cambian los datos y la pantalla se vuelve a pintar, la subida **continúa** y el archivo sigue elegido, también si el usuario estaba eligiéndolo en ese momento.
 
 El valor final es lo que recibe `formSubmit`:
 
@@ -52,11 +54,68 @@ El valor final es lo que recibe `formSubmit`:
 
 Si el usuario envía el formulario mientras algo sube, **no se envía** y se informa por `errorOccurred` ("Hay operaciones en curso…").
 
-## La petición
+## Adaptarla a tu servidor
 
-Una petición `multipart/form-data` **por archivo**, en paralelo, con el archivo en el campo `fieldName`. Con varios archivos, el avance es la suma de todos y, si uno falla, falla toda la subida y se cancelan las demás.
+Por defecto se hace una petición `POST` `multipart/form-data` **por archivo**, en paralelo. Con varios archivos, el avance es la suma de todos y, si uno falla, falla toda la subida y se cancelan las demás.
 
-El motor **no añade cabeceras**. Para autenticar, provee `HTTP_INTERCEPTORS` (solo usando el motor como librería, ver [su README](../projects/engine/README.md); el widget sube con las cookies del navegador).
+| Opción | Qué hace |
+|---|---|
+| `method` | `POST` (por defecto), `PUT` o `PATCH`. |
+| `fieldName` | Nombre del campo multipart que lleva el archivo. Por defecto, `file`. |
+| `bodyType` | `multipart` (por defecto), o `binary` para enviar el archivo solo, como cuerpo de la petición. |
+| `headers` | Cabeceras: `{ "X-Tienda": "7" }`. |
+| `data` | Otros campos del multipart, que van antes del archivo: `{ "carpeta": "facturas" }`. |
+| `resultPath` | Qué parte de la respuesta es el valor del campo: `data.url`, `archivos.0.id`. Si la respuesta no la trae, es un error. |
+| `errorPath` | Dónde viene el motivo en una respuesta de error: `error.message`. Si no viene, se usan los [mensajes de abajo](#mensajes-de-error). |
+| `upload` | Tu propia función, en lugar de la petición. |
+
+En JavaScript, `headers` y `data` también pueden ser funciones, que reciben el archivo y pueden ser asíncronas. Lo que valga `null` o `undefined` no se envía:
+
+```js
+export const fields = {
+  foto: {
+    type: 'file',
+    label: 'Foto',
+    uploadUrl: '/api/archivos',
+    headers: async () => ({ Authorization: `Bearer ${await obtenerToken()}` }),
+    resultPath: 'data.url',
+  },
+};
+```
+
+### Con tu propia función
+
+Para cualquier otra cosa (una URL firmada, una subida por partes, el SDK de un proveedor), `upload` hace la subida entera. Lo que devuelve es el valor del campo:
+
+```js
+const upload = async (file, { onProgress, signal }) => {
+  const { url, clave } = await (await fetch('/api/firma', { signal })).json();
+  const respuesta = await fetch(url, { method: 'PUT', body: file, signal });
+  if (!respuesta.ok) throw new Error('No se pudo guardar la foto.');
+  return clave;
+};
+
+export const fields = { foto: { type: 'file', label: 'Foto', upload } };
+```
+
+- Se llama una vez por archivo. `onProgress(50)` mueve la barra; si no la llamas, se ve "en marcha".
+- `signal` avisa de que el usuario quitó el archivo o cerró la pantalla: pásalo a `fetch`.
+- El mensaje del `Error` que lances se muestra en el campo.
+- La función es código tuyo: decide a dónde va el archivo, sin la restricción de [orígenes](#a-dónde-se-puede-subir).
+
+Desde un JSON se usa por su nombre, registrándola antes de cargar la pantalla:
+
+```js
+UXDriven.uploader('mi-nube', upload);
+```
+
+```json
+{ "type": "file", "name": "foto", "upload": "mi-nube" }
+```
+
+### Sin servidor
+
+Sin `uploadUrl` ni `upload` no se sube nada: el valor del campo es el `File` (o una lista, con `multiple`), y lo recibes en `formSubmit`.
 
 ### Mensajes de error
 

@@ -3,8 +3,13 @@ import {
   CheckboxComponent,
   CustomComponent,
   FieldRule,
+  FileComponent,
   InputComponent,
+  RadioComponent,
   SelectComponent,
+  StepComponent,
+  StepsComponent,
+  TableComponent,
   UIComponent,
 } from '../models/component.model';
 import {
@@ -15,7 +20,10 @@ import {
   isSubmitAction,
   toComponents,
 } from '../extensions/registry';
-import { ButtonConfig, FormFieldMapping } from '../models/form-field-mapping.model';
+import { STEPPER_NEXT_ACTION, STEPPER_PREVIOUS_ACTION } from '../forms/stepper/form-stepper';
+import { ButtonConfig, FileUploadConfig, FormFieldMapping } from '../models/form-field-mapping.model';
+import { valueAt } from '../util/value-at';
+import { formatterFor } from './format-value';
 
 /** Lo que se necesita de una sección para convertir sus componentes. */
 interface ComponentSection {
@@ -34,6 +42,8 @@ interface Context {
   mappings: FormFieldMapping[];
   buttons: ButtonConfig[];
   buttonCount: number;
+  stepCount: number;
+  tableCount: number;
   /** CSS de los componentes propios usados, una vez cada uno. */
   css: Map<string, string>;
   /** Cuántos componentes propios hay abiertos: corta los que se incluyen a sí mismos. */
@@ -41,7 +51,7 @@ interface Context {
   onError: (message: string) => void;
 }
 
-type BuiltInField = InputComponent | SelectComponent | CheckboxComponent;
+type BuiltInField = InputComponent | SelectComponent | CheckboxComponent | RadioComponent | FileComponent;
 /** Un componente propio con `field: true`: tiene las opciones comunes de un campo. */
 type CustomField = Omit<CheckboxComponent, 'type' | 'value'> & { type: 'custom'; value?: unknown; control: string };
 type Field = BuiltInField | CustomField;
@@ -56,6 +66,11 @@ export const TEXT_TAGS = ['p', 'span', 'small', 'strong', 'h1', 'h2', 'h3', 'h4'
 /** Opciones de un campo que se copian tal cual a su `formMapping`. */
 const MAPPING_OPTIONS = [
   'showIf', 'hideIf', 'alwaysDisabled', 'asyncValidator', 'keyFilter', 'inputMask', 'autoCompleteConfig',
+] as const;
+
+/** Opciones de un campo de archivo que se copian tal cual a su `fileUploadConfig`. */
+const FILE_OPTIONS = [
+  'accept', 'multiple', 'maxCount', 'uploadUrl', 'method', 'fieldName', 'bodyType', 'headers', 'data', 'resultPath', 'errorPath', 'upload',
 ] as const;
 
 /**
@@ -79,6 +94,8 @@ export function expandComponents<T extends ComponentSection>(
     mappings: [],
     buttons: [],
     buttonCount: 0,
+    stepCount: 0,
+    tableCount: 0,
     css: new Map(),
     depth: 0,
     onError,
@@ -121,11 +138,19 @@ function render(component: UIComponent, context: Context): string {
     case 'input':
     case 'select':
     case 'checkbox':
+    case 'radio':
+    case 'file':
       return component.name ? renderField(component, context) : '';
     case 'button':
       return renderButton(component, context);
     case 'html':
       return renderHtml(component.html, component.children, context);
+    case 'steps':
+      return renderSteps(component, context);
+    case 'step':
+      return renderStep(component, context);
+    case 'table':
+      return renderTable(component, context);
     default:
       return renderCustom(component, context);
   }
@@ -186,7 +211,8 @@ function renderField(field: Field, context: Context): string {
     field.label ? `<label${attributes({ for: id, class: className })}>${escape(field.label)}${mark}</label>` : '';
   const footer =
     (field.help ? `<small${attributes({ id: helpId, class: 'ux-help form-text' })}>${escape(field.help)}</small>` : '') +
-    `<div${attributes({ id: errorId, class: 'ux-field-error invalid-feedback', 'aria-live': 'polite' })}></div>`;
+    // Bootstrap solo muestra `invalid-feedback` junto al control, y en un grupo no lo está.
+    `<div${attributes({ id: errorId, class: `ux-field-error ${field.type === 'radio' || field.type === 'custom' ? 'text-danger' : 'invalid-feedback'}`, 'aria-live': 'polite' })}></div>`;
 
   // `field-container` es lo que busca la lógica condicional para ocultar el campo entero.
   if (field.type === 'checkbox') {
@@ -195,6 +221,10 @@ function renderField(field: Field, context: Context): string {
     return `<div${attributes({ class: wrapper })}>${input}${label('ux-check-label form-check-label')}${footer}</div>`;
   }
   if (field.type === 'custom') return renderCustomField(field, shared, mapping, mark, footer);
+  if (field.type === 'radio') return renderRadio(field, shared, mapping, mark, footer);
+  if (field.type === 'file') {
+    return `<div${attributes({ class: classes('ux-field field-container', field.class) })}>${label('ux-label form-label')}${renderFile(field, shared, mapping)}${footer}</div>`;
+  }
   const control = field.type === 'select' ? renderSelect(field, shared) : renderInput(field, shared);
   return `<div${attributes({ class: classes('ux-field field-container', field.class) })}>${label('ux-label form-label')}${control}${footer}</div>`;
 }
@@ -243,17 +273,154 @@ function renderInput(field: InputComponent, shared: Record<string, string>): str
 
 function renderSelect(field: SelectComponent, shared: Record<string, string>): string {
   const option = (value: unknown, label: unknown) => `<option${attributes({ value })}>${escape(label)}</option>`;
-  const options = listOf<unknown>(field.options).map((item) => {
-    if (item === null || typeof item !== 'object') return option(item, item);
-    const { value, label } = item as { value: unknown; label?: unknown };
-    return option(value, label ?? value);
-  });
+  const options = optionsOf(field).map(({ value, label }) => option(value, label));
   // Sin una opción vacía el navegador muestra la primera como elegida.
   if (field.placeholder !== undefined || field.value === undefined) options.unshift(option('', field.placeholder ?? ''));
   return `<select${attributes({ ...shared, class: classes('ux-input form-select', field.inputClass) })}>${options.join('')}</select>`;
 }
 
-function renderButton(button: ButtonComponent, context: Context): string {
+/** Las opciones van dentro de un grupo con nombre, ayuda y error propios; el teclado es el nativo. */
+function renderRadio(field: RadioComponent, shared: Record<string, string>, mapping: FormFieldMapping, mark: string, footer: string): string {
+  const { id } = shared;
+  // El `name` nativo incluye la sección: dos con el mismo campo no comparten grupo.
+  mapping.domSelector = `[name="${id}"]`;
+  const options = optionsOf(field).map(({ value, label }, i) => {
+    const input = attributes({ type: 'radio', id: `${id}-${i + 1}`, name: id, value, class: classes('ux-check-input form-check-input', field.inputClass) });
+    return `<label class="ux-check form-check"><input${input}><span class="form-check-label">${escape(label)}</span></label>`;
+  });
+  const group = {
+    class: classes('ux-field field-container', field.class),
+    role: 'radiogroup',
+    'aria-labelledby': field.label ? `${id}-label` : undefined,
+    'aria-describedby': shared['aria-describedby'],
+    'aria-required': field.required ? 'true' : undefined,
+  };
+  const label = field.label ? `<div${attributes({ id: `${id}-label`, class: 'ux-label form-label' })}>${escape(field.label)}${mark}</div>` : '';
+  const list = field.direction === 'row' ? 'ux-options ux-row' : 'ux-options';
+  return `<div${attributes(group)}>${label}<div class="${list}">${options.join('')}</div>${footer}</div>`;
+}
+
+/** El motor valida, sube y lista los archivos: ver `fileUploadConfig`. */
+function renderFile(field: FileComponent, shared: Record<string, string>, mapping: FormFieldMapping): string {
+  const { id } = shared;
+  const find = (part: string) => `[id="${id}-${part}"]`;
+  const config: FileUploadConfig = { fileListSelector: find('files'), clearSelector: find('clear') };
+  for (const option of FILE_OPTIONS) if (field[option] !== undefined) (config as Record<string, unknown>)[option] = field[option];
+  const maxSize = bytesOf(field.maxSize);
+  if (maxSize) config.maxSize = maxSize;
+  const uploads = field.uploadUrl || field.upload;
+  if (uploads) config.progressSelector = find('progress');
+  mapping.fileUploadConfig = config;
+
+  const clear = { id: `${id}-clear`, type: 'button', class: 'ux-button ux-file-clear btn btn-sm btn-outline-secondary', hidden: '' };
+  return (
+    `<input${attributes({ ...shared, type: 'file', class: classes('ux-input form-control', field.inputClass) })}>` +
+    (uploads ? `<progress${attributes({ id: `${id}-progress`, class: 'ux-progress', max: 100, value: 0, 'aria-label': `Subiendo ${field.label ?? ''}`.trim(), hidden: '' })}></progress>` : '') +
+    `<div class="ux-files"><ul${attributes({ id: `${id}-files`, class: 'list-unstyled mb-0', 'aria-live': 'polite' })}></ul>` +
+    `<button${attributes(clear)}>${escape(field.clearText ?? 'Quitar')}</button></div>`
+  );
+}
+
+/** `"5MB"` en bytes. Un número ya lo está. */
+export function bytesOf(size: unknown): number | undefined {
+  if (typeof size === 'number') return size;
+  const [, amount, unit] = /^\s*(\d+(?:\.\d+)?)\s*([KMG]?)B\s*$/i.exec(String(size ?? '')) ?? [];
+  return amount ? Math.round(Number(amount) * 1024 ** ' KMG'.indexOf(unit.toUpperCase() || ' ')) : undefined;
+}
+
+function optionsOf(field: { options?: unknown[] }): Array<{ value: unknown; label: unknown }> {
+  return listOf<unknown>(field.options).map((item) => {
+    if (item === null || typeof item !== 'object') return { value: item, label: item };
+    const { value, label } = item as { value: unknown; label?: unknown };
+    return { value, label: label ?? value };
+  });
+}
+
+/** El HTML que ya entiende `FormStepper` (ver docs/steppers.md). */
+function renderSteps(steps: StepsComponent, context: Context): string {
+  const button = (text: string, on: string, action?: string, variant?: ButtonComponent['variant']) =>
+    renderButton({ type: 'button', text, action, variant }, context, { 'data-show-on-step': on });
+  const content = renderAll(steps.children, context);
+  // Los pasos pueden salir de unos datos que aún no llegan: sin ninguno, los botones no harían nada.
+  if (!content.includes('data-dynamic-step=')) return content;
+  return (
+    `<div${attributes({ class: classes('ux-container ux-steps', steps.class), 'data-dynamic-stepper': '' })}>` +
+    `<ol${attributes({ class: 'ux-steps-nav list-unstyled mb-0', 'data-dynamic-stepper-nav': '', 'aria-label': steps.label ?? 'Pasos' })}></ol>` +
+    content +
+    '<div class="ux-container ux-row">' +
+    button(steps.previousText ?? 'Atrás', 'not-first', STEPPER_PREVIOUS_ACTION, 'secondary') +
+    button(steps.nextText ?? 'Siguiente', 'not-last', STEPPER_NEXT_ACTION, 'primary') +
+    button(steps.submitText ?? 'Enviar', 'last') +
+    '</div></div>'
+  );
+}
+
+/** Puede recibir el foco: al cambiar de paso, un lector de pantalla sigue desde ahí. */
+function renderStep(step: StepComponent, context: Context): string {
+  const values = {
+    id: `${context.prefix}-step-${++context.stepCount}`,
+    class: classes('ux-container ux-step', step.class),
+    'data-dynamic-step': step.id ?? '',
+    'data-step-title': step.title,
+    role: 'group',
+    'aria-label': step.title,
+    tabindex: -1,
+  };
+  return `<div${attributes(values)}>${renderAll(step.children, context)}</div>`;
+}
+
+/** Con la clase de Bootstrap: sus reglas para `th` ganarían a las nuestras. */
+const ALIGNMENT = { left: 'ux-left', center: 'ux-center text-center', right: 'ux-right text-end' };
+
+function renderTable(table: TableComponent, context: Context): string {
+  const captionId = `${context.prefix}-table-${++context.tableCount}`;
+  const columns = listOf(table.columns).filter((column) => column && typeof column === 'object');
+  const actions = listOf(table.actions).filter((action) => action && typeof action === 'object');
+  const formats = columns.map((column) => formatterFor(column, table.locale));
+  const styles = columns.map(({ align, format }) =>
+    classes(ALIGNMENT[align ?? (format === 'number' || format === 'money' ? 'right' : 'left')], format && 'ux-nowrap'),
+  );
+
+  const head = columns.map((column, i) => `<th${attributes({ scope: 'col', class: styles[i] })}>${escape(column.label)}</th>`);
+  if (actions.length > 0) head.push(`<th scope="col" class="${ALIGNMENT.right}">${escape(table.actionsLabel ?? 'Acciones')}</th>`);
+
+  const rows = listOf(table.rows).map((row, rowIndex) => {
+    const texts = columns.map(({ key }, i) => formats[i](key === undefined ? undefined : valueAt(row, key)));
+    const cells = columns.map((column, i) => {
+      const content = column.cells ? renderAll(column.cells[rowIndex], context) : escape(texts[i]);
+      // La primera celda da nombre a la fila.
+      return i === 0
+        ? `<th${attributes({ scope: 'row', class: styles[i] })}>${content}</th>`
+        : `<td${attributes({ class: styles[i] })}>${content}</td>`;
+    });
+    if (actions.length > 0) {
+      const buttons = actions.map(({ text, action, params, variant, class: className }) => {
+        const values = Object.entries(params ?? { id: 'id' }).map(([name, path]) => [name, valueAt(row, String(path))]);
+        return renderButton(
+          { type: 'button', text, action, variant, class: classes('btn-sm', className), params: Object.fromEntries(values) },
+          context,
+          // "Quitar Café": con solo "Quitar" en cada fila no se distinguen al oírlos.
+          { 'aria-label': texts[0] ? `${text} ${texts[0]}` : undefined },
+        );
+      });
+      cells.push(`<td class="${ALIGNMENT.right} ux-nowrap">${buttons.join(' ')}</td>`);
+    }
+    return `<tr>${cells.join('')}</tr>`;
+  });
+  if (rows.length === 0) rows.push(`<tr><td class="ux-empty" colspan="${head.length}">${escape(table.empty ?? 'No hay datos.')}</td></tr>`);
+
+  // En pantallas estrechas se desplaza la tabla, no la página. Con `tabindex`, también desde el teclado.
+  const region = table.caption ? { role: 'region', 'aria-labelledby': captionId } : {};
+  return (
+    `<div${attributes({ id: `${captionId}-scroll`, class: 'ux-table-scroll', tabindex: 0, ...region })}>` +
+    `<table${attributes({ class: classes('ux-table table caption-top', table.class) })}>` +
+    (table.caption ? `<caption id="${captionId}">${escape(table.caption)}</caption>` : '') +
+    `<thead><tr>${head.join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`
+  );
+}
+
+/** `extra` son atributos que solo ponen los componentes del motor. */
+function renderButton(button: ButtonComponent, context: Context, extra: Record<string, unknown> = {}): string {
   const action = button.action || 'submit_form';
   const submits = isSubmitAction(action);
   const variant = button.variant ?? (submits ? 'primary' : 'secondary');
@@ -267,6 +434,7 @@ function renderButton(button: ButtonComponent, context: Context): string {
     class: classes(style, button.class),
     ...dataAttributes(button.params),
     'data-dynamic-action': action,
+    ...extra,
   })}>${escape(button.text)}</button>`;
 }
 

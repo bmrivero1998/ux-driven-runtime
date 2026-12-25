@@ -2,9 +2,15 @@ import {
   ButtonComponent,
   CheckboxComponent,
   ContainerComponent,
+  FileComponent,
   HtmlComponent,
   InputComponent,
+  RadioComponent,
   SelectComponent,
+  StepComponent,
+  StepsComponent,
+  TableColumn,
+  TableComponent,
   TextComponent,
   UIComponent,
 } from '../models/component.model';
@@ -61,6 +67,10 @@ export const checkbox = (name: string, options: Options<CheckboxComponent> = {})
   name,
 });
 
+export const radio = (name: string, options: Options<RadioComponent>): RadioComponent => ({ ...options, type: 'radio', name });
+
+export const file = (name: string, options: Options<FileComponent> = {}): FileComponent => ({ ...options, type: 'file', name });
+
 export const button = (label: string, options: Options<ButtonComponent> = {}): ButtonComponent => ({
   ...options,
   type: 'button',
@@ -78,6 +88,34 @@ export const column = (...content: Array<ContainerOptions | Content>): Container
 function container(direction: 'row' | 'column', content: Array<ContainerOptions | Content>): ContainerComponent {
   const [options, children] = splitOptions<ContainerOptions>(content);
   return { ...options, type: 'container', direction, children };
+}
+
+type StepOptions = Omit<Options<StepComponent>, 'title'>;
+
+/** Un formulario por pasos: `steps(step('Datos', input('nombre')), step('Pago', ...))`. */
+export function steps(...content: Array<Options<StepsComponent> | Content>): StepsComponent {
+  const [options, children] = splitOptions<Options<StepsComponent>>(content);
+  return { ...options, type: 'steps', children };
+}
+
+/** Un paso de `steps`. */
+export function step(title: string, ...content: Array<StepOptions | Content>): StepComponent {
+  const [options, children] = splitOptions<StepOptions>(content);
+  return { ...options, type: 'step', title, children };
+}
+
+export interface TableOptions<T extends object> extends Omit<TableComponent, 'type' | 'columns' | 'rows'> {
+  /** Con `cell`, el contenido de la celda lo decide una función: ``cell: (fila) => html`<b>${fila.nombre}</b>` ``. */
+  columns: Array<Omit<TableColumn, 'cells'> & { cell?: (row: T) => Content }>;
+  rows: T[];
+}
+
+/** Una tabla. `cell` se ejecuta aquí mismo: el resultado sigue siendo JSON. */
+export function table<T extends object>(options: TableOptions<T>): TableComponent {
+  const columns = options.columns.map(({ cell, ...column }) =>
+    cell ? { ...column, cells: (options.rows ?? []).map((row) => toComponents(cell(row))) } : column,
+  );
+  return { ...options, type: 'table', columns };
 }
 
 /**

@@ -41,7 +41,7 @@
       "properties": {
         "type": {
           "anyOf": [
-            { "enum": ["text", "input", "select", "checkbox", "button", "container", "html"] },
+            { "enum": ["text", "input", "select", "checkbox", "radio", "file", "button", "container", "html", "steps", "step", "table"] },
             { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)+$", "description": "Componente registrado con UXDriven.component." }
           ]
         }
@@ -53,7 +53,12 @@
         { "if": { "properties": { "type": { "const": "checkbox" } } }, "then": { "$ref": "#/definitions/checkboxComponent" } },
         { "if": { "properties": { "type": { "const": "button" } } }, "then": { "$ref": "#/definitions/buttonComponent" } },
         { "if": { "properties": { "type": { "const": "container" } } }, "then": { "$ref": "#/definitions/containerComponent" } },
-        { "if": { "properties": { "type": { "const": "html" } } }, "then": { "$ref": "#/definitions/htmlFragment" } }
+        { "if": { "properties": { "type": { "const": "html" } } }, "then": { "$ref": "#/definitions/htmlFragment" } },
+        { "if": { "properties": { "type": { "const": "radio" } } }, "then": { "$ref": "#/definitions/radioComponent" } },
+        { "if": { "properties": { "type": { "const": "file" } } }, "then": { "$ref": "#/definitions/fileComponent" } },
+        { "if": { "properties": { "type": { "const": "steps" } } }, "then": { "$ref": "#/definitions/stepsComponent" } },
+        { "if": { "properties": { "type": { "const": "step" } } }, "then": { "$ref": "#/definitions/stepComponent" } },
+        { "if": { "properties": { "type": { "const": "table" } } }, "then": { "$ref": "#/definitions/tableComponent" } }
       ]
     },
     "fieldName": {"type": "string", "pattern": "^[^.\\s]+$", "description": "Nombre del campo en los datos del formulario."},
@@ -162,6 +167,137 @@
         "asyncValidator": {"$ref": "#/definitions/asyncValidatorConfig"},
         "validators": { "$ref": "#/definitions/fieldValidators" },
         "value": {"type": "boolean"}
+      }
+    },
+    "radioComponent": {
+      "type": "object",
+      "required": ["name", "options"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "radio"},
+        "name": {"$ref": "#/definitions/fieldName"},
+        "label": {"type": "string"},
+        "help": {"type": "string"},
+        "required": {"type": "boolean"},
+        "messages": {"$ref": "#/definitions/fieldMessages"},
+        "class": {"type": "string"},
+        "inputClass": {"type": "string"},
+        "showIf": {"type": "string"},
+        "hideIf": {"type": "string"},
+        "alwaysDisabled": {"type": "boolean"},
+        "asyncValidator": {"$ref": "#/definitions/asyncValidatorConfig"},
+        "validators": { "$ref": "#/definitions/fieldValidators" },
+        "options": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object", "required": ["value", "label"], "additionalProperties": false, "properties": {"value": {"type": ["string", "number"]}, "label": {"type": "string"}}}]}},
+        "direction": {"enum": ["column", "row"]},
+        "value": {"type": ["string", "number"]}
+      }
+    },
+    "uploadValues": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] } },
+    "fileComponent": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "file"},
+        "name": {"$ref": "#/definitions/fieldName"},
+        "label": {"type": "string"},
+        "help": {"type": "string"},
+        "required": {"type": "boolean"},
+        "messages": {"$ref": "#/definitions/fieldMessages"},
+        "class": {"type": "string"},
+        "inputClass": {"type": "string"},
+        "showIf": {"type": "string"},
+        "hideIf": {"type": "string"},
+        "alwaysDisabled": {"type": "boolean"},
+        "asyncValidator": {"$ref": "#/definitions/asyncValidatorConfig"},
+        "validators": { "$ref": "#/definitions/fieldValidators" },
+        "accept": { "type": "string" },
+        "multiple": { "type": "boolean" },
+        "maxCount": { "type": "integer", "minimum": 1 },
+        "uploadUrl": { "type": "string", "minLength": 1 },
+        "method": { "type": "string", "enum": ["POST", "PUT", "PATCH"] },
+        "fieldName": { "type": "string", "minLength": 1, "description": "Campo multipart del archivo. Por defecto file." },
+        "bodyType": { "enum": ["multipart", "binary"] },
+        "headers": { "$ref": "#/definitions/uploadValues" },
+        "data": { "$ref": "#/definitions/uploadValues" },
+        "resultPath": { "type": "string", "minLength": 1, "description": "Qué parte de la respuesta es el valor del campo: data.url." },
+        "errorPath": { "type": "string", "minLength": 1, "description": "Dónde viene el motivo en una respuesta de error: error.message." },
+        "upload": { "type": "string", "minLength": 1, "description": "Subida registrada con UXDriven.uploader." },
+        "maxSize": { "anyOf": [{ "type": "number", "minimum": 0 }, { "type": "string", "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[KMGkmg]?[Bb]\\s*$" }], "description": "Por archivo: bytes, o \"5MB\"." },
+        "clearText": {"type": "string"},
+        "value": { "description": "El archivo ya guardado: su URL, o lo que devolvió la subida." }
+      }
+    },
+    "stepsComponent": {
+      "type": "object",
+      "required": ["children"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "steps"},
+        "children": {"type": "array", "items": {"$ref": "#/definitions/component"}, "description": "Los step. Cualquier otro componente se ve en todos los pasos."},
+        "label": {"type": "string"},
+        "previousText": {"type": "string"},
+        "nextText": {"type": "string"},
+        "submitText": {"type": "string"},
+        "class": {"type": "string"}
+      }
+    },
+    "stepComponent": {
+      "type": "object",
+      "required": ["title", "children"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "step"},
+        "title": {"type": "string"},
+        "children": {"type": "array", "items": {"$ref": "#/definitions/component"}},
+        "id": {"type": "string"},
+        "class": {"type": "string"}
+      }
+    },
+    "tableComponent": {
+      "type": "object",
+      "required": ["columns", "rows"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "table"},
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["label"],
+            "anyOf": [{ "required": ["key"] }, { "required": ["cells"] }],
+            "additionalProperties": false,
+            "properties": {
+              "label": {"type": "string"},
+              "key": {"type": "string", "minLength": 1, "description": "Dato de la fila: nombre, o cliente.nombre."},
+              "align": {"enum": ["left", "center", "right"]},
+              "format": {"enum": ["number", "money", "date", "datetime"]},
+              "currency": {"type": "string", "minLength": 1},
+              "cells": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/definitions/component"}}, "description": "El contenido de cada celda, en el orden de rows."}
+            }
+          }
+        },
+        "rows": {"type": "array", "items": {"type": "object"}},
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["text", "action"],
+            "additionalProperties": false,
+            "properties": {
+              "text": {"type": "string"},
+              "action": {"type": "string", "minLength": 1},
+              "params": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Parámetro de la acción y dato de la fila que lleva. Por defecto { \"id\": \"id\" }."},
+              "variant": {"enum": ["primary", "secondary"]},
+              "class": {"type": "string"}
+            }
+          }
+        },
+        "actionsLabel": {"type": "string"},
+        "caption": {"type": "string"},
+        "empty": {"type": "string"},
+        "locale": {"type": "string"},
+        "class": {"type": "string"}
       }
     },
     "buttonComponent": {
@@ -372,14 +508,21 @@
       "additionalProperties": false,
       "properties": {
         "accept": { "type": "string" },
-        "maxSize": { "type": "number", "minimum": 0, "description": "Bytes por archivo." },
         "multiple": { "type": "boolean" },
         "maxCount": { "type": "integer", "minimum": 1 },
         "uploadUrl": { "type": "string", "minLength": 1 },
-        "method": { "type": "string", "enum": ["POST", "PUT"] },
-        "fieldName": { "type": "string", "minLength": 1 },
+        "method": { "type": "string", "enum": ["POST", "PUT", "PATCH"] },
+        "fieldName": { "type": "string", "minLength": 1, "description": "Campo multipart del archivo. Por defecto file." },
+        "bodyType": { "enum": ["multipart", "binary"] },
+        "headers": { "$ref": "#/definitions/uploadValues" },
+        "data": { "$ref": "#/definitions/uploadValues" },
+        "resultPath": { "type": "string", "minLength": 1, "description": "Qué parte de la respuesta es el valor del campo: data.url." },
+        "errorPath": { "type": "string", "minLength": 1, "description": "Dónde viene el motivo en una respuesta de error: error.message." },
+        "upload": { "type": "string", "minLength": 1, "description": "Subida registrada con UXDriven.uploader." },
+        "maxSize": { "type": "number", "minimum": 0, "description": "Bytes por archivo." },
         "progressSelector": { "$ref": "#/definitions/cssSelector" },
-        "fileListSelector": { "$ref": "#/definitions/cssSelector" }
+        "fileListSelector": { "$ref": "#/definitions/cssSelector" },
+        "clearSelector": { "$ref": "#/definitions/cssSelector", "description": "Botón que quita lo elegido." }
       }
     },
     "buttonConfig": {

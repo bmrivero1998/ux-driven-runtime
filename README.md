@@ -1,6 +1,6 @@
 # ux-driven-viewer
 
-**Motor de UI dinámica (Backend-Driven UI), sin framework.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. Un solo script de 66 kB con gzip, sin Angular, React ni zone.js.
+**Motor de UI dinámica (Backend-Driven UI), sin framework.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. Un solo script de 71 kB con gzip, sin Angular, React ni zone.js.
 
 [![CI](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?logo=typescript&logoColor=white)
@@ -79,12 +79,12 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 | [Crear una app](docs/apps.md) | `index.js`, rutas, controladores y publicación. |
 | [Herramientas](docs/tools.md) | `npm start`, errores en pantalla, compilación, vista previa y `ux.config.mjs` (puerto, carpeta, API). |
 | [Estado compartido](docs/state.md) | `store` y `watch`: datos que actualizan solos lo que los usa. |
-| [Componentes](docs/components.md) | Pantallas sin escribir HTML: textos, campos, botones y contenedores. |
+| [Componentes](docs/components.md) | Pantallas sin escribir HTML: textos, campos, botones, radios, archivos, pasos, tablas y contenedores. |
 | [Pantallas en JavaScript y extensiones](docs/javascript.md) | Plantillas con `html` y `css`; componentes, validadores y acciones propios. |
 | [JSON Schema](schema/ux-driven-viewer.schema.json) | Contrato oficial del JSON (draft-07), para editores y backends. |
 | [Actualizar el contenido](docs/updating-content.md) | `static` vs `dynamic`, `updateSections`, `refresh`, `contentUpdated`. |
-| [Formularios de varios pasos](docs/steppers.md) | `data-dynamic-stepper`, validación por paso, indicador, `stepChanged`. |
-| [Subida de archivos](docs/file-upload.md) | `fileUploadConfig`, subida con avance, resultado en el formulario, orígenes permitidos. |
+| [Formularios de varios pasos](docs/steppers.md) | Componente `steps` o `data-dynamic-stepper`, validación por paso, indicador, `stepChanged`. |
+| [Subida de archivos](docs/file-upload.md) | Subida con avance a cualquier servidor, resultado en el formulario, orígenes permitidos. |
 | [Errores de carga](docs/errors.md) | Páginas de error, "Reintentar", `show-error-page`, `errorOccurred`. |
 | [Validadores y controles](docs/validators.md) | `formMappings`, validadores, `keyFilter`, máscaras, archivos. |
 | [Lógica condicional](docs/conditional-logic.md) | `showIf` / `hideIf`. |

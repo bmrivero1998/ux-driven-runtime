@@ -247,4 +247,23 @@ describe('FormDomValueSyncService', () => {
       expect(errorEl.textContent).toBe('');
     });
   });
+
+  it('en un grupo de radios marca la opción por su texto, y "obligatorio" e "inválido" los lleva el grupo', () => {
+    container.innerHTML = '<div role="radiogroup"><input type="radio" name="n" value="1"><input type="radio" name="n" value="2"></div>';
+    const radios = container.querySelectorAll('input');
+    const control = new FormControl<unknown>(null, Validators.required);
+    const mapping: FormFieldMapping = { controlName: 'n', domSelector: '[name="n"]', validatorConfig: [{ type: 'required', value: null, message: '' }] };
+    service.setupNativeValidationAttributes(radios, mapping);
+    control.markAsTouched();
+    const sync = () => service.updateSingleControlDomState(control, radios, mapping, container, new Map());
+    const state = () => [container.firstElementChild!.getAttribute('aria-invalid'), ...Array.from(radios, (radio) => radio.checked)];
+
+    sync();
+    expect(state()).toEqual(['true', false, false]);
+    expect(Array.from(radios, (radio) => [radio.required, radio.hasAttribute('aria-required'), radio.hasAttribute('aria-invalid')])).toEqual([[true, false, false], [true, false, false]]);
+
+    control.setValue(2);
+    sync();
+    expect(state()).toEqual([null, false, true]);
+  });
 });

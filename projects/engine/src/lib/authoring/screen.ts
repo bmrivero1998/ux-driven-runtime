@@ -1,4 +1,4 @@
-import { InputComponent, SelectComponent, CheckboxComponent, UIComponent } from '../models/component.model';
+import { InputComponent, SelectComponent, CheckboxComponent, FileComponent, RadioComponent, UIComponent } from '../models/component.model';
 import { ApiDrivenContent } from '../models/dynamic-content.model';
 import { ActionHandler, Content, toComponents } from '../extensions/registry';
 import { html } from './authoring';
@@ -10,6 +10,8 @@ export type ScreenField =
   | (FieldOptions<InputComponent> & { type?: 'input' })
   | (FieldOptions<SelectComponent> & { type: 'select' })
   | (FieldOptions<CheckboxComponent> & { type: 'checkbox' })
+  | (FieldOptions<RadioComponent> & { type: 'radio' })
+  | (FieldOptions<FileComponent> & { type: 'file' })
   | { type: `${string}-${string}`; [option: string]: unknown };
 
 /**

@@ -1,7 +1,7 @@
 import { FormControl, FormGroup, Validators } from '@ux-driven-viewer/core';
 import { TestBed } from '@ux-driven-viewer/core/testing';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';
-import { FormStepper, StepChange } from './form-stepper';
+import { FormStepper, StepChange, StepperState } from './form-stepper';
 import { FormStepperService } from './form-stepper.service';
 
 describe('FormStepper', () => {
@@ -30,7 +30,7 @@ describe('FormStepper', () => {
       <button id="send" type="submit" data-show-on-step="last">Enviar</button>
     </form>`;
 
-  function build(html = HTML, mappings = MAPPINGS): FormStepper | null {
+  function build(html = HTML, mappings = MAPPINGS, restore?: StepperState): FormStepper | null {
     container.innerHTML = html;
     changes = [];
     return TestBed.inject(FormStepperService).create({
@@ -38,6 +38,7 @@ describe('FormStepper', () => {
       container,
       form,
       mappings,
+      restore,
       onChange: (change) => changes.push(change),
     });
   }
@@ -355,5 +356,35 @@ describe('FormStepper', () => {
     (container.querySelectorAll('[data-dynamic-stepper-nav] li')[0] as HTMLElement).click();
 
     expect(stepper.index).toBe(1);
+  });
+
+  describe('restore', () => {
+    const again = (restore: StepperState) => {
+      stepper.destroy();
+      stepper = build(HTML, MAPPINGS, restore)!;
+    };
+
+    it('sigue en el paso donde estaba, sin avisar de un cambio', () => {
+      fill();
+      stepper.next();
+      stepper.next();
+      stepper.previous();
+      again(stepper.state);
+
+      expect([stepper.index, changes]).toEqual([1, []]);
+      expect(stepper.goTo('fin')).toBeTrue();
+    });
+
+    it('si ese paso ya no existe, empieza desde el principio', () => {
+      again({ stepId: 'borrado', furthest: 2, completed: ['borrado'] });
+      expect([stepper.index, changes.length, stepper.goTo('fin')]).toEqual([0, 1, false]);
+    });
+  });
+
+  it('al cambiar de paso lleva el foco al paso, si puede recibirlo', () => {
+    container.querySelector<HTMLElement>('#paso2')!.tabIndex = -1;
+    fill();
+    stepper.next();
+    expect(document.activeElement?.id).toBe('paso2');
   });
 });

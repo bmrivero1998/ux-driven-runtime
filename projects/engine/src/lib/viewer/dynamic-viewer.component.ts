@@ -42,7 +42,9 @@ export interface ControlChangeEvent {
 import { FormFieldMapping, ButtonConfig, FilePayload, FileUploadChange } from '../models/form-field-mapping.model';
 import { DynamicInyectCssService } from '../dom/dynamic-inyect-css.service';
 import { scopeClassFor } from '../dom/css-scoper';
-import { FormStepper, STEPPER_NEXT_ACTION, STEPPER_PREVIOUS_ACTION, StepChange } from '../forms/stepper/form-stepper';
+import { FormStepper, STEPPER_NEXT_ACTION, STEPPER_PREVIOUS_ACTION, StepChange, StepperState } from '../forms/stepper/form-stepper';
+import { isSubmitAction } from '../extensions/registry';
+import { FileFieldState } from '../forms/controls/file-field';
 import { FormStepperService } from '../forms/stepper/form-stepper.service';
 import { FormDomSynchronizerService } from '../forms/sync/form-dom-synchronizer.service';
 import { DYNAMIC_CONFIG } from '../config/dynamic-config.token';
@@ -53,6 +55,14 @@ import { TimerManagerService } from '../dom/timer-manager.service';
 import { ButtonStateService } from '../forms/buttons/button-state.service';
 import { ExternalLibsCleanupService } from '../dom/external-libs-cleanup.service';
 import { DomInteractionsService, DomInteractionsContext } from '../dom/dom-interactions.service';
+
+/** Lo que el usuario ve en una sección y no está en los valores de su formulario. */
+export interface ViewerState {
+  touched: string[];
+  dirty: string[];
+  step: StepperState | null;
+  files: Map<string, FileFieldState>;
+}
 
 /**
  * @description
@@ -92,7 +102,7 @@ export class DynamicViewerComponent<T = any>
       'controlValueChange',
     ],
     providers: [TimerManagerService], // instancia aislada por componente
-    styles: `app-dynamic-viewer { display: block; } ${COMPONENT_STYLES}`,
+    styles: `app-dynamic-viewer { display: block; min-width: 0; } ${COMPONENT_STYLES}`,
   };
 
   static readonly deps = [
@@ -145,6 +155,9 @@ export class DynamicViewerComponent<T = any>
   private domListeners: Array<() => void> = [];
   /** Presente si el HTML de la sección es un formulario de varios pasos. */
   private stepper: FormStepper | null = null;
+  private fileFields = new Map<string, FileFieldState>();
+  /** Lo que tenía el componente al que este sustituye, hasta que se aplica. */
+  private restored: ViewerState | null = null;
   private config = inject(DYNAMIC_CONFIG, { optional: true });
   private host!: HTMLElement;
   private renderedHtml?: SafeHtml;
@@ -307,6 +320,24 @@ export class DynamicViewerComponent<T = any>
     this.toggleElementBySelector(selector, false);
   }
 
+  /**
+   * Entrega el estado a otro componente que va a pintar la misma sección, ya
+   * modificada: el paso, lo que se tocó y los archivos. Al destruir este, las
+   * subidas en curso no se cancelan.
+   */
+  public takeState(): ViewerState {
+    const named = (condition: 'touched' | 'dirty') =>
+      (this.formMappings ?? []).map((mapping) => mapping.controlName).filter((name) => this.dynamicForm.get(name)?.[condition]);
+    this.fileFields.forEach((field) => (field.handedOver = true));
+    return { touched: named('touched'), dirty: named('dirty'), step: this.stepper?.state ?? null, files: this.fileFields };
+  }
+
+  /** Continúa con el estado de otro componente. Hay que llamarlo antes de pintar este. */
+  public restoreState(state: ViewerState): void {
+    this.restored = state;
+    this.fileFields = state.files;
+  }
+
   public getFormValues(): T {
     return this.dynamicForm.getRawValue() as T;
   }
@@ -414,6 +445,7 @@ export class DynamicViewerComponent<T = any>
     this.cleanupDomInteractions();
     this.subscriptions.unsubscribe();
     this.subscriptions = new Subscription();
+    this.fileFields = new Map(); // el formulario empieza de cero
 
     this.buildAndInitializeForm();
 
@@ -436,6 +468,8 @@ export class DynamicViewerComponent<T = any>
       this.parentForm.removeControl(controlName);
       this.parentForm.addControl(controlName, this.dynamicForm);
     }
+    this.restored?.touched.forEach((name) => this.dynamicForm.get(name)?.markAsTouched({ emitEvent: false }));
+    this.restored?.dirty.forEach((name) => this.dynamicForm.get(name)?.markAsDirty({ emitEvent: false }));
 
     this.setupFormSubscriptions();
   }
@@ -552,6 +586,7 @@ export class DynamicViewerComponent<T = any>
       formId: this.formId,
       contentId: this.contentId,
       allowedOrigins: this.allowedOrigins,
+      fileFields: this.fileFields,
     };
   }
 
@@ -573,25 +608,27 @@ export class DynamicViewerComponent<T = any>
           this.allowedOrigins
         );
 
-        // Después de conectar el formulario: la lógica condicional ya dejó
-        // deshabilitados los campos ocultos, que el stepper no debe contar.
-        this.setupStepper();
-
         this.domListeners.push(
           ...this.domInteractions.setupFormSubmitPrevention(ctx, () => this.onNativeSubmit()),
         );
 
         this.domListeners.push(...this.domInteractions.setupKeyFiltering(ctx));
         this.domInteractions.syncDomAttributes(ctx);
-        this.domListeners.push(
-          ...this.domInteractions.setupFileInputs(
-            ctx,
-            (payload) => this.fileSelected.emit(payload),
-            (controlName, error) => this.setControlError(controlName, error),
-            (change) => this.fileUploadChanged.emit(change),
-          ),
-        );
       }
+      // Aunque ya no quede ningún campo: cancela las subidas de los que había antes.
+      this.domListeners.push(
+        ...this.domInteractions.setupFileInputs(
+          ctx,
+          (payload) => this.fileSelected.emit(payload),
+          (controlName, error) => this.setControlError(controlName, error),
+          (change) => this.fileUploadChanged.emit(change),
+        ),
+      );
+
+      // Después de conectar el formulario: la lógica condicional ya dejó
+      // deshabilitados los campos ocultos, que el stepper no debe contar.
+      this.setupStepper();
+      this.restored = null;
 
       this.domListeners.push(
         ...this.domInteractions.setupNavigationLinks(
@@ -661,13 +698,14 @@ export class DynamicViewerComponent<T = any>
   private setupStepper(): void {
     const container = this.htmlContainerRef.nativeElement;
     const root = container.querySelector<HTMLElement>('[data-dynamic-stepper]');
-    if (!root || !this.formMappings) return;
+    if (!root) return;
 
     this.stepper = this.stepperFactory.create({
       root,
       container,
       form: this.dynamicForm,
-      mappings: this.formMappings,
+      mappings: this.formMappings ?? [],
+      restore: this.restored?.step,
       onChange: (change) => this.stepChanged.emit({ formId: this.formId || this.contentId, ...change }),
     });
   }
@@ -680,6 +718,11 @@ export class DynamicViewerComponent<T = any>
     }
     if (this.stepper && payload.action === STEPPER_PREVIOUS_ACTION) {
       this.stepper.previous();
+      return;
+    }
+    // Enter en un paso intermedio: el navegador pulsa el botón de envío aunque esté oculto.
+    if (this.stepper && !this.stepper.isLast() && isSubmitAction(payload.action) && payload.clickedElement?.closest('[data-step-hidden]')) {
+      this.stepper.next();
       return;
     }
     this.actionClicked.emit(payload);
