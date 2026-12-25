@@ -22,6 +22,12 @@ const issuesOf = (...components: unknown[]) =>
 const json = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 describe('pantallas en JavaScript', () => {
+  it('un verdadero o falso se escribe en los atributos `aria` que lo admiten; en lo demás se omite', () => {
+    expect(html`<button aria-expanded="${false}" aria-pressed="${true}" aria-label="${false}" class="${false}">${true}</button>`.html).toBe(
+      '<button aria-expanded="false" aria-pressed="true" aria-label="" class=""></button>',
+    );
+  });
+
   it('section produce JSON plano, con las opciones primero y opcionales', () => {
     const made = section('s', { css: css`a { color: ${'red'}; }`, values: { a: 1 } }, input('a', { required: true }), row('hola', false, null, [button('Ok')]));
     expect(json(made) as unknown).toEqual({
