@@ -264,7 +264,9 @@ npm run build      # genera dist/app
 npm run preview    # lo abre como en producción: http://localhost:4300
 ```
 
-`dist/app` son archivos estáticos que puedes subir a cualquier servidor. Como cada pantalla tiene su URL, el servidor debe responder `index.html` cuando la ruta no es un archivo; casi todos lo tienen como opción ("SPA" o "single-page app"). Sin eso, recargar en `/contacto` da 404.
+`dist/app` son archivos estáticos que puedes subir a cualquier servidor. Como cada pantalla tiene su URL, el servidor debe responder `index.html` cuando la ruta no es un archivo; casi todos lo tienen como opción ("SPA" o "single-page app"). Sin eso, recargar en `/producto/1` da 404.
+
+Las pantallas públicas van [ya pintadas](tools.md#pantallas-ya-pintadas) en su propio archivo, `contacto.html`, y se ven antes de que cargue el JavaScript. Casi todos los servidores lo usan para `/contacto`; con uno que responda siempre `index.html`, esa pantalla se ve al cargar el JavaScript.
 
 Para publicarla en una carpeta del sitio: `npm run build -- --base /mi-app`. Qué hace la compilación y cómo configurar la caché: [Herramientas](tools.md#compilar).
 

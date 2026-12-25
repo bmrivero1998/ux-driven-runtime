@@ -16,7 +16,7 @@
     "./ux-driven-viewer.en.js": "./ux-driven-viewer.en.js",
     "./package.json": "./package.json"
   },
-  "files": ["ux-driven-viewer.js", "ux-driven-viewer.dev.js", "ux-driven-viewer.en.js", "testing.mjs", "types", "LICENCIAS-DE-TERCEROS.txt", "bin", "lib"],
+  "files": ["ux-driven-viewer.js", "ux-driven-viewer.dev.js", "ux-driven-viewer.en.js", "testing.mjs", "prerender.mjs", "types", "LICENCIAS-DE-TERCEROS.txt", "bin", "lib"],
   "dependencies": {
     "esbuild": "^0.25.4"
   },

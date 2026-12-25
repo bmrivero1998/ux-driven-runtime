@@ -56,11 +56,16 @@ async function buildRuntime() {
     return metafile;
   };
   await esbuild.build({ ...languageOptions, outdir: folder });
+  await buildPrerender();
   await build('ux-driven-viewer.dev.js', true);
   const metafile = await build('ux-driven-viewer.js', false);
   const used = Object.values(metafile.outputs).flatMap(({ inputs }) => Object.keys(inputs).filter((name) => inputs[name].bytesInOutput > 0));
   return [...new Set(used.map((name) => /.*node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(name)?.[1]).filter(Boolean))].sort();
 }
+
+/** Lo que usa `uxdriven build` para pintar las pantallas en Node (scripts/lib/prerender.js). Va junto al widget. */
+const buildPrerender = () =>
+  esbuild.build({ ...widgetOptions, entryPoints: [from('projects/runtime/src/prerender.ts')], outfile: from('dist/elements/prerender.mjs'), format: 'esm', platform: 'node', charset: 'utf8', define: { 'globalThis.UX_DEV': 'false' }, legalComments: 'inline' });
 
 module.exports = { languageOptions, widgetOptions };
 

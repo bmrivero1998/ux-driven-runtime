@@ -3,6 +3,13 @@
 Los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.0.0-beta.1]
+
+### Añadido
+
+- **Pantallas ya pintadas**: `npm run build` escribe cada pantalla pública en su HTML (`/contacto` en `contacto.html`). Se ve antes de que cargue el JavaScript, y la app sigue con esos mismos nodos: sin parpadeo, sin repetir animaciones y sin perder lo escrito. Se quita con `prerender: false`. Ver `docs/tools.md`.
+- `npm run preview` responde `contacto.html` a `/contacto`.
+
 ## [2.0.0-beta.0] - 2026-12-25
 
 El proyecto deja de depender de Angular, y una pantalla se puede describir sin escribir HTML. El JSON que ya tengas, los atributos, los eventos y los métodos de `<ux-driven-viewer>` siguen funcionando igual.

@@ -39,6 +39,29 @@ export class LiveHtml {
     return this.changes;
   }
 
+  /**
+   * Sigue con lo que hay en `from`, que la compilación dejó pintado: sus nodos
+   * pasan a esta sección y el próximo `update` solo cambia lo que sea distinto.
+   */
+  adopt(from: Element): void {
+    // El saneado quita los comentarios. Los `<style>` son del visor, que pondrá el suyo.
+    const comments = document.createTreeWalker(from, NodeFilter.SHOW_COMMENT);
+    const extra: Comment[] = [];
+    while (comments.nextNode()) extra.push(comments.currentNode as Comment);
+    extra.forEach((comment) => comment.remove());
+    const nodes = [...from.childNodes];
+    moveAll(from, this.liveOf(this.tree as Node) as Element);
+    // En el documento inerte de la copia: en el de la página, clonar una imagen la pide otra vez.
+    for (const live of nodes) if (live.nodeName !== 'STYLE') this.link(this.tree.appendChild(this.tree.ownerDocument.importNode(live, true)), live);
+    // La copia es lo que se escribió, no lo que el usuario abrió o eligió desde entonces.
+    this.tree.querySelectorAll('details').forEach((details) => {
+      details.toggleAttribute('open', details.hasAttribute(WAS_OPEN));
+      for (const element of [details, this.liveOf(details)]) element.removeAttribute(WAS_OPEN);
+    });
+    this.tree.querySelectorAll('option').forEach((option) => (option.selected = option.defaultSelected));
+    this.html = '<template'; // distinto de cualquiera, y puede tener alguno dentro
+  }
+
   private liveOf<T extends Node>(node: T): T {
     return this.live.get(node) as T;
   }
@@ -178,6 +201,30 @@ export class LiveHtml {
 export function moveBefore(parent: Element, node: Node, next: Node | null): void {
   if (node.isConnected && parent.isConnected && 'moveBefore' in parent) (parent as any).moveBefore(node, next);
   else parent.insertBefore(node, next);
+}
+
+/** La compilación marca así los `<details>` que la plantilla abre. */
+const WAS_OPEN = 'data-ux-open';
+
+/**
+ * Pasa a `to` todo lo de `from`. Si al moverlo el navegador reinicia sus
+ * animaciones o le quita el foco, siguen por donde iban.
+ */
+function moveAll(from: Element, to: Element): void {
+  const active = document.activeElement;
+  const animations = (root: Element) => root.getAnimations({ subtree: true });
+  const nameOf = (animation: Animation) => (animation as CSSAnimation).animationName;
+  const partOf = ({ effect }: Animation) => effect as KeyframeEffect;
+  const before = animations(from).map((animation) => ({ animation, time: animation.currentTime, target: partOf(animation).target }));
+  for (const node of [...from.childNodes]) moveBefore(to, node, null);
+  for (const animation of animations(to)) {
+    const { target, pseudoElement } = partOf(animation);
+    const old = before.find((other) => other.target === target && nameOf(other.animation) === nameOf(animation) && partOf(other.animation).pseudoElement === pseudoElement);
+    if (old?.animation === animation) continue;
+    if (old) animation.currentTime = old.time;
+    else if (animation.effect!.getComputedTiming().endTime !== Infinity) animation.finish();
+  }
+  if (active !== document.activeElement && to.contains(active)) (active as HTMLElement).focus({ preventScroll: true });
 }
 
 const isTemplate = (node: Node): node is HTMLTemplateElement => node instanceof HTMLTemplateElement;

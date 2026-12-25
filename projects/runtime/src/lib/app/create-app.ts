@@ -136,7 +136,19 @@ export function createApp(config: AppConfig): App {
   // Recibe el foco al cambiar de pantalla, para que un lector de pantalla siga desde ahí.
   viewer.tabIndex = -1;
   viewer.style.outline = 'none';
-  root.replaceChildren(viewer);
+  /** La primera pantalla, que la compilación dejó pintada en el HTML (scripts/lib/prerender.js): se ve hasta que la app pinta la suya, con esos mismos nodos. */
+  let painted = root.querySelector<HTMLElement>(':scope > [data-ux-prerender]');
+  if (painted) {
+    viewer.style.display = 'none'; // aún vacío: que no ocupe sitio al lado
+    painted.before(viewer);
+    for (const node of [...root.childNodes]) if (node !== painted && node !== viewer) node.remove();
+  } else root.replaceChildren(viewer);
+  /** Se va a ver otra cosa. */
+  const dropPainted = () => {
+    painted?.remove();
+    painted = null;
+    viewer.style.display = '';
+  };
 
   /** La ruta dentro de la app: sin `base`. */
   const pathOf = (url: URL): string => {
@@ -167,6 +179,8 @@ export function createApp(config: AppConfig): App {
     const entry = (currentEntry = toGuarded(match?.target ?? routes.fallback ?? NOT_FOUND));
     if (entry.screen === NOT_FOUND) console.warn(`[app] Ninguna ruta coincide con "${path}", y la app no tiene "*".`);
 
+    if (!isFirst || routes.match(painted?.dataset['uxPrerender'] ?? '')?.target !== match?.target) dropPainted();
+
     let module: ScreenModule;
     let isRight = true;
     isShown = false;
@@ -196,7 +210,14 @@ export function createApp(config: AppConfig): App {
     if (id !== navigation) return opening; // mientras cargaba se fue a otra
 
     redirects = 0;
+    if (!isRight) dropPainted();
+    // Mientras se descargaba la app, el usuario ya pudo moverse por la página: se queda donde está.
+    const hasMoved = !!painted && (painted.hasAttribute('data-ux-moved') || (window.scrollY > 0 && typeof history.state?.scroll !== 'number' && !location.hash));
+    const prerendered = painted ?? undefined;
+    painted = null; // lo quita el visor
+    viewer.style.display = '';
     viewer.screenContext = {
+      prerendered,
       route,
       stores,
       go,
@@ -217,7 +238,8 @@ export function createApp(config: AppConfig): App {
     requestAnimationFrame(() => {
       if (id !== navigation) return;
       if (!isFirst) viewer.focus({ preventScroll: true });
-      placePage();
+      if (hasMoved) placing.abort(), leavePosition();
+      else placePage();
     });
   }
 

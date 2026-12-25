@@ -134,7 +134,8 @@ export function expandComponents<T extends ComponentSection>(
 }
 
 function hasForm(html: string): boolean {
-  if (!/<form[\s>]/i.test(html) || typeof document === 'undefined') return false;
+  if (!/<form[\s>]/i.test(html)) return false;
+  if (typeof document === 'undefined') return true;
   const template = document.createElement('template');
   template.innerHTML = html;
   return !!template.content.querySelector('form');
@@ -278,13 +279,16 @@ function renderCustomField(
 ): string {
   const { id } = shared;
   mapping.domSelector = byId(id, 'data-ux-field');
-  const [control, isGroup] = connectControls(field.control, shared);
+  const [control, isGroup] = controls.connect(field.control, shared);
   const labelAttributes = isGroup ? { id: `${id}-label`, class: 'ux-label form-label' } : { for: id, class: 'ux-label form-label' };
   const tag = isGroup ? 'div' : 'label';
   const label = field.label ? `<${tag}${attributes(labelAttributes)}>${escape(field.label)}${mark}</${tag}>` : '';
   const group = isGroup ? { role: 'group', 'aria-labelledby': field.label ? `${id}-label` : undefined } : {};
   return `<div${attributes({ class: classes('ux-field field-container', field.class), ...group })}>${label}${control}${footer}</div>`;
 }
+
+/** La compilación, que no tiene DOM, pone aquí su propia versión: ver projects/runtime/src/prerender.ts. */
+export const controls = { connect: connectControls };
 
 function connectControls(html: string, shared: Record<string, string>): [html: string, isGroup: boolean] {
   if (typeof document === 'undefined') return [html, false];
