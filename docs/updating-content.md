@@ -1,6 +1,6 @@
 # Actualizar el contenido: `static` y `dynamic`
 
-El widget guarda en memoria las secciones que recibe, identificadas por su `id_DocumentHTMLCSS`. Cuando le mandas contenido nuevo, **compara por `id` contra lo que ya tiene** y decide qué hay que volver a pintar. El `renderType` de cada sección es lo que decide cómo se actualiza:
+El widget guarda en memoria las secciones que recibe, identificadas por su `id_DocumentHTMLCSS`. Cuando le mandas contenido nuevo, **compara por `id` contra lo que ya tiene** y decide qué hay que cambiar en la página. El `renderType` de cada sección es lo que decide cómo se actualiza:
 
 | `renderType` | Qué es | Qué pasa si cambia |
 |---|---|---|
@@ -57,7 +57,7 @@ Para **quitar** una sección, reenvía el JSON completo sin ella (una `dynamic` 
 - Al actualizar una `dynamic`, **solo se toca lo que cambió en su HTML**. Lo demás sigue siendo el mismo elemento: conserva lo escrito, el foco, los videos en marcha y lo que haya cambiado otro script.
 - En un campo que el usuario ya cambió manda lo escrito; en los demás, el `value` nuevo.
 - En una lista, pon `data-key` a cada fila con algo que la identifique. Así cada una sigue siendo la misma al insertar, quitar u ordenar: `<li data-key="42">`. También sirve un `id`. Sin ninguno el resultado es correcto, pero una fila puede reutilizar el elemento de otra.
-- Al recargar por un cambio `static`, se recrean **todas** las secciones: se pierde lo escrito en todos los formularios. Es el motivo de la regla: una sección `static` es la que no esperas cambiar mientras alguien está usando la pantalla.
+- Al recargar por un cambio `static`, se crean de nuevo **todas** las secciones: se pierde lo escrito en todos los formularios. Es el motivo de la regla: una sección `static` es la que no esperas cambiar mientras alguien está usando la pantalla.
 - Reenviar el mismo contenido nunca recrea nada.
 
 ## Evento `contentUpdated`

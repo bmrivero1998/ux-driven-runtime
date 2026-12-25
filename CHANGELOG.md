@@ -13,7 +13,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - **Paquetes de npm**: `@uxdriven/core`, `@uxdriven/engine`, `@uxdriven/runtime` (el script, también para un CDN, y el comando `uxdriven dev | build | preview`) y `@uxdriven/create`. Se montan con `npm run build:packages` y tienen una sola versión, la del `package.json` de la raíz. Cómo se publican: `docs/publishing.md`.
 - `npm start`, `build:app` y `preview` aceptan `--port`, `--host` y `--base`.
 - **Componentes en el JSON**: una sección puede declarar `components` (`text`, `input`, `select`, `checkbox`, `button`, `container` y `html`) en lugar de `htmlComponent`. El motor genera el HTML, la validación, los mensajes y los estilos básicos. `validateSchema` y el JSON Schema los comprueban. Ver `docs/components.md`.
-- **Más componentes**: `radio`, `file`, `steps` / `step` y `table` (con formatos de número, dinero y fecha, y acciones por fila), en JSON, con funciones y en `fields`. Al volver a pintar una pantalla se conservan el paso, los archivos con su subida en curso y el desplazamiento de las tablas.
+- **Más componentes**: `radio`, `file`, `steps` / `step` y `table` (con formatos de número, dinero y fecha, y acciones por fila), en JSON, con funciones y en `fields`. Al cambiar los datos se conservan el paso, los archivos con su subida en curso y el desplazamiento de las tablas.
 - **Subida de archivos a cualquier servidor**: `headers`, `data`, `bodyType`, `resultPath`, `errorPath`, el método `PATCH`, y una función propia con `upload` o `UXDriven.uploader`. `clearSelector` conecta un botón para quitar lo elegido. Ver `docs/file-upload.md`.
 - **Pantallas en JavaScript**: `UXDriven.section`, `input`, `row`, `` html`...` ``, `` css`...` ``… devuelven el mismo JSON. También en Node, con `@uxdriven/engine/authoring`. Ver `docs/javascript.md`.
 - **Apps de varias pantallas**: `UXDriven.createApp({ routes })`, con URL propia, parámetros, botón Atrás, título y datos compartidos. Las acciones reciben `route`, `shared` y `go`, y `load` se ejecuta al abrir la pantalla. Ver `docs/apps.md`.
@@ -36,8 +36,8 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - **Anclas en las apps**: `#faq` y `/ayuda#faq`, desde cualquier pantalla y al abrir la página, aunque el contenido llegue después. No vuelven a abrir la pantalla, quedan en el historial, mueven el foco del teclado y respetan `scroll-padding-top` y `scroll-behavior`. Atrás devuelve también la posición de una pantalla que carga sus datos. Ver `docs/apps.md`.
 - `createApp({ viewer })`: las opciones del visor, como `showBackToTop`, `scrollOffset` o `successClass`.
 - `target="_blank"` se conserva en los enlaces, siempre con `rel="noopener"`.
-- **Una acción que falla avisa al usuario** en las apps de `createApp`, con un mensaje que se puede mostrar. Se cambia o se quita con `onError`. El widget suelto sigue sin mostrar nada.
-- **Avisos y ventanas**: `UXDriven.toast`, `UXDriven.confirm` y `UXDriven.modal`, que abre un archivo de pantalla en una ventana y devuelve su resultado. Con `<dialog>` nativo, manejo del foco y cierre al navegar. Ver `docs/dialogs.md`.
+- **Una acción que falla avisa al usuario** en las apps de `createApp`, con un mensaje que se puede mostrar. Se cierra solo si la acción se repite y termina bien. Se cambia o se quita con `onError`. El widget suelto sigue sin mostrar nada.
+- **Avisos y ventanas**: `UXDriven.toast`, `UXDriven.confirm` y `UXDriven.modal`, que abre un archivo de pantalla en una ventana y devuelve su resultado. `toast` devuelve una función que cierra el aviso. Con `<dialog>` nativo, manejo del foco y cierre al navegar. Ver `docs/dialogs.md`.
 - **Autocompletado y tipos**: tipos de `UXDriven` y `<ux-driven-viewer>` para JavaScript y TypeScript, sacados del código, y `jsconfig.json` en la plantilla. Ver `docs/types.md`.
 - **Herramientas de prueba**: `createContext`, `mockHttp`, `mockDialogs`, `waitFor`, `renderScreen` y `reset`, para `node:test`, Vitest o Jest, en `@uxdriven/runtime/testing`. La plantilla trae un ejemplo, que se ejecuta con `npm test`, y los `*.test.js` y `*.spec.js` no se publican. Ver `docs/testing.md`.
 - Carpeta `app/`, una plantilla con pantallas, controladores y servicios. `npm run build:app` la deja lista para publicar.
@@ -53,7 +53,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 ### Cambiado
 
 - **Al actualizar una pantalla o una sección `dynamic` solo se toca lo que cambió**, no la sección entera: los demás elementos son los mismos, con lo escrito, el foco y lo que haya cambiado otro script. El formulario de una `dynamic` ya no se reinicia. En las listas, `data-key` identifica cada fila. Ver `docs/updating-content.md`.
-- Un botón de `components` solo lleva `id` generado si tiene `disableWhen`.
+- Un botón de `components` solo lleva `id` si se lo pones o si tiene `disableWhen`.
 - `npm start` levanta la app de `app/`; el playground pasa a `npm run playground`. Solo escuchan en este equipo; con `HOST=0.0.0.0`, también en la red.
 - **Los clics en un enlace llegan a los demás scripts de la página**, también dentro de una pantalla o una ventana: antes no los veían ni un listener del propio enlace ni uno de `document`. Si uno llama a `preventDefault()`, se respeta.
 - El navegador abre los enlaces que no son del framework: otro sitio, `mailto:`, `tel:`, `download`, `target="_blank"` y los clics con Ctrl, Cmd o Mayús. Antes el widget suelto los cancelaba y emitía `navigate`; ya no lo emite para ellos, porque el host abriría el enlace dos veces. Una ruta de tu sitio (`/contacto`) sigue igual: la decide el host.
@@ -71,7 +71,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - La compilación adelanta la descarga de la pantalla abierta, que antes esperaba a que se ejecutara `index.js`, y no publica dos veces las fuentes de un CSS.
 - **`@uxdriven/core`**: inyección de dependencias, componentes, formularios reactivos, HTTP y custom element propios, con la misma API y el mismo comportamiento que las piezas de Angular que se usaban.
 - Los mensajes por defecto de longitud, mínimo y máximo dicen el límite: "Escribe al menos 8 caracteres.".
-- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 272 kB (91 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
+- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 287 kB (96 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
 - El script del widget ya admite `type="module"`, y no modifica las funciones globales del navegador (era cosa de `zone.js`).
 - Desarrollo: esbuild y Playwright sustituyen a Angular CLI, ng-packagr, webpack y Karma. `npm run build:engine` pasa a ser `npm run build:libs`.
 
@@ -89,12 +89,13 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 - **Editar algo que ya existe**: un campo con `value` toma los datos que llegan en `load`. Antes se quedaba vacío, y al guardar se mandaba en blanco. Ver `docs/apps.md`.
 - Escribir un número con decimales, una fecha o una tilde mientras la pantalla se actualiza ya no pierde lo que está a medias.
+- Una sección cuyo `id_DocumentHTMLCSS` lleva espacios ya no falla al pintarse. En su clase `dynamic-<id>` van como `-`.
 - El error que aparece al salir de un campo ya no mueve el botón que se está pulsando, que perdía el clic.
 - **Accesibilidad**: los modales del JSON se manejan con el teclado y se anuncian con su título; enviar con errores lleva al primer campo mal, también sin pasos; un enlace a un `#id` lleva el foco; los errores se leen en modo oscuro, y el desplazamiento respeta la preferencia de menos movimiento.
 - Enviar mientras se sube un archivo avisa al usuario en las apps de `createApp`.
 - Iniciar sesión se refleja siempre en las demás pestañas, también en Firefox.
 - La tienda de la plantilla ya no se queda en "Cargando…" si los datos no llegan.
-- Cambiar de pantalla, cerrar una ventana o volver a pintar al pulsar un botón de envío con acción ya no deja en la consola "Form submission canceled because the form is not connected".
+- Cambiar de pantalla, cerrar una ventana o actualizarla al pulsar un botón de envío con acción ya no deja en la consola "Form submission canceled because the form is not connected".
 - Llamar otra vez a `i18n.configure()` con un idioma que se descarga ya no muestra las claves de los textos mientras llega, ni si no se puede descargar.
 - Con `session` en modo `cookie`, un cliente de `createHttp` a otro servidor ya no pide enviar cookies.
 - El indicador de pasos se puede usar con el teclado, y el botón de ver la contraseña tiene nombre para un lector de pantalla.

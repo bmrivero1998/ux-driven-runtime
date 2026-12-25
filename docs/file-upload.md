@@ -44,7 +44,7 @@ Un campo `<input type="file">` se declara con `fileUploadConfig` en su `formMapp
 4. **Al terminar bien**, el valor del campo pasa a ser **la respuesta del servidor** (el JSON ya interpretado; texto si no es JSON), o la parte que indique `resultPath`. Si la respuesta viene vacía, el valor es el nombre del archivo. Con `multiple`, es un arreglo en el mismo orden de los archivos. Se emite `fileUploadChanged` con `status: "done"` y `result`.
 5. **Si falla**, el campo queda sin valor y con el error, el motivo se muestra en `errorDisplaySelector` (con el nombre del archivo) y el input se vacía para poder volver a elegir el mismo archivo. Se emite `fileUploadChanged` con `status: "error"`.
 
-Elegir otros archivos mientras se sube **cancela** la subida anterior (se aborta la petición); vaciar el campo o destruir el formulario, también. En un [archivo de pantalla](javascript.md#archivo-de-pantalla), si cambian los datos y la pantalla se vuelve a pintar, la subida **continúa** y el archivo sigue elegido, también si el usuario estaba eligiéndolo en ese momento.
+Elegir otros archivos mientras se sube **cancela** la subida anterior (se aborta la petición); vaciar el campo o destruir el formulario, también. En un [archivo de pantalla](javascript.md#archivo-de-pantalla), si cambian los datos de la pantalla, la subida **continúa** y el archivo sigue elegido, también si el usuario estaba eligiéndolo en ese momento.
 
 El valor final es lo que recibe `formSubmit`:
 
