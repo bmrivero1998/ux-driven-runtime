@@ -14,7 +14,7 @@ const { launchBrowser } = require('../scripts/browser');
 const root = require('../package.json');
 
 const ROOT = path.resolve(__dirname, '..');
-const NAMES = ['core', 'engine', 'runtime', 'react', 'create'];
+const NAMES = ['core', 'engine', 'runtime', 'react', 'ui', 'create'];
 const isWindows = process.platform === 'win32';
 const modules = (...parts) => path.join(ROOT, 'node_modules', ...parts);
 let temporary, tarballs, work, env, browser;
@@ -145,7 +145,8 @@ test('cada paquete lleva lo que debe, con sus datos, y nada del repositorio', as
   assert.deepEqual(withoutTypes('core'), [...basic, 'index.js'].sort());
   assert.deepEqual(withoutTypes('engine'), [...basic, 'authoring.js', 'en.js', 'index.js'].sort());
   assert.deepEqual(contents.react, [...basic, 'index.js', 'types/public-api.d.ts'].sort());
-  for (const name of ['core', 'engine']) assert.ok(contents[name].filter((file) => file.startsWith('types/')).every((file) => file.endsWith('.d.ts')));
+  assert.deepEqual(withoutTypes('ui'), [...basic, 'LICENCIAS-DE-TERCEROS.txt', 'icons.js', 'index.js'].sort());
+  for (const name of ['core', 'engine', 'ui']) assert.ok(contents[name].filter((file) => file.startsWith('types/')).every((file) => file.endsWith('.d.ts')));
   const lib = fs.readdirSync(path.join(ROOT, 'scripts/lib')).map((file) => `lib/${file}`);
   assert.deepEqual(withoutTypes('runtime'), [...basic, ...lib, 'LICENCIAS-DE-TERCEROS.txt', 'bin/uxdriven.js', 'prerender.mjs', 'testing.mjs', 'ux-driven-viewer.dev.js', 'ux-driven-viewer.en.js', 'ux-driven-viewer.js'].sort());
   assert.ok(contents.runtime.filter((file) => file.startsWith('types/')).every((file) => file.endsWith('.d.ts') || file === 'types/package.json'));
@@ -154,7 +155,7 @@ test('cada paquete lleva lo que debe, con sus datos, y nada del repositorio', as
   const app = filesOf(path.join(ROOT, 'app')).map((file) => `templates/tienda/app/${file}`);
   assert.deepEqual(contents.create, [...basic, 'create.js', ...templates, ...app, 'templates/minima/app/jsconfig.json'].sort());
 
-  for (const name of ['core', 'engine', 'runtime', 'react']) {
+  for (const name of ['core', 'engine', 'runtime', 'react', 'ui']) {
     const { exports } = JSON.parse(fs.readFileSync(path.join(temporary, 'contenido', name, 'package/package.json'), 'utf8'));
     for (const file of Object.values(exports).flatMap((entry) => Object.values(typeof entry === 'string' ? { entry } : entry))) assert.ok(contents[name].includes(file.slice(2)), `${name}: ${file}`);
   }
@@ -223,6 +224,43 @@ reactPiece('card', Card, () => ({ n: 3 }));
 reactPiece('card', Card, ({ props }) => ({ ...props, n: 'x' }));
 `);
   assert.deepEqual(await exec(process.execPath, [modules('typescript/bin/tsc'), '--noEmit', '--strict', '--target', 'es2022', '--module', 'nodenext', '--moduleResolution', 'nodenext', 'uso.mts'], folder), { code: 0, output: '' });
+});
+
+test('ui: TypeScript conoce cada opción, y encaja con los tipos del framework', async () => {
+  const folder = path.join(work, 'con ui');
+  const own = path.join(folder, 'node_modules/@uxdriven');
+  fs.mkdirSync(own, { recursive: true });
+  for (const name of ['runtime', 'ui']) {
+    await exec('tar', ['-xzf', tarballs[name], '-C', own]);
+    fs.renameSync(path.join(own, 'package'), path.join(own, name));
+  }
+  fs.writeFileSync(path.join(folder, 'uso.mts'), `import type { Components } from '@uxdriven/runtime';
+import { Alert, Button, Card, Switch, Tag, theme } from '@uxdriven/ui';
+import { CartIcon, ShoppingCartIcon } from '@uxdriven/ui/icons';
+theme({ primary: '#7c3aed', radius: 12, dark: 'auto' });
+UXDriven.use(Button, Card, Tag, Alert, Switch, CartIcon);
+export const components: Components<{ error: string }> = ({ error }) => [
+  Card({ title: 'Pago', image: { src: '/a.jpg', alt: '' }, children: [{ type: 'input', name: 'correo' }, Switch({ name: 'avisos' }), error && Tag({ text: error })], footer: [Button({ text: 'Pagar', icon: CartIcon, action: 'pay', params: { id: 7 } })] }),
+  error && Alert({ kind: 'danger', text: error, icon: false }),
+];
+export const page = UXDriven.html\`<div>\${Button({ icon: ShoppingCartIcon, label: 'Carrito' })}\${Card({ title: 'x' }, 'texto', [Tag({ text: 'a' })])}</div>\`;
+// @ts-expect-error no es un color
+Button({ text: 'x', color: 'rojo' });
+// @ts-expect-error no es una opción
+Button({ texto: 'x' });
+// @ts-expect-error falta el texto
+Tag({ color: 'info' });
+// @ts-expect-error falta el nombre
+Switch({ label: 'x' });
+// @ts-expect-error no es un modo
+theme({ dark: 'siempre' });
+// @ts-expect-error no es un componente ni un icono
+UXDriven.use('ui-button');
+`);
+  for (const [module, resolution] of [['nodenext', 'nodenext'], ['es2022', 'bundler']]) {
+    const args = ['--noEmit', '--strict', '--target', 'es2022', '--types', '@uxdriven/runtime', '--module', module, '--moduleResolution', resolution, 'uso.mts'];
+    assert.deepEqual(await exec(process.execPath, [modules('typescript/bin/tsc'), ...args], folder), { code: 0, output: '' }, resolution);
+  }
 });
 
 test('un proyecto nuevo: crear, instalar, desarrollar, compilar y ver lo compilado', { timeout: 110000 }, async () => {

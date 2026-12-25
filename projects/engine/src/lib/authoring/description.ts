@@ -1,6 +1,6 @@
 import { UIComponent } from '../models/component.model';
 import { ApiDrivenContent } from '../models/dynamic-content.model';
-import { Content, SLOT, isComponent, isMade, toComponents } from '../extensions/registry';
+import { Content, SLOT, SOURCE, contentNames, definitionOf, isComponent, isMade, toComponents } from '../extensions/registry';
 import { isReactive } from '../reactive/reactive';
 import { warnOnce } from '../util/warn-once';
 import type { ScreenModule } from './screen';
@@ -63,17 +63,24 @@ export interface Fill {
 const textOf = (value: unknown): string => (value === null || value === undefined || typeof value === 'boolean' ? '' : String(value));
 
 /** Los `components` de una lista fija, con los datos en su sitio. Lo que viene en un dato no se vuelve a mirar. */
-export function fillComponents(value: unknown, fill: Fill, key = ''): unknown {
+export function fillComponents(value: unknown, fill: Fill, key = '', isValue = VALUES.test(key)): unknown {
   if (typeof value === 'string') {
     const [, whole] = WHOLE.exec(value) ?? [];
     if (whole === undefined) return value.replace(/\{\{(.*?)\}\}/gs, (_, path) => textOf(fill.read(path.trim())));
     const found: unknown = fill.read(whole.trim());
-    if (found === null || found === undefined || found === '') return LISTS.test(key) ? [] : OPTIONAL.test(key) ? undefined : '';
-    return typeof found === 'object' || (typeof found !== 'string' && VALUES.test(key)) ? found : textOf(found);
+    if (found === null || found === undefined || found === '') return LISTS.test(key) ? [] : OPTIONAL.test(key) || (isValue && !VALUES.test(key)) ? undefined : '';
+    return typeof found === 'object' || (typeof found !== 'string' && isValue) ? found : textOf(found);
   }
   if (Array.isArray(value)) return value.map((item) => fillComponents(item, fill, key));
+  const source = (value as { [SOURCE]?: () => unknown } | null)?.[SOURCE];
+  if (source) return fillComponents(source(), fill);
   if (!isObject(value) || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) return value;
-  const filled: Record<string, unknown> = Object.fromEntries(Object.entries(value).map(([name, item]) => [name, name === 'html' && value['type'] === 'html' ? item : fillComponents(item, fill, name)]));
+  // Un componente propio dice cuáles de sus opciones no son un texto.
+  const props = definitionOf(value)?.props ?? {};
+  const isOwnValue = (name: string) => Object.hasOwn(props, name) && (typeof props[name] === 'object' ? props[name].type : props[name]) !== 'string';
+  const filled: Record<string, unknown> = Object.fromEntries(
+    Object.entries(value).map(([name, item]) => [name, name === 'html' && value['type'] === 'html' ? item : fillComponents(item, fill, name, VALUES.test(name) || isOwnValue(name))]),
+  );
   if (value['type'] !== 'html' || typeof value['html'] !== 'string' || !value['html'].includes('{{')) return filled;
   // Cada hijo tiene su hueco: los que salgan de los datos van entre ellos.
   const parts = value['html'].split(SLOT).map((part) => fill.html(part) as { html: string; children?: UIComponent[] });
@@ -87,8 +94,9 @@ export function listComponents(content: unknown): UIComponent[] {
   // Un objeto escrito en la lista es un componente, aunque le falte el `type`: de eso avisa `validateSchema`. Un dato suelto, no.
   const accept = (value: unknown): value is UIComponent => (isReactive(value) ? isMade(value) : isObject(value));
   return toComponents(content as Content, accept).map((component) => {
-    const { type, children, columns, rows } = component as Record<string, any>;
-    if (type !== 'html' && Array.isArray(children)) return { ...component, children: nested(children) } as UIComponent;
+    const { type, columns, rows } = component as Record<string, any>;
+    const lists = type === 'html' ? [] : contentNames(definitionOf(component)).filter((name) => Array.isArray((component as Record<string, any>)[name]));
+    if (lists.length > 0) return { ...component, ...Object.fromEntries(lists.map((name) => [name, nested((component as Record<string, any>)[name])])) } as UIComponent;
     if (type !== 'table' || !Array.isArray(columns)) return component;
     // `cell`, como en `table()`.
     const cellsOf = ({ cell, ...column }: Record<string, any>) => ({ ...column, cells: (rows ?? []).map((row: unknown) => listComponents(cell(row))) });
@@ -97,4 +105,4 @@ export function listComponents(content: unknown): UIComponent[] {
 }
 
 /** Lo que se pone dentro de un componente se pone a propósito, como en `column(dato)`. */
-const nested = (children: unknown[]): UIComponent[] => children.flat(Infinity).flatMap((child) => (isReactive(child) && isComponent(child) ? [child] : listComponents(child)));
+const nested = (children: unknown[]): UIComponent[] => children.flat(Infinity).map((child: any) => child?.[SOURCE]?.() ?? child).flatMap((child) => (isReactive(child) && isComponent(child) ? [child] : listComponents(child)));

@@ -886,6 +886,7 @@ export class DynamicViewerComponent<T = any>
       const control = controls[name];
       if (!control) {
         controls[name] = new FormControl(this.declaredValue(mapping), this.validatorsOf(mapping));
+        if (mapping.alwaysDisabled) controls[name].disable();
         controls[name].setParent(this.dynamicForm);
         this.controlSubscriptions.set(name, this.watchControl(name));
       } else if (!deepEqual([old?.validatorConfig, old?.asyncValidator], [mapping.validatorConfig, mapping.asyncValidator])) {
@@ -894,6 +895,7 @@ export class DynamicViewerComponent<T = any>
         control.setAsyncValidators(asyncValidators);
         control.updateValueAndValidity();
       }
+      if (control && !!old?.alwaysDisabled !== !!mapping.alwaysDisabled) mapping.alwaysDisabled ? control.disable() : control.enable();
     }
     // En el orden de la pantalla, que es el de los valores que se envían.
     for (const name of names) {

@@ -34,3 +34,6 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# La muestra de @uxdriven/ui
+/projects/ui/node_modules

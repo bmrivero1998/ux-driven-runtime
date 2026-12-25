@@ -434,9 +434,12 @@ tarjeta({ titulo: 'Hola' }, input('nombre'))
 | Opción | Qué hace |
 |---|---|
 | `template(props)` | **Obligatorio.** Devuelve el contenido. Se puede ejecutar varias veces: no cambies nada fuera de ella. |
-| `props` | Datos que acepta: `string`, `number`, `boolean`, `array`, `object` o `any`, con `required` y `default`. `validateSchema` avisa si el JSON no los cumple. |
-| `css` | Se agrega una sola vez a cada sección que usa el componente, y solo afecta a esa sección. El `cssComponent` de la sección lo puede ajustar. |
+| `props` | Datos que acepta: `string`, `number`, `boolean`, `array`, `object` o `any`, con `required`, `default` y `values` (los únicos que valen). También `icon`, un [icono](ui.md#iconos), y `content`, otra lista de componentes además de `children`. `validateSchema` avisa si el JSON no los cumple. |
+| `css` | Se agrega una sola vez a cada sección que usa el componente, y solo afecta a esa sección. El `cssComponent` de la sección lo puede ajustar. En una lista, lo que comparten varios componentes va una vez. |
 | `field` | Lo convierte en un campo de formulario. |
+| `json: false` | Solo se usa desde código, hasta que la página lo permita con `use`. |
+
+Para una librería, `json: false` deja elegir a cada página: `UXDriven.use(tarjeta)` permite que un JSON la nombre. También recibe iconos. Es lo que hace [`@uxdriven/ui`](ui.md#desde-tu-servidor).
 
 #### Campos propios
 

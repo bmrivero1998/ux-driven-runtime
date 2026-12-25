@@ -54,6 +54,19 @@ describe('DynamicViewerComponent (integración de formularios)', () => {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
+  it('un campo con alwaysDisabled no se puede escribir ni impide enviar, y se activa al quitárselo', () => {
+    const field = (alwaysDisabled: boolean) => [{ controlName: 'a', domSelector: '#a', alwaysDisabled, validatorConfig: [{ type: 'required', message: '' }] }];
+    render('<input id="a">', field(true));
+    expect(el('#a').disabled).toBeTrue();
+    expect(component.dynamicForm.get('a')!.disabled).toBeTrue();
+    fixture.componentRef.setInput('formMappings', field(false));
+    fixture.detectChanges();
+    expect([el('#a').disabled, component.dynamicForm.valid]).toEqual([false, false]);
+    fixture.componentRef.setInput('formMappings', field(true));
+    fixture.detectChanges();
+    expect(el('#a').disabled).toBeTrue();
+  });
+
   it('una sección cuyo id lleva espacios se pinta, con su CSS, y se actualiza', () => {
     render('<p>uno</p>', []);
     fixture.componentRef.setInput('contentId', 'mi sección "1"');

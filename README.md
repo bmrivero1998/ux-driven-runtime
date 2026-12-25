@@ -37,6 +37,8 @@ Cambias `data` y la pantalla se actualiza sola.
   { "title": "Promo", "data": { "dias": 3 }, "components": [{ "type": "text", "text": "Quedan {{ dias }} días" }] }
   ```
 
+¿Botones, tarjetas y avisos ya diseñados? Instala [`@uxdriven/ui`](docs/ui.md): valen en los dos casos.
+
 ¿Quieres decidir tú el HTML? Escríbelo en `template`, en lugar de `components`, o solo en un trozo con `{ type: 'html' }`. ¿Un mapa, un vídeo o una librería? Eso es una [pieza](docs/piezas.md), con tu propio código.
 
 Con eso haces una app entera: rutas, formularios, datos compartidos, sesión y ventanas, en un solo script de 107 kB con gzip.
@@ -125,6 +127,7 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 |---|---|
 | [**Lo básico**](docs/lo-basico.md) | **Empieza aquí.** Describir pantallas, listas, formularios, tu servidor, rutas y datos compartidos, en una página. |
 | [Componentes](docs/components.md) | Con qué se describe una pantalla: textos, enlaces, imágenes, campos, botones, radios, archivos, pasos, tablas y contenedores. |
+| [Bloques listos](docs/ui.md) | Botón, tarjeta, etiqueta, aviso e interruptor, con iconos y tema: el paquete opcional `@uxdriven/ui`. |
 | [Primeros pasos](docs/getting-started.md) | Crear un proyecto, instalación en un host, atributos del elemento, requisitos. |
 | [Formato del JSON](docs/schema.md) | Secciones, convención de HTML, `buttonConfigs`, `dataBindings`, navegación, JSON Schema y `validateSchema`. |
 | [Crear una app](docs/apps.md) | `index.js`, rutas, pantallas que describe tu servidor, controladores y publicación. |
@@ -160,6 +163,7 @@ projects/
 ├── runtime/      El custom element <ux-driven-viewer>: motor + carga de contenido,
 │                 modal. Produce ux-driven-viewer.js.
 ├── react/        `@uxdriven/react`: componentes de React como piezas.
+├── ui/           `@uxdriven/ui`: bloques listos, con iconos y tema.
 ├── create/       `npm create @uxdriven`.
 └── playground/   Página host para desarrollar y probar.
 app/              Plantilla de una app de varias pantallas: lo que levanta `npm start`.
@@ -184,7 +188,7 @@ npm run playground     # ejemplos y visor de eventos, en el mismo puerto
 npm run build:app      # dist/app, tu app lista para publicar
 npm run preview        # sirve dist/app como en producción, en http://localhost:4300
 npm run build          # todo: widget (dist/elements/ux-driven-viewer.js y su versión .dev), app y paquetes
-npm run build:packages # los paquetes de npm: dist/core, engine, runtime, react y create
+npm run build:packages # los paquetes de npm: dist/core, engine, runtime, react, ui y create
 npm run test:ci        # las pruebas unitarias, de tipos y de las herramientas; las e2e, con test:e2e
 npm run mock-api       # API de demostración (puerto 3001); `npm start` ya la incluye
 ```
