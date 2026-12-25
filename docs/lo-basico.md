@@ -181,6 +181,8 @@ export const tarjeta = ({ id, titulo, alElegir }) => html`
 
 ¿Te gustan las clases? Donde va un objeto (`store`, `data`, `actions`) puedes poner una, siempre con `new`: `UXDriven.store(new Carrito(), { save: 'carrito' })`.
 
+¿Un mapa, un vídeo de YouTube o una librería que necesita su elemento? Eso es una [pieza](piezas.md).
+
 ## ¿Algo no funciona?
 
 Con `npm start`, el error sale en la página, con el archivo y cómo arreglarlo. Sigue con [avisos y ventanas](dialogs.md), [sesión y rutas privadas](session.md) o [publicar](apps.md#publicar). ¿Tu servidor manda las pantallas? Ver [Formato del JSON](schema.md).

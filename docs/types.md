@@ -59,6 +59,7 @@ Con la acción `scroll`, anota también la posición: `@param {number} y`. Dentr
 | `ActionContext<Data>` | Lo que recibe una acción que sirve a varias pantallas. |
 | `AppConfig`, `HttpConfig`, `SessionConfig`, `I18nConfig` | La configuración, si la tienes en otro archivo. |
 | `Messages` | Los textos de un idioma. |
+| `Piece` | La función de una [pieza](piezas.md), si no la escribes dentro de `UXDriven.piece(…)`. |
 
 También se pueden importar: `@type {import('@uxdriven/runtime').Fields}`. El paquete solo exporta tipos: las funciones están en el global `UXDriven`.
 

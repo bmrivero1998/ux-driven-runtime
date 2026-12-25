@@ -12,8 +12,9 @@ import {
 } from '@uxdriven/core';
 import { keepFocus } from '../screen/keep-focus';
 import { ActionScope } from '../actions/action-scope';
+import { ActionPayload, pieceFailure } from '../actions/run-action';
 import { isCloseAction, isSaveAction, isSubmitAction } from '../actions/action-names';
-import { DynamicViewerComponent, DynamicClickPayload, frameworkText, localize } from '@uxdriven/engine';
+import { DynamicViewerComponent, frameworkText, localize } from '@uxdriven/engine';
 import { ApiDrivenContent, DynamicFormSubmited } from '@uxdriven/engine';
 
 export interface ModalActions {
@@ -23,7 +24,7 @@ export interface ModalActions {
 /** Para que cada título tenga su propio `id`. */
 let count = 0;
 
-export type ModalAction = (payload: DynamicClickPayload, modal: ModalActions) => void;
+export type ModalAction = (payload: ActionPayload, modal: ModalActions) => void;
 
 export class ModalFrameComponent implements View, OnInit, OnDestroy {
   static readonly component: ComponentDef<ModalFrameComponent> = {
@@ -132,6 +133,7 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
       this.viewer.setInput('parentForm', this.modalForm);
       this.viewer.instance.formSubmitted.subscribe((event) => this.onFormSubmit(event));
       this.viewer.instance.actionClicked.subscribe((event) => this.onActionClick(event));
+      this.viewer.instance.pieceFailed.subscribe((failure) => this.onAction?.(pieceFailure(failure), this.actions));
       this.bodyElement.appendChild(this.viewer.element);
     }
     this.viewer.setInput('contentId', config.id_DocumentHTMLCSS);

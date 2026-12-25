@@ -25,6 +25,7 @@ declare global {
     type HttpConfig = api.HttpConfig;
     type I18nConfig = api.I18nConfig;
     type Messages = api.Messages;
+    type Piece = api.Piece;
     type SessionConfig = api.SessionConfig;
     type Template<D extends object = Record<string, any>, S extends object = Record<string, any>, F extends object = Record<string, any>> = api.Template<D, S, F>;
     type Validate<D extends object = Record<string, any>, S extends object = Record<string, any>, F extends object = Record<string, any>> = api.Validate<D, S, F>;

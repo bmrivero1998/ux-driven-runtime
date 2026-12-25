@@ -9,6 +9,7 @@ import { FileUploadTransferService, UploadState } from '../forms/controls/file-u
 import { resolveTrustedUrl } from '../forms/controls/trusted-url';
 import { deepEqual } from '../util/deep-equal';
 import { FileFieldState, bindFileField } from '../forms/controls/file-field';
+import { hasPiece } from '../extensions/pieces';
 import { isSubmitAction } from '../extensions/registry';
 import { isSafeName } from './safe-names';
 import { findAnchor, hasLinkRouter, localLink, scrollToAnchor } from './links';
@@ -145,6 +146,8 @@ export class DomInteractionsService {
       const button = actionElementOf(target, type) as HTMLButtonElement | null;
       const action = button && actionNameOf(button, type);
       if (!action) return;
+      // El `@change` de una pieza es para su `send`, no para los campos que tenga dentro.
+      if (type === 'change' && button !== target && hasPiece(button.dataset['piece'])) return;
 
       // El que envía sigue el camino del navegador: su `submit` llega a `setupFormSubmitPrevention`, y los demás scripts lo ven.
       const { form } = button;
@@ -160,6 +163,11 @@ export class DomInteractionsService {
       });
     });
     return [listen('click'), listen('input'), listen('change')];
+  }
+
+  /** El `send` de una pieza: como si cambiara un campo con su `@change`. */
+  public changePayload(ctx: DomInteractionsContext, element: HTMLElement, value: unknown): DynamicClickPayload {
+    return { ...this.actionPayload(ctx, actionNameOf(element, 'change'), element, new Event('change')), value };
   }
 
   private actionPayload(ctx: DomInteractionsContext, action: string, button: HTMLElement, event: Event): DynamicClickPayload {

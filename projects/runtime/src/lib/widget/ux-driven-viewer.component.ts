@@ -30,7 +30,7 @@ import { ActionScope } from '../actions/action-scope';
 import { trackLoad } from '../app/loads';
 import { state as dialogState } from '../dialogs/state';
 import { fillFields, showFieldErrors, showLooseErrors } from '../actions/field-errors';
-import { isScrolling, runAction } from '../actions/run-action';
+import { ActionPayload, isScrolling, pieceFailure, runAction } from '../actions/run-action';
 import { warnUnknownAction } from '../actions/unknown-action';
 import { ScreenInstance, importScreen, standaloneContext } from '../screen/screen-instance';
 import { ErrorCode } from './log-errors';
@@ -435,6 +435,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       if (code === 'form-pending') this.tellPending();
       if (code === 'form-invalid') showLooseErrors(viewer.generalErrors); // el envío nativo no llega a `submitAllForms`
     });
+    viewer.pieceFailed.subscribe((failure) => this.runCustomAction(pieceFailure(failure)));
     viewer.formSubmitted.subscribe((event) => this.onFormSubmitted(event));
     viewer.fileSelected.subscribe((event) => this.fileSelected.emit(event));
     viewer.fileUploadChanged.subscribe((event) => this.fileUploadChanged.emit(event));
@@ -885,11 +886,13 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   }
 
   /** Ejecuta la acción de la pantalla o, si no la tiene, la registrada con `UXDriven.action`. */
-  private readonly runCustomAction = (payload: DynamicClickPayload, modal?: Parameters<ModalAction>[1], isRepeated?: (message: string) => boolean): void => {
+  private readonly runCustomAction = (payload: ActionPayload, modal?: Parameters<ModalAction>[1], isRepeated?: (message: string) => boolean): void => {
     const screen = this.activeScreen;
     const scope = modal?.scope ?? this.scope;
     const context = this.screenContext ?? this.ownContext;
-    const handler = screen?.action(payload.action) ?? customAction(payload.action);
+    const { failed } = payload;
+    const fail = failed && (() => { throw failed.error; });
+    const handler = fail ?? screen?.action(payload.action) ?? customAction(payload.action);
     if (!handler) {
       if (!modal) this.warnUnknown(payload);
       return;

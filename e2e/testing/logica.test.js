@@ -229,6 +229,11 @@ test('mockHttp y createHttp: vale el último, también con uno que se crea despu
   assert.equal(await UXDriven.createHttp({ baseUrl: 'https://x.com', fetch: async () => Response.json(4) }).get('/a'), 4);
 });
 
+test('registrar una pieza en Node no hace nada', () => {
+  UXDriven.piece('mapa', () => assert.fail('no hay página'));
+  assert.throws(() => UXDriven.piece('mapa'), /un nombre y una función/);
+});
+
 test('en un servidor, un cliente por petición: son independientes y no se avisa de claves repetidas', async () => {
   const { warn } = console;
   const warnings = [];
