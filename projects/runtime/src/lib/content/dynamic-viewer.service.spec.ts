@@ -289,12 +289,12 @@ describe('DynamicViewerService', () => {
         expect(keys()[3]).toBe(keysBefore[3]);
       });
 
-      it('la sección cambiada recibe una identidad nueva: Angular recrea solo esa', () => {
+      it('la sección cambiada conserva su identidad: a su componente solo le llega lo nuevo', () => {
         const keysBefore = keys();
 
         service.setLocalContent(withNewsChanged());
 
-        expect(keys()[2]).not.toBe(keysBefore[2]);
+        expect(keys()[2]).toBe(keysBefore[2]);
       });
 
       it('un cambio en un campo anidado (formMappings) también cuenta', () => {
@@ -560,8 +560,8 @@ describe('DynamicViewerService', () => {
       service.updateTable('table-doc', '#myTable', { data: [{ id: 2, name: 'Jane' }] });
 
       expect(service.getContentValue()[0]).toBe(before[0]);
-      expect(keys()[0]).toBe(keysBefore[0]);
-      expect(keys()[1]).not.toBe(keysBefore[1]);
+      expect(service.getContentValue()[1].htmlComponent).toContain('Jane');
+      expect(keys()).toEqual(keysBefore);
     });
 
     it('un cambio en caliente de la tabla no cuenta como cambio del JSON al reenviar el mismo contenido', () => {

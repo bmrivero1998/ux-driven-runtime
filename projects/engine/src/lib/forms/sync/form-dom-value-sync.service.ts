@@ -13,6 +13,8 @@ import { serverErrorOf } from '../validation/field-errors';
 const defaultMessage = (key: string, details?: unknown): string | undefined =>
   Object.hasOwn(es.errors, key) ? text(`errors.${key as keyof typeof es.errors}`, Object(details)) : undefined;
 
+const isCheckable = (el: Element): boolean => el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio');
+
 /**
  * Sincronización bidireccional de valores entre el DOM y un FormControl:
  * lee el valor del elemento nativo hacia el control (DOM -> Form), y aplica
@@ -175,6 +177,7 @@ export class FormDomValueSyncService {
   /**
    * Actualiza estado del DOM (valor, disabled, clases de validación,
    * controles especiales y mensaje de error) a partir del estado actual del control.
+   * Con `withValue` en `false` no escribe el valor: puede haber algo a medio escribir.
    */
   public updateSingleControlDomState(
     control: AbstractControl,
@@ -182,6 +185,7 @@ export class FormDomValueSyncService {
     mapping: FormFieldMapping,
     container: HTMLElement,
     externalInstances: Map<string, any>,
+    withValue = true,
   ): void {
     if (elements.length === 0) return;
 
@@ -192,7 +196,7 @@ export class FormDomValueSyncService {
     const value = control.value;
 
     elements.forEach((el) => {
-      this.applyValueToElement(el, value, mapping, externalInstances);
+      if (withValue) this.applyValueToElement(el, value, mapping, externalInstances);
       this.renderer.setProperty(el, 'disabled', isDisabled);
       this.applyValidationClasses(el, isDisabled, isInvalid, isValid);
       // En un radio lo lleva el grupo, si lo hay.
@@ -223,32 +227,47 @@ export class FormDomValueSyncService {
     if (mapping.defaultValue !== undefined || mapping.valueProperty) return;
     if (control.value !== '' || control.dirty) return;
 
-    const first = elements[0];
-    let domValue: any;
-
-    if (first instanceof HTMLInputElement) {
-      if (first.type === 'file') return;
-      if (first.type === 'radio') {
-        const checked = Array.from(elements).find(
-          (el): el is HTMLInputElement => el instanceof HTMLInputElement && el.checked,
-        );
-        if (!checked) return;
-        domValue = checked.value;
-      } else if (this.isMaskable(first, mapping)) {
-        domValue = this.inputMasking.applyMask(first.value, mapping.inputMask!).clean;
-      } else {
-        domValue = this.getInputValue(first, mapping);
-      }
-    } else if (first instanceof HTMLSelectElement) {
-      domValue = this.getSelectValue(first);
-    } else if (first instanceof HTMLTextAreaElement) {
-      domValue = first.value;
-    } else {
-      return;
-    }
-
+    const domValue = this.readDomValue(elements, mapping);
     if (domValue === '' || domValue === null || domValue === undefined) return;
     control.setValue(domValue, { emitEvent: false });
+  }
+
+  private readDomValue(elements: NodeListOf<HTMLElement>, mapping: FormFieldMapping): any {
+    const first = elements[0];
+    if (first instanceof HTMLInputElement) {
+      if (first.type === 'file') return undefined;
+      if (first.type === 'radio') return (Array.from(elements) as HTMLInputElement[]).find((el) => el.checked)?.value;
+      if (this.isMaskable(first, mapping)) return this.inputMasking.applyMask(first.value, mapping.inputMask!).clean;
+      return this.getInputValue(first, mapping);
+    }
+    if (first instanceof HTMLSelectElement) return this.getSelectValue(first);
+    return first instanceof HTMLTextAreaElement ? first.value : undefined;
+  }
+
+  /** El valor que trae el HTML (`value`, `checked`, `selected`), sin contar lo que haya escrito el usuario. */
+  public htmlValue(elements: NodeListOf<HTMLElement>): string {
+    return JSON.stringify(
+      (Array.from(elements) as HTMLInputElement[]).map((el) =>
+        el instanceof HTMLSelectElement ? Array.from(el.options).flatMap((o) => (o.defaultSelected ? [o.value] : [])) : isCheckable(el) ? el.defaultChecked : el.defaultValue,
+      ),
+    );
+  }
+
+  /** El HTML trae ahora otro valor: el campo pasa a tenerlo. */
+  public adoptHtmlValue(control: AbstractControl, elements: NodeListOf<HTMLElement>, mapping: FormFieldMapping): void {
+    (Array.from(elements) as HTMLInputElement[]).forEach((el) => {
+      if (el instanceof HTMLSelectElement) Array.from(el.options).forEach((option) => (option.selected = option.defaultSelected));
+      else if (isCheckable(el)) el.checked = el.defaultChecked;
+      else el.value = el.defaultValue;
+    });
+    control.setValue(this.readDomValue(elements, mapping) ?? '');
+  }
+
+  /** Vuelve a elegir lo que tiene el control: cambiaron las opciones, no el valor. */
+  public reapplyChoice(control: AbstractControl, elements: NodeListOf<HTMLElement>, mapping: FormFieldMapping, externalInstances: Map<string, any>): void {
+    elements.forEach((el) => {
+      if (el instanceof HTMLSelectElement || isCheckable(el)) this.applyValueToElement(el, control.value, mapping, externalInstances);
+    });
   }
 
   /** La máscara solo aplica a inputs de texto (no a checkbox, number, date...). */
@@ -387,7 +406,9 @@ export class FormDomValueSyncService {
     } else if (el instanceof HTMLSelectElement) {
       this.applySelectValue(el, value);
     } else if (el instanceof HTMLTextAreaElement) {
-      this.renderer.setProperty(el, 'value', value ?? '');
+      // El navegador normaliza los saltos de línea: se comparan igual, para no mover el cursor.
+      const text = String(value ?? '').replace(/\r\n?/g, '\n');
+      if (el.value !== text) this.renderer.setProperty(el, 'value', text);
     } else if (mapping.toggleConfig) {
       this.applyToggleValue(el, value, mapping);
     }
@@ -415,27 +436,15 @@ export class FormDomValueSyncService {
       case 'range':
       case 'number': {
         const numValue = value != null ? value : '';
-        if (input.value !== String(numValue)) {
+        // Es el mismo número: escribir "1.0" de camino a "1.05" no debe dejar "1".
+        if (input.value !== String(numValue) && (input.value === '' || numValue === '' || Number(input.value) !== Number(numValue))) {
           this.renderer.setProperty(input, 'value', numValue);
         }
         break;
       }
-      case 'date':
-      case 'datetime-local':
-      case 'month':
-      case 'week':
-      case 'time':
-      case 'color':
-      case 'email':
-      case 'tel':
-      case 'url':
-      case 'search':
-        if (input.value !== value) {
-          this.renderer.setProperty(input, 'value', value ?? '');
-        }
-        break;
       default:
-        if (input.value !== value) {
+        // Un control vacío puede valer `null`: escribir '' borraría una fecha a medio poner.
+        if (input.value !== (value ?? '')) {
           this.renderer.setProperty(input, 'value', value ?? '');
         }
     }
@@ -467,17 +476,11 @@ export class FormDomValueSyncService {
   }
 
   private applyValidationClasses(el: HTMLElement, isDisabled: boolean, isInvalid: boolean, isValid: boolean): void {
-    this.ERROR_CLASSES.forEach((cls) => this.renderer.removeClass(el, cls));
-    this.SUCCESS_CLASSES.forEach((cls) => this.renderer.removeClass(el, cls));
-    this.renderer.removeClass(el, 'disabled');
-
-    if (isDisabled) {
-      this.renderer.addClass(el, 'disabled');
-    } else if (isInvalid) {
-      this.ERROR_CLASSES.forEach((cls) => this.renderer.addClass(el, cls));
-    } else if (isValid) {
-      this.SUCCESS_CLASSES.forEach((cls) => this.renderer.addClass(el, cls));
+    const wanted = isDisabled ? ['disabled'] : isInvalid ? this.ERROR_CLASSES : isValid ? this.SUCCESS_CLASSES : [];
+    for (const cls of [...this.ERROR_CLASSES, ...this.SUCCESS_CLASSES, 'disabled']) {
+      if (!wanted.includes(cls)) this.renderer.removeClass(el, cls);
     }
+    wanted.forEach((cls) => this.renderer.addClass(el, cls));
   }
 
   private updateErrorMessages(control: AbstractControl, mapping: FormFieldMapping, container: HTMLElement, serverError?: string): void {

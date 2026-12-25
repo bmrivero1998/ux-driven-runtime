@@ -19,6 +19,10 @@ export interface FileFieldState {
   upload?: { state$: Observable<UploadState>; cancel: () => void; progress?: number };
   /** Recibe lo que se elige, también en un input anterior: el selector del sistema pudo abrirse antes de volver a pintar. */
   choose?: (files: File[], source: HTMLInputElement) => void;
+  /** A qué está conectado, y cómo soltarlo. */
+  bound?: { parts: unknown[]; config: FileUploadConfig | undefined; release: () => void };
+  /** Vuelve a escribir la lista: cambió el idioma. */
+  paint?: () => void;
   /** Otro campo va a seguir con este estado: al soltarlo no se cancela la subida. */
   handedOver?: boolean;
 }
@@ -202,6 +206,7 @@ export function bindFileField(options: FileFieldOptions): () => void {
   if (config?.accept) renderer.setAttribute(element, 'accept', config.accept);
   if (config?.multiple) renderer.setAttribute(element, 'multiple', 'true');
   state.choose = choose;
+  state.paint = paintFiles;
   const stopListening = renderer.listen(element, 'change', () => state.choose?.(Array.from(element.files ?? []), element));
 
   if (clearButton) {

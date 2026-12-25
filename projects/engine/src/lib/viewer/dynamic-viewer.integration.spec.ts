@@ -1139,21 +1139,24 @@ describe('DynamicViewerComponent (integración de formularios)', () => {
       expect(actions).toEqual(['next_step']);
     });
 
-    it('al reconstruir la sección se vuelve al primer paso', fakeAsync(() => {
+    it('al llegar otro HTML se sigue en el mismo paso, con los mismos elementos', fakeAsync(() => {
       render(STEPS_HTML, STEPS_MAPPINGS);
       type('#nombre', 'Ana');
       click('next');
+      const input = el('#nombre');
 
       fixture.componentRef.setInput('htmlContentString', STEPS_HTML + ' ');
       fixture.detectChanges();
-      tick(); // la conexión del HTML nuevo se hace en el siguiente turno
+      tick();
 
-      expect(shown()).toEqual(['p1']);
+      expect(shown()).toEqual(['p2']);
+      expect(el('#nombre')).toBe(input);
+      expect(input.value).toBe('Ana');
     }));
 
   });
 
-  it('al reconstruir la sección, un campo de archivo empieza vacío, como el resto', fakeAsync(() => {
+  it('al llegar otro HTML, un campo de archivo conserva lo elegido, como el resto', fakeAsync(() => {
     const html = '<input id="f" type="file"><ul id="lista"></ul>';
     render(html, [{ controlName: 'f', domSelector: '#f', fileUploadConfig: { fileListSelector: '#lista' } }]);
     const files = new DataTransfer();
@@ -1166,7 +1169,7 @@ describe('DynamicViewerComponent (integración de formularios)', () => {
     fixture.detectChanges();
     tick(1);
 
-    expect([component.values.f, el('#f').files!.length, el('#lista').textContent]).toEqual(['', 0, '']);
+    expect([component.values.f.name, el('#f').files!.length, el('#lista').textContent]).toEqual(['a.png', 1, 'a.png (1 Bytes)']);
   }));
 
   describe('autocompletado desde el JSON (sourceUrl)', () => {

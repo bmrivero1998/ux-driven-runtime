@@ -102,7 +102,7 @@ describe('UXDrivenViewerWidgetComponent (actualización de contenido, integraci�
       expect(alive('nav')).toBeTrue();
       expect(alive('datos')).toBeTrue();
       expect(alive('pie')).toBeTrue();
-      expect(alive('novedades')).toBeFalse(); // esa sí se recreó
+      expect(alive('novedades')).toBeTrue(); // dentro solo cambió el texto
       expect((host.querySelector('#nombre') as HTMLInputElement).value).toBe('Ana');
       expect(component.formGroup.value).toEqual({ datos: { nombre: 'Ana' } });
     });
@@ -117,7 +117,7 @@ describe('UXDrivenViewerWidgetComponent (actualización de contenido, integraci�
       expect((host.querySelector('#nombre') as HTMLInputElement).value).toBe('Ana');
     });
 
-    it('la sección actualizada puede ser la que tiene el formulario: su estado se reinicia, el de las demás no', () => {
+    it('la sección actualizada puede ser la que tiene el formulario: gana el campo nuevo y conserva lo escrito', () => {
       component.updateSections([
         section('datos', 'dynamic', '<form><input id="nombre" name="nombre"><input id="apellido"></form>', {
           formId: 'datos',
@@ -129,10 +129,10 @@ describe('UXDrivenViewerWidgetComponent (actualización de contenido, integraci�
       ]);
       fixture.detectChanges();
 
-      expect(alive('datos')).toBeFalse();
+      expect(alive('datos')).toBeTrue();
       expect(alive('nav')).toBeTrue();
       expect(alive('novedades')).toBeTrue();
-      expect(Object.keys(component.formGroup.value['datos'])).toEqual(['nombre', 'apellido']);
+      expect(component.formGroup.value['datos']).toEqual({ nombre: 'Ana', apellido: '' });
     });
 
     it('agregar una dynamic nueva no toca las existentes', () => {

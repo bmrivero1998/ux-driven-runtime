@@ -467,6 +467,7 @@ export class FormSpecialControlsService {
   }
 
   private createPasswordToggle(input: HTMLInputElement, container: HTMLElement): void {
+    if (input.nextElementSibling?.classList.contains('password-toggle')) return; // ya lo tiene
     const wrapper = this.renderer.createElement('div');
     this.renderer.setStyle(wrapper, 'position', 'relative');
     this.renderer.setStyle(wrapper, 'display', 'inline-block');

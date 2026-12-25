@@ -48,7 +48,7 @@ export class ActionScope {
     // No se desactivan: un botón desactivado pierde el foco, y con él quien usa el teclado.
     for (const name of ['aria-busy', 'aria-disabled']) {
       this.busy.forEach((element) => !now.has(element) && element.removeAttribute(name));
-      now.forEach((element) => element.setAttribute(name, 'true'));
+      now.forEach((element) => element.getAttribute(name) !== 'true' && element.setAttribute(name, 'true'));
     }
     this.busy.clear();
     now.forEach((element) => this.busy.add(element));

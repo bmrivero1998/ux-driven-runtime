@@ -6,6 +6,7 @@ import { InputMaskingService } from '../forms/controls/input-masking.service';
 import { FileUploadService } from '../forms/controls/file-upload.service';
 import { FileUploadTransferService, UploadState } from '../forms/controls/file-upload-transfer.service';
 import { resolveTrustedUrl } from '../forms/controls/trusted-url';
+import { deepEqual } from '../util/deep-equal';
 import { FileFieldState, bindFileField } from '../forms/controls/file-field';
 
 /**
@@ -58,38 +59,47 @@ export class DomInteractionsService {
     onSubmit: () => void,
     onError: (message: string) => void = (message) => console.warn(message),
   ): Array<() => void> {
-    const listeners: Array<() => void> = [];
+    this.prepareForms(ctx, onError);
+    const listener = (event: SubmitEvent) => {
+      if (this.nativeForms.has(event.target as Element)) return;
+      event.preventDefault();
+
+      // Un botón con `data-dynamic-action` ya se reporta como acción (ver
+      // setupActionClickListeners). Si además disparara el submit nativo,
+      // el mismo click produciría dos eventos distintos.
+      if (event.submitter?.hasAttribute('data-dynamic-action')) return;
+
+      onSubmit();
+    };
+    // En el contenedor: vale también para un formulario que llegue después. En captura, por si el evento no burbujea.
+    ctx.container.addEventListener('submit', listener, true);
+    return [() => ctx.container.removeEventListener('submit', listener, true)];
+  }
+
+  /** Los que envía el navegador, a un origen de confianza. */
+  private readonly nativeForms = new WeakSet<Element>();
+
+  /** Hay que repetirlo al volver a pintar: el HTML puede traer otro `action`. */
+  public prepareForms(ctx: DomInteractionsContext, onError: (message: string) => void): void {
     ctx.container.querySelectorAll('form').forEach((form) => {
+      this.nativeForms.delete(form);
       const action = form.getAttribute('action');
       if (action && !ctx.isForm) {
         try {
           resolveTrustedUrl(action, null, ctx.allowedOrigins ?? [], 'envío');
+          this.nativeForms.add(form);
           return;
         } catch (error) {
           onError((error as Error).message);
         }
       }
-      form.removeAttribute('action');
+      this.renderer.removeAttribute(form, 'action');
 
       // La validación la hace el motor. Sin `novalidate`, el navegador
       // bloquea el submit de un campo `required` vacío con su propio globo y
       // el evento `submit` nunca llega, así que no se pintarían los errores.
       this.renderer.setAttribute(form, 'novalidate', '');
-
-      listeners.push(
-        this.renderer.listen(form, 'submit', (event: SubmitEvent) => {
-          event.preventDefault();
-
-          // Un botón con `data-dynamic-action` ya se reporta como acción (ver
-          // setupActionClickListeners). Si además disparara el submit nativo,
-          // el mismo click produciría dos eventos distintos.
-          if (event.submitter?.hasAttribute('data-dynamic-action')) return;
-
-          onSubmit();
-        }),
-      );
     });
-    return listeners;
   }
 
   public setupActionClickListeners(
@@ -163,42 +173,37 @@ export class DomInteractionsService {
     onActionClicked: (payload: DynamicClickPayload) => void,
     onError: (message: string) => void,
   ): Array<() => void> {
-    const listeners: Array<() => void> = [];
+    // En el contenedor: vale también para un enlace que llegue después.
+    return [
+      this.renderer.listen(ctx.container, 'click', (event: Event) => {
+        const link = (event.target as Element).closest<HTMLElement>('a[href]');
+        if (!link) return;
+        event.preventDefault();
+        const href = link.getAttribute('href');
+        if (!href) return;
 
-    ctx.container.querySelectorAll('a').forEach((link) => {
-      if (!link.hasAttribute('href')) return;
+        let scrolled = false;
+        if (href === '#') {
+          // Convención estándar de HTML: href="#" (sin id) = volver al top
+          // absoluto de la página. Ignora `scrollOffset` a propósito, porque
+          // "top" significa top de verdad, no "top menos el navbar".
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          scrolled = true;
+        } else if (href.startsWith('#') && href.length > 1) {
+          scrolled = this.scrollToSection(href.slice(1), scrollOffset, onError);
+        }
 
-      listeners.push(
-        this.renderer.listen(link, 'click', (event: Event) => {
-          event.preventDefault();
-          const href = link.getAttribute('href');
-          if (!href) return;
-
-          let scrolled = false;
-          if (href === '#') {
-            // Convención estándar de HTML: href="#" (sin id) = volver al top
-            // absoluto de la página. Ignora `scrollOffset` a propósito, porque
-            // "top" significa top de verdad, no "top menos el navbar".
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            scrolled = true;
-          } else if (href.startsWith('#') && href.length > 1) {
-            scrolled = this.scrollToSection(href.slice(1), scrollOffset, onError);
-          }
-
-          onActionClicked({
-            action: 'navigate',
-            payload: { route: href, scrolled },
-            sourceId: ctx.contentId,
-            clickedElement: link,
-            originalEvent: event,
-            formData: ctx.isForm ? ctx.dynamicForm.getRawValue() : null,
-            formIsValid: ctx.isForm ? ctx.dynamicForm.valid : false,
-          });
-        }),
-      );
-    });
-
-    return listeners;
+        onActionClicked({
+          action: 'navigate',
+          payload: { route: href, scrolled },
+          sourceId: ctx.contentId,
+          clickedElement: link,
+          originalEvent: event,
+          formData: ctx.isForm ? ctx.dynamicForm.getRawValue() : null,
+          formIsValid: ctx.isForm ? ctx.dynamicForm.valid : false,
+        });
+      }),
+    ];
   }
 
   /**
@@ -243,15 +248,16 @@ export class DomInteractionsService {
     });
   }
 
+  /** Se puede repetir al volver a pintar: un campo que sigue igual no se toca. */
   public setupFileInputs(
     ctx: DomInteractionsContext,
     onFileSelected: (payload: FilePayload) => void,
     onControlError: (controlName: string, error: any) => void,
     onUploadChange?: (change: FileUploadChange) => void,
   ): Array<() => void> {
-    const listeners: Array<() => void> = [];
     const formId = ctx.formId || ctx.contentId;
-    const removed = new Map(ctx.fileFields);
+    const fields = ctx.fileFields ?? new Map<string, FileFieldState>();
+    const removed = new Map(fields);
 
     ctx.formMappings?.forEach((mapping) => {
       const { controlName, fileUploadConfig: config } = mapping;
@@ -259,12 +265,18 @@ export class DomInteractionsService {
       const control = ctx.dynamicForm.get(controlName) as FormControl | null;
       if (!element || !control || (element.getAttribute('type') !== 'file' && !config)) return;
 
-      const state = ctx.fileFields?.get(controlName) ?? { files: [] };
-      ctx.fileFields?.set(controlName, state);
+      const state = fields.get(controlName) ?? { files: [] };
+      fields.set(controlName, state);
       removed.delete(controlName);
 
-      listeners.push(
-        bindFileField({
+      const find = (selector?: string) => (selector ? ctx.container.querySelector(selector) : null);
+      const parts = [element, control, find(config?.progressSelector), find(config?.fileListSelector), find(config?.clearSelector)];
+      if (state.bound && parts.every((part, i) => part === state.bound!.parts[i]) && deepEqual(config, state.bound.config)) return;
+      if (state.bound) {
+        state.handedOver = true;
+        state.bound.release();
+      }
+      state.bound = { parts, config, release: bindFileField({
           element,
           container: ctx.container,
           config,
@@ -276,17 +288,23 @@ export class DomInteractionsService {
           onSelected: (file) => onFileSelected({ controlName, file, formId, isMultiple: config?.multiple || false }),
           onError: (error) => onControlError(controlName, error),
           onUploadChange: (change) => onUploadChange?.({ controlName, formId, ...change }),
-        }),
-      );
+        }) };
     });
 
     // Campos que había antes de volver a pintar y ya no están.
     removed.forEach((field, name) => {
+      field.bound?.release();
       field.upload?.cancel();
-      ctx.fileFields?.delete(name);
+      fields.delete(name);
     });
 
-    return listeners;
+    return [
+      () =>
+        fields.forEach((field) => {
+          field.bound?.release();
+          field.bound = undefined;
+        }),
+    ];
   }
 
   /** La subida sigue aunque nadie la escuche, hasta que termine o se llame a `cancel`. */
@@ -329,7 +347,7 @@ export class DomInteractionsService {
       if (!binding.selector) return;
       const element = container.querySelector(binding.selector);
       if (element) {
-        element.textContent = String(binding.value ?? '');
+        this.renderer.setProperty(element, 'textContent', String(binding.value ?? ''));
       } else {
         onError(`El elemento con idDom "${binding.selector}" para dataBinding no fue encontrado.`);
       }

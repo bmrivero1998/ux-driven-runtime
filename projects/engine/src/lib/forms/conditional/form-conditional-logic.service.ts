@@ -43,6 +43,12 @@ export class FormConditionalLogicService {
   private readonly compiled = new Map<string, ExpressionNode | ExpressionError>();
   /** Errores ya informados, para no repetir el mismo mensaje en cada tecla. */
   private readonly reportedErrors = new Set<string>();
+  /**
+   * Controles que ESTE motor deshabilitó al ocultarlos. Solo esos se
+   * rehabilitan al mostrarse: uno que el host deshabilitó por su cuenta
+   * debe seguir deshabilitado.
+   */
+  private readonly disabledByLogic = new WeakSet<AbstractControl>();
 
   static readonly deps = [RendererFactory2];
 
@@ -64,15 +70,14 @@ export class FormConditionalLogicService {
   ): Subscription {
     const logicSubscription = new Subscription();
 
-    const conditionalMappings = mappings.filter((m) => m.showIf || m.hideIf);
+    const conditionalMappings = mappings.filter((m) => {
+      // Uno que ya no tiene condición debe volver a verse.
+      const control = formGroup.get(m.controlName);
+      return m.showIf || m.hideIf || (control && this.disabledByLogic.has(control));
+    });
     if (conditionalMappings.length === 0) {
       return logicSubscription;
     }
-
-    // Controles que ESTE motor deshabilitó al ocultarlos. Solo esos se
-    // rehabilitan al mostrarse: uno que el host deshabilitó por su cuenta
-    // debe seguir deshabilitado.
-    const disabledByLogic = new Set<AbstractControl>();
 
     const evaluateAndApplyVisibility = () => {
       const scope = this.buildScope(formGroup);
@@ -87,7 +92,7 @@ export class FormConditionalLogicService {
         const target = this.findVisibilityTarget(element, mapping, { container, mappings });
         if (!target) return;
 
-        this.applyVisibility(control, target, this.shouldBeVisible(mapping, scope), mapping, disabledByLogic);
+        this.applyVisibility(control, target, this.shouldBeVisible(mapping, scope), mapping);
       });
     };
 
@@ -188,7 +193,6 @@ export class FormConditionalLogicService {
     element: HTMLElement,
     shouldBeVisible: boolean,
     mapping: FormFieldMapping,
-    disabledByLogic: Set<AbstractControl>,
   ): void {
     const currentlyVisible = element.style.display !== 'none';
 
@@ -203,7 +207,7 @@ export class FormConditionalLogicService {
       this.renderer.removeClass(element, 'd-none');
       this.renderer.setAttribute(element, 'aria-hidden', 'false');
 
-      if (disabledByLogic.delete(control) && !mapping.alwaysDisabled) {
+      if (this.disabledByLogic.delete(control) && !mapping.alwaysDisabled) {
         control.enable();
       }
     } else {
@@ -215,7 +219,7 @@ export class FormConditionalLogicService {
         control.setValue(null, { emitEvent: false });
       }
       if (control.enabled) {
-        disabledByLogic.add(control);
+        this.disabledByLogic.add(control);
         control.disable();
       }
     }
@@ -240,7 +244,8 @@ export class FormConditionalLogicService {
    */
   private shouldBeVisible(mapping: FormFieldMapping, scope: ExpressionScope): boolean {
     const isShowIf = !!mapping.showIf;
-    const expression = (isShowIf ? mapping.showIf : mapping.hideIf)!;
+    const expression = isShowIf ? mapping.showIf : mapping.hideIf;
+    if (!expression) return true;
 
     try {
       const result = Boolean(evaluateNode(this.compile(expression), scope));

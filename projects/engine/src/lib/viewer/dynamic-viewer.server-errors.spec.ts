@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed, provideHttpClientTesting } from '@uxdriven/core/testing';
-import { DynamicViewerComponent, ViewerState } from './dynamic-viewer.component';
+import { DynamicViewerComponent } from './dynamic-viewer.component';
 import { expandComponents } from '../components/expand-components';
 import { UIComponent } from '../models/component.model';
 import { ApiDrivenContent } from '../models/dynamic-content.model';
@@ -21,11 +21,10 @@ describe('DynamicViewerComponent: errores del servidor, volver a empezar y valid
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] }));
   afterEach(() => fixture?.destroy());
 
-  function render(components: UIComponent[], options: { state?: ViewerState; initial?: object; validate?: DynamicViewerComponent['validate'] } = {}): void {
+  function render(components: UIComponent[], options: { initial?: object; validate?: DynamicViewerComponent['validate'] } = {}): void {
     const section = expandComponents<ApiDrivenContent>({ id_DocumentHTMLCSS: 's', renderType: 'dynamic', components });
     fixture = TestBed.createComponent(DynamicViewerComponent);
     viewer = fixture.componentInstance;
-    if (options.state) viewer.restoreState(options.state);
     fixture.componentRef.setInput('contentId', 's');
     fixture.componentRef.setInput('formId', 's');
     fixture.componentRef.setInput('formMappings', section.formMappings);
@@ -34,6 +33,14 @@ describe('DynamicViewerComponent: errores del servidor, volver a empezar y valid
     fixture.componentRef.setInput('htmlContentString', section.htmlComponent);
     fixture.detectChanges();
     host = fixture.nativeElement;
+  }
+
+  /** La pantalla vuelve a pintarse, con otros componentes o los mismos. */
+  function repaint(components: UIComponent[]): void {
+    const section = expandComponents<ApiDrivenContent>({ id_DocumentHTMLCSS: 's', renderType: 'dynamic', components });
+    fixture.componentRef.setInput('formMappings', section.formMappings);
+    fixture.componentRef.setInput('htmlContentString', section.htmlComponent);
+    fixture.detectChanges();
   }
 
   const field = (name: string) => host.querySelector<HTMLInputElement>(`[id="s-${name}"]`)!;
@@ -107,10 +114,7 @@ describe('DynamicViewerComponent: errores del servidor, volver a empezar y valid
       render(fields);
       type('monto', '9');
       viewer.setServerErrors({ monto: 'Mucho.' });
-      const state = viewer.takeState();
-      const initial = viewer.getFormValues();
-      fixture.destroy();
-      render(fields, { state, initial });
+      repaint([{ type: 'text', text: 'Nuevo' }, ...fields]);
       expect(errorOf('monto')).toBe('Mucho.');
       type('monto', '1');
       expect(errorOf('monto')).toBe('');
@@ -136,10 +140,7 @@ describe('DynamicViewerComponent: errores del servidor, volver a empezar y valid
       render(fields);
       type('correo', 'otro@b.co');
       type('monto', '7');
-      const state = viewer.takeState();
-      const initial = viewer.getFormValues();
-      fixture.destroy();
-      render([{ ...fields[0], value: 'nuevo@b.co' } as UIComponent, fields[1], { type: 'checkbox', name: 'acepto', label: 'Acepto', value: true }], { state, initial });
+      repaint([{ ...fields[0], value: 'nuevo@b.co' } as UIComponent, fields[1], { type: 'checkbox', name: 'acepto', label: 'Acepto', value: true }]);
       expect(field('correo').value).toBe('otro@b.co');
       viewer.restart();
       expect(viewer.getFormValues()).toEqual({ correo: 'nuevo@b.co', monto: '', acepto: true });

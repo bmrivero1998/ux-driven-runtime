@@ -14,7 +14,7 @@ import { keepFocus } from '../screen/keep-focus';
 import { ActionScope } from '../actions/action-scope';
 import { isCloseAction, isSaveAction, isSubmitAction } from '../actions/action-names';
 import { DynamicViewerComponent, DynamicClickPayload, frameworkText, localize } from '@uxdriven/engine';
-import { ApiDrivenContent, DynamicFormSubmited, ViewerState } from '@uxdriven/engine';
+import { ApiDrivenContent, DynamicFormSubmited } from '@uxdriven/engine';
 
 export interface ModalActions {
   scope: ActionScope;
@@ -58,7 +58,6 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
   private titleElement!: HTMLElement;
   private bodyElement!: HTMLElement;
   private viewer: ComponentRef<DynamicViewerComponent> | null = null;
-  private restored: ViewerState | null = null;
 
   createView(host: HTMLElement): void {
     host.innerHTML = `
@@ -98,8 +97,6 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
 
     if (!this.viewer) {
       this.viewer = this.components.create(DynamicViewerComponent, { injector: this.injector });
-      if (this.restored) this.viewer.instance.restoreState(this.restored);
-      this.restored = null;
       this.viewer.setInput('parentForm', this.modalForm);
       this.viewer.instance.formSubmitted.subscribe((event) => this.onFormSubmit(event));
       this.viewer.instance.actionClicked.subscribe((event) => this.onActionClick(event));
@@ -117,19 +114,13 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
 
   /** Pinta el mismo contenido en otro idioma, con lo que el usuario ya había escrito. */
   changeLanguage(content: ApiDrivenContent): void {
-    const previous = this.viewer!;
-    const state = previous.instance.takeState();
-    content.formInitialData = previous.instance.getFormValues();
-    keepFocus(this.bodyElement, () => {
-      previous.destroy();
-      this.viewer = null;
-      this.restored = state;
-      this.contentConfig = content;
-      this.modalTitle = frameworkText('information');
-      this.ngOnInit(); // el título del contenido, si lo tiene
-      this.updateView();
-      this.actions.scope.paint();
-    });
+    content.formInitialData = this.contentConfig.formInitialData;
+    this.contentConfig = content;
+    this.modalTitle = frameworkText('information');
+    this.ngOnInit(); // el título del contenido, si lo tiene
+    keepFocus(this.bodyElement, () => this.updateView());
+    this.viewer!.instance.changeLanguage();
+    this.actions.scope.paint();
   }
 
   ngOnDestroy(): void {

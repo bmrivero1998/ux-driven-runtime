@@ -9,6 +9,8 @@ export class ScreenInstance {
   private readonly observer: Observer;
   /** Las funciones de lo último que se pintó (`upload`, por ejemplo), que no caben en un JSON. */
   private functions: Function[] = [];
+  /** Lo que recibe el motor en su lugar: la misma en cada pintado, y ejecuta siempre la última versión. */
+  private readonly callers: Function[] = [];
   private readonly functionKey = `function-${Math.random()}`;
   private readonly validation: Observer;
   /** Los campos que declara la pantalla, estén o no a la vista. */
@@ -63,11 +65,12 @@ export class ScreenInstance {
     if (painted === this.painted) return null;
     this.painted = painted;
     // Una copia: lo pintado no debe cambiar cuando cambien los datos.
-    return JSON.parse(painted, (_, value) => {
+    const section: ApiDrivenContent = JSON.parse(painted, (_, value) => {
       const index = value?.[this.functionKey];
-      // Siempre la última versión: la plantilla puede crear la función en cada pintado, con otros datos.
-      return index === undefined ? value : (...args: unknown[]) => this.functions[index](...args);
+      return index === undefined ? value : (this.callers[index] ??= (...args: unknown[]) => this.functions[index](...args));
     });
+    // Un <form> aunque ahora no se vea ningún campo: al salir el primero, la pantalla no cambia de contenedor.
+    return this.module.fields ? { ...section, formMappings: [] } : section;
   }
 
   /** El `validate` de la pantalla con sus datos de ahora, si lo tiene. Un fallo suyo se informa y no impide enviar. */
