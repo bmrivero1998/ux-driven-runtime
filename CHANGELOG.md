@@ -19,9 +19,10 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - **Apps de varias pantallas**: `UXDriven.createApp({ routes })`, con URL propia, parámetros, botón Atrás, título y datos compartidos. Las acciones reciben `route`, `shared` y `go`, y `load` se ejecuta al abrir la pantalla. Ver `docs/apps.md`.
 - **Llamar a tu API**: `UXDriven.http` y `UXDriven.createHttp`, sin suponer nada del backend: URL, cabeceras, sobres, errores, cuerpos y hasta el transporte se configuran. Con reintentos, tiempo límite, cancelación y mensajes de error que se pueden mostrar. Ver `docs/http.md`.
 - **Sesión**: `UXDriven.session`, con cookies, JWT, API key, OAuth o el SDK de un tercero. Renueva la credencial una sola vez para todas las peticiones, la recupera al recargar, la comparte entre pestañas y solo la envía a tu API; también en las peticiones del propio widget (contenido, sugerencias, validadores y subidas), que llevan además las cabeceras y el CSRF de `http`. Ver `docs/session.md`.
+- **Una sesión por API**: `UXDriven.createHttp({ baseUrl, session })` da a ese cliente su propia `session`, independiente de la de la app: ninguna credencial sale por otro cliente, tampoco entre dos APIs del mismo dominio. Con `session: false` no lleva ninguna. `session.whenReady()` espera a saber si había sesión. Ver `docs/http.md`.
 - **Rutas privadas**: `{ screen, auth, roles, guard }` en `routes`, y `403` para la pantalla de "sin permiso".
 - `npm start` y `npm run preview` responden `/api` con una API de demostración si no hay otra en el puerto 3001, y la plantilla trae una pantalla de entrar y una privada.
-- **Estado compartido**: `UXDriven.store` (datos observables con funciones y valores calculados, que se pueden guardar en el navegador) y `UXDriven.watch`. Ver `docs/state.md`.
+- **Estado compartido**: `UXDriven.store` (datos observables con funciones y valores calculados, que se pueden guardar en el navegador) y `UXDriven.watch`. `save` admite también `{ key, storage }`, con `sessionStorage` o un almacén propio. Ver `docs/state.md`.
 - **Idiomas**: `createApp({ i18n })`, `UXDriven.t` y `UXDriven.i18n.locale`, que cambia el idioma sin recargar y conserva lo escrito. Con plurales, idiomas que se descargan al usarlos y escritura de derecha a izquierda. Los textos del framework se pueden cambiar uno a uno, y en inglés están en `ux-driven-viewer.en.js` (`@uxdriven/runtime/en`). Ver `docs/i18n.md`.
 - `event.code` en `errorOccurred`: el tipo de error, sin depender del texto. Ver `docs/errors.md`.
 - **Avisos y ventanas**: `UXDriven.toast`, `UXDriven.confirm` y `UXDriven.modal`, que abre un archivo de pantalla en una ventana y devuelve su resultado. Con `<dialog>` nativo, manejo del foco y cierre al navegar. Ver `docs/dialogs.md`.
@@ -47,6 +48,8 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Corregido
 
+- Llamar otra vez a `i18n.configure()` con un idioma que se descarga ya no muestra las claves de los textos mientras llega.
+- Con `session` en modo `cookie`, un cliente de `createHttp` a otro servidor ya no pide enviar cookies.
 - El indicador de pasos se puede usar con el teclado, y el botón de ver la contraseña tiene nombre para un lector de pantalla.
 - `UXDriven.modal` rechaza la promesa si la plantilla lanza un error, en vez de abrir una ventana vacía.
 - Un `mode` o un `storage` mal escrito en `session` se avisa en la consola.

@@ -44,7 +44,7 @@ UXDriven.createApp({
 | `title` | Nombre de la app. Se une al `title` de cada pantalla en la pestaña. |
 | `stores` | Los [`store`](state.md) que usan las plantillas, por su nombre: `{ carrito }`. |
 | `shared` | Datos sueltos comunes a todas las pantallas. Se pierden al recargar la página. |
-| `http` | Tu API: `{ baseUrl: '/api' }`. Ver [Llamar a tu API](http.md). |
+| `http` | Tu API: `{ baseUrl: '/api' }`. Ver [Llamar a tu API](http.md), también con [varias](http.md#varias-apis). |
 | `session` | Cómo entra el usuario. Ver [Sesión y rutas privadas](session.md). |
 | `i18n` | El idioma y los textos. Ver [Idiomas](i18n.md). |
 | `stylesheets` | Hojas de estilo que se cargan al arrancar, por ejemplo la de Bootstrap. |

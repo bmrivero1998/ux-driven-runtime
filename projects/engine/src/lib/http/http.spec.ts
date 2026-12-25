@@ -1,5 +1,6 @@
 import { failure, fakeServer, json } from '../../../testing/fake-server';
-import { HttpError, createHttp } from './http';
+import { createHttp } from '../session/create-http';
+import { HttpError } from './http';
 
 describe('http', () => {
   it('une la URL y los params, y envía e interpreta JSON', async () => {

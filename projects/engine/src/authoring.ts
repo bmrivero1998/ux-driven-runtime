@@ -9,11 +9,14 @@ export type { Actions, ContextOf, Fields, FieldsFunction, ScreenField, ScreenMod
 export { watch } from './lib/reactive/reactive';
 export { store } from './lib/reactive/store';
 export type { StoreOptions } from './lib/reactive/store';
+export type { StoreStorage } from './lib/util/browser-storage';
 export { createT, i18n, t } from './lib/i18n/i18n';
 export type { I18n, I18nConfig, Messages, PluralText, Translate } from './lib/i18n/i18n';
 export type { FrameworkTexts } from './lib/i18n/es';
-export { HttpError, createHttp, http } from './lib/http/http';
+export { HttpError, http } from './lib/http/http';
 export type { Http, HttpConfig, HttpErrorInit, HttpHeaders, HttpOptions, OutgoingRequest } from './lib/http/http';
+export { createHttp } from './lib/session/create-http';
+export type { ClientConfig, ClientSession, HttpWithSession } from './lib/session/create-http';
 export { session } from './lib/session/session';
 export type { Session, SessionConfig, SessionData, SessionStep, SessionStorage } from './lib/session/session';
 export { registerAction as action, registerUploader as uploader, registerValidator as validator } from './lib/extensions/registry';

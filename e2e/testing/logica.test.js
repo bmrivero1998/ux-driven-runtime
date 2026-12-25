@@ -138,6 +138,49 @@ test('reset borra también la sesión guardada, sin avisar al servidor', async (
   assert.equal(requests.length, 1);
 });
 
+// Al importar un servicio aún no hay respuestas: crear el cliente no debe pedir nada.
+const pagos = UXDriven.createHttp({ baseUrl: 'https://pagos.ejemplo.com/v1', session: { login: '/entrar', logout: '/salir', refresh: '/renovar', me: '/yo' } });
+const rh = UXDriven.createHttp({ baseUrl: '/api/rh', session: { mode: 'cookie', login: '/entrar', logout: '/salir', me: '/yo' } });
+
+test('los clientes de createHttp: mockHttp les responde, y su sesión no llega a la prueba siguiente', async () => {
+  for (const intento of [1, 2]) {
+    const { requests } = mockHttp({
+      'POST https://pagos.ejemplo.com/v1/entrar': { token: 'p' },
+      'GET https://pagos.ejemplo.com/v1/yo': { nombre: 'Beto' },
+      'GET https://pagos.ejemplo.com/v1/saldo': ({ headers }) => headers.get('Authorization'),
+      'POST /api/rh/entrar': null,
+      'GET /api/rh/yo': { nombre: 'Rita' },
+      'GET /pedidos': ({ headers }) => headers.get('Authorization'),
+    }, { baseUrl: '/api/ventas' });
+    assert.deepEqual([pagos.session.ready, pagos.session.isLoggedIn, rh.session.isLoggedIn], [true, false, false], `intento ${intento}`);
+    await pagos.session.login({ pin: 1 });
+    await rh.session.login({ pin: 2 });
+    assert.deepEqual([pagos.session.user.nombre, rh.session.user.nombre], ['Beto', 'Rita']);
+    assert.deepEqual([await pagos.get('/saldo'), await http.get('/pedidos')], ['Bearer p', null]);
+    reset();
+    assert.deepEqual([pagos.session.isLoggedIn, rh.session.isLoggedIn, pagos.config.baseUrl], [false, false, 'https://pagos.ejemplo.com/v1']);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(requests.length, 6, 'ni al cerrar ni al empezar otra vez se pide nada');
+  }
+});
+
+test('mockHttp y createHttp: vale el último, también con uno que se crea después, y manda su propio `fetch`', async () => {
+  mockHttp({ 'GET /api/rh/a': 1 });
+  mockHttp({ 'GET /api/rh/a': 2, 'GET /api/otra/a': 3 });
+  assert.equal(await rh.get('/a'), 2);
+  assert.equal(await UXDriven.createHttp({ baseUrl: '/api/otra' }).get('/a'), 3);
+  assert.equal(await UXDriven.createHttp({ baseUrl: 'https://x.com', fetch: async () => Response.json(4) }).get('/a'), 4);
+});
+
+test('un store con un almacén propio funciona en Node, y uno async lo explica', async () => {
+  let guardado = '{"n":3}';
+  const conteo = store({ n: 0 }, { save: { key: 'conteo', storage: { get: () => guardado, set: (texto) => (guardado = texto), remove: () => {} } } });
+  assert.equal(conteo.n, 3);
+  conteo.n = 4;
+  await waitFor(() => guardado === '{"n":4}');
+  assert.throws(() => store({ n: 0 }, { save: { key: 'conteo', storage: { get: async () => guardado, set() {}, remove() {} } } }), /promesa/);
+});
+
 test('reset vuelve al idioma con el que se configuró', async () => {
   const messages = { es: { hola: 'Hola' }, en: async () => ({ default: { hola: 'Hello' } }) };
   await UXDriven.i18n.configure({ locale: 'es', messages });

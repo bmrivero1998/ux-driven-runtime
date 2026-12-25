@@ -1,11 +1,13 @@
+import { StoreStorage, browserStorage } from '../util/browser-storage';
 import { reactive, watch } from './reactive';
 
 export interface StoreOptions {
   /**
    * Nombre con el que se guarda en el navegador (`localStorage`): sobrevive a
    * recargar y se comparte entre pestañas. No lo uses para contraseñas ni tokens.
+   * Con `{ key, storage }`, en otro sitio: `session` es solo para esta pestaña.
    */
-  save?: string;
+  save?: string | { key: string; storage?: 'local' | 'session' | StoreStorage };
 }
 
 /**
@@ -20,18 +22,28 @@ export interface StoreOptions {
  */
 export function store<T extends object>(initial: T & ThisType<T>, options: StoreOptions = {}): T {
   const data = reactive(initial) as T;
-  if (options.save && typeof window !== 'undefined') persist(data, `ux-store:${options.save}`);
+  if (options.save) persist(data, options.save);
   return data;
 }
 
-function persist(data: object, key: string): void {
+function persist(data: object, save: NonNullable<StoreOptions['save']>): void {
+  let { key: name, storage = 'local' } = typeof save === 'string' ? { key: save } : save;
+  if (!name) throw new Error('store: a "save" le falta "key", el nombre con el que se guarda.');
+  const key = `ux-store:${name}`;
+  if (typeof storage !== 'object' && !['local', 'session'].includes(storage)) {
+    console.warn(`"save.storage" no admite "${storage}": se usa "local". Valen "local", "session" o { get, set, remove }.`);
+    storage = 'local';
+  }
+  const target = typeof storage === 'object' ? storage : typeof window === 'undefined' ? null : browserStorage(storage, key);
+  if (!target) return; // no hay navegador, o no permite guardar (cookies bloqueadas): funciona sin ello
+
   // Solo los datos: ni las funciones ni los valores calculados.
   const names = Object.entries(Object.getOwnPropertyDescriptors(data))
     .filter(([, property]) => 'value' in property && typeof property.value !== 'function')
     .map(([name]) => name);
   const fields = data as Record<string, unknown>;
 
-  const restore = (text: string | null): void => {
+  const restore = (text: string | null | undefined): void => {
     if (!text) return;
     try {
       const saved = JSON.parse(text) as Record<string, unknown>;
@@ -41,19 +53,27 @@ function persist(data: object, key: string): void {
     }
   };
 
+  let text: unknown;
   try {
-    restore(localStorage.getItem(key));
-  } catch {
-    return; // el navegador no permite guardar (cookies bloqueadas): funciona sin ello
+    text = target.get();
+  } catch (error) {
+    console.warn(`No se pudo leer "${key}":`, error);
+    return;
   }
-  window.addEventListener('storage', (event) => {
-    if (event.key === key) restore(event.newValue);
-  });
+  if (typeof (text as Promise<unknown> | null)?.then === 'function') {
+    throw new Error(`store: "save.storage" debe devolver el texto al momento, y su "get" devuelve una promesa ("${name}"). Lo que está en un servidor se pide con "http" desde una acción: ver docs/state.md.`);
+  }
+  restore(text as string);
+  if (storage === 'local') {
+    window.addEventListener('storage', (event) => {
+      if (event.key === key) restore(event.newValue);
+    });
+  }
   watch(
     () => JSON.stringify(Object.fromEntries(names.map((name) => [name, fields[name]]))),
     (text) => {
       try {
-        localStorage.setItem(key, text);
+        target.set(text);
       } catch (error) {
         console.warn(`No se pudo guardar "${key}":`, error);
       }

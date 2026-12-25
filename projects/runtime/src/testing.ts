@@ -6,7 +6,7 @@
  * No forma parte del widget: se publica como `@uxdriven/runtime/testing`.
  */
 import * as authoring from '@uxdriven/engine/authoring';
-import type { ActionContext, HttpConfig, I18nConfig, ScreenModule, ScreenRoute, SessionConfig } from '@uxdriven/engine/authoring';
+import type { ActionContext, ClientConfig, Http, HttpConfig, HttpWithSession, I18nConfig, ScreenModule, ScreenRoute, SessionConfig } from '@uxdriven/engine/authoring';
 import type * as api from './api';
 import { isSubmitAction } from './lib/actions/action-names';
 import { state as dialogState } from './lib/dialogs/state';
@@ -23,6 +23,12 @@ for (const name of ['structuredClone', 'Response', 'Headers']) {
 const cleanups: Array<() => void> = [];
 /** Cómo devolver cada `store` a como se creó. Viven lo que sus módulos: varias pruebas. */
 const stores: Array<() => void> = [];
+/** Los clientes de `createHttp`, que también viven lo que sus módulos. */
+const clients: Array<{ client: Http; config: ClientConfig }> = [];
+/** Lo que hace `mockHttp` con cada uno, mientras dura la prueba. */
+let intercept: ((client: Http) => void) | null = null;
+/** Los `fetch` de `mockHttp`: el siguiente los sustituye; el que puso la app, no. */
+const mocks = new WeakSet<object>();
 
 // --- El global `UXDriven` -----------------------------------------------------
 
@@ -36,7 +42,7 @@ const missing = (name: string) => (): never => {
  * deshacer entre pruebas.
  */
 function prepare(widget?: Api): Api {
-  const { store, toast, confirm, modal } = widget ?? { store: authoring.store, toast: () => undefined, confirm: missing('confirm'), modal: missing('modal') };
+  const { createHttp, store, toast, confirm, modal } = widget ?? { ...authoring, toast: () => undefined, confirm: missing('confirm'), modal: missing('modal') };
   return {
     ...authoring,
     createApp: missing('createApp'),
@@ -52,6 +58,13 @@ function prepare(widget?: Api): Api {
       });
       return created;
     },
+    createHttp(config: ClientConfig = {}) {
+      const client = createHttp(config);
+      clients.push({ client, config });
+      forgetSession(client, config); // no se intenta recuperar: en una prueba no hay a quién preguntar
+      intercept?.(client);
+      return client as HttpWithSession;
+    },
     toast: (text, options) => (dialogs ? void dialogs.log.toasts.push({ text, ...options }) : toast(text, options)),
     confirm: async (text, options) => {
       if (!dialogs) return confirm(text, options);
@@ -65,6 +78,17 @@ function prepare(widget?: Api): Api {
       return typeof answer === 'function' ? answer(source, options) : answer;
     },
   };
+}
+
+/** Cierra la sesión de un cliente y borra lo guardado, sin ninguna petición. Queda como se creó. */
+function forgetSession(client: Http, { session: config }: ClientConfig): void {
+  if (!config) return;
+  const { session } = client as HttpWithSession;
+  const { logout, ...rest } = config;
+  const live: SessionConfig = rest;
+  session.configure(live);
+  void session.logout(); // interrumpe también la recuperación, que aún no ha pedido nada
+  live.logout = logout;
 }
 
 let current = prepare((globalThis as { UXDriven?: Api }).UXDriven);
@@ -134,12 +158,17 @@ export type MockReply = ((request: MockRequest) => unknown) | object | string | 
  *
  * Las rutas se escriben como en los servicios, sin `baseUrl`; `*` vale por
  * cualquier texto. `config` es la de tu app, si los servicios dependen de ella (`parse`...).
+ *
+ * Responde también a los clientes de `UXDriven.createHttp`, salvo a los que tienen su
+ * propio `fetch`. Sus rutas llevan su `baseUrl`: `GET https://pagos.ejemplo.com/saldo`.
  */
 export function mockHttp(routes: Record<string, MockReply>, config: HttpConfig = {}): { requests: MockRequest[] } {
   const { http } = authoring;
   const requests: MockRequest[] = [];
   const page = globalThis.location?.origin;
-  const baseUrl = new URL(config.baseUrl ?? '/', page?.startsWith('http') ? page : 'http://localhost').href.replace(/\/$/, '');
+  const site = page?.startsWith('http') ? page : 'http://localhost';
+  const resolve = (base = '/') => new URL(base, site).href.replace(/\/$/, '');
+  const baseUrl = resolve(config.baseUrl);
   const table = Object.entries(routes).map(([route, reply]) => {
     const [, method, path] = /^([A-Z]+) (\S+)$/.exec(route) ?? [];
     if (!method) throw new Error(`mockHttp: "${route}" debe ser un método y una ruta, como "GET /productos".`);
@@ -148,16 +177,12 @@ export function mockHttp(routes: Record<string, MockReply>, config: HttpConfig =
     return { method, pattern: new RegExp(`^${pattern}$`), reply };
   });
 
-  const previous = http.config;
-  cleanups.push(() => (http.config = previous));
-  http.config = {
-    retries: 0,
-    ...config,
-    baseUrl,
-    async fetch(address, init) {
+  /** Un `fetch` para quien escribe sus rutas a partir de `base`. */
+  const respondFrom = (base: string) => {
+    const respond: NonNullable<HttpConfig['fetch']> = async (address, init) => {
       const url = new URL(address);
       const full = url.origin === 'null' ? url.protocol + url.pathname : url.origin + url.pathname;
-      const path = full.startsWith(`${baseUrl}/`) || full === baseUrl ? full.slice(baseUrl.length) || '/' : full;
+      const path = full.startsWith(`${base}/`) || full === base ? full.slice(base.length) || '/' : full;
       const method = init.method ?? 'GET';
       const headers = new Headers(init.headers);
       const isJson = typeof init.body === 'string' && headers.get('Content-Type')?.includes('json');
@@ -182,8 +207,22 @@ export function mockHttp(routes: Record<string, MockReply>, config: HttpConfig =
       const reply = typeof found.reply === 'function' ? await Promise.race([found.reply(request), aborted]) : found.reply;
       if (reply instanceof Response) return reply.clone();
       return reply === undefined ? new Response(null, { status: 204 }) : Response.json(reply);
-    },
+    };
+    mocks.add(respond);
+    return respond;
   };
+
+  const replace = (client: Http, next: HttpConfig) => {
+    const previous = client.config;
+    cleanups.push(() => (client.config = previous));
+    client.config = next;
+  };
+  replace(http, { retries: 0, ...config, baseUrl, fetch: respondFrom(baseUrl) });
+  intercept = (client) => {
+    const own = client.config;
+    if (!own.fetch || mocks.has(own.fetch)) replace(client, { retries: 0, ...own, baseUrl: resolve(own.baseUrl), fetch: respondFrom(site) });
+  };
+  clients.forEach(({ client }) => intercept!(client));
   return { requests };
 }
 
@@ -228,11 +267,13 @@ export async function waitFor<T>(check: () => T | Promise<T>, { timeout = 1000 }
   }
 }
 
-/** Deja todo como al empezar: stores, sesión, `http`, idioma, ventanas y pantallas. Ponlo en `afterEach(reset)`: la promesa espera a los textos del idioma. */
+/** Deja todo como al empezar: stores, sesiones, `http`, idioma, ventanas y pantallas. Ponlo en `afterEach(reset)`: la promesa espera a los textos del idioma. */
 export function reset(): Promise<void> {
   cleanups.splice(0).reverse().forEach((undo) => undo());
+  intercept = null;
   dialogs = null;
   stores.forEach((restore) => restore());
+  clients.forEach(({ client, config }) => forgetSession(client, config));
   closeDialogs();
   const { session } = authoring;
   const shared = (globalThis as Record<symbol, unknown>)[Symbol.for('ux-driven-viewer.http')] as { hook: { config: SessionConfig } | null };

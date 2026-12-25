@@ -139,6 +139,8 @@ test('el editor completa createApp, http, session, ventanas y el elemento', () =
   offers("UXDriven.createApp({ routes: { '/': { screen: { template: '' }, | } } });", 'auth', 'roles', 'guard');
   offers("UXDriven.http.get('/x', { | });", 'params', 'signal', 'as');
   offers('UXDriven.session.|', 'user', 'login', 'logout', 'hasRole');
+  offers("UXDriven.createHttp({ baseUrl: '/x', session: { | } });", 'login', 'refresh', 'storage', 'key');
+  offers("UXDriven.createHttp({ baseUrl: '/x', session: { login: '/y' } }).session.|", 'user', 'login', 'whenReady');
   offers("UXDriven.toast('x', { type: '|' });", 'success', 'error');
   offers("document.createElement('ux-driven-viewer').|", 'localSchema', 'updateSections', 'screen');
   offers("document.querySelector('ux-driven-viewer').addEventListener('|', () => {});", 'formSubmit', 'errorOccurred');

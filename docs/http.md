@@ -83,12 +83,6 @@ Lo llevan también las peticiones que hace el widget por su cuenta: `api-url`, s
 
 Se puede cambiar en cualquier momento, también sin `createApp`: `UXDriven.http.config = { baseUrl: '/api' }`.
 
-### Otra API
-
-```js
-export const mapas = UXDriven.createHttp({ baseUrl: 'https://mapas.ejemplo.com', headers: { 'X-Api-Key': '...' } });
-```
-
 Lo que pongas en `index.js` lo puede leer cualquiera que abra la página: usa ahí solo claves públicas.
 
 ## Adaptarlo a tu backend
@@ -149,6 +143,58 @@ serializeQuery: (params) => new URLSearchParams(params),     // o la librería q
 ```js
 fetch: async (url, { method, body }) => Response.json([{ id: '1', nombre: 'Café' }])
 ```
+
+## Varias APIs
+
+`UXDriven.http` es la API principal de tu app. ¿Cómo se entra en la otra?
+
+| La otra API | Qué hacer |
+|---|---|
+| Es independiente: pública, o con su propia clave. | `createHttp` |
+| Usa el mismo login que la principal. | `origins` |
+| Tiene su propio login. | `createHttp` con `session` |
+
+**Independiente.** Un cliente con su configuración. No recibe nada de lo que pongas en `http`:
+
+```js
+// services/mapas.js
+export const mapas = UXDriven.createHttp({ baseUrl: 'https://mapas.ejemplo.com', headers: { 'X-Api-Key': '...' } });
+```
+
+**El mismo login.** Di que ese origen también es tuyo, y llevará la misma [sesión](session.md):
+
+```js
+http: { baseUrl: 'https://api.ejemplo.com', origins: ['https://archivos.ejemplo.com'] }
+```
+
+**Su propio login.** Con `session`, el cliente tiene una sesión aparte: su credencial, su renovación, lo que guarda y su salida.
+
+```js
+// services/pagos.js
+export const pagos = UXDriven.createHttp({
+  baseUrl: 'https://pagos.ejemplo.com',
+  session: { login: '/entrar', refresh: '/renovar', logout: '/salir' },
+});
+
+await pagos.session.login({ pin });
+await pagos.get('/saldo');
+```
+
+`pagos.session` funciona como `UXDriven.session`, y admite las mismas opciones menos las de pantallas. Ver [Otra sesión](session.md#otra-sesión-para-otra-api).
+
+### Qué sesión lleva una petición
+
+La decide el cliente con el que la haces:
+
+| Cliente | Sesión |
+|---|---|
+| `createHttp` con `session: { ... }` | La suya, y nunca otra. |
+| `UXDriven.http`, y `createHttp` sin `session` | La de la app. |
+| `createHttp` con `session: false` | Ninguna. |
+
+Y solo si la URL es de los orígenes de esa sesión: el `baseUrl` y los `origins` del cliente al que pertenece. A cualquier otro sitio va sin credencial.
+
+Un origen es el esquema, el dominio y el puerto, **sin la ruta**: `/api/ventas` y `/api/rh` son el mismo. Si cada una tiene su login, dale a la segunda su `session`; si la segunda no debe recibir la credencial de la primera, `session: false`.
 
 ## En Node
 

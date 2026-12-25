@@ -42,7 +42,7 @@ Dentro de `projects/engine/src/lib`:
 |---|---|
 | `viewer/` | `DynamicViewerComponent`, el orquestador. |
 | `reactive/` | Datos observables: `store` y `watch`. No usa el DOM. |
-| `http/`, `session/` | Cliente HTTP y sesión de las apps. No suponen nada del backend y funcionan sin DOM. Los tokens no salen del cierre de `createSession`. |
+| `http/`, `session/` | Cliente HTTP y sesión de las apps. No suponen nada del backend y funcionan sin DOM. Los tokens no salen del cierre de `createSession`; cada cliente recibe la única sesión que puede llevar. |
 | `authoring/`, `extensions/` | Funciones para escribir pantallas en JavaScript, y registro de componentes, validadores y acciones propios. No usan el DOM. |
 | `components/` | Convierte los `components` del JSON en HTML, mapeos y botones. |
 | `forms/sync/` | Sincronización DOM ↔ `FormGroup`. |
@@ -120,6 +120,7 @@ npm run test:e2e
 - `e2e/app.e2e.test.js` prueba `createApp` con la app de `app/`, compilada en `dist/app`; `e2e/dialogs.e2e.test.js`, los avisos y ventanas.
 - `e2e/tools.e2e.test.js` prueba `npm start`, la compilación y `npm run preview` con copias de `app/` en una carpeta temporal.
 - `e2e/session.e2e.test.js` prueba `http`, `session` y las rutas privadas contra servidores locales, con un segundo origen.
+- `e2e/apis.e2e.test.js` prueba varias APIs con logins distintos, y que ninguna recibe la credencial de otra.
 - `e2e/i18n.e2e.test.js` prueba los idiomas: cambiar sin perder lo escrito, textos que se descargan y derecha a izquierda.
 - `e2e/testing.e2e.test.js` prueba `renderScreen` con las pantallas de `app/`.
 - `e2e/integration.e2e.test.js` prueba las piezas juntas: sesión, ventanas, avisos, pasos, archivos y panel de errores.
