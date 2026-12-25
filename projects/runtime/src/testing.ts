@@ -398,7 +398,7 @@ export async function renderScreen(module: ScreenModule, options: RenderOptions 
     },
     async click(action, params = {}) {
       const button = await find(() => {
-        const buttons = all<HTMLButtonElement>('button, input[type="submit"]').filter((button) => nameOf(button));
+        const buttons = all<HTMLButtonElement>('button, input[type="submit"], [data-dynamic-action]').filter((button) => nameOf(button));
         const button = buttons.find((candidate) => nameOf(candidate) === nameOfAction(action) && Object.entries(params).every(([name, value]) => candidate.dataset[name] === String(value)));
         if (!button) throw new Error(`La pantalla no tiene ese botón: "${action}" ${JSON.stringify(params)}. Hay: ${buttons.map(nameOf).join(', ') || 'ninguno'}.`);
         if (button.disabled) throw new Error(`El botón de "${action}" está desactivado.`);

@@ -75,7 +75,7 @@ export type FieldErrors<F> = { [Name in keyof F]?: string | string[] | null };
  */
 export interface ActionContext<D extends object = Record<string, any>, F extends object = Record<string, any>>
   extends Omit<ScreenContext, 'setTitle' | 'stores' | 'onError'> {
-  /** El nombre de la acción: el `data-dynamic-action` del botón. */
+  /** El nombre de la acción: el del `@click` del botón. */
   action: string;
   /** Atributos `data-*` del botón. */
   params: Record<string, string>;

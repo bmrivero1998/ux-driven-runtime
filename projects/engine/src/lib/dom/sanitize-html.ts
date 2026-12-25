@@ -1,11 +1,21 @@
 import DOMPurify from 'dompurify';
+import { translateEvents } from './template-events';
+
+/** Una copia propia de DOMPurify: sus reglas no afectan a otra parte de la página que también lo use. Al primer uso, porque en Node no hay `window`. */
+let purifier: ReturnType<typeof DOMPurify> | undefined;
+
+function createPurifier(): ReturnType<typeof DOMPurify> {
+  const purify = DOMPurify(window);
+  purify.addHook('beforeSanitizeAttributes', translateEvents);
+  return purify;
+}
 
 /**
  * El único saneado del motor: todo HTML que viene del JSON o de los datos pasa por aquí.
  * Los `<style>` se quitan: el visor los aísla a su sección (ver `extractStyles`).
  */
 export const sanitizeHtml = (html: unknown): string =>
-  DOMPurify.sanitize(String(html ?? ''), {
+  (purifier ??= createPurifier()).sanitize(String(html ?? ''), {
     ADD_ATTR: ['data-dynamic-action', 'data-dynamic-form'],
     FORBID_TAGS: ['style'],
   });

@@ -42,6 +42,8 @@ export * from './lib/forms/stepper/form-stepper';
 export * from './lib/forms/stepper/form-stepper.service';
 
 // DOM
+export { fieldActionOf } from './lib/dom/template-events';
+export { warnOnce } from './lib/util/warn-once';
 export { afterPress } from './lib/dom/after-press';
 export * from './lib/dom/dom-interactions.service';
 export * from './lib/dom/dynamic-inyect-css.service';

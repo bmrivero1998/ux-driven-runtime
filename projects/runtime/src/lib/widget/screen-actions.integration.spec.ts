@@ -261,6 +261,50 @@ describe('pantallas: acciones y formularios', () => {
     });
   });
 
+  describe('@click', () => {
+    let warn: jasmine.Spy;
+    beforeEach(() => (warn = spyOn(console, 'warn')));
+
+    it('ejecuta la acción de la pantalla desde cualquier elemento, con sus `data-*` en `params`', async () => {
+      await open({ template: '<p @click="guardar" @input="otra" data-id="7"><b>x</b></p>', actions: { guardar: keep } });
+      host.querySelector('b')!.click();
+      expect([context.action, context.params, context.element]).toEqual(['guardar', { id: '7' }, host.querySelector('p')!]);
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('avisa si la acción no está en la pantalla', async () => {
+      await open({ id: 'at', template: '<button type="button" @click="guadar">x</button>', actions: { guardar: keep } });
+      button('guadar').click();
+      button('guadar').click();
+      expect(warn).toHaveBeenCalledOnceWith(jasmine.stringContaining('¿Quisiste decir "guardar"?'));
+    });
+
+    it('no avisa en una pantalla suelta y sin `actions`: puede que la página escuche `actionTriggered`', async () => {
+      await open({});
+      fixture.componentRef.setInput('screenContext', null);
+      await open({ id: 'at2', template: '<button type="button" @click="like">x</button>' });
+      button('like').click();
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('funciona en el HTML de un JSON y en el de un modal', async () => {
+      action('t-json', keep);
+      fixture = TestBed.createComponent(UXDrivenViewerWidgetComponent);
+      host = fixture.nativeElement;
+      const section = [{ id_DocumentHTMLCSS: 'j', renderType: 'dynamic', htmlComponent: '<button type="button" @click="t-json" data-id="1">x</button>' }];
+      fixture.componentRef.setInput('localSchema', section);
+      fixture.detectChanges();
+      await wait();
+      button('t-json').click();
+      expect(context.params).toEqual({ id: '1' });
+      fixture.componentRef.setInput('modalSchema', [{ ...section[0], id_DocumentHTMLCSS: 'm', htmlComponent: '<i @click="t-json" data-id="2">x</i>' }]);
+      fixture.detectChanges();
+      document.querySelector<HTMLElement>('app-modal-frame i')!.click();
+      expect(context.params).toEqual({ id: '2' });
+      document.querySelector<HTMLElement>('app-modal-frame .btn-close')!.click();
+    });
+  });
+
   it('una acción propia en el modal del visor: sus errores van a los campos del modal', async () => {
     const section = (id: string, components: unknown[]) => ({ id_DocumentHTMLCSS: id, renderType: 'dynamic', components });
     let calls = 0;

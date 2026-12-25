@@ -25,7 +25,7 @@ const isExpected = (error: unknown): boolean =>
  * termina con ella y nunca falla.
  */
 export function runAction(handler: ActionHandler, payload: DynamicClickPayload, host: ActionHost): Promise<void> | undefined {
-  const { dynamicAction, ...params } = payload.clickedElement?.dataset ?? {};
+  const { dynamicAction, dynamicInput, dynamicChange, ...params } = payload.clickedElement?.dataset ?? {};
   const report = (error: unknown) => {
     if (isExpected(error)) return;
     console.error(error);

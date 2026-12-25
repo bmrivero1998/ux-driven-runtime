@@ -101,14 +101,16 @@ export class DomInteractionsService {
   ): Array<() => void> {
     const unlisten = this.renderer.listen(ctx.container, 'click', (event: Event) => {
       const target = event.target as HTMLElement;
-      const button = target.closest('button[data-dynamic-action]') as HTMLButtonElement;
+      // En cualquier elemento, no solo en un botón.
+      const button = target.closest('[data-dynamic-action]') as HTMLButtonElement;
       if (!button) return;
 
       const action = button.getAttribute('data-dynamic-action');
       if (!action) return;
 
       // El navegador enviaría también el formulario, y la acción pudo haberlo quitado ya de la página.
-      if (button.type === 'submit') event.preventDefault();
+      // Y con `<a href="#">` volvería arriba.
+      if (button.type === 'submit' || button.getAttribute('href') === '#') event.preventDefault();
 
       onActionClicked({
         action,
@@ -178,6 +180,7 @@ export class DomInteractionsService {
           if (!href) return;
 
           let scrolled = false;
+          if (href === '#' && link.hasAttribute('data-dynamic-action')) return; // es un botón
           if (href === '#') {
             // Convención estándar de HTML: href="#" (sin id) = volver al top
             // absoluto de la página. Ignora `scrollOffset` a propósito, porque

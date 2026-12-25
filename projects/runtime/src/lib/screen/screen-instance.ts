@@ -38,6 +38,11 @@ export class ScreenInstance {
     return actions && Object.hasOwn(actions, name) ? actions[name] : undefined;
   }
 
+  /** Los nombres de `actions`, o `undefined` si no exporta ninguna. */
+  get actionNames(): string[] | undefined {
+    return this.module.actions && Object.keys(this.module.actions);
+  }
+
   /** La sección con los datos actuales, o `null` si se vería igual que ahora. */
   render(onError: (message: string) => void): ApiDrivenContent | null {
     this.onError = onError;

@@ -29,6 +29,7 @@ import { isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD_ACTION } from 
 import { ActionScope } from '../actions/action-scope';
 import { showFieldErrors, showLooseErrors } from '../actions/field-errors';
 import { runAction } from '../actions/run-action';
+import { warnUnknownAction } from '../actions/unknown-action';
 import { ScreenInstance, importScreen, standaloneContext } from '../screen/screen-instance';
 import { ErrorCode } from './log-errors';
 import { keepFocus } from '../screen/keep-focus';
@@ -883,7 +884,12 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     const scope = modal?.scope ?? this.scope;
     const context = this.screenContext ?? this.ownContext;
     const handler = screen?.action(payload.action) ?? customAction(payload.action);
-    if (!handler) return;
+    if (!handler) {
+      // Suelta y sin `actions`, puede que la página escuche `actionTriggered`. En una app o con `actions`, es un error.
+      const names = screen?.actionNames ?? (this.screenContext ? [] : undefined);
+      if (screen && names && !modal) warnUnknownAction(payload, screen.id, names);
+      return;
+    }
     const onForm = (run: (form?: DynamicViewerComponent) => void) => {
       if (scope.signal.aborted) return; // ya se cambió de pantalla
       // Con los datos de ahora ya pintados: la acción pudo cambiar qué campos hay.
