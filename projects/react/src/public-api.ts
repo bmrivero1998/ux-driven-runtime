@@ -70,7 +70,9 @@ export function reactPiece<P extends object>(
       fail(error);
     };
     const update = (next: typeof options) => {
-      const props = toProps({ props: next.props ?? {}, options: next, send });
+      // Puede venir de un servidor, y sería HTML sin sanear: solo lo pone `toProps`.
+      const { dangerouslySetInnerHTML, ...given } = (next.props ?? {}) as Record<string, any>;
+      const props = toProps({ props: given as ReactPieceTools<P>['props'], options: next, send });
       root.render(createElement(Guard, { key: attempt, fail: onFail }, createElement(component, props)));
     };
     update(options);

@@ -34,6 +34,7 @@ function Counter({ id, label, date, onChange }) {
     h('i', null, date));
 }
 reactPiece('counter', Counter);
+reactPiece('plain', (props) => h('div', { id: 'plain', ...props, onChange: null }));
 
 reactPiece('field', ({ name, onEvent }) => h('input', { name, 'aria-label': name, onChange: onEvent }), ({ options, props, send }) => {
   if (props.bad) throw new Error('mal en toProps');
@@ -141,6 +142,15 @@ for (const [mode, open] of Object.entries(SERVERS)) {
     const shows = (id, text) => page.locator(`#${id}`).getByText(text, { exact: true }).waitFor();
     const taken = () => page.evaluate(() => (window.log ?? []).splice(0).sort());
 
+    test('los datos de un servidor no pueden traer HTML sin sanear', async () => {
+      await page.evaluate(() => {
+        const viewer = document.body.appendChild(document.createElement('ux-driven-viewer'));
+        viewer.screen = { template: `<div data-piece="plain" data-props='{ "title": "sí", "dangerouslySetInnerHTML": { "__html": "<img id=malo>" } }'></div>` };
+      });
+      await page.locator('#plain[title="sí"]').waitFor({ state: 'attached' });
+      assert.equal(await page.locator('#malo').count(), 0);
+    });
+
     test('al cambiar los datos conserva su estado; `send` llega a la acción; al irse se desmonta', async () => {
       assert.deepEqual(await taken(), ['+a', '+b', '+c', '+solo']);
       await page.locator('#counter-solo i').getByText('1970-01-01T00:00:00.000Z').waitFor();
@@ -236,5 +246,5 @@ test('importarlo en Node no hace nada: las pruebas de lógica funcionan', async 
   } finally {
     delete globalThis.UXDriven;
   }
-  assert.deepEqual(names, ['counter', 'field', 'fragile', 'fleeting', 'swap']);
+  assert.deepEqual(names, ['counter', 'plain', 'field', 'fragile', 'fleeting', 'swap']);
 });
