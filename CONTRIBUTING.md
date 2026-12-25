@@ -121,7 +121,7 @@ npm run test:e2e
 - Usa la librería `playwright` con el runner de Node (`node --test`), sin `@playwright/test` ni trazas. Los tests corren en serie.
 - `e2e/app.e2e.test.js` prueba `createApp` con la app de `app/`, compilada en `dist/app`; `e2e/dialogs.e2e.test.js`, los avisos y ventanas.
 - `e2e/updates.e2e.test.js` prueba que al cambiar un dato solo se toca lo que depende de él.
-- `e2e/tools.e2e.test.js` prueba `npm start`, la compilación y `npm run preview` con copias de `app/` en una carpeta temporal.
+- `e2e/tools.e2e.test.js` prueba `npm start`, la compilación y `npm run preview` con copias de `app/` en una carpeta temporal. `e2e/npm.e2e.test.js`, las librerías de npm, con paquetes de mentira.
 - `e2e/session.e2e.test.js` prueba `http`, `session` y las rutas privadas contra servidores locales, con un segundo origen.
 - `e2e/apis.e2e.test.js` prueba varias APIs con logins distintos, y que ninguna recibe la credencial de otra.
 - `e2e/i18n.e2e.test.js` prueba los idiomas: cambiar sin perder lo escrito, textos que se descargan y derecha a izquierda.

@@ -91,7 +91,7 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 | [Primeros pasos](docs/getting-started.md) | Crear un proyecto, instalación en un host, atributos del elemento, requisitos. |
 | [Formato del JSON](docs/schema.md) | Secciones, convención de HTML, `buttonConfigs`, `dataBindings`, navegación, JSON Schema y `validateSchema`. |
 | [Crear una app](docs/apps.md) | `index.js`, rutas, controladores y publicación. |
-| [Herramientas](docs/tools.md) | `npm start`, errores en pantalla, compilación, vista previa y `ux.config.mjs` (puerto, carpeta, API). |
+| [Herramientas](docs/tools.md) | `npm start`, errores en pantalla, librerías de npm, compilación, vista previa y `ux.config.mjs` (puerto, carpeta, API). |
 | [Llamar a tu API](docs/http.md) | `http`: errores, reintentos y cómo adaptarlo a cualquier backend. |
 | [Sesión y rutas privadas](docs/session.md) | `session`: entrar, salir y renovar con cookies, JWT, OAuth, API key o un SDK. |
 | [Autocompletado y tipos](docs/types.md) | Que el editor complete `UXDriven`, los campos y las acciones, también en JavaScript. |

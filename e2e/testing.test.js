@@ -29,6 +29,19 @@ test('acciones, stores, http, ventanas y sesión, sin navegador', () => assert.o
 
 test('la prueba que trae la plantilla', () => assert.ok(run('app/tests/carrito.test.js') >= 4));
 
+test('una pantalla que importa una librería de npm', () => {
+  const write = (name, content) => (fs.mkdirSync(path.dirname(path.join(project.folder, name)), { recursive: true }), fs.writeFileSync(path.join(project.folder, name), content));
+  write('node_modules/sumas/package.json', JSON.stringify({ name: 'sumas', exports: { './dos': './dos.cjs' } }));
+  write('node_modules/sumas/dos.cjs', 'exports.sumar = (a, b) => a + b;');
+  write('app/screens/sumas.js', `import { sumar } from 'sumas/dos'; export const data = { total: 0 }; export const actions = { sumar: ({ data }) => void (data.total = sumar(1, 2)) };`);
+  write('app/tests/sumas.test.js', `import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createContext } from '@uxdriven/runtime/testing';
+import * as pantalla from '../screens/sumas.js';
+test('suma', () => { const context = createContext({ data: pantalla.data }); pantalla.actions.sumar(context); assert.equal(context.data.total, 3); });`);
+  assert.equal(run('app/tests/sumas.test.js'), 1);
+});
+
 test('los ejemplos de docs/testing.md', () => {
   const docs = fs.readFileSync(path.join(ROOT, 'docs/testing.md'), 'utf8');
   const examples = [...docs.matchAll(/```js\n(.*?)```/gs)].map(([, code]) => code).filter((code) => code.includes("from 'node:test'"));

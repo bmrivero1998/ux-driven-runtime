@@ -9,6 +9,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - Avisos durante el desarrollo: un formulario que no se envía por un campo cuyo error no se ve (oculto, de tamaño cero, sin sitio para el mensaje o con `pattern=""`), y qué hacer con un `contenteditable`, un `<iframe>` o la etiqueta de otra librería que quitó el saneado.
 - **Piezas**: `UXDriven.piece('mapa', (element, { options, send, signal }) => { … })` pone tu propio código en los elementos con `data-piece="mapa"`: un mapa, un vídeo de YouTube, un `<canvas>`, una librería. Se monta y se limpia sola con la pantalla, y lo que hace se respeta al actualizarla. Ver `docs/piezas.md`.
+- **Librerías de npm**: después de `npm install swiper`, cualquier archivo de la app puede escribir `import Swiper from 'swiper'`, y un `.css`, `@import 'swiper/css'`. Funciona igual con `npm start`, al compilar y en la vista previa, sin configurar nada. Un `importmap` sigue ganando. Ver `docs/tools.md`.
 
 ### Cambiado
 
@@ -16,6 +17,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - `` html`...` `` conserva el espacio del principio y del final si no tiene un salto de línea: `` html`a${html` <em>x</em>`}` ``.
 - `data-piece` tiene ahora un significado: si ya lo usabas para otra cosa, durante el desarrollo se avisa de que no hay ninguna pieza con ese nombre.
 - Un elemento no se reutiliza para otro con distinto `data-piece`: se crea de nuevo.
+- Un `import` sin `./` que no está instalado dice `Falta "swiper". Instálala con: npm install swiper`.
 
 ### Corregido
 

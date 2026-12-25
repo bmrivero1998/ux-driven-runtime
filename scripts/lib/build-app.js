@@ -5,6 +5,7 @@ const zlib = require('zlib');
 const { CODE, HASHED, bundleApp, slash } = require('./bundle');
 const { injectHead, rewriteTags } = require('./html');
 const { isFile } = require('./http');
+const { findImports } = require('./npm');
 const { prerender } = require('./prerender');
 
 const FONT = /\.(woff2?|ttf|otf|eot)$/i;
@@ -128,6 +129,13 @@ async function buildApp(options) {
       const { folder, text } = pending[i];
       if (isLoose && (text.includes(name) || text.includes(path.posix.relative(folder, name)))) copyCode(name);
     }
+  }
+
+  // Un worker, por ejemplo: en desarrollo sí encontraría la librería.
+  for (const [name, content] of copied) {
+    if (!/\.m?js$/.test(name)) continue;
+    const asked = (await findImports(String(content))).map((found) => found.asked).filter((found) => !bundle.isMapped(found));
+    if (asked.length > 0) warnings.add(`${name} se publica sin empaquetar, y ahí no se puede importar ${asked.map((found) => `"${found}"`).join(', ')}.`);
   }
 
   // Una fuente de un CSS ya va en `immutable/`: con su nombre, solo si algo más la pide.
