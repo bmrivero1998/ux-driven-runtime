@@ -1,4 +1,4 @@
-import { SCREEN_NAMES, ScreenModule, ScreenRoute, Session, session, sessionControl } from '@uxdriven/engine';
+import { Actions, SCREEN_NAMES, ScreenModule, ScreenRoute, Session, session, sessionControl } from '@uxdriven/engine';
 
 /** Cómo importar una pantalla. Con `() => import(...)` se descarga solo al abrirla. */
 export type ScreenSource = ScreenModule | (() => ScreenModule | Promise<ScreenModule>);
@@ -20,16 +20,25 @@ export interface GuardedRoute {
   guard?: (context: GuardContext) => boolean | string | Promise<boolean | string>;
 }
 
-export type RouteTarget = ScreenSource | GuardedRoute;
+/** Una ruta cuya pantalla describe tu servidor. Ver `docs/apps.md`. */
+export interface ServerRoute extends Omit<GuardedRoute, 'screen'> {
+  /** De dónde pedirla en cada visita, con `http`: `/screens/producto/:id`. Los `:param` son los de la ruta. */
+  from: string;
+  /** Lo que hacen sus botones, por su nombre. El servidor solo puede nombrarlas. */
+  actions?: Actions<any, any> | object;
+}
+
+export type RouteTarget = ScreenSource | GuardedRoute | ServerRoute;
 
 export const FORBIDDEN: ScreenModule = {
   title: '{{ t.ux.app.forbiddenTitle }}',
   template: '<h1>{{ t.ux.app.forbidden }}</h1><p><a href="/">{{ t.ux.app.home }}</a></p>',
 };
 
-export const toGuarded = (target: RouteTarget): GuardedRoute => ('screen' in target ? target : { screen: target });
+const hasOptions = (target: RouteTarget): target is GuardedRoute | ServerRoute => 'screen' in target || 'from' in target;
+export const toGuarded = (target: RouteTarget): GuardedRoute | ServerRoute => (hasOptions(target) ? target : { screen: target });
 
-const ROUTE_NAMES = ['screen', 'auth', 'roles', 'guard'];
+const ACCESS_NAMES = ['auth', 'roles', 'guard'] as const;
 /** Nombres con los que se intenta proteger una pantalla, aquí o en otros frameworks. */
 const ACCESS = /^(auth(enticated|orized|Required)?|(is|needs?|requires?)_?(auth|login|session|user|private|protected)\w*|loginRequired|roles?|guards?|permissions?|private|protected|canActivate|beforeEnter|middleware|privad[oa]|protegid[oa]|permisos?|rol)$/i;
 export const isAccess = (name: string): boolean => ACCESS.test(name);
@@ -38,18 +47,30 @@ export const isAccess = (name: string): boolean => ACCESS.test(name);
  * Por qué no se puede abrir una ruta, si lo que pide para entrar está mal
  * escrito: sin decirlo, una pantalla privada quedaría abierta.
  */
-export function routeProblem(target: RouteTarget, isRoute = 'screen' in target): string | undefined {
+export function routeProblem(target: RouteTarget, isRoute = hasOptions(target)): string | undefined {
   if (typeof target === 'function') return undefined;
-  const unknown = Object.keys(target).filter((name) => (isRoute ? !ROUTE_NAMES.includes(name) : !SCREEN_NAMES.includes(name) && isAccess(name)));
+  const known: string[] = [...('from' in target ? ['from', 'actions'] : ['screen']), ...ACCESS_NAMES];
+  const unknown = Object.keys(target).filter((name) => (isRoute ? !known.includes(name) : !SCREEN_NAMES.includes(name) && isAccess(name)));
   if (unknown.length > 0) {
     return `no se abre: ${unknown.map((name) => `"${name}"`).join(', ')} no es una opción. Para que sea privada, { screen: () => import('./screens/...'), auth: true }; por rol, "roles: ['admin']"; con tu propia regla, "guard: ({ session }) => ...".`;
   }
   // Una condición sin valor es casi siempre un nombre mal escrito: `roles: ROLES.admn`.
-  const empty = isRoute && (['auth', 'roles', 'guard'] as const).find((name) => name in target && ((target as GuardedRoute)[name] ?? '') === '');
+  const empty = isRoute && ACCESS_NAMES.find((name) => name in target && ((target as GuardedRoute)[name] ?? '') === '');
   return empty ? `no se abre: "${empty}" no tiene valor. Pónselo, o quítalo si cualquiera puede entrar.` : undefined;
 }
 
-export const isPrivate = ({ auth, roles }: GuardedRoute): boolean => !!(auth || roles);
+/** La dirección de `from` con los `:param` de la ruta. Los que no estén en `path` son un error al escribirla. */
+export function serverUrl(from: string, params: Record<string, string>): string {
+  return from.replace(/:([A-Za-z_]\w*)/g, (_, name) => encodeURIComponent(params[name]));
+}
+export function fromProblem(path: string, target: RouteTarget): string | undefined {
+  if (!('from' in target)) return undefined;
+  if (typeof target.from !== 'string' || !target.from) return `necesita en "from" la dirección de su pantalla: { from: '/screens/promo' }.`;
+  const missing = [...target.from.matchAll(/:([A-Za-z_]\w*)/g)].find(([param]) => !path.split('/').includes(param));
+  return missing && `pide "${target.from}", y "${missing[0]}" no está en la ruta.`;
+}
+
+export const isPrivate = ({ auth, roles }: GuardedRoute | ServerRoute): boolean => !!(auth || roles);
 
 /** ¿Es la pantalla para entrar? */
 export const isLogin = (path: string): boolean => {
@@ -59,7 +80,7 @@ export const isLogin = (path: string): boolean => {
 };
 
 /** Decide si se abre la ruta: `true`, `false` si falta permiso, o la ruta a la que ir. */
-export async function checkAccess(entry: GuardedRoute, context: GuardContext, here: string): Promise<boolean | string> {
+export async function checkAccess(entry: GuardedRoute | ServerRoute, context: GuardContext, here: string): Promise<boolean | string> {
   const { path } = context.route;
   const mustWait = isPrivate(entry) || entry.guard || isLogin(path);
   if (mustWait) await sessionControl()?.restored();

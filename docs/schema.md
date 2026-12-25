@@ -1,6 +1,18 @@
 # Formato del JSON
 
-Es un **arreglo** de "secciones". Cada objeto:
+Lo más sencillo es describir la pantalla, igual que en un [archivo](components.md#en-un-archivo-de-pantalla):
+
+```json
+{
+  "title": "Hola",
+  "data": { "nombre": "Ana" },
+  "components": [{ "type": "text", "as": "h1", "text": "Hola, {{ nombre }}" }]
+}
+```
+
+Vale en una [ruta con `from`](apps.md#pantallas-que-describe-tu-servidor), en `api-url` y en `localSchema`. Las acciones registradas reciben `data`, y al cambiarlo la pantalla se actualiza. En lugar de `components` puede llevar `template` o `sections`. En el elemento, `title` no se usa.
+
+Para varias partes independientes, con su HTML, su CSS y su formulario, está el formato de **secciones**, que es lo que explica el resto de esta página. Es un **arreglo** de "secciones". Cada objeto:
 
 ```json
 {

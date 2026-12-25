@@ -466,15 +466,15 @@ test('toast: se anuncia según su tipo, no quita el foco, se cierra y no deja re
 });
 
 test('toast: con el ratón o el foco encima no se va; su botón ejecuta la acción', async () => {
-  await openHost(() => UXDriven.toast('Borrado', { duration: 300, action: { text: 'Deshacer', run: () => { window.undone = true; } } }));
+  await openHost(() => UXDriven.toast('Borrado', { duration: 1200, action: { text: 'Deshacer', run: () => { window.undone = true; } } }));
   await button('Abrir').click();
   const toast = page.locator('.ux-toast');
   await toast.hover();
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(1600);
   assert.equal(await toast.count(), 1);
   await button('Deshacer').focus();
   await page.mouse.move(1, 1);
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(1600);
   assert.equal(await toast.count(), 1);
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => window.undone), true);

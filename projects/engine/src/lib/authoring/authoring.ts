@@ -128,7 +128,8 @@ export function table<T extends object = any>(options: TableOptions<T>): TableCo
  *
  *     html`<ul>${items.map((item) => html`<li>${item.nombre}</li>`)}</ul>`
  *
- * En un atributo, `disabled="${false}"` lo quita. Ver `template-holes.ts`.
+ * En un atributo, `disabled="${false}"` lo quita, y `undefined` o `null`, cualquiera.
+ * Ver `template-holes.ts`.
  */
 export function html(strings: TemplateStringsArray, ...values: Content[]): HtmlComponent {
   const children: UIComponent[] = [];
@@ -151,7 +152,15 @@ export function html(strings: TemplateStringsArray, ...values: Content[]): HtmlC
     const hole = holes[i - 1];
     return result + (hole ? (hole.inTag ? inTag(hole, values[i - 1]) : attribute(hole, values[i - 1])) : insert(values[i - 1])) + part;
   });
-  return made({ type: 'html', html: markup.trim(), ...(children.length > 0 ? { children } : {}) });
+  return made({ type: 'html', html: trimLines(markup), ...(children.length > 0 ? { children } : {}) });
+}
+
+/** Quita el espacio de los extremos si tiene un salto de línea: es la sangría. Uno suelto separa palabras. */
+function trimLines(markup: string): string {
+  const content = markup.trim();
+  const start = markup.indexOf(content);
+  const outer = (space: string) => (space.includes('\n') ? '' : space);
+  return outer(markup.slice(0, start)) + content + outer(markup.slice(start + content.length));
 }
 
 /** CSS como texto. La etiqueta sirve para que el editor lo coloree. */

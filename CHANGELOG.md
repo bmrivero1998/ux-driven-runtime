@@ -3,6 +3,38 @@
 Los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [2.0.0-beta.2] - 2026-12-25
+
+### Añadido
+
+- **Describe la pantalla**: un archivo de pantalla puede exportar `components`, la lista de lo que se ve, en lugar de `template`: `[{ type: 'text', text: 'Hola, {{ nombre }}' }]`, o una función de los datos. También en `createApp`, en `UXDriven.modal` y ya pintada al compilar. Tipo `Components`. Ver `docs/components.md`.
+- **Componentes nuevos**: `link`, `image` y `piece`; `disabled` en `button`, `as` en `container` (`section`, `ul`, `li`…) y `role` en `text`. Ver `docs/components.md`.
+- **Pantallas que describe tu servidor**: `'/producto/:id': { from: '/screens/producto/:id', actions, auth }`. Se pide en cada visita y responde `{ title, data, components }`; solo datos, nunca código. Ver `docs/apps.md`.
+- `api-url` y `localSchema` de `<ux-driven-viewer>`, `validateSchema` y el JSON Schema admiten esa misma descripción, además del arreglo de secciones.
+- Avisos durante el desarrollo: un formulario que no se envía por un campo cuyo error no se ve (oculto, de tamaño cero, sin sitio para el mensaje o con `pattern=""`), y qué hacer con un `contenteditable`, un `<iframe>` o la etiqueta de otra librería que quitó el saneado.
+- **Piezas**: `UXDriven.piece('mapa', (element, { options, send, signal }) => { … })` pone tu propio código en los elementos con `data-piece="mapa"`: un mapa, un vídeo de YouTube, un `<canvas>`, una librería. Se monta y se limpia sola con la pantalla, y lo que hace se respeta al actualizarla. Ver `docs/piezas.md`.
+- **Piezas que se actualizan**: si devuelven `{ update, destroy }`, al cambiar sus `data-*` reciben los nuevos sin volver a empezar. `data-props="${objeto}"` les pasa un objeto o una lista, y `fail(error)` avisa de un error posterior. Ver `docs/piezas.md`.
+- **Componentes de React**: el paquete opcional `@uxdriven/react` los pone en una pantalla con una línea, `reactPiece('calendar', DayPicker, ({ props, send }) => ({ ...props, onSelect: send }))`. Conservan su estado al actualizarse. Ver `docs/react.md`.
+- **Librerías de npm**: después de `npm install swiper`, cualquier archivo de la app puede escribir `import Swiper from 'swiper'`, y un `.css`, `@import 'swiper/css'`. Funciona igual con `npm start`, al compilar y en la vista previa, sin configurar nada. Un `importmap` sigue ganando. Ver `docs/tools.md`.
+- **Varios formularios en una pantalla**: `<form @submit="guardar(${id})">`, también en listas, condiciones y ventanas. Cada uno valida y envía solo sus campos; `values`, `setErrors`, `setValues` y `reset` son del suyo. Con `novalidate`, la acción se ejecuta aunque falte algo. La acción `submit` sigue igual. En las pruebas, `click('guardar', [2])` y `fill(valores, 'guardar', [2])`. Ver `docs/javascript.md`.
+- `fetchpriority` en un `<img>`.
+
+### Cambiado
+
+- La documentación y la plantilla `minima` empiezan por describir la pantalla.
+- `contentUpdated` y `ready` se emiten con el contenido ya en la página; antes, justo antes de pintarlo. `updateSections` lo pinta en el acto.
+- En `` html`...` `` y en `{{ }}`, un atributo cuyo valor entero es `undefined` o `null` no se pone. Antes quedaba vacío: `src=""`, o un `pattern=""` que no dejaba enviar.
+- `` html`...` `` conserva el espacio del principio y del final si no tiene un salto de línea: `` html`a${html` <em>x</em>`}` ``.
+- `data-piece` tiene ahora un significado: si ya lo usabas para otra cosa, durante el desarrollo se avisa de que no hay ninguna pieza con ese nombre.
+- Un elemento no se reutiliza para otro con distinto `data-piece`: se crea de nuevo.
+- Un `import` sin `./` que no está instalado dice `Falta "swiper". Instálala con: npm install swiper`.
+
+### Corregido
+
+- `inputMask`: escribir letras donde van números ya no llena el campo con los `9` de la máscara: `(999) 999-9999` se enviaba como un teléfono inventado. Lo que no vale en su lugar se descarta.
+- Unos radios o un `<select>` cuyas opciones cambian ya no se quedan con una elección que no existe: manda el `checked` o el `selected` de la plantilla (en `fields`, `value`).
+- Quitar el `#ancla` de la URL con `history.replaceState` nada más abrir la página ya no la recarga.
+
 ## [2.0.0-beta.1] - 2026-12-25
 
 ### Añadido

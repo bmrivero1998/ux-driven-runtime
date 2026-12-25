@@ -19,14 +19,17 @@ declare global {
     type ActionContext<D extends object = Record<string, any>, F extends object = Record<string, any>> = api.ActionContext<D, F>;
     type Actions<D extends object = Record<string, any>, F extends object = Record<string, any>> = api.Actions<D, F>;
     type AppConfig = api.AppConfig;
+    type Components<D extends object = Record<string, any>, S extends object = Record<string, any>, F extends object = Record<string, any>> = api.Components<D, S, F>;
     type ContextOf<S extends object> = api.ContextOf<S>;
     type Fields = api.Fields;
     type FieldsFunction<D extends object = Record<string, any>, S extends object = Record<string, any>> = api.FieldsFunction<D, S>;
     type HttpConfig = api.HttpConfig;
     type I18nConfig = api.I18nConfig;
     type Messages = api.Messages;
+    type Piece = api.Piece;
     type SessionConfig = api.SessionConfig;
     type Template<D extends object = Record<string, any>, S extends object = Record<string, any>, F extends object = Record<string, any>> = api.Template<D, S, F>;
+    type UIComponent = api.UIComponent;
     type Validate<D extends object = Record<string, any>, S extends object = Record<string, any>, F extends object = Record<string, any>> = api.Validate<D, S, F>;
   }
 

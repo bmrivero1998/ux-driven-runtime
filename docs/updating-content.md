@@ -62,7 +62,7 @@ Para **quitar** una sección, reenvía el JSON completo sin ella (una `dynamic` 
 
 ## Evento `contentUpdated`
 
-Se emite cada vez que cambia algo en pantalla (no si fue `unchanged`):
+Se emite cada vez que cambia algo en pantalla (no si fue `unchanged`), con el contenido ya en la página y sus [piezas](piezas.md) montadas:
 
 ```js
 viewer.addEventListener('contentUpdated', (e) => {

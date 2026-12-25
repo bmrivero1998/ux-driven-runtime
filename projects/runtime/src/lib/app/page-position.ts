@@ -84,6 +84,8 @@ export function keepPosition(content: HTMLElement, top: number): AbortController
 export function atAnchor(): () => boolean {
   let shown: Element | null = null;
   return () => {
+    // La página quitó el ancla con `history`: ya no hay a dónde ir, y sin ella `replace` recargaría.
+    if (location.hash.length < 2) return true;
     const target = findAnchor(location.hash);
     if (!target) return false;
     if (target !== shown) {

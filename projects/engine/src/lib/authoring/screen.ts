@@ -7,6 +7,7 @@ import { Translate, t } from '../i18n/i18n';
 import { html } from './authoring';
 import { INPUT_TYPES } from '../components/expand-components';
 import { warnOnce } from '../util/warn-once';
+import { fillComponents, listComponents } from './description';
 import { warnMissingHtml } from './template-holes';
 
 type FieldOptions<T> = Omit<T, 'name' | 'type'>;
@@ -59,6 +60,14 @@ export type Template<D extends object = Record<string, any>, S extends object = 
 ) => Content;
 
 /**
+ * `components` como función: la lista de lo que se ve, según los datos. Los mismos tipos que `Template`.
+ * Una lista fija se anota con `UXDriven.UIComponent[]`.
+ */
+export type Components<D extends object = Record<string, any>, S extends object = Record<string, any>, F extends object = Record<string, any>> = (
+  scope: TemplateScope<D, S, F>,
+) => Content;
+
+/**
  * `validate`: revisa el formulario entero, para lo que no depende de un solo
  * campo. Devuelve el mensaje de cada campo que esté mal.
  */
@@ -75,7 +84,7 @@ export type TemplateScope<D extends object = Record<string, any>, S extends obje
   S & {
     /** Los campos, listos para colocarlos: `${fields.correo}`. */
     fields: { [Name in keyof FieldsOf<F>]: UIComponent };
-    /** Lo escrito en el formulario, solo para leerlo: `${values.buscar}`. La plantilla se repite al cambiar lo que lea. */
+    /** Lo escrito en el formulario de la pantalla (no en un `<form @submit>`), solo para leerlo: `${values.buscar}`. La plantilla se repite al cambiar lo que lea. */
     values: Readonly<FormValues<FieldsOf<F>> & Record<string, any>>;
     /** Un texto en el idioma de la app: `t('saludo', { nombre })`. */
     t: Translate;
@@ -84,11 +93,7 @@ export type TemplateScope<D extends object = Record<string, any>, S extends obje
     session: Session;
   };
 
-/**
- * Un archivo de pantalla: un módulo que exporta estas constantes, siempre con
- * estos nombres. Solo `template` es obligatoria. Ver `docs/javascript.md`.
- */
-export interface ScreenModule {
+interface ScreenBase {
   /** Título de la pestaña, en una app con rutas. Admite `{{ dato }}`. */
   title?: string;
   /** Identifica la pantalla y su formulario. Por defecto `screen`. */
@@ -99,17 +104,25 @@ export interface ScreenModule {
   data?: Record<string, any>;
   /** CSS que solo afecta a esta pantalla. */
   styles?: string;
-  /** Texto con `{{ dato }}` y `{{ t.clave }}`, o una función si necesitas listas o condiciones. */
-  template: string | ((data: any) => Content);
+  /** Lo que se ve, descrito: `[{ type: 'text', text: 'Hola, {{ nombre }}' }]`. Una función si necesitas listas o condiciones. Ver `docs/components.md`. */
+  components?: Array<UIComponent | object> | ((data: any) => Content | object);
+  /** Lo que se ve, con tu propio HTML: texto con `{{ dato }}` y `{{ t.clave }}`, o una función si necesitas listas o condiciones. */
+  template?: string | ((data: any) => Content);
   /** Los campos del formulario, por su nombre. Se colocan con `{{ fields.correo }}`. Una función si dependen de los datos o del idioma: `({ t }) => ({ nombre: { label: t('nombre') } })`. */
   fields?: Fields | ((scope: any) => Fields);
   /** Revisa el formulario entero con cada cambio: `({ values, data }) => (values.monto > data.saldo ? { monto: 'Supera tu saldo.' } : {})`. */
   validate?: (scope: any) => Record<string, unknown>;
-  /** Por el nombre del botón. `load` se ejecuta al abrir la pantalla; `submit`, al enviar un formulario válido, y `scroll`, al desplazar la página. */
+  /** Por el nombre del botón. `load` se ejecuta al abrir la pantalla; `submit`, al enviar un formulario válido (los de un `<form @submit="guardar">` ejecutan `guardar`), y `scroll`, al desplazar la página. */
   actions?: Actions<any, any> | object;
 }
 
-export const SCREEN_NAMES = ['id', 'formId', 'title', 'data', 'styles', 'template', 'fields', 'validate', 'actions'];
+/**
+ * Un archivo de pantalla: un módulo que exporta estas constantes, siempre con
+ * estos nombres. Hace falta `components` o `template`. Ver `docs/lo-basico.md`.
+ */
+export type ScreenModule = ScreenBase & ({ components: NonNullable<ScreenBase['components']> } | { template: NonNullable<ScreenBase['template']> });
+
+export const SCREEN_NAMES = ['id', 'formId', 'title', 'data', 'styles', 'components', 'template', 'fields', 'validate', 'actions'];
 export const screenId = (module: ScreenModule): string => module.id || 'screen';
 
 /**
@@ -121,9 +134,11 @@ export function screen(
   data: Record<string, any> = module.data ?? {},
   onError: (message: string) => void = (message) => console.warn(message),
 ): ApiDrivenContent {
-  const { template, styles } = module;
-  if (typeof template !== 'string' && typeof template !== 'function') {
-    throw new Error('La pantalla necesita exportar "template": un texto o una función.');
+  const { template, components, styles } = module;
+  if (template !== undefined && components !== undefined) throw new Error('La pantalla tiene "components" y "template": deja solo uno. En "components" puedes poner HTML con { type: \'html\', html: \'…\' }.');
+  if (components !== undefined && !Array.isArray(components) && typeof components !== 'function') throw new Error('"components" debe ser una lista, o una función que la devuelva.');
+  if (components === undefined && typeof template !== 'string' && typeof template !== 'function') {
+    throw new Error('La pantalla no dice qué se ve: exporta "components" (una lista) o "template" (tu HTML).');
   }
 
   const fields: Record<string, UIComponent> = {};
@@ -131,7 +146,7 @@ export function screen(
   for (const [name, options] of Object.entries((typeof module.fields === 'function' ? module.fields(scope) : module.fields) ?? {})) {
     fields[name] = made(fieldOf(name, options));
   }
-  const content = typeof template === 'function' ? template(scope) : interpolate(template, scope, onError);
+  const content = components ? listOf(components, scope, onError) : typeof template === 'function' ? template(scope) : interpolate(template!, scope, onError);
   if (globalThis.UX_DEV !== false) warnMissingHtml(content);
 
   return {
@@ -139,8 +154,17 @@ export function screen(
     renderType: 'dynamic',
     ...(module.formId ? { formId: module.formId } : {}),
     ...(styles ? { cssComponent: styles } : {}),
-    components: toComponents(content, isMade),
+    components: components ? (content as UIComponent[]) : toComponents(content, isMade),
   };
+}
+
+function listOf(components: NonNullable<ScreenModule['components']>, scope: Record<string, unknown>, onError: (message: string) => void): UIComponent[] {
+  if (typeof components !== 'function') {
+    return listComponents(fillComponents(components, { read: (path) => readPath(path, scope, onError), html: (source) => interpolate(source, scope, onError) }));
+  }
+  const [, braces] = (globalThis.UX_DEV !== false && /\{\{\s*([\w$.]+)\s*\}\}/.exec(String(components))) || [];
+  if (braces) warnOnce(`[UXDriven] "{{ ${braces} }}" solo vale si "components" es una lista. En una función escribe el dato: text: ${braces}, o \`Hola, \${${braces}}\`.`);
+  return listComponents(components(scope));
 }
 
 /** Un campo de `fields` como componente: `type: 'email'` es un `input` con `inputType: 'email'`. */
@@ -175,14 +199,14 @@ export const screenTitle = (module: ScreenModule, data: Record<string, unknown>)
 /** El dato en `ruta.al.dato`: entre propiedades propias, y las que calcula su clase (`get total()`). `t.clave` es un texto de la app, salvo que haya un dato llamado `t`. */
 export function readPath(path: string, scope: Record<string, unknown>, onError: (message: string) => void): Content {
   if (!/^[\p{L}\p{N}_$]+(\.[\p{L}\p{N}_$]+)*$/u.test(path)) {
-    onError(`"{{ ${path} }}" no es válido: solo admite el nombre de un dato. Para lógica, escribe "template" como función.`);
+    onError(`"{{ ${path} }}" no es válido: solo admite el nombre de un dato. Para lógica, escribe "components" o "template" como función.`);
     return '';
   }
   const translate = Object.hasOwn(scope, 't') ? scope['t'] : t;
   if (path.startsWith('t.') && typeof translate === 'function') return translate(path.slice(2));
   let value: unknown = scope;
   for (const key of path.split('.')) {
-    if (value === null) return ''; // aún no hay dato, como `session.user` antes de entrar
+    if (value === null) return null; // aún no hay dato, como `session.user` antes de entrar
     if (typeof value !== 'object' || value === null || !hasMember(value, key)) {
       onError(`"{{ ${path} }}" no existe: no está en "data", "fields" ni en los "stores" de la app.`);
       return '';
@@ -190,7 +214,7 @@ export function readPath(path: string, scope: Record<string, unknown>, onError: 
     value = (value as Record<string, unknown>)[key];
   }
   if (typeof value === 'function') {
-    onError(`"{{ ${path} }}" es una función. Para llamarla, escribe "template" como función; o conviértela en un dato calculado: get ${path.split('.').at(-1)}() { ... }.`);
+    onError(`"{{ ${path} }}" es una función. Para llamarla, escribe "components" o "template" como función; o conviértela en un dato calculado: get ${path.split('.').at(-1)}() { ... }.`);
     return '';
   }
   return value as Content;

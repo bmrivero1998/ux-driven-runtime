@@ -18,10 +18,12 @@ export { COMPONENT_STYLES } from './lib/components/component-styles';
 
 // Pantallas en JavaScript y extensiones
 export * from './authoring';
+export { DESCRIBED, type DescribedScreen, describedScreen } from './lib/authoring/description';
 export { SCREEN_NAMES, readPath, screenId, screenTitle } from './lib/authoring/screen';
 export { Observer, copyData, hasMember, instanceProblem, isReactive, methodNames, reactive, withData } from './lib/reactive/reactive';
 export { languageVersion, localize, text as frameworkText } from './lib/i18n/i18n';
 export { customAction, escapeHtml } from './lib/extensions/registry';
+export { type PieceFailure, refreshPieces } from './lib/extensions/pieces';
 export { messageOf } from './lib/forms/validation/field-errors';
 export { deepEqual } from './lib/util/deep-equal';
 export { sessionControl } from './lib/session/session';
@@ -45,6 +47,8 @@ export * from './lib/forms/stepper/form-stepper.service';
 
 // DOM
 export { moveBefore } from './lib/dom/live-html';
+export { isFocusLost, keepFocus, rememberControl } from './lib/dom/keep-focus';
+export { closest } from './lib/util/closest';
 export { warnOnce } from './lib/util/warn-once';
 export { afterPress } from './lib/dom/after-press';
 export * from './lib/dom/dom-interactions.service';

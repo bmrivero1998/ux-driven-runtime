@@ -7,14 +7,15 @@ Para quien mantiene el proyecto. Los paquetes, en el orden en que se publican:
 | `@uxdriven/core` | `dist/core` | El núcleo, como librería. |
 | `@uxdriven/engine` | `dist/engine` | El motor, como librería. Usa `core`. |
 | `@uxdriven/runtime` | `dist/runtime` | El script del widget, sus tipos, las herramientas de prueba y el comando `uxdriven`. |
+| `@uxdriven/react` | `dist/react` | Componentes de React como piezas. Opcional; usa el global de `runtime`. |
 | `@uxdriven/create` | `dist/create` | `npm create @uxdriven`. El proyecto que crea usa `runtime`. |
 
 ## La versión
 
-Los cuatro comparten la del `package.json` de la raíz. Se cambia en ese único sitio, y no crea ninguna etiqueta de git:
+Los cinco comparten la del `package.json` de la raíz. Se cambia en ese único sitio, y no crea ninguna etiqueta de git:
 
 ```bash
-npm version 2.0.0-beta.1 --no-git-tag-version
+npm version 2.0.0-beta.2 --no-git-tag-version
 ```
 
 La primera en npm fue la **2.0.0-beta.0**. Las betas se publican con la etiqueta `beta`; la 2.0.0, sin ella.
@@ -36,6 +37,7 @@ npm login
 npm publish ./dist/core --access public --tag beta
 npm publish ./dist/engine --access public --tag beta
 npm publish ./dist/runtime --access public --tag beta
+npm publish ./dist/react --access public --tag beta
 npm publish ./dist/create --access public --tag beta
 ```
 
@@ -46,6 +48,8 @@ npm publish ./dist/create --access public --tag beta
 - Si npm la deja en espera (*Staged Packages*, en la página de tu cuenta o de la organización), apruébala ahí. Mientras tanto aparece como `0.0.0-stage`, y puede tardar unos minutos en verse.
 - Una versión publicada no se puede reemplazar. Si algo salió mal, sube la versión y publica de nuevo.
 
+**Un paquete nuevo**, como `@uxdriven/react` en la 2.0.0-beta.2, también se publica a mano la primera vez, solo ese y después de `runtime`. Desde GitHub Actions, la ejecución se detiene al llegar a él: publícalo, conéctalo y vuelve a ejecutarla.
+
 Compruébalo en una carpeta vacía: `npm create @uxdriven@beta prueba`.
 
 ## Las siguientes, desde GitHub Actions
@@ -54,7 +58,7 @@ Con [Trusted Publishing](https://docs.npmjs.com/trusted-publishers), GitHub se i
 
 ### Conectar los paquetes
 
-En npmjs.com, en **cada uno** de los cuatro: *Settings* → *Trusted Publisher* → *GitHub Actions*.
+En npmjs.com, en **cada uno** de los cinco: *Settings* → *Trusted Publisher* → *GitHub Actions*.
 
 | Campo | Valor |
 |---|---|

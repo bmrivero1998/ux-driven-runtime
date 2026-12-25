@@ -59,26 +59,27 @@ export class InputMaskingService {
   applyMask(rawValue: string, mask: string): { formatted: string; clean: string } {
     const cleanedInput = rawValue.replace(/[^a-zA-Z0-9]/g, '');
     let formatted = '';
+    let literals = ''; // los que van antes del siguiente carácter que se acepte
     let valueIndex = 0;
     let maskIndex = 0;
 
     while (maskIndex < mask.length && valueIndex < cleanedInput.length) {
       const maskChar = mask[maskIndex];
       const inputChar = cleanedInput[valueIndex];
+      const accepted = maskChar === '9' ? /[0-9]/ : maskChar.toLowerCase() === 'x' ? /[a-zA-Z]/ : maskChar === '*' ? /[a-zA-Z0-9]/ : null;
 
-      const isDigit = maskChar === '9' && /[0-9]/.test(inputChar);
-      const isAlpha = maskChar.toLowerCase() === 'x' && /[a-zA-Z]/.test(inputChar);
-      const isAlphaNum = maskChar === '*' && /[a-zA-Z0-9]/.test(inputChar);
-
-      if (isDigit || isAlpha || isAlphaNum) {
-        formatted += isAlpha ? inputChar.toUpperCase() : inputChar;
-        valueIndex++;
+      if (!accepted) {
+        literals += maskChar;
         maskIndex++;
-      } else {
-        formatted += maskChar;
-        if (inputChar === maskChar) valueIndex++;
+        if (inputChar !== maskChar) continue;
+        formatted += literals;
+        literals = '';
+      } else if (accepted.test(inputChar)) {
+        formatted += literals + (maskChar.toLowerCase() === 'x' ? inputChar.toUpperCase() : inputChar);
+        literals = '';
         maskIndex++;
       }
+      valueIndex++; // el que no vale en ese lugar se descarta
     }
 
     return { formatted, clean: formatted.replace(/[^a-zA-Z0-9]/g, '') };

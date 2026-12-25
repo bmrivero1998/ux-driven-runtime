@@ -75,6 +75,19 @@ describe('LiveHtml', () => {
     (all('select')[0] as HTMLSelectElement).value = 'a';
     select('<option>c</option><option selected>b</option><option>a</option>');
     expect(value()).toBe('a');
+    select('<option>c</option><option selected>b</option>');
+    expect(value()).toBe('b');
+  });
+
+  it('en un <select multiple>, si nada de lo elegido sigue, lo que diga el HTML', () => {
+    const select = (options: string) => content.update(`<select multiple>${options}</select>`);
+    const values = () => Array.from((all('select')[0] as HTMLSelectElement).selectedOptions, ({ value }) => value);
+    select('<option selected>a</option><option>b</option><option>c</option>');
+    Array.from((all('select')[0] as HTMLSelectElement).options).forEach((option) => (option.selected = option.value !== 'a'));
+    select('<option selected>a</option><option>c</option>');
+    expect(values()).toEqual(['c']);
+    select('<option>x</option><option selected>y</option>');
+    expect(values()).toEqual(['y']);
   });
 
   it('la selección de un campo y lo que estaba desplazado siguen igual', () => {

@@ -259,6 +259,16 @@ test('un ancla al abrir la página, y de otra pantalla, espera al contenido que 
   await page.waitForFunction(() => window.opened.length === 1 && window.scrollY === 0);
 });
 
+test('quitar el ancla de la URL con `history` nada más abrir no recarga la página', async () => {
+  await open('/#faq');
+  await settles('#faq');
+  await page.evaluate(() => { window.sigue = true; history.replaceState(history.state, '', location.pathname); });
+  // Algo cambia de tamaño, como al llegar una imagen.
+  await page.evaluate(() => { document.querySelector('#contenido').style.height = '300px'; });
+  await page.waitForTimeout(500);
+  assert.deepEqual([await here(), await page.evaluate(() => window.sigue)], ['/', true]);
+});
+
 test('en una carpeta del sitio, con `base`', async () => {
   await open('/carpeta/', { options: { base: '/carpeta' } });
   await page.getByLabel('Nombre').fill('Ana');

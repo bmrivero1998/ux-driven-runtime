@@ -103,6 +103,7 @@ export const actions = {
 };
 ```
 
+- También sin archivo: `UXDriven.modal({ title: 'Tu nombre', components: [ … ], actions: { … } })`.
 - Lo que pases en `data` se une al `data` de la pantalla.
 - Un objeto que ya esté en el `data` de otra pantalla o en un `store` **se comparte**: si la ventana lo cambia, cambia en los dos sitios. Para poder cancelar, devuelve los cambios con `close`, como en el ejemplo, o pasa una copia: `{ ...data.cliente }`.
 - `title` es el título de la ventana. Sin él, la nombra el primer encabezado de la plantilla.

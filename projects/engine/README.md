@@ -1,6 +1,6 @@
 # @uxdriven/engine
 
-Motor de UI dinámica (Backend-Driven UI), sin framework. Renderiza HTML y CSS descritos en un JSON y los sincroniza con un formulario reactivo: validadores, máscaras, visibilidad condicional, estado de botones y acciones.
+El motor de UXDriven: tú describes la pantalla, él la pinta. Renderiza HTML y CSS descritos en un JSON y los sincroniza con un formulario reactivo: validadores, máscaras, visibilidad condicional, estado de botones y acciones.
 
 Es la librería que usa por dentro el custom element [`<ux-driven-viewer>`](../../README.md). Úsala directamente solo si quieres controlar tú la carga de contenido; para lo demás, el custom element es más simple.
 

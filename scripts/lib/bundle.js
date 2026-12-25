@@ -4,6 +4,7 @@
  *
  * Los imports se resuelven como en el navegador (ruta exacta, con extensión, o
  * el `importmap` del HTML): así lo que funciona en `npm start` funciona publicado.
+ * Lo demás es una librería de npm: `npm.js`.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -11,6 +12,7 @@ const path = require('path');
 const esbuild = require('esbuild');
 const { isFile } = require('./http');
 const { rewriteTags } = require('./html');
+const { conditionsFor, dynamicCjs, explain, findPackage, isBare, packageRules } = require('./npm');
 
 /** Carpeta de los archivos con hash: su contenido no cambia nunca y se pueden guardar en caché para siempre. */
 const HASHED = 'immutable';
@@ -61,6 +63,9 @@ function routesIn(code, base, filesOf) {
     });
 }
 
+/** El nombre del importmap que vale para `asked`, si hay uno. */
+const mappedBy = (imports, asked) => Object.keys(imports).filter((name) => name === asked || (name.endsWith('/') && asked.startsWith(name))).sort((a, b) => b.length - a.length)[0];
+
 /** Un error de esbuild (o nuestro) como `{ text, file, line, column, code }`. */
 function toProblem({ text, location }) {
   const missing = /^No matching export in "(.+)" for import "(.+)"$/.exec(text);
@@ -97,8 +102,10 @@ class BuildError extends Error {
  * @param {string} [options.widgetUrl]
  * @param {string} [options.base]    '' o '/carpeta'
  * @param {boolean} [options.sourcemap]
+ * @param {{ imports: object, packages: Map }} [options.dev]  para el servidor de desarrollo: las librerías de npm no se
+ *   empaquetan. Deja aquí el importmap y las que se usan: `nombre` (en un CSS, `css:nombre`) -> `{ path, texts }`
  */
-async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', sourcemap = false }) {
+async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', sourcemap = false, dev }) {
   app = fs.realpathSync(app);
   if (out && fs.existsSync(out)) out = fs.realpathSync(out);
   const all = listFiles(app, out);
@@ -114,7 +121,7 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
   const scripts = []; // los demás scripts escritos en un HTML: solo se revisan
   const entries = new Map();
   const classics = new Map();
-  const imports = {}; // de los <script type="importmap">
+  const imports = dev?.imports ?? {}; // de los <script type="importmap">
 
   const add = (name, content) => {
     const extension = path.extname(name);
@@ -188,25 +195,47 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
     return { text, location: { file: slash(path.relative(app, file)), line: lineOf(source, index), column: index - start, lineText: source.slice(start).split('\n', 1)[0] } };
   };
 
+  const mode = dev ? 'development' : 'production';
+  /** Los archivos de la app. Lo que importe otro, que será de una librería, no sigue estas reglas. */
+  const own = new Set();
+  const ownFile = (file) => (own.add(file), file);
+
+  /** `import 'swiper'` o, en un CSS, `@import 'swiper/css'`, escrito en la app. */
+  async function importPackage(asked, { css, resolveDir, importer, namespace }) {
+    const found = await findPackage(asked, { folder: resolveDir, css, mode });
+    if (found.error) return { errors: [{ text: found.error }] };
+    if (!dev) return css ? found : null; // lo resuelve esbuild, que sabe más del paquete
+    const key = css ? `css:${asked}` : asked;
+    if (!dev.packages.has(key)) dev.packages.set(key, { path: found.path, texts: new Set() });
+    if (!css) dev.packages.get(key).texts.add(namespace === 'inline' ? inline.get(`inline:${importer}`).content : fs.readFileSync(importer, 'utf8'));
+    return { path: asked, external: true };
+  }
+
+  let dynamic = new Set();
   const browserLike = {
     name: 'como-el-navegador',
     setup(build) {
-      build.onResolve({ filter: /.*/ }, ({ path: asked, kind, resolveDir }) => {
-        if (kind === 'entry-point') return asked.startsWith('inline:') ? { path: asked.slice('inline:'.length), namespace: 'inline' } : { path: path.join(app, asked) };
+      const fromPackage = packageRules(build, { mode, warn: (text) => warnings.add(text), dynamic });
+      build.onResolve({ filter: /.*/ }, async (request) => {
+        const { path: asked, kind, resolveDir, importer, namespace } = request;
+        if (kind !== 'entry-point' && namespace !== 'inline' && !own.has(importer)) return fromPackage(request);
+        if (kind === 'entry-point') return asked.startsWith('inline:') ? { path: asked.slice('inline:'.length), namespace: 'inline' } : { path: ownFile(path.join(app, asked)) };
         const isCss = kind === 'url-token' || kind === 'import-rule';
-        const prefix = Object.keys(imports).filter((name) => name === asked || (name.endsWith('/') && asked.startsWith(name))).sort((a, b) => b.length - a.length)[0];
+        const prefix = mappedBy(imports, asked);
         const target = isCss || prefix === undefined ? asked : imports[prefix] + asked.slice(prefix.length);
         if (/^(data:|#)/.test(target)) return undefined;
+        const isPackage = kind !== 'url-token' && target === asked && prefix === undefined && isBare(asked);
+        if (isPackage && !(isCss && isFile(path.join(resolveDir, asked)))) return (await importPackage(asked, { css: isCss, resolveDir, importer, namespace })) ?? fromPackage(request);
         if (EXTERNAL.test(target)) return { path: target, external: true };
         const [, name, suffix] = /^([^?#]*)(.*)$/s.exec(target);
         if (!isCss && !/^\.{0,2}\//.test(name)) {
-          return { errors: [{ text: `El navegador no sabe qué es "${asked}": no es una ruta ("./...") ni está en un <script type="importmap"> de index.html.` }] };
+          return { errors: [{ text: `"${target}" no es una ruta ("./...") ni una URL${prefix === undefined ? '' : `. Es lo que dice de "${asked}" el <script type="importmap">`}.` }] };
         }
         if (!isCss && !/\.(m?js|json)$/.test(name)) {
           return { errors: [{ text: `"${asked}" no se puede importar desde JavaScript: solo archivos .js y .json, con su extensión.` }] };
         }
         const file = name === widgetUrl ? widget : languageFile(name, widget) ?? path.join(name.startsWith('/') || prefix !== undefined ? app : resolveDir, decodeURI(name));
-        if (isFile(file)) return { path: file, suffix, pluginData: { isAsset: kind === 'url-token' } };
+        if (isFile(file)) return { path: ownFile(file), suffix, pluginData: { isAsset: kind === 'url-token' } };
         if (kind === 'url-token' && name.startsWith('/')) {
           warnings.add(`Un CSS usa url(${asked}), que no está en la carpeta de la app: se deja igual.`);
           return { path: asked, external: true };
@@ -223,7 +252,7 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
       build.onLoad({ filter: /.*/ }, ({ path: file, pluginData }) => (pluginData?.isAsset ? { contents: fs.readFileSync(file), loader: 'file' } : undefined));
 
       build.onLoad({ filter: /\.m?js$/ }, async ({ path: file }) => {
-        const source = file === widget ? '' : fs.readFileSync(file, 'utf8');
+        const source = file === widget || !own.has(file) ? '' : fs.readFileSync(file, 'utf8');
         if (!source.includes('import.meta.url')) return undefined;
         // Sin comentarios: lo que mencionen no tiene por qué existir. Si no compila, ya lo dirá esbuild.
         const code = await esbuild.transform(source, { charset: 'utf8', logLevel: 'silent', tsconfigRaw: {} }).then((result) => result.code, () => '');
@@ -254,7 +283,7 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
   const preloads = new Map(); // entrada -> los trozos que importa
   const routes = new Map(); // entrada -> lo que descarga cada una de sus rutas: [[expresión, urls]]
   if (entries.size > 0) {
-    const result = await esbuild
+    const build = () => esbuild
       .build({
         absWorkingDir: app,
         entryPoints: [...entries.values()],
@@ -273,6 +302,7 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
         publicPath: base || '/',
         // El tsconfig y el "browserslist" de quien use esto no deben cambiar el resultado.
         tsconfigRaw: {},
+        conditions: conditionsFor(mode),
         logLevel: 'silent',
         logOverride: { 'unsupported-dynamic-import': 'warning' },
         plugins: [browserLike],
@@ -281,13 +311,16 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
         if (!error.errors) throw error;
         return { errors: error.errors, warnings: error.warnings };
       });
+    let result = await build();
+    dynamic = dynamicCjs(result.metafile ?? { inputs: {} }, app);
+    if (dynamic.size > 0) result = await build();
 
     const fromInline = (message) => {
       const source = inline.get(message.location?.file);
       return source ? inPage(message, source) : message;
     };
-    problems.push(...result.errors.map(fromInline).map(toProblem));
-    result.warnings.filter(({ location }) => !location || path.resolve(app, location.file) !== widget).map(fromInline).map(toProblem).forEach((warning) => warnings.add(formatProblem(warning)));
+    problems.push(...result.errors.map(fromInline).map((error) => toProblem(explain(error, app))));
+    result.warnings.filter(({ location }) => !location || (path.resolve(app, location.file) !== widget && !/(^|\/)node_modules\//.test(slash(location.file)))).map(fromInline).map(toProblem).forEach((warning) => warnings.add(formatProblem(warning)));
 
     for (const file of result.outputFiles ?? []) outputs.set(slash(path.relative(app, file.path)), Buffer.from(file.contents));
     const built = result.metafile?.outputs ?? {};
@@ -330,7 +363,7 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
   }
 
   if (problems.length > 0) throw new BuildError(problems);
-  return { app, all, pages, inputs, outputs, published, preloads, routes, referenced, warnings, entryOf, localName, add };
+  return { app, all, pages, inputs, outputs, published, preloads, routes, referenced, warnings, entryOf, localName, add, isMapped: (asked) => mappedBy(imports, asked) !== undefined };
 }
 
-module.exports = { BuildError, CODE, HASHED, WIDGET_URL, bundleApp, formatProblem, languageFile, slash, toProblem };
+module.exports = { BuildError, CODE, HASHED, WIDGET_URL, bundleApp, formatProblem, languageFile, mappedBy, slash, toProblem };

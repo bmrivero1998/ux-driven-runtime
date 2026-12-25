@@ -29,7 +29,7 @@ viewer.addEventListener('formStateChanged', (e) => {
 });
 viewer.addEventListener('contentUpdated', (e) => {
   // e.detail = { mode: 'initial' | 'patched' | 'reloaded', changedIds, issues }
-  // Cambió el contenido en pantalla. Ver "Actualizar el contenido".
+  // Cambió el contenido, y ya está en la página. Ver "Actualizar el contenido".
 });
 ```
 
@@ -41,6 +41,8 @@ Se emite **una sola vez** por intento de envío válido, venga de donde venga:
 
 - Enter dentro de un campo o un `<button type="submit">` sin acción.
 - Un botón cuya acción (`@click`) incluya la palabra `submit` (por ejemplo `submit_form`; ver [Acciones integradas](#acciones-integradas)).
+
+Un [`<form @submit="guardar">`](javascript.md#varios-formularios-submit) no emite `formSubmit`: si es válido, llega como `actionTriggered`, con `action: 'guardar'` y sus valores en `formData`.
 
 Mientras la acción `submit` de la [pantalla](javascript.md#archivo-de-pantalla) sigue en marcha, no se vuelve a emitir.
 
@@ -100,7 +102,7 @@ Si la acción lleva argumentos, `actionTriggered` trae el nombre en `action` (`b
 
 ## Registra los listeners antes de que cargue el widget
 
-Los eventos de la primera carga (`ready`, `contentUpdated`, `errorOccurred`) se emiten en cuanto llega la respuesta. Si el elemento ya tiene `api-url` en el HTML y tu servidor responde muy rápido, puede llegar antes de que tu script registre los listeners. Para no perderlos, regístralos **antes** del `<script>` del widget, o asigna `localSchema` / `api-url` después de `customElements.whenDefined('ux-driven-viewer')`:
+Los eventos de la primera carga (`ready`, `contentUpdated`, `errorOccurred`) se emiten en cuanto llega la respuesta y se pinta. Si el elemento ya tiene `api-url` en el HTML y tu servidor responde muy rápido, puede llegar antes de que tu script registre los listeners. Para no perderlos, regístralos **antes** del `<script>` del widget, o asigna `localSchema` / `api-url` después de `customElements.whenDefined('ux-driven-viewer')`:
 
 ```html
 <ux-driven-viewer id="viewer" api-url="https://tu-api.com/pantalla"></ux-driven-viewer>

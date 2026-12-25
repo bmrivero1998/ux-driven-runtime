@@ -74,7 +74,7 @@ Lo que escribas sustituye al valor por defecto; con `proxy: {}` no se reenvía n
 
 Con `npm start`, un panel en la parte de abajo de la página muestra lo que falla, con el archivo, la línea y el código:
 
-- Errores de sintaxis, y un `import` que no existe o no exporta lo que se pide. Se revisan al guardar, así que también se ven si la página queda en blanco. Salen además en la terminal.
+- Errores de sintaxis, un `import` que no existe o no exporta lo que se pide, y una [librería](#librerías-de-npm) sin instalar. Se revisan al guardar, así que también se ven si la página queda en blanco. Salen además en la terminal.
 - Una pantalla mal escrita: un `{{ dato }}` que no existe, una constante con otro nombre, una ruta sin pantalla en una app sin `*`, un [texto](i18n.md) que falta, un [`@click`](javascript.md#click-input-y-change) que nombra una acción que no existe, un `onclick` o un `*ngIf`, un componente escrito como etiqueta, un objeto en un atributo o una plantilla a la que le falta `html`.
 - Una acción que falla, y cualquier error o promesa sin capturar.
 - Un script o una hoja de estilos que no carga.
@@ -85,11 +85,93 @@ Se cierra con Esc o con el botón, y desaparece solo al corregir el archivo y gu
 
 Solo existe en desarrollo: lo compilado no lo lleva.
 
+## Librerías de npm
+
+Instálala e impórtala por su nombre, en cualquier archivo de la app. No hay nada que configurar: funciona igual con `npm start`, al compilar y en la vista previa.
+
+```bash
+npm install swiper
+```
+
+```js
+// app/screens/fotos.js
+import Swiper from 'swiper';
+import { Navigation } from 'swiper/modules';
+
+UXDriven.piece('carrusel', (element) => {
+  const swiper = new Swiper(element, {
+    modules: [Navigation],
+    navigation: { nextEl: element.querySelector('.swiper-button-next') },
+  });
+  return () => swiper.destroy();
+});
+
+export const template = `
+  <div class="swiper" data-piece="carrusel">
+    <div class="swiper-wrapper">
+      <div class="swiper-slide">Uno</div>
+      <div class="swiper-slide">Dos</div>
+    </div>
+    <div class="swiper-button-next"></div>
+  </div>`;
+```
+
+Una librería que toca la página va en una [pieza](piezas.md): se crea y se limpia con la pantalla. Una que solo calcula, como `dayjs`, se usa donde quieras. Una de React, con [`@uxdriven/react`](react.md).
+
+Su CSS va en un `.css` de la app, con `@import` al principio. Las fuentes e imágenes que use van incluidas:
+
+```css
+/* app/styles.css */
+@import 'swiper/css';
+@import 'swiper/css/navigation';
+```
+
+Una librería grande se puede descargar solo cuando haga falta:
+
+```js
+// app/screens/ventas.js
+UXDriven.piece('ventas', async (element) => {
+  const { default: Chart } = await import('chart.js/auto');
+  const chart = new Chart(element, {
+    type: 'bar',
+    data: { labels: ['Enero', 'Febrero'], datasets: [{ label: 'Ventas', data: [12, 19] }] },
+  });
+  return () => chart.destroy();
+});
+
+export const template = '<canvas data-piece="ventas"></canvas>';
+```
+
+- Se publica solo lo que usas, y la librería de una sola pantalla no la descargan las demás.
+- Una de CommonJS da los mismos nombres con `import` y con `await import()`. Solo si los pides con una variable, `import * as x from '…'` y `x[nombre]`, `npm start` puede no conocerlos: usa `await import()`.
+- Si falta, la página y la compilación dicen cómo instalarla. Al instalarla o cambiar de versión, `npm start` recarga la página.
+- Una librería hecha para Node (`fs`, `path`…) no funciona en el navegador, y el error lo dice.
+- Lo que declares en un `<script type="importmap">` de `index.html`, con su URL o con un archivo tuyo, gana a lo instalado.
+- El framework no se importa: ya está en la página, en `UXDriven`.
+- Si la librería necesita el navegador al cargarse, su pantalla no se escribe [ya pintada](#pantallas-ya-pintadas). Con `await import(...)` dentro de una pieza, sí.
+- En las [pruebas](testing.md) con Node, los `import` de una librería los resuelve Node.
+- Un `<style>` del HTML y un worker tuyo se publican como están: ahí no se puede usar el nombre de una librería.
+
+Un archivo suelto de un paquete (un worker, un `.wasm`, una imagen) no se puede importar. Cópialo a la app y usa su ruta. Con pdf.js:
+
+```bash
+npm install pdfjs-dist
+cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs app/vendor/
+```
+
+```js
+import * as pdfjs from 'pdfjs-dist';
+
+pdfjs.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdf.worker.min.mjs', import.meta.url).href;
+```
+
+Cópialo otra vez al actualizar el paquete: las dos versiones tienen que ser la misma.
+
 ## Compilar
 
 `npm run build` lee los `.html` de la app y, a partir de ellos:
 
-- Une y minifica el JavaScript. **Cada pantalla con `() => import(...)` sigue en su archivo** y se descarga al abrirla; lo que comparten va aparte. `index.html` adelanta la descarga (`modulepreload`) de lo que `index.js` necesita siempre y, con un pequeño script, la de la pantalla de la URL abierta.
+- Une y minifica el JavaScript, con lo que uses de tus [librerías de npm](#librerías-de-npm). **Cada pantalla con `() => import(...)` sigue en su archivo** y se descarga al abrirla; lo que comparten va aparte. `index.html` adelanta la descarga (`modulepreload`) de lo que `index.js` necesita siempre y, con un pequeño script, la de la pantalla de la URL abierta.
 - Une y minifica las hojas de estilo, con sus `@import` y las imágenes y fuentes de sus `url()`.
 - Pone en el nombre de cada uno un hash de su contenido, lo guarda en `immutable/` y cambia las rutas en el HTML.
 - Copia lo demás con su nombre: imágenes, `robots.txt`, datos…
@@ -122,7 +204,7 @@ Para quitarlo: `prerender: false` en `ux.config.mjs`.
 
 ### Rutas dentro del JavaScript
 
-Un `import` necesita la ruta exacta, con su extensión, igual que en el navegador. Para usar una librería, declárala en un `<script type="importmap">` de `index.html`, con su URL o con un archivo tuyo.
+Un `import` de un archivo tuyo necesita la ruta exacta, con su extensión, igual que en el navegador: `./stores/carrito.js`. Sin `./` ni `/`, es una [librería de npm](#librerías-de-npm).
 
 Una ruta escrita en un texto, como `<img src="/img/logo.png">`, funciona si la app está en la raíz del sitio. Para que funcione en cualquier carpeta:
 

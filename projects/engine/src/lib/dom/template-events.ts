@@ -6,8 +6,11 @@ const EVENTS = {
   click: 'data-dynamic-action',
   input: 'data-dynamic-input',
   change: 'data-dynamic-change',
+  submit: 'data-dynamic-submit',
 } as const;
-/** Los argumentos de las tres, en JSON: `{"click":[5]}`. */
+/** Los `<form @submit>`: cada uno tiene sus campos y su envío. */
+export const OWN_FORMS = `form[${EVENTS.submit}]`;
+/** Los argumentos de todas, en JSON: `{"click":[5]}`. */
 const ARGUMENTS = 'data-dynamic-args';
 
 export type TemplateEvent = keyof typeof EVENTS;
@@ -47,14 +50,17 @@ export function translateEvents(element: Element): void {
     element.removeAttribute(name);
     const written = value.trim();
     const event = name.slice(1);
-    const call = isEvent && isTemplateEvent(event) && parseCall(written);
+    const isOwnForm = isEvent && event === 'submit' && element.localName === 'form';
+    // Aunque no haya acción, o esté mal escrita: ese formulario no lo envía el navegador.
+    if (isOwnForm) element.setAttribute(EVENTS.submit, '');
+    const call = isEvent && isTemplateEvent(event) && (event !== 'submit' || isOwnForm) && parseCall(written);
     if (call) {
       // Sin nombre es que ahora no hay acción: `@click="${puede && 'borrar'}"`.
       if (!call.name) continue;
       element.setAttribute(EVENTS[event as TemplateEvent], call.name);
       if (call.args.length > 0) args[event as TemplateEvent] = call.args;
     } else if (globalThis.UX_DEV !== false) {
-      warnOnce(`[html] ${name}="${written.slice(0, 80)}" ${problemOf(name, written)}`, `${name} ${written.replace(/\(.*/s, '')}`);
+      warnOnce(`[html] ${name}="${written.slice(0, 80)}" ${problemOf(name, written, element.localName === 'form')}`, `${name} ${written.replace(/\(.*/s, '')}`);
     }
   }
   // Sin `<` ni `>`: el saneado quita un atributo que contenga, por ejemplo, `-->`.
@@ -108,11 +114,11 @@ export function writeInCall(attribute: string, place: 'argument' | 'text', value
   return escapeHtml(JSON.stringify(String(value ?? '')).slice(1, -1).replace(/\\"/g, '\\u0022').replace(/'/g, '\\u0027'));
 }
 
-function problemOf(name: string, written: string): string {
+function problemOf(name: string, written: string, isForm: boolean): string {
   const event = name.replace(/^(@|on)/, '');
-  if (event === 'submit') return 'no hace falta: al enviar el formulario se ejecuta la acción "submit" de "actions".';
+  if (event === 'submit' && !isForm) return 'solo vale en un <form>: <form @submit="guardar">. En una pantalla con un solo formulario basta la acción "submit" de "actions".';
   const reason = name[0] === '@' ? 'no es el nombre de una acción' : 'se quitó: el HTML de una pantalla no lleva código';
-  if (!isTemplateEvent(event)) return `${name[0] === '@' ? 'no existe' : reason}. Solo hay @click, @input y @change.`;
+  if (!isTemplateEvent(event)) return `${name[0] === '@' ? 'no existe' : reason}. Solo hay @click, @input, @change y, en un <form>, @submit.`;
   // `return borrar('a')`, `this.borrar()`, `borrar(t.id)`
   const [, call = 'guardar', args] = /^(?:return\s+)?(?:this\.)?([\p{L}\p{N}_-]+)\s*(?:\(\s*(.*?)\s*\)\s*;?)?$/su.exec(written) ?? [];
   if (args && !parseCall(`${call}(${args})`)) {
@@ -123,7 +129,7 @@ function problemOf(name: string, written: string): string {
 
 /** Lo que se escribe así en otras librerías, y qué se escribe aquí. El saneado lo quita sin decir nada. */
 const FOREIGN: Array<[RegExp, (event: string, value: string) => string]> = [
-  [/^(?:\(([\w.-]+)\)|(?:v-on|on|x-on):([\w.-]+))$/, (event) => `Escribe @${event === 'input' || event === 'change' ? event : 'click'}="guardar", con el nombre de una acción de "actions".`],
+  [/^(?:\(([\w.-]+)\)|(?:v-on|on|x-on):([\w.-]+))$/, (event) => `Escribe @${/^(ng)?submit\b/i.test(event) ? 'submit' : event === 'input' || event === 'change' ? event : 'click'}="guardar", con el nombre de una acción de "actions".`],
   [/^(?:\*ngif|v-if|v-show|v-else-if|v-else|x-if|x-show)$/, (_, value) => `Usa una condición: \${${value || 'activo'} && html\`…\`}.`],
   [/^(?:\*ngfor|v-for|x-for)$/, () => 'Usa una lista: ${lista.map((item) => html`…`)}.'],
   [/^(?:\[\(?ngmodel\)?\]|v-model|x-model)$/, () => 'Declara el campo en "fields" y colócalo con ${fields.nombre}.'],
@@ -147,7 +153,7 @@ export function warnUnknownTag(element: Node, tag: string): boolean {
   warnOnce(
     customComponent(tag)
       ? `[html] <${tag}> es un componente, no una etiqueta. Ponlo con \${}: \${tarjeta({ … })}, donde "tarjeta" es lo que devolvió component('${tag}', …).`
-      : `[html] <${tag}> no es una etiqueta de HTML, y se quitó. Si es un componente, ponlo con \${}: \${tarjeta({ … })}.`,
+      : `[html] <${tag}> no es una etiqueta de HTML, y se quitó. Si es un componente, ponlo con \${}: \${tarjeta({ … })}. Si es de otra librería, créala desde una pieza, con UXDriven.piece: ver docs/piezas.md.`,
   );
   return true;
 }

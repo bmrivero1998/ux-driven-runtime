@@ -10,7 +10,12 @@ export const COMPONENT_STYLES = `
 :where(.ux-content > .ux-check:not(:last-child)) { padding-bottom: 16px; }
 :where(.ux-row) { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
 :where(.ux-row > .ux-field, .ux-row > .ux-container) { flex: 1 1 200px; min-width: 0; }
-:where(.ux-container > button) { align-self: flex-start; }
+:where(.ux-container > :is(button, .ux-link, .ux-image)) { align-self: flex-start; }
+:where(ul.ux-container, ol.ux-container) { margin: 0; padding-inline-start: 1.5em; }
+:where(ul.ux-row, ol.ux-row) { padding: 0; list-style: none; }
+:where(li.ux-container:not(.ux-row)) { display: list-item; }
+:where(li.ux-container:not(.ux-row) > * + *) { margin-top: 8px; }
+:where(.ux-image) { max-width: 100%; height: auto; }
 :where(.ux-text) { margin: 0; }
 :where(.ux-label) { display: block; margin-bottom: 4px; font-weight: 500; }
 :where(.ux-required, .ux-field-error) { color: #b02a37; color: light-dark(#b02a37, #ff8a94); }
@@ -53,6 +58,7 @@ export const COMPONENT_STYLES = `
   padding: 8px 16px; font: inherit; color: inherit; background-color: transparent;
   border: 1px solid #868e96; border-radius: 6px; cursor: pointer;
 }
+:where(a.ux-button) { display: inline-block; text-decoration: none; }
 :where(.ux-button.btn-sm) { padding: 4px 10px; font-size: 0.875em; }
 :where(.ux-button-primary) { color: #fff; background-color: #0b5ed7; border-color: #0b5ed7; }
 :where(.ux-button:disabled) { opacity: 0.6; cursor: not-allowed; }

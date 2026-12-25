@@ -1,6 +1,5 @@
-import { DynamicClickPayload, ScreenContext, ScreenModule, localize, withData } from '@uxdriven/engine';
+import { DynamicClickPayload, ScreenContext, ScreenModule, localize, refreshPieces, withData, rememberControl } from '@uxdriven/engine';
 import { ErrorCode, logErrors } from '../widget/log-errors';
-import { rememberControl } from '../screen/keep-focus';
 import { standaloneContext } from '../screen/screen-instance';
 import { state } from './state';
 import { addStyles, button, closeButton, element } from './styles';
@@ -60,7 +59,7 @@ export async function modal<T = any>(source: ModalSource, options: { data?: Reco
     // Si se cancela mientras se descarga, no se espera a que termine.
     const module = await Promise.race([typeof source === 'function' ? source() : source, result as Promise<never>]);
     if (!isOpen()) return await result;
-    if (!module?.template) throw new Error('modal necesita un archivo de pantalla: modal(() => import("./detalle.js")).');
+    if (!module?.template && !module?.components) throw new Error('modal necesita un archivo de pantalla: modal(() => import("./detalle.js")).');
 
     const title = heading('');
     const header = element('div', 'ux-dialog-header');
@@ -199,6 +198,7 @@ function createDialog<T>(className: string, cancelled: T) {
         control.focus();
         if (control === document.activeElement) break;
       }
+      refreshPieces(); // esperaban a que tuviera tamaño, y pueden llevarse el foco
       if (state.region) placeToasts();
     },
   };

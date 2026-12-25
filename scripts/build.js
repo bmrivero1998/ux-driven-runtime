@@ -4,8 +4,8 @@
  *   node scripts/build.js runtime    dist/elements/ux-driven-viewer.js  (el widget, un solo script), ux-driven-viewer.dev.js (con los avisos
  *                                    para quien escribe las pantallas) y ux-driven-viewer.en.js (sus textos en inglés)
  *   node scripts/build.js app        dist/app                         (tu app con el widget, lista para publicar; ver docs/tools.md)
- *   node scripts/build.js libs       dist/core y dist/engine            (ES modules con tipos)
- *   node scripts/build.js packages   los paquetes de npm: core, engine, runtime y create (ver docs/publishing.md)
+ *   node scripts/build.js libs       dist/core, dist/engine y dist/react (ES modules con tipos)
+ *   node scripts/build.js packages   los paquetes de npm: core, engine, runtime, react y create (ver docs/publishing.md)
  */
 const fs = require('fs');
 const path = require('path');

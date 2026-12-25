@@ -140,14 +140,27 @@ const BOOLEAN =
 /** En estos, `false` es un valor. Los `aria-` que son un texto (`aria-label`) se quedan vacíos, como los demás atributos. */
 const TRUE_OR_FALSE = /^(aria-(?!label|desc)|data-|contenteditable$|draggable$|spellcheck$)/;
 
-/** Lo que se escribe en el sitio del hueco: el valor o, si es `whole`, el atributo entero. */
+/** Lo que se escribe en el sitio del hueco: el valor o, si es `whole`, el atributo entero. Sin valor (`undefined` o `null`), no hay atributo. */
 export function attribute({ name, whole, call }: Hole, value: Content): string {
   if (call && call !== 'name') return writeInCall(name, call, value);
   // Un nombre a medias no puede traer sus propios argumentos.
   if (call && !whole && !isWrong(value)) return textOf(name, value).replace(/[()]/g, '…');
+  if (whole && name === 'data-props' && typeof value === 'object' && value) return `${name}="${escapeHtml(jsonOf(value))}"`;
   if (!whole || isWrong(value)) return textOf(name, value);
+  if (value === undefined || value === null) return '';
   if (BOOLEAN.test(name)) return value ? `${name.replace('?', '')}="${textOf(name, value)}"` : '';
   return `${name}="${typeof value === 'boolean' && TRUE_OR_FALSE.test(name) ? value : textOf(name, value)}"`;
+}
+
+/** Los datos de una pieza (`data-props`). El saneado quita un atributo con `-->` o `</style`: `<` y `>` van con su código. */
+export function jsonOf(value: object): string {
+  if (globalThis.UX_DEV !== false) {
+    JSON.stringify(value, (key, item) => {
+      if (typeof item === 'function') warnOnce(`[html] data-props: "${key}" es una función, y no llega a la pieza. Para avisar a la pantalla, la pieza usa "send", que ejecuta su @change.`);
+      return item;
+    });
+  }
+  return JSON.stringify(value).replace(/[<>]/g, (char) => (char === '<' ? '\\u003c' : '\\u003e'));
 }
 
 /**
@@ -184,7 +197,7 @@ function textOf(name: string, value: Content): string {
     warnOnce(
       `[html] ${name}=\${…} es ${isFunction ? 'una función' : 'un objeto'}. ` +
         (event
-          ? `Escribe el nombre de una acción, @${/^(input|change)$/.test(event) ? event : 'click'}="guardar", y pon la función "guardar" en "actions". Los datos van entre paréntesis: "guardar(\${id})".`
+          ? `Escribe el nombre de una acción, @${/^(input|change|submit)$/.test(event) ? event : 'click'}="guardar", y pon la función "guardar" en "actions". Los datos van entre paréntesis: "guardar(\${id})".`
           : `Un atributo solo admite un texto, por ejemplo ${name}="${example}".`),
     );
   }

@@ -77,6 +77,22 @@ test('un store, botones de cada fila, respuestas del usuario, y reset', async ()
   assert.deepEqual([result.left, result.total], [0, 0]);
 });
 
+test('una pantalla descrita con components', async () => {
+  const result = await page.evaluate(async () => {
+    const pantalla = await renderScreen({
+      data: { nombre: '' },
+      components: [{ type: 'text', text: 'Hola {{ nombre }}' }, { type: 'input', name: 'nombre', required: true }, { type: 'button', text: 'Borrar', action: 'borrar' }, { type: 'button', text: 'Enviar' }],
+      actions: { submit({ data, values }) { data.nombre = values.nombre; }, borrar({ data }) { data.nombre = 'nadie'; } },
+    });
+    await pantalla.fill({ nombre: 'Ana' });
+    await pantalla.click('submit');
+    const text = pantalla.element.querySelector('p').textContent;
+    await pantalla.click('borrar');
+    return [text, pantalla.element.querySelector('p').textContent, pantalla.errors];
+  });
+  assert.deepEqual(result, ['Hola Ana', 'Hola nadie', []]);
+});
+
 test('radios, un campo que depende de otro y lo que devuelve la ventana', async () => {
   const result = await page.evaluate(async () => {
     const pantalla = await renderScreen(app.comprar, { stores: { carrito: app.tienda } });
@@ -125,6 +141,26 @@ test('click elige entre varios botones por sus argumentos, por sus data-* o por 
   });
   assert.deepEqual(result.seen, [['ver', null, 2], ['ver', '3'], ['ver', null, 1], ['submitOrder', null]]);
   assert.match(result.wrong, /"ver" \[9\]/);
+});
+
+test('varios formularios: fill y click dicen cuál por su @submit', async () => {
+  const result = await page.evaluate(async () => {
+    const seen = [];
+    const save = ({ action, values }, ...args) => void seen.push([action, values, ...args]);
+    const { html } = UXDriven;
+    const template = () => html`${[1, 2].map((id) => html`<form data-key="${id}" @submit="save(${id})"><input name="title" value="${id}"><button>Guardar</button></form>`)}<form @submit="add"><input name="title" required><button>Agregar</button></form>`;
+    const pantalla = await renderScreen({ template, actions: { save, add: save } });
+    await pantalla.click('add');
+    await pantalla.fill({ title: 'Dos' }, 'save', [2]);
+    await pantalla.fill({ title: 'Tres' }, 'add');
+    await pantalla.click('save', [2]);
+    await pantalla.click('save', { key: 1 });
+    await pantalla.click('add');
+    return { seen, errors: pantalla.errors.length, wrong: await pantalla.fill({ nada: 1 }, 'add').catch((error) => error.message) };
+  });
+  assert.deepEqual(result.seen, [['save', { title: 'Dos' }, 2], ['save', { title: '1' }, 1], ['add', { title: 'Tres' }]]);
+  assert.equal(result.errors, 1);
+  assert.equal(result.wrong, 'El formulario de "add" no tiene el campo "nada".');
 });
 
 test('campos escritos a mano, también un grupo de casillas', async () => {

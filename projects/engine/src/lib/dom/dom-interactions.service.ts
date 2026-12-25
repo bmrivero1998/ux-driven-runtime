@@ -1,7 +1,7 @@
 import { FormControl, FormGroup, Injector, Renderer2, RendererFactory2 } from '@uxdriven/core';
 import { ReplaySubject } from 'rxjs';
 import { DynamicClickPayload } from '../models/dynamic-content.model';
-import { TemplateEvent, actionElementOf, actionNameOf, argumentsOf } from './template-events';
+import { OWN_FORMS, TemplateEvent, actionElementOf, actionNameOf, argumentsOf } from './template-events';
 import { FormFieldMapping, FilePayload, FileUploadChange, FileUploadConfig } from '../models/form-field-mapping.model';
 import { InputMaskingService } from '../forms/controls/input-masking.service';
 import { FileUploadService } from '../forms/controls/file-upload.service';
@@ -9,6 +9,7 @@ import { FileUploadTransferService, UploadState } from '../forms/controls/file-u
 import { resolveTrustedUrl } from '../forms/controls/trusted-url';
 import { deepEqual } from '../util/deep-equal';
 import { FileFieldState, bindFileField } from '../forms/controls/file-field';
+import { hasPiece } from '../extensions/pieces';
 import { isSubmitAction } from '../extensions/registry';
 import { isSafeName } from './safe-names';
 import { findAnchor, hasLinkRouter, localLink, scrollToAnchor } from './links';
@@ -34,6 +35,8 @@ export interface DomInteractionsContext {
   allowedOrigins?: string[];
   /** El estado de cada campo de archivo, por su control. Lo guarda quien llama, para poder pasarlo a otro HTML. */
   fileFields?: Map<string, FileFieldState>;
+  /** El `<form @submit>` donde está ese elemento, si está en uno. */
+  ownerOf?(element: Element): DomInteractionsContext | undefined;
 }
 
 /**
@@ -69,10 +72,10 @@ export class DomInteractionsService {
    */
   public setupFormSubmitPrevention(
     ctx: DomInteractionsContext,
-    onSubmit: () => void,
+    onSubmit: (form?: HTMLFormElement) => void,
     onError: (message: string) => void = (message) => console.warn(message),
     onAction: (payload: DynamicClickPayload) => void = () => undefined,
-    isReady: (button: HTMLElement | null) => boolean = () => true,
+    isReady: (button: HTMLElement | null, form: HTMLFormElement) => boolean = () => true,
   ): Array<() => void> {
     this.prepareForms(ctx, onError);
     const listener = (event: SubmitEvent) => {
@@ -93,11 +96,11 @@ export class DomInteractionsService {
         clearTimeout(timer);
         last.removeEventListener('submit', finish);
         const action = button?.getAttribute('data-dynamic-action');
-        if (!action) onSubmit();
+        if (!action) onSubmit(form);
         else if (isSubmitAction(action)) onAction(this.actionPayload(ctx, action, button!, event));
       };
       let timer: ReturnType<typeof setTimeout> | undefined;
-      if (!isReady(button)) {
+      if (!isReady(button, form)) {
         event.stopImmediatePropagation();
         finish();
         return;
@@ -117,7 +120,8 @@ export class DomInteractionsService {
   public prepareForms(ctx: DomInteractionsContext, onError: (message: string) => void): void {
     ctx.container.querySelectorAll('form').forEach((form) => {
       const action = form.getAttribute('action');
-      if (action && (!ctx.isForm || ctx.keepsAction)) {
+      const isOwn = form.matches(OWN_FORMS);
+      if (action && !isOwn && (!ctx.isForm || ctx.keepsAction)) {
         try {
           resolveTrustedUrl(action, null, ctx.allowedOrigins ?? [], 'envío');
           return;
@@ -131,7 +135,7 @@ export class DomInteractionsService {
       // bloquea el submit de un campo `required` vacío con su propio globo y
       // el evento `submit` nunca llega, así que no se pintarían los errores.
       // Sin `formMappings` el motor no valida nada: lo sigue haciendo el navegador.
-      if (ctx.isForm) this.renderer.setAttribute(form, 'novalidate', '');
+      if (ctx.isForm || isOwn) this.renderer.setAttribute(form, 'novalidate', '');
     });
   }
 
@@ -145,6 +149,8 @@ export class DomInteractionsService {
       const button = actionElementOf(target, type) as HTMLButtonElement | null;
       const action = button && actionNameOf(button, type);
       if (!action) return;
+      // El `@change` de una pieza es para su `send`, no para los campos que tenga dentro.
+      if (type === 'change' && button !== target && hasPiece(button.dataset['piece'])) return;
 
       // El que envía sigue el camino del navegador: su `submit` llega a `setupFormSubmitPrevention`, y los demás scripts lo ven.
       const { form } = button;
@@ -162,17 +168,23 @@ export class DomInteractionsService {
     return [listen('click'), listen('input'), listen('change')];
   }
 
+  /** El `send` de una pieza: como si cambiara un campo con su `@change`. */
+  public changePayload(ctx: DomInteractionsContext, element: HTMLElement, value: unknown): DynamicClickPayload {
+    return { ...this.actionPayload(ctx, actionNameOf(element, 'change'), element, new Event('change')), value };
+  }
+
   private actionPayload(ctx: DomInteractionsContext, action: string, button: HTMLElement, event: Event): DynamicClickPayload {
     // Los de `@click` también valen para el `submit` que produce.
     const args = argumentsOf(button, event.type === 'submit' ? 'click' : event.type);
+    const { isForm, dynamicForm, formId } = ctx.ownerOf?.(button) ?? ctx;
     return {
       action,
       sourceId: ctx.formId || ctx.contentId,
       clickedElement: button,
       originalEvent: event,
-      formData: ctx.isForm ? ctx.dynamicForm.getRawValue() : null,
-      formIsValid: ctx.isForm ? ctx.dynamicForm.valid : true,
-      formId: ctx.formId || ctx.contentId,
+      formData: isForm ? dynamicForm.getRawValue() : null,
+      formIsValid: isForm ? dynamicForm.valid : true,
+      formId: formId || ctx.contentId,
       ...(args.length > 0 ? { args } : {}),
     };
   }

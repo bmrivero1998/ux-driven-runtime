@@ -2,9 +2,11 @@ import { DomSanitizer } from '@uxdriven/core';
 import { BehaviorSubject, map, Observable } from 'rxjs';
 import {
   ApiDrivenContent,
+  DescribedScreen,
   DisplayableInAppComponent,
   TableBindingColumn,
   deepEqual,
+  describedScreen,
   escapeHtml,
   expandComponents,
   formatSchemaIssue,
@@ -78,6 +80,12 @@ export class DynamicViewerService {
 
   /** Cambia con cada recarga completa: invalida la identidad de TODAS las secciones. */
   private epoch = 0;
+
+  /**
+   * Convierte en secciones una descripción (`{ title, data, components }`). Lo pone el widget, que la abre como una
+   * pantalla. Con `null`, lo que llegó son secciones: si había una descripción abierta, se cierra.
+   */
+  describe?: (screen: DescribedScreen | null) => unknown[];
 
   static readonly deps = [DynamicContentService, DomSanitizer];
 
@@ -249,7 +257,7 @@ export class DynamicViewerService {
   // ---------------------------------------------------------------------------
 
   private applyRaw(rawData: unknown): ContentChange {
-    const parsed = this.parse(rawData);
+    const parsed = this.parse(rawData, true);
     // Un contenido ilegible no debe vaciar la pantalla: se informa y se deja todo como está.
     if (!parsed.ok) return { mode: 'unchanged', changedIds: [], issues: parsed.issues };
 
@@ -348,18 +356,27 @@ export class DynamicViewerService {
   // Lectura y validación del contenido recibido
   // ---------------------------------------------------------------------------
 
-  /** Acepta un arreglo, un texto JSON o `{ content: "<texto JSON>" }`. */
-  private parse(rawData: unknown): { ok: true; sections: unknown[] } | { ok: false; issues: string[] } {
+  /** Acepta un arreglo, un texto JSON o `{ content: "<texto JSON>" }`; y si es la pantalla entera, también una descripción. */
+  private parse(rawData: unknown, isWhole = false): { ok: true; sections: unknown[] } | { ok: false; issues: string[] } {
+    let value: unknown = rawData;
     try {
-      let value: unknown = rawData;
       if (typeof value === 'string') value = JSON.parse(value);
       if (value && !Array.isArray(value) && typeof (value as { content?: unknown }).content === 'string') {
         value = JSON.parse((value as { content: string }).content);
       }
-      if (Array.isArray(value)) return { ok: true, sections: value };
-      return { ok: false, issues: ['El contenido recibido no es un arreglo de secciones.'] };
     } catch (error) {
       return { ok: false, issues: [`El contenido recibido no es un JSON válido: ${(error as Error).message}`] };
+    }
+    const describe = isWhole ? this.describe : undefined;
+    if (Array.isArray(value)) {
+      describe?.(null);
+      return { ok: true, sections: value };
+    }
+    if (!describe || !value || typeof value !== 'object') return { ok: false, issues: ['El contenido recibido no es un arreglo de secciones.'] };
+    try {
+      return { ok: true, sections: describe(describedScreen(value)) };
+    } catch (error) {
+      return { ok: false, issues: [(error as Error).message] };
     }
   }
 

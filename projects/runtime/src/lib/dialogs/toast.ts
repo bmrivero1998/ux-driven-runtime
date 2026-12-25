@@ -1,5 +1,4 @@
-import { localize } from '@uxdriven/engine';
-import { rememberControl } from '../screen/keep-focus';
+import { localize, rememberControl } from '@uxdriven/engine';
 import { state } from './state';
 import { addStyles, button, closeButton, element } from './styles';
 

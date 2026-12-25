@@ -21,20 +21,19 @@ import {
 import { Observable, Subscription, filter, finalize, take, debounceTime } from 'rxjs';
 
 // Imports de tu librería
-import { DynamicViewerComponent, ControlChangeEvent, DYNAMIC_CONFIG, Observer, frameworkText, languageVersion, localize, moveBefore, resolveTrustedUrl, smoothScroll, UntrustedUrlError } from '@uxdriven/engine';
+import { DynamicViewerComponent, ControlChangeEvent, DYNAMIC_CONFIG, Observer, frameworkText, keepFocus, languageVersion, localize, moveBefore, resolveTrustedUrl, smoothScroll, UntrustedUrlError } from '@uxdriven/engine';
 import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
-import { ActionHandler, ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@uxdriven/engine';
+import { ActionHandler, ApiDrivenContent, DescribedScreen, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@uxdriven/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
 import { isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD_ACTION } from '../actions/action-names';
-import { ActionScope } from '../actions/action-scope';
+import { ActionScope, isFormSubmit } from '../actions/action-scope';
 import { trackLoad } from '../app/loads';
 import { state as dialogState } from '../dialogs/state';
 import { fillFields, showFieldErrors, showLooseErrors } from '../actions/field-errors';
-import { isScrolling, runAction } from '../actions/run-action';
+import { ActionPayload, isScrolling, pieceFailure, runAction } from '../actions/run-action';
 import { warnUnknownAction } from '../actions/unknown-action';
 import { ScreenInstance, importScreen, standaloneContext } from '../screen/screen-instance';
 import { ErrorCode } from './log-errors';
-import { keepFocus } from '../screen/keep-focus';
 import { toast } from '../dialogs/toast';
 import { ModalAction } from '../modal/modal-frame.component';
 import { ModalService } from '../modal/modal.service';
@@ -61,6 +60,9 @@ function toOrigins(value: unknown): string[] {
   const list = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
   return list.map((origin) => String(origin).trim()).filter(Boolean);
 }
+
+/** Se pintó la pantalla entera: es la primera carga, o una recarga. */
+const isWhole = ({ mode }: ContentChange): boolean => mode === 'initial' || mode === 'reloaded';
 
 /** `@input` y `@change`: cada cambio cuenta, aunque lo anterior no haya terminado. */
 const isTyping = ({ originalEvent }: DynamicClickPayload): boolean => originalEvent?.type === 'input' || originalEvent?.type === 'change';
@@ -250,6 +252,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   private subs = new Subscription();
   private formStateSub?: Subscription;
   private activeScreen: ScreenInstance | null = null;
+  /** La pantalla abierta es una descripción que llegó por `api-url` o `localSchema`. */
+  private isContent = false;
   /** Las acciones de la pantalla abierta: con otra pantalla se empieza de cero. */
   private scope = this.newScope();
   private readonly language = new Observer(() => this.changeLanguage());
@@ -269,6 +273,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   private screenRequest = 0;
   private readonly ownContext = standaloneContext();
   private sections: ApiDrivenContent[] = [];
+  /** Los cambios recibidos que aún no están en la página. */
+  private unpainted: ContentChange[] = [];
   private readonly styles = new WeakMap<HTMLElement, string>();
   /** El componente de cada sección en pantalla, por su identidad. */
   private readonly sectionRefs = new Map<string, ComponentRef<DynamicViewerComponent>>();
@@ -297,6 +303,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     private hostRef: ElementRef<HTMLElement>
   ) {
     this.content$ = this.dws.content$;
+    this.dws.describe = (screen) => this.openDescription(screen);
     this.exposeHostApi(hostRef.nativeElement);
   }
 
@@ -380,7 +387,11 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     }
 
     this.setStyle(this.grid, `display: grid; grid-template-columns: repeat(12, 1fr); gap: ${this.gridGap}px; width: 100%;`);
-    this.updateSectionViews();
+    try {
+      this.updateSectionViews();
+    } finally {
+      this.unpainted.splice(0).forEach((change) => this.reportPainted(change));
+    }
     this.spinner = this.toggle(this.spinner, this.isLoading, this.grid, () => this.createSpinner());
     this.backToTop = this.toggle(this.backToTop, this.showBackToTop && this.showBackToTopButton, this.host, () =>
       this.createBackToTopButton(),
@@ -435,6 +446,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       if (code === 'form-pending') this.tellPending();
       if (code === 'form-invalid') showLooseErrors(viewer.generalErrors); // el envío nativo no llega a `submitAllForms`
     });
+    viewer.pieceFailed.subscribe((failure) => this.runCustomAction(pieceFailure(failure)));
     viewer.formSubmitted.subscribe((event) => this.onFormSubmitted(event));
     viewer.fileSelected.subscribe((event) => this.fileSelected.emit(event));
     viewer.fileUploadChanged.subscribe((event) => this.fileUploadChanged.emit(event));
@@ -456,7 +468,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     ref.setInput('parentForm', this.formGroup);
     ref.setInput('scrollOffset', this.scrollOffset);
     ref.setInput('allowedOrigins', this.trustedOrigins);
-    if (section.id_DocumentHTMLCSS === this.activeScreen?.id) {
+    if (section.id_DocumentHTMLCSS === this.activeScreen?.id && !this.activeScreen.sections) {
       ref.setInput('validate', this.activeScreen.validate);
       ref.setInput('screen', this.activeScreen);
     }
@@ -538,7 +550,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
        void this.openScreen(this.screen);
     }
     else if (jsonChange && this.localSchema) {
-       this.closeScreen();
+       if (!this.isContent) this.closeScreen();
        this.screenRequest++;
        // Lo recibido se compara contra lo que ya hay en memoria: no se recarga
        // todo cada vez que el host vuelve a asignar localSchema.
@@ -684,7 +696,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       }))
       .subscribe({
         next: (change) => {
-          readyEmitted = change.mode === 'initial' || change.mode === 'reloaded';
+          readyEmitted = isWhole(change);
           this.applyChange(change);
         },
         error: (err) => {
@@ -705,20 +717,22 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   }
 
   /**
-   * Informa al host de lo que pasó con el contenido recibido. `ready` solo se
-   * emite cuando la pantalla se pintó completa (primera carga o recarga).
+   * Informa al host de lo que pasó con el contenido recibido: de los problemas,
+   * ya; del cambio, con él en la página, que se pinta aquí mismo.
    */
   private applyChange(change: ContentChange): void {
     change.issues.forEach((issue) => this.errorOccurred.emit(issue));
     if (change.mode === 'unchanged') return;
 
+    this.unpainted.push(change);
+    if (isWhole(change)) this.handleDataPatching();
+    this.changeDetector.detectChanges();
+  }
+
+  private reportPainted(change: ContentChange): void {
     this.contentUpdated.emit(change);
     this.logDebug('contentUpdated', change);
-
-    if (change.mode === 'initial' || change.mode === 'reloaded') {
-      this.handleDataPatching();
-      this.ready.emit(true);
-    }
+    if (isWhole(change)) this.ready.emit(true);
   }
 
   /** Carga un archivo de pantalla. También admite uno que exporte por defecto un arreglo de secciones. */
@@ -733,7 +747,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
         this.applyChange(this.dws.setLocalContent(module['default']));
         return;
       }
-      const screen = new ScreenInstance(module as unknown as ScreenModule, context, (changed) => this.updateScreen(changed), () => this.viewerOf(screen.formId)?.validateForm());
+      const screen = this.createScreen(module as unknown as ScreenModule);
       const section = screen.render((message) => this.errorOccurred.emit(message));
       this.closeScreen();
       this.scope.close();
@@ -741,7 +755,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       this.activeScreen = screen;
       // Otra pantalla empieza de cero, aunque tenga el mismo id que la anterior.
       this.dws.clearContent();
-      if (section) this.applyChange(this.dws.setLocalContent([section]));
+      const content = screen.sections ?? (section && [section]);
+      if (content) this.applyChange(this.dws.setLocalContent(content));
       this.changeDetector.detectChanges(); // `load` ya encuentra el formulario de esta pantalla
       if (screen.action('load')) this.runCustomAction({ action: 'load' });
       if (screen.action('scroll') && !this.host.closest('dialog, [role="dialog"]')) this.watchScroll(this.scope.signal);
@@ -753,6 +768,28 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     } finally {
       context.prerendered?.remove(); // sus nodos ya están en la sección, o no sirven
     }
+  }
+
+  private createScreen(module: ScreenModule): ScreenInstance {
+    const screen = new ScreenInstance(module, this.screenContext ?? this.ownContext, (changed) => this.updateScreen(changed), () => this.viewerOf(screen.formId)?.validateForm());
+    return screen;
+  }
+
+  /** Lo que llegó por `api-url` o `localSchema` es una descripción: sus secciones. Si ya había otra, sigue siendo la misma pantalla. */
+  private openDescription(module: DescribedScreen | null): unknown[] {
+    if (!module) {
+      if (this.isContent) this.closeScreen();
+      return [];
+    }
+    let screen = this.activeScreen;
+    if (screen && this.isContent) screen.replace(module);
+    else {
+      screen = this.createScreen(module);
+      this.closeScreen();
+      this.activeScreen = screen;
+      this.isContent = true;
+    }
+    return screen.sections ?? [screen.render((message) => this.errorOccurred.emit(message))!];
   }
 
   /**
@@ -789,6 +826,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   }
 
   private closeScreen(): void {
+    this.isContent = false;
     if (!this.activeScreen) return;
     this.activeScreen.close();
     this.activeScreen = null;
@@ -801,7 +839,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   }
 
   private viewerOf(formId: string | undefined): DynamicViewerComponent | undefined {
-    return this.viewers.find((viewer) => (viewer.formId || viewer.contentId) === formId);
+    return this.viewers.map((viewer) => viewer.formOf(formId)).find(Boolean);
   }
 
   /** Lleva a la pantalla los datos que cambiaron. */
@@ -845,8 +883,20 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       return;
     }
 
+    const isSubmit = isFormSubmit(payload);
+    /** El `<form @submit>` donde está lo que se pulsó. */
+    const form = this.viewers.map((viewer) => viewer.ownFormOf(payload.clickedElement)).find(Boolean);
+    if (form && !isSubmit && isSubmitAction(action) && (action === 'submit' || !this.activeScreen?.action(action))) {
+      form.triggerSubmit();
+      return;
+    }
+
     // Aún no ha terminado: es como si no se hubiera pulsado. Lo que se escribe, en cambio, no se pierde.
     if (!isTyping(payload) && this.scope.isRunning(payload)) return;
+    if (form && isSubmit) {
+      this.submitAllForms(payload, form);
+      return;
+    }
     /** La acción de la pantalla con ese nombre exacto gana. `submit` es la del envío: primero se valida. */
     const isOwn = action !== 'submit' && !!this.activeScreen?.action(action);
 
@@ -866,7 +916,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     }
 
     if (isResetAction(action) && !isOwn) {
-      this.formGroup.reset();
+      (form?.dynamicForm ?? this.formGroup).reset();
     }
 
     // Las integradas (cerrar, vaciar) también se reportan al host: antes
@@ -885,11 +935,13 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   }
 
   /** Ejecuta la acción de la pantalla o, si no la tiene, la registrada con `UXDriven.action`. */
-  private readonly runCustomAction = (payload: DynamicClickPayload, modal?: Parameters<ModalAction>[1], isRepeated?: (message: string) => boolean): void => {
+  private readonly runCustomAction = (payload: ActionPayload, modal?: Parameters<ModalAction>[1], isRepeated?: (message: string) => boolean): void => {
     const screen = this.activeScreen;
     const scope = modal?.scope ?? this.scope;
     const context = this.screenContext ?? this.ownContext;
-    const handler = screen?.action(payload.action) ?? customAction(payload.action);
+    const { failed } = payload;
+    const fail = failed && (() => { throw failed.error; });
+    const handler = fail ?? screen?.action(payload.action) ?? customAction(payload.action);
     if (!handler) {
       if (!modal) this.warnUnknown(payload);
       return;
@@ -900,7 +952,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       if (scope.signal.aborted) return undefined; // ya se cambió de pantalla
       // Con los datos de ahora ya pintados: la acción pudo cambiar qué campos hay.
       if (screen) this.updateScreen(screen);
-      return run(modal ? modal.form() : this.viewerOf(payload.formId ?? payload.sourceId ?? screen?.formId));
+      return run(modal ? modal.form(payload.formId) : this.viewerOf(payload.formId ?? payload.sourceId ?? screen?.formId));
     };
     const task = scope.newTask();
     const tracked: ActionHandler = (...args) => {
@@ -996,39 +1048,50 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   }
 
   /** Submit nativo de una sección (Enter o un botón submit sin acción). */
-  public onFormSubmitted(_event: { formId: string, data: any}): void {
-      this.submitAllForms();
+  public onFormSubmitted({ formId }: { formId: string, data: any}): void {
+      this.submitAllForms(undefined, undefined, formId);
   }
 
   /**
    * Único camino de submit del widget, venga de un submit nativo o de un botón
    * con una acción "submit". Valida TODOS los formularios de la página y emite
    * siempre la misma forma: `{ [formId]: { campo: valor } }`.
+   * Con `form`, solo ese `<form @submit>`, que ejecuta su acción.
    */
-  private submitAllForms(pressed?: DynamicClickPayload): void {
-      if (this.scope.isRunning({ action: 'submit' })) return;
-      if (this.formGroup.pending) {
+  private submitAllForms(pressed?: DynamicClickPayload, form?: DynamicViewerComponent, sentId = pressed?.formId): void {
+      if (!form && this.scope.isRunning({ action: 'submit' })) return;
+      const group = form?.dynamicForm ?? this.formGroup;
+      const viewers = form ? [form] : this.viewers;
+      if (group.pending && !form?.skipsValidation) {
         // Una subida de archivos (o un validador asíncrono) sigue en curso.
         this.reportError(frameworkText('form.pending'), 'form-pending');
         this.tellPending();
         return;
       }
-      if (this.formGroup.valid) {
+      if (group.valid || form?.skipsValidation) {
         // Lo que dijo el servidor era de lo que se envió antes.
-        this.viewers.forEach((viewer) => viewer.setServerErrors({}));
+        viewers.forEach((viewer) => viewer.setServerErrors({}));
+        if (form) {
+          this.actionTriggered.emit(pressed!);
+          this.runCustomAction(pressed!);
+          return;
+        }
         this.formSubmit.emit(this.formGroup.value);
-        const values = this.activeScreen && this.formGroup.contains(this.activeScreen.formId) && this.formGroup.value[this.activeScreen.formId];
+        const screen = this.activeScreen;
+        // Una descripción con secciones puede tener varios formularios: la acción recibe el que se envió.
+        const formId = screen?.sections ? [sentId ?? '', ...Object.keys(this.formGroup.controls)].find((id) => this.formGroup.contains(id)) : screen?.formId;
+        const values = formId !== undefined && this.formGroup.contains(formId) && this.formGroup.value[formId];
         // En una app nadie más escucha: el formulario se perdería sin decir nada.
         if (this.screenContext && !this.activeScreen?.action('submit')) this.warnUnknown(pressed ?? { action: 'submit' });
-        if (values) this.runCustomAction({ action: 'submit', formData: values, formIsValid: true });
+        if (values) this.runCustomAction({ action: 'submit', formData: values, formIsValid: true, formId });
       } else {
-        this.formGroup.markAllAsTouched();
+        group.markAllAsTouched();
         // Con formularios de varios pasos el error puede estar en un paso que ya no se ve.
-        this.viewers.forEach((viewer) => {
+        viewers.forEach((viewer) => {
           viewer.revealFirstInvalidStep();
           showLooseErrors(viewer.generalErrors);
         });
-        this.viewers.some((viewer) => viewer.focusFirstInvalid());
+        viewers.some((viewer) => viewer.focusFirstInvalid());
         this.reportError(frameworkText('form.invalid'), 'form-invalid');
       }
   }

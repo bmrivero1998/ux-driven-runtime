@@ -8,7 +8,7 @@ import { es } from '../../i18n/es';
 import { text } from '../../i18n/i18n';
 import { afterPress } from '../../dom/after-press';
 import { isValueProperty, sanitizeHtml } from '../../dom/sanitize-html';
-import { serverErrorOf } from '../validation/field-errors';
+import { serverErrorOf, serverErrorWins } from '../validation/field-errors';
 
 /** Mensaje de último recurso, por la clave del error en minúsculas. Recibe lo que informa el validador: `{requiredLength}`, por ejemplo. */
 const defaultMessage = (key: string, details?: unknown): string | undefined =>
@@ -21,6 +21,18 @@ const CHANGES_AT_ONCE = ['checkbox', 'radio', 'file', 'date', 'datetime-local', 
 export const changeEventOf = (element: Element): 'input' | 'change' =>
   element instanceof HTMLInputElement && CHANGES_AT_ONCE.includes(element.type) ? 'change' : 'input';
 export const isCheckable = (el: Element): boolean => el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio');
+
+/** Lo que se puede elegir en unos radios o en un `<select>`. */
+export const choicesOf = (elements: ArrayLike<Element>): string[] =>
+  Array.from(elements).flatMap((el) =>
+    el instanceof HTMLSelectElement ? Array.from(el.options, ({ value }) => value) : (el as HTMLInputElement).type === 'radio' ? [(el as HTMLInputElement).value] : [],
+  );
+
+/** ¿Lo elegido estaba entre las opciones y ya no? Sin ninguna opción aún no se sabe: pueden estar llegando. */
+export function isChoiceGone(value: unknown, before: string[], now: string[]): boolean {
+  const chosen = [value ?? []].flat().map(String);
+  return now.length > 0 && chosen.some((item) => before.includes(item)) && !chosen.some((item) => now.includes(item));
+}
 
 /**
  * Sincronización bidireccional de valores entre el DOM y un FormControl:
@@ -318,7 +330,9 @@ export class FormDomValueSyncService {
     if (raw !== formatted) {
       input.value = formatted;
       if (caret !== null) {
-        const position = this.inputMasking.computeCaretPosition(raw, caret, formatted);
+        // Sin contar lo que se descartó antes del cursor.
+        const before = this.inputMasking.applyMask(raw.slice(0, caret), mask).formatted;
+        const position = this.inputMasking.computeCaretPosition(before, before.length, formatted);
         try {
           input.setSelectionRange(position, position);
         } catch {
@@ -499,7 +513,7 @@ export class FormDomValueSyncService {
 
     const isInvalid = control.invalid && (control.dirty || control.touched);
 
-    if (isInvalid && control.errors) {
+    if (isInvalid && control.errors && !serverErrorWins(control)) {
       const finalMessage = this.resolveErrorMessage(control.errors, mapping);
 
       this.renderer.setProperty(errorEl, 'textContent', finalMessage);

@@ -1,7 +1,7 @@
 {
   "name": "ux-driven-viewer",
-  "version": "2.0.0-beta.1",
-  "description": "Motor de UI dinámica (Backend-Driven UI) empaquetado como custom element, sin dependencias de un framework.",
+  "version": "2.0.0-beta.2",
+  "description": "UXDriven: tú describes la pantalla, él la pinta. En un archivo o desde tu servidor, con rutas, formularios, estado y sesión.",
   "scripts": {
     "start": "node scripts/serve.js app",
     "playground": "node scripts/serve.js playground",
@@ -19,7 +19,7 @@
     "test:ci": "node scripts/test.js && npm run test:node",
     "test:node": "node --test e2e/types.test.js e2e/testing.test.js",
     "mock-api": "node scripts/mock-api.js",
-    "test:e2e": "node --test e2e/viewer.e2e.test.js e2e/app.e2e.test.js e2e/links.e2e.test.js e2e/site.e2e.test.js e2e/updates.e2e.test.js e2e/natural-forms.e2e.test.js e2e/tools.e2e.test.js e2e/dialogs.e2e.test.js e2e/session.e2e.test.js e2e/apis.e2e.test.js e2e/integration.e2e.test.js e2e/actions.e2e.test.js e2e/security.e2e.test.js e2e/i18n.e2e.test.js e2e/testing.e2e.test.js e2e/packages.e2e.test.js e2e/classes.e2e.test.js e2e/basics.e2e.test.js e2e/prerender.e2e.test.js"
+    "test:e2e": "node --test e2e/viewer.e2e.test.js e2e/app.e2e.test.js e2e/links.e2e.test.js e2e/site.e2e.test.js e2e/updates.e2e.test.js e2e/natural-forms.e2e.test.js e2e/tools.e2e.test.js e2e/dialogs.e2e.test.js e2e/session.e2e.test.js e2e/apis.e2e.test.js e2e/integration.e2e.test.js e2e/actions.e2e.test.js e2e/security.e2e.test.js e2e/i18n.e2e.test.js e2e/testing.e2e.test.js e2e/packages.e2e.test.js e2e/classes.e2e.test.js e2e/basics.e2e.test.js e2e/prerender.e2e.test.js e2e/attributes.e2e.test.js e2e/pieces.e2e.test.js e2e/npm.e2e.test.js e2e/forms-submit.e2e.test.js e2e/react.e2e.test.js e2e/describe.e2e.test.js"
   },
   "private": true,
   "dependencies": {
@@ -31,6 +31,8 @@
     "esbuild": "^0.25.4",
     "jasmine-core": "~5.6.0",
     "playwright": "^1.63.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "~5.7.2",
     "zone.js": "~0.15.0"
   },

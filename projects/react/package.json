@@ -1,0 +1,17 @@
+{
+  "name": "@uxdriven/react",
+  "description": "Componentes de React dentro de una pantalla de UXDriven, con una línea.",
+  "keywords": ["uxdriven", "react"],
+  "type": "module",
+  "module": "index.js",
+  "types": "types/public-api.d.ts",
+  "exports": {
+    ".": { "types": "./types/public-api.d.ts", "default": "./index.js" }
+  },
+  "files": ["index.js", "types"],
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18"
+  },
+  "sideEffects": false
+}

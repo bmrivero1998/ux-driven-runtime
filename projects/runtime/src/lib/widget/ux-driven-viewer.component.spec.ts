@@ -429,6 +429,7 @@ describe('UXDrivenViewerWidgetComponent', () => {
     });
 
     it('en la primera carga por API muestra el spinner hasta que llega la respuesta', () => {
+      fixture.detectChanges(); // ya en la página
       const response$ = new Subject<ContentChange>();
       dwsSpy.loadInitialContent.and.returnValue(response$);
       component.apiUrl = 'api';
@@ -459,6 +460,7 @@ describe('UXDrivenViewerWidgetComponent', () => {
     });
 
     it('si la primera carga falla emite errorOccurred y, por compatibilidad, ready', () => {
+      fixture.detectChanges(); // ya en la página
       spyOn(console, 'error');
       dwsSpy.loadInitialContent.and.returnValue(throwError(() => new Error('boom')));
       component.apiUrl = 'api';
@@ -527,6 +529,7 @@ describe('UXDrivenViewerWidgetComponent', () => {
       component.errorOccurred.subscribe((e) => errors.push(e));
       component.contentUpdated.subscribe((c) => updated.push(c));
       component.ready.subscribe(() => readyCount++);
+      fixture.detectChanges(); // ya en la página
       component.apiUrl = 'api';
     });
 

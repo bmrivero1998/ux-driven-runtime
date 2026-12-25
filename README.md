@@ -1,6 +1,45 @@
-# ux-driven-viewer
+# UXDriven
 
-**Motor de UI dinámica (Backend-Driven UI), sin framework.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. Un solo script de 97 kB con gzip, sin Angular, React ni zone.js.
+**UXDriven: tú describes la pantalla, él la pinta.**
+
+```js
+// app/screens/inicio.js
+export const data = { nombre: 'Ana', enviados: 0 };
+
+export const components = [
+  { type: 'text', as: 'h1', text: 'Hola, {{ nombre }}' },
+  { type: 'text', text: 'Mensajes enviados: {{ enviados }}' },
+  { type: 'input', name: 'correo', label: 'Tu correo', inputType: 'email', required: true },
+  { type: 'button', text: 'Enviar' },
+];
+
+export const actions = {
+  submit({ data, reset }) { data.enviados++; reset(); },
+};
+```
+
+Y se ve esto, ya con su validación, sus mensajes de error y sus etiquetas:
+
+<img src="docs/img/pantalla.png" alt="Hola, Ana. Mensajes enviados: 0. Un campo «Tu correo» y un botón «Enviar»." width="480">
+
+Cambias `data` y la pantalla se actualiza sola.
+
+## ¿Quién la describe?
+
+- **Tú**, en un archivo, como arriba.
+- **Tu servidor**, con la misma descripción en JSON. La app la pide y la pinta:
+
+  ```js
+  '/promo': { from: '/screens/promo' }
+  ```
+
+  ```json
+  { "title": "Promo", "data": { "dias": 3 }, "components": [{ "type": "text", "text": "Quedan {{ dias }} días" }] }
+  ```
+
+¿Quieres decidir tú el HTML? Escríbelo en `template`, en lugar de `components`, o solo en un trozo con `{ type: 'html' }`. ¿Un mapa, un vídeo o una librería? Eso es una [pieza](docs/piezas.md), con tu propio código.
+
+Con eso haces una app entera: rutas, formularios, datos compartidos, sesión y ventanas, en un solo script de 107 kB con gzip.
 
 [![CI](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?logo=typescript&logoColor=white)
@@ -17,27 +56,24 @@ npm start
 
 Requiere Node 20 o superior; en el navegador, Chrome y Edge 105, Firefox 115 o Safari 16.4 en adelante. Es una **beta**: funciona y está probada, pero algo puede cambiar antes de la 2.0.0. **Sigue con [Lo básico](docs/lo-basico.md): una página y ya puedes hacer una app.**
 
-## Uso rápido en una página
+## En una página que ya tienes
+
+`<ux-driven-viewer>` pinta la misma descripción en cualquier página:
 
 ```html
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-
 <ux-driven-viewer id="viewer"></ux-driven-viewer>
 
 <script src="ux-driven-viewer.js"></script>
 <script>
   const viewer = document.getElementById('viewer');
 
-  viewer.localSchema = [
-    {
-      id_DocumentHTMLCSS: 'hola',
-      renderType: 'static',
-      htmlComponent:
-        '<section class="saludo"><h1>Hola</h1>' +
-        '<button type="button" class="btn btn-primary" @click="saludar">Saludar</button></section>',
-      cssComponent: '.dynamic-hola .saludo { padding: 48px; text-align: center; }',
-    },
-  ];
+  viewer.localSchema = {
+    data: { nombre: 'Ana' },
+    components: [
+      { type: 'text', as: 'h1', text: 'Hola, {{ nombre }}' },
+      { type: 'button', text: 'Saludar', action: 'saludar' },
+    ],
+  };
 
   viewer.addEventListener('actionTriggered', (e) => console.log(e.detail.action)); // "saludar"
 </script>
@@ -45,7 +81,7 @@ Requiere Node 20 o superior; en el navegador, Chrome y Edge 105, Firefox 115 o S
 
 `ux-driven-viewer.js` está en el paquete `@uxdriven/runtime`: `https://cdn.jsdelivr.net/npm/@uxdriven/runtime@beta`, o compílalo con `npm run build:runtime`.
 
-En lugar de `localSchema` puedes indicar `api-url="https://tu-api.com/pantalla"` y el widget pedirá el JSON por su cuenta. ¿Prefieres escribir la pantalla en un archivo `.js`, con plantilla y estilos? `<ux-driven-viewer screen="contacto.js">`: ver [Archivo de pantalla](docs/javascript.md#archivo-de-pantalla).
+En lugar de `localSchema` puedes indicar `api-url="https://tu-api.com/pantalla"` y el widget pedirá la descripción por su cuenta. También admite un [arreglo de secciones](docs/schema.md). ¿Prefieres un archivo `.js`? `<ux-driven-viewer screen="contacto.js">`: ver [Archivo de pantalla](docs/javascript.md#archivo-de-pantalla).
 
 ## Estilos: Bootstrap, Tailwind u otro
 
@@ -87,19 +123,21 @@ Hay un host completo en [`examples/host-basico.html`](examples/host-basico.html)
 
 | Tema | Contenido |
 |---|---|
-| [**Lo básico**](docs/lo-basico.md) | **Empieza aquí.** Pantallas, listas, formularios, rutas y datos compartidos, en una página. |
+| [**Lo básico**](docs/lo-basico.md) | **Empieza aquí.** Describir pantallas, listas, formularios, tu servidor, rutas y datos compartidos, en una página. |
+| [Componentes](docs/components.md) | Con qué se describe una pantalla: textos, enlaces, imágenes, campos, botones, radios, archivos, pasos, tablas y contenedores. |
 | [Primeros pasos](docs/getting-started.md) | Crear un proyecto, instalación en un host, atributos del elemento, requisitos. |
 | [Formato del JSON](docs/schema.md) | Secciones, convención de HTML, `buttonConfigs`, `dataBindings`, navegación, JSON Schema y `validateSchema`. |
-| [Crear una app](docs/apps.md) | `index.js`, rutas, controladores y publicación. |
-| [Herramientas](docs/tools.md) | `npm start`, errores en pantalla, compilación, vista previa y `ux.config.mjs` (puerto, carpeta, API). |
+| [Crear una app](docs/apps.md) | `index.js`, rutas, pantallas que describe tu servidor, controladores y publicación. |
+| [Herramientas](docs/tools.md) | `npm start`, errores en pantalla, librerías de npm, compilación, vista previa y `ux.config.mjs` (puerto, carpeta, API). |
 | [Llamar a tu API](docs/http.md) | `http`: errores, reintentos y cómo adaptarlo a cualquier backend. |
 | [Sesión y rutas privadas](docs/session.md) | `session`: entrar, salir y renovar con cookies, JWT, OAuth, API key o un SDK. |
 | [Autocompletado y tipos](docs/types.md) | Que el editor complete `UXDriven`, los campos y las acciones, también en JavaScript. |
 | [Probar tu app](docs/testing.md) | Pruebas de acciones, stores y pantallas con `node:test`, Vitest o Jest. |
 | [Estado compartido](docs/state.md) | `store` y `watch`: datos que actualizan solos lo que los usa. |
 | [Avisos y ventanas](docs/dialogs.md) | `toast`, `confirm` y `modal`, desde la lógica. |
+| [Piezas](docs/piezas.md) | `piece`: tu propio código en un elemento. Un mapa, un vídeo de YouTube, un `<canvas>`, una librería. |
+| [Componentes de React](docs/react.md) | `reactPiece`: una librería de React en una pantalla, con el paquete opcional `@uxdriven/react`. |
 | [Idiomas](docs/i18n.md) | `i18n` y `t`: textos en varios idiomas, plurales, y los del framework en inglés o a tu gusto. |
-| [Componentes](docs/components.md) | Pantallas sin escribir HTML: textos, campos, botones, radios, archivos, pasos, tablas y contenedores. |
 | [Pantallas en JavaScript y extensiones](docs/javascript.md) | Plantillas con `html` y `css`; componentes, validadores y acciones propios. |
 | [JSON Schema](schema/ux-driven-viewer.schema.json) | Contrato oficial del JSON (draft-07), para editores y backends. |
 | [Actualizar el contenido](docs/updating-content.md) | `static` vs `dynamic`, `updateSections`, `refresh`, `contentUpdated`. |
@@ -121,6 +159,7 @@ projects/
 ├── engine/       El motor (render, formularios, validación).
 ├── runtime/      El custom element <ux-driven-viewer>: motor + carga de contenido,
 │                 modal. Produce ux-driven-viewer.js.
+├── react/        `@uxdriven/react`: componentes de React como piezas.
 ├── create/       `npm create @uxdriven`.
 └── playground/   Página host para desarrollar y probar.
 app/              Plantilla de una app de varias pantallas: lo que levanta `npm start`.
@@ -145,7 +184,7 @@ npm run playground     # ejemplos y visor de eventos, en el mismo puerto
 npm run build:app      # dist/app, tu app lista para publicar
 npm run preview        # sirve dist/app como en producción, en http://localhost:4300
 npm run build          # todo: widget (dist/elements/ux-driven-viewer.js y su versión .dev), app y paquetes
-npm run build:packages # los paquetes de npm: dist/core, engine, runtime y create
+npm run build:packages # los paquetes de npm: dist/core, engine, runtime, react y create
 npm run test:ci        # las pruebas unitarias, de tipos y de las herramientas; las e2e, con test:e2e
 npm run mock-api       # API de demostración (puerto 3001); `npm start` ya la incluye
 ```

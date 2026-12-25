@@ -35,6 +35,7 @@ export class LiveHtml {
     this.changes = { added: [], removed: [], updated: new Set() };
     const next = sanitizeToFragment(html);
     this.prepare(next);
+    this.retag(next);
     this.children(this.tree, next);
     return this.changes;
   }
@@ -60,6 +61,34 @@ export class LiveHtml {
     });
     this.tree.querySelectorAll('option').forEach((option) => (option.selected = option.defaultSelected));
     this.html = '<template'; // distinto de cualquiera, y puede tener alguno dentro
+  }
+
+  /** Los elementos que cumplen `selector` en la plantilla: cada uno de la página, con su copia. */
+  written<T extends HTMLElement>(selector: string): Map<T, T> {
+    return new Map(Array.from(this.tree.querySelectorAll<T>(selector), (written) => [this.liveOf(written), written]));
+  }
+
+  /** Deja dentro de `live` solo lo que puso la plantilla, y en su orden. Lo que no haga falta mover no se mueve. */
+  restore(live: Element, written: Element): void {
+    const own = Array.from(written.childNodes, (node) => this.liveOf<Node>(node));
+    for (const child of [...live.childNodes]) if (!own.includes(child)) child.remove();
+    if (own.some((node, i) => node !== live.childNodes[i])) live.append(...own);
+  }
+
+  /** La sección deja de ir dentro de un `<form>`, porque ahora trae los suyos: cambia solo esa etiqueta. */
+  private retag(next: DocumentFragment): void {
+    const [old, root] = [this.tree, next].map(({ children }) => children[0]);
+    if (old?.localName !== 'form' || root?.localName !== 'div' || !/^ux-cont(ent|ainer)$/.test(old.className) || old.className !== root.className) return;
+    const before = this.liveOf(old);
+    const copy = root.cloneNode() as Element;
+    const live = document.importNode(copy);
+    this.live.set(copy, live);
+    before.before(live);
+    moveAll(before, live);
+    before.remove();
+    copy.append(...old.childNodes);
+    old.replaceWith(copy);
+    this.changes.updated.add(live);
   }
 
   private liveOf<T extends Node>(node: T): T {
@@ -167,8 +196,10 @@ export class LiveHtml {
     if (isNew && live instanceof HTMLTextAreaElement) setValue(live, live.defaultValue);
     if (isSelect) {
       // Lo que eligió el usuario, si sigue estando; si no eligió nada, lo que diga el HTML.
-      const wanted = chosen === false || isNew ? selected(old as HTMLSelectElement) : chosen;
-      if (selected(live) !== wanted) for (const option of live.options) option.selected = JSON.parse(wanted).includes(option.value);
+      const kept: string[] = chosen === false || isNew ? [] : JSON.parse(chosen);
+      const isKept = chosen === '[]' || [...live.options].some(({ value }) => kept.includes(value));
+      const wanted = isKept && !isNew ? kept : JSON.parse(selected(old as HTMLSelectElement));
+      if (selected(live) !== JSON.stringify(wanted)) for (const option of live.options) option.selected = wanted.includes(option.value);
     }
     if (isSelect || live instanceof HTMLTextAreaElement) this.changes.updated.add(live as Element);
   }
@@ -291,11 +322,11 @@ function restyle(live: HTMLElement, old: HTMLElement, next: HTMLElement): void {
 
 const FIELDS = ['INPUT', 'SELECT', 'TEXTAREA'];
 
-/** Lo mínimo para ser el mismo: la etiqueta, el `data-key` y, en un campo, cuál es. */
+/** Lo mínimo para ser el mismo: la etiqueta, el `data-key`, su pieza (deja cosas suyas en el elemento) y, en un campo, cuál es. */
 function kind(node: Node): string {
   const { nodeName } = node;
   if (!(node instanceof Element)) return nodeName;
-  const kind = `${nodeName}|${node.getAttribute('data-key')}`;
+  const kind = `${nodeName}|${node.getAttribute('data-key')}|${node.getAttribute('data-piece')}`;
   return FIELDS.includes(nodeName) ? `${kind}|${node.getAttribute('type')}|${node.getAttribute('name')}|${node.id}` : kind;
 }
 

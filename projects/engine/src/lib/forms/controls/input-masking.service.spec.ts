@@ -63,6 +63,17 @@ describe('InputMaskingService', () => {
       expect(formatted).toContain('-');
     });
 
+    it('descarta lo que no vale en su lugar, sin inventar nada', () => {
+      const phone = (value: string) => service.applyMask(value, '(999) 999-9999').formatted;
+      expect(phone('Ana Perez')).toBe('');
+      expect(phone('55abc12')).toBe('(551) 2');
+      expect(phone('(551) 234-5678')).toBe('(551) 234-5678');
+      expect(service.applyMask('5', '+52 999').formatted).toBe('+5');
+      expect(service.applyMask('a', '+52 999').clean).toBe('');
+      expect(service.applyMask('7', 'NL-999').formatted).toBe('NL-7');
+      expect(service.applyMask('12a45678', '9999-9999').formatted).toBe('1245-678');
+    });
+
     it('convierte letras a mayúsculas en posiciones tipo "x"', () => {
       const { formatted } = service.applyMask('ab1234', 'xx-9999');
       expect(formatted).toBe('AB-1234');

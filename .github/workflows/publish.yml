@@ -1,4 +1,4 @@
-# Publica en npm los cuatro paquetes con Trusted Publishing: sin tokens. Guía: docs/publishing.md
+# Publica en npm los cinco paquetes con Trusted Publishing: sin tokens. Guía: docs/publishing.md
 name: Publicar en npm
 
 on:
@@ -28,7 +28,7 @@ jobs:
       - id: pack
         run: |
           mkdir paquetes
-          npm pack ./dist/core ./dist/engine ./dist/runtime ./dist/create --pack-destination paquetes
+          npm pack ./dist/core ./dist/engine ./dist/runtime ./dist/react ./dist/create --pack-destination paquetes
           echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
@@ -54,7 +54,7 @@ jobs:
           VERSION: ${{ needs.pack.outputs.version }}
           TAG: ${{ contains(needs.pack.outputs.version, '-') && 'beta' || 'latest' }}
         run: |
-          for name in core engine runtime create; do
+          for name in core engine runtime react create; do
             if npm view "@uxdriven/$name@$VERSION" version > /dev/null 2>&1; then
               echo "@uxdriven/$name@$VERSION ya está publicado"
               continue

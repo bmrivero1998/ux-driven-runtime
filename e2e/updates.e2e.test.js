@@ -89,6 +89,47 @@ test('un texto que se ve una vez es una sola mutación; lo que no se ve, ninguna
   assert.deepEqual(result, { texto: ['texto:Hola 2!'], nada: [], clase: ['div@class'], fila: ['+1-0'], events: ['patched', 'patched', 'patched'], html: '<h1>Hola 2!</h1>' });
 });
 
+test('contentUpdated y ready llegan con el contenido ya en la página y sus piezas montadas', async () => {
+  const result = await run(async () => {
+    const viewer = document.getElementById('viewer');
+    const seen = [];
+    for (const name of ['contentUpdated', 'ready']) viewer.addEventListener(name, ({ detail }) => seen.push([detail.mode ?? name, ...$$('h1').map((title) => title.textContent + title.isConnected), $$('b').length]));
+    UXDriven.piece('punto', (element) => void element.append(document.createElement('b')));
+    const section = (id, title, renderType = 'dynamic') => ({ id_DocumentHTMLCSS: id, renderType, htmlComponent: `<h1>${title}</h1><i data-piece="punto"></i>` });
+    const step = async (change) => {
+      await change();
+      await wait();
+      return seen.splice(0);
+    };
+    const screen = (title) => ({ data: { title }, template: ({ title }) => html`<h1>${title}</h1><i data-piece="punto"></i>` });
+    const got = {
+      primera: await step(() => { viewer.screen = screen('Uno'); }),
+      otra: await step(() => open_(screen('Dos'))),
+      dato: await step(() => { d.title = 'Tres'; }),
+    };
+    viewer.remove();
+    const other = document.createElement('ux-driven-viewer');
+    other.id = 'viewer';
+    window.$$ = (selector) => [...other.querySelectorAll(selector)];
+    for (const name of ['contentUpdated', 'ready']) other.addEventListener(name, ({ detail }) => seen.push([detail.mode ?? name, $$('h1').map((title) => title.textContent).join(), $$('b').length]));
+    other.localSchema = [section('a', 'A', 'static')];
+    got.json = await step(() => document.body.append(other));
+    got.nueva = await step(() => void other.updateSections([section('b', 'B')]));
+    got.dos = await step(() => { other.updateSections([section('b', 'C')]); other.updateSections([section('b', 'D')]); });
+    got.recarga = await step(() => { other.localSchema = [section('a', 'E', 'static')]; });
+    return got;
+  });
+  assert.deepEqual(result, {
+    primera: [['initial', 'Unotrue', 1], ['ready', 'Unotrue', 1]],
+    otra: [['initial', 'Dostrue', 1], ['ready', 'Dostrue', 1]],
+    dato: [['patched', 'Trestrue', 1]],
+    json: [['initial', 'A', 1], ['ready', 'A', 1]],
+    nueva: [['patched', 'A,B', 2]],
+    dos: [['patched', 'A,C', 2], ['patched', 'A,D', 2]],
+    recarga: [['reloaded', 'E', 1], ['ready', 'E', 1]],
+  });
+});
+
 test('una plantilla de texto con {{ }} también cambia solo su texto', async () => {
   const result = await run(async () => {
     await open_({ data: { a: 1, b: 'x' }, template: '<p id="p">{{ a }} y {{ b }}</p><a id="a" href="/p/{{ a }}">ir</a><input id="i">' });

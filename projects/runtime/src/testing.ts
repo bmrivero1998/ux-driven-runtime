@@ -346,11 +346,17 @@ export interface RenderedScreen {
   closedWith: unknown[];
   /** Lo que informó `errorOccurred`: una acción que falla, un formulario inválido, un `{{ }}` mal escrito... */
   errors: string[];
-  /** Rellena los campos como lo haría el usuario, en orden: `await fill({ nombre: 'Ana', acepto: true })`. */
-  fill(values: Record<string, unknown>): Promise<void>;
-  /** Pulsa el botón de esa acción; con `submit`, el que envía. Entre varios elige con sus argumentos, `click('quitar', [2])`, o con sus `data-*`, `click('quitar', { id: 2 })`. */
-  click(action: string, params?: Array<string | number | boolean | null> | Record<string, string | number>): Promise<void>;
+  /**
+   * Rellena los campos como lo haría el usuario, en orden: `await fill({ nombre: 'Ana', acepto: true })`.
+   * Con varios formularios, di cuál por su `@submit`: `await fill({ titulo: 'Uno' }, 'guardar', [2])`.
+   */
+  fill(values: Record<string, unknown>, form?: string, params?: Params): Promise<void>;
+  /** Pulsa el botón de esa acción; con `submit` o el nombre de un `<form @submit>`, el que lo envía. Entre varios elige con sus argumentos, `click('quitar', [2])`, o con sus `data-*`, `click('quitar', { id: 2 })`. */
+  click(action: string, params?: Params): Promise<void>;
 }
+
+/** Los argumentos de la acción o los `data-*` de su elemento. */
+type Params = Array<string | number | boolean | null> | Record<string, string | number>;
 
 /** Abre una pantalla en la página, como `createApp` pero sin rutas: `await renderScreen(contacto, { stores: { carrito } })`. */
 export async function renderScreen(module: ScreenModule, options: RenderOptions = {}): Promise<RenderedScreen> {
@@ -380,18 +386,22 @@ export async function renderScreen(module: ScreenModule, options: RenderOptions 
     visited,
     closedWith,
     errors,
-    async fill(values) {
+    async fill(values, action, params = {}) {
       for (const [name, value] of Object.entries(values)) {
         const input = await find(() => {
-          const inputs = all<HTMLInputElement>('input, select, textarea').filter((input) => [name, `${module.id || 'screen'}-${name}`].includes(input.name));
-          if (inputs.length === 0) throw new Error(`La pantalla no tiene el campo "${name}".`);
+          const isInForm = (input: Element) => {
+            const form = input.closest<HTMLElement>('form');
+            return !action || (form?.dataset['dynamicSubmit'] === action && matches(form, 'submit', params));
+          };
+          const inputs = all<HTMLInputElement>('input, select, textarea').filter(isInForm).filter((input) => [name, `${module.id || 'screen'}-${name}`].includes(input.name));
+          if (inputs.length === 0) throw new Error(`${action ? `El formulario de "${action}"` : 'La pantalla'} no tiene el campo "${name}".`);
           const input = inputs[0].type === 'radio' ? inputs.find((option) => option.value === String(value)) : inputs[0];
           if (!input) throw new Error(`"${name}" no tiene la opción "${value}".`);
           if (input.disabled) throw new Error(`El campo "${name}" está oculto o desactivado.`);
           return input;
         });
         if (Array.isArray(value) && input.type === 'checkbox') {
-          for (const box of all<HTMLInputElement>('input[type="checkbox"]')) if (box.name === input.name && box.checked !== value.includes(box.value)) box.click();
+          for (const box of (input.form ?? element).querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) if (box.name === input.name && box.checked !== value.includes(box.value)) box.click();
         } else if (input.type === 'radio' || input.type === 'checkbox') {
           if (input.checked !== (input.type === 'radio' || value)) input.click();
         } else {
@@ -410,13 +420,13 @@ export async function renderScreen(module: ScreenModule, options: RenderOptions 
     async click(action, params = {}) {
       const button = await find(() => {
         const buttons = all<HTMLButtonElement>('button, input[type="submit"], [data-dynamic-action]').filter((button) => nameOf(button));
-        const matches = (candidate: HTMLElement) =>
-          Array.isArray(params)
-            ? JSON.stringify(JSON.parse(candidate.dataset['dynamicArgs'] ?? '{}').click ?? []) === JSON.stringify(params)
-            : Object.entries(params).every(([name, value]) => candidate.dataset[name] === String(value));
+        const isIt = (candidate: HTMLButtonElement) => {
+          const form = formOf(candidate);
+          return form ? matches(form, 'submit', params) : matches(candidate, 'click', params);
+        };
         const button =
-          buttons.find((candidate) => candidate.dataset['dynamicAction'] === action && matches(candidate)) ??
-          buttons.find((candidate) => nameOf(candidate) === nameOfAction(action) && matches(candidate));
+          buttons.find((candidate) => candidate.dataset['dynamicAction'] === action && isIt(candidate)) ??
+          buttons.find((candidate) => nameOf(candidate) === (formOf(candidate) ? action : nameOfAction(action)) && isIt(candidate));
         if (!button) throw new Error(`La pantalla no tiene ese botón: "${action}" ${JSON.stringify(params)}. Hay: ${buttons.map(nameOf).join(', ') || 'ninguno'}.`);
         if (button.disabled) throw new Error(`El botón de "${action}" está desactivado.`);
         return button;
@@ -434,7 +444,13 @@ const find = <T>(check: () => T): Promise<T> => waitFor(check, { timeout: 200 })
 const pause = (ms = 0) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 /** Todas las acciones que envían el formulario (`submit_form`...) son `submit`, como para la pantalla. */
 const nameOfAction = (action: string) => (isSubmitAction(action) ? 'submit' : action);
-const nameOf = ({ dataset, type }: HTMLButtonElement) => nameOfAction(dataset['dynamicAction'] ?? (type === 'submit' ? type : ''));
+/** El `<form @submit>` que envía ese botón. */
+const formOf = (button: HTMLButtonElement) => (!button.dataset['dynamicAction'] && button.type === 'submit' ? button.closest<HTMLElement>('form[data-dynamic-submit]') : null);
+const nameOf = (button: HTMLButtonElement) => formOf(button)?.dataset['dynamicSubmit'] ?? nameOfAction(button.dataset['dynamicAction'] ?? (button.type === 'submit' ? button.type : ''));
+const matches = ({ dataset }: HTMLElement, event: 'click' | 'submit', params: Params) =>
+  Array.isArray(params)
+    ? JSON.stringify(JSON.parse(dataset['dynamicArgs'] ?? '{}')[event] ?? []) === JSON.stringify(params)
+    : Object.entries(params).every(([name, value]) => dataset[name] === String(value));
 const routeOf = (route?: Partial<ScreenRoute>): ScreenRoute => ({ path: '/', params: {}, query: {}, ...route });
 
 /** Los datos de un `store`, sin sus funciones ni sus valores calculados. */

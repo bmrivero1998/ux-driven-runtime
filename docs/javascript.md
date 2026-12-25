@@ -40,7 +40,8 @@ export const actions = {
 
 | Constante | Qué es |
 |---|---|
-| `template` | **Obligatoria.** Una función que recibe los datos y devuelve el HTML, escrito con [`html`](#plantillas-html). Sin datos, basta un texto. |
+| `components` | Lo que se ve, descrito con [componentes](components.md#en-un-archivo-de-pantalla), sin escribir HTML. Una lista, o una función que recibe los datos. |
+| `template` | Lo que se ve, con tu propio HTML. Hace falta una de las dos. Una función que recibe los datos y devuelve el HTML, escrito con [`html`](#plantillas-html). Sin datos, basta un texto. |
 | `data` | Los datos de la pantalla. En el HTML se escriben `${titulo}` o `${cliente.nombre}`, y se escapan. |
 | `styles` | CSS que solo afecta a esta pantalla. |
 | `fields` | [Campos](#campos) con etiqueta, ayuda y mensaje de error ya hechos, por su nombre. Se colocan con `${fields.correo}`. `type` es `text` si no se indica, otro de los de un `<input>` (`email`, `number`, `password`, `tel`, `url`, `date`, `time`, `search`, `datetime-local`), `textarea`, `select`, `checkbox`, `radio` o `file`. Aceptan las opciones de los [componentes](components.md) `input`, `select`, `checkbox`, `radio` y `file`, y `pattern` puede ser una expresión regular: `/\d{5}/`. También puede ser una función que recibe los datos y `t`, para [traducir](i18n.md) las etiquetas. |
@@ -109,9 +110,10 @@ export const actions = {
 
 - **El navegador valida** (`required`, `type="email"`, `pattern`, `min`…) y muestra su mensaje. `submit` solo se ejecuta si todo está bien. También se ven ahí los errores de `validate` y de `setErrors`.
 - Una casilla vale `true` o `false`; varias con el mismo `name`, la lista de las marcadas. Un número es un número, y `null` si está vacío. Los desactivados no cuentan.
-- El `<form>` se agrega solo si hay acción `submit`. Si la plantilla trae el suyo, se usa ese.
+- El `<form>` se agrega solo si hay acción `submit`. Si la plantilla trae el suyo, se usa ese. Para más de uno, [`@submit`](#varios-formularios-submit).
 - La plantilla recibe `values`, solo para leer: `` ${values.buscar} `` se actualiza al escribir. Un campo que aún no está vale `''`.
 - Lo que el usuario escribió no se pierde al actualizar la pantalla. Con `value="${nombre}"`, el campo toma el valor nuevo cuando cambia `nombre`, salvo que se esté escribiendo en él. Para rellenarlo desde una acción, [`setValues`](apps.md#dónde-va-la-lógica).
+- Unos radios o un `<select>` recuerdan lo que eligió el usuario. Si cambian sus opciones y esa ya no está, vuelve a contar el `checked` o el `selected` de la plantilla.
 - Un campo sin `name`, como un buscador, no es parte del formulario: ni está en `values`, ni lo vacía `reset`, ni lo envía con Enter.
 
 Usa `fields` si quieres la etiqueta, la ayuda y el mensaje de error ya hechos. Puedes mezclar los dos, con nombres distintos:
@@ -122,6 +124,47 @@ const { html } = UXDriven;
 export const fields = { correo: { label: 'Correo', type: 'email', required: true, help: 'No lo compartimos.' } };
 export const template = ({ fields }) => html`${fields.correo} <input name="nota"> <button type="submit">Enviar</button>`;
 ```
+
+### Varios formularios: `@submit`
+
+Con la acción `submit`, la pantalla entera es un formulario. Si necesitas varios, como en un panel, escribe cada `<form>` con su `@submit`:
+
+```js
+const { html } = UXDriven;
+
+export const data = { discos: [{ id: 1, titulo: 'Uno' }, { id: 2, titulo: 'Dos' }], nuevo: false };
+
+export const template = ({ discos, nuevo }) => html`
+  ${discos.map((d) => html`
+    <form data-key="${d.id}" @submit="guardar(${d.id})">
+      <input name="titulo" aria-label="Título" value="${d.titulo}" required>
+      <button>Guardar</button>
+    </form>`)}
+  <button type="button" @click="abrir">Nuevo</button>
+  ${nuevo && html`<form @submit="crear"><input name="titulo" aria-label="Título nuevo" required> <button>Crear</button></form>`}`;
+
+export const actions = {
+  abrir({ data }) { data.nuevo = true; },
+  async guardar({ values, setErrors }, id) {
+    try { await UXDriven.http.put(`/discos/${id}`, values); } catch (error) { setErrors({ titulo: error.message }); }
+  },
+  async crear({ data, values, reset }) {
+    data.discos.push(await UXDriven.http.post('/discos', values));
+    reset();
+  },
+};
+```
+
+- Puede haber los que quieras, también en listas, condiciones y ventanas. En una lista, o si el mismo hueco sirve para editar una cosa y luego otra, pon `data-key` en el `<form>`: así cada uno empieza con lo suyo.
+- Se envía con su botón o con Enter, y solo si sus campos están bien. Nunca cambia de página. Los demás formularios no cuentan, y `validate` no lo revisa: es de la pantalla.
+- Con `<form @submit="guardar" novalidate>` no se valida: la acción se ejecuta siempre, con los valores como estén (también con un archivo a medio subir). `setErrors` funciona igual.
+- La acción recibe en `values` solo sus campos, y `setErrors`, `setValues` y `reset` son de ese formulario. También en un `@click`, `@input` o `@change` que esté dentro. `element` es el `<form>`.
+- Mientras una acción `async` no termina, su botón se ve ocupado y no se envía otra vez.
+- Un campo de `fields` es del formulario donde lo coloques, con sus validadores. Colócalo una sola vez: en una lista, escribe los `<input>` a mano.
+- Para que se abra con sus datos, `value="${d.titulo}"`. En `load`, `setValues` es del formulario de la pantalla.
+- El `values` de la plantilla tampoco los incluye: solo lo que está fuera de ellos.
+- Si además hay una acción `submit`, es la de los campos que quedan fuera. Si no queda ninguno, un aviso te dice que uses una cosa o la otra.
+- `@submit` solo vale en un `<form>`. No pongas un `<form>` dentro de otro: el navegador lo quita.
 
 ### `@click`, `@input` y `@change`
 
@@ -169,6 +212,25 @@ export const actions = {
 - Escribe siempre el `value` o el `checked` con su dato: si cambia, manda la plantilla.
 - Con `name`, el campo está además en [`values`](#campos).
 - También valen en un elemento que contiene campos: `<div @input="calcular">${fields.precio}</div>`. `values` ya trae lo escrito. Una casilla, con `@change`.
+
+#### Limpiar lo que se escribe
+
+Para quitar lo que no vale, escribe también `element.value`. Si solo cambias el dato, al teclear una letra se queda igual que estaba, la pantalla no se actualiza y la letra sigue en el campo:
+
+```js
+const { html } = UXDriven;
+
+export const data = { telefono: '' };
+
+export const template = ({ telefono }) => html`<input type="tel" aria-label="Teléfono" value="${telefono}" @input="limpiar">`;
+
+export const actions = {
+  limpiar({ data, value, element }) {
+    data.telefono = value.replace(/\D/g, '');
+    element.value = data.telefono;
+  },
+};
+```
 
 #### Mientras se escribe
 
@@ -315,6 +377,8 @@ El contenido puede ser un componente, un texto o una lista. `null`, `undefined`,
 - Puedes insertar otras plantillas, listas y componentes: `` html`<div class="caja">${input('correo')}</div>` ``.
 - Un objeto de tu API con forma de componente (`{ "type": "button", … }`) se muestra como texto, también si la plantilla lo devuelve tal cual, en una lista o como contenido de un componente (`tarjeta(dato)`): podría haberlo escrito un usuario. Por eso los componentes se crean con sus funciones (`button('Enviar')`), no escribiendo el objeto. Si es tu servidor quien envía esos componentes, insértalos con `column`: `` html`<div>${column(data.bloques)}</div>` ``.
 - En un atributo, el valor llega entero con comillas o sin ellas: `` html`<a href="${url}">` ``. Un booleano pone o quita los que son sí o no: `disabled="${cargando}"`, `checked`, `hidden`, `required`… En `aria-*` y `data-*` escribe `true` o `false`.
+- Un atributo cuyo valor entero es `undefined` o `null` no se pone, sea cual sea: `pattern="${regla}"`, `src="${foto?.url}"`. Con más texto se queda: `class="tarjeta ${extra}"`. Una opción sin valor lo escribe vacío: `<option value="">`; sin `value`, vale su texto.
+- El espacio al principio o al final de una plantilla cuenta: `` html`Hola${html` <em>Ana</em>`}` ``. Si lleva un salto de línea es sangría, y se quita: para separar dos palabras, pon el espacio fuera, `` ${…} ${…} ``.
 - Suelto en una etiqueta (`` html`<b ${x}>` ``) solo vale el nombre de un atributo, como `${activo ? 'disabled' : ''}`, u otra plantilla `html`. Otra cosa no se escribe.
 - Cada plantilla lleva `html` delante, también dentro de un `.map()`. Sin él es un texto: se verían sus etiquetas.
 - El resultado pasa además por el saneado del motor: no admite `<script>` ni atributos como `onclick`, y durante el desarrollo avisa de lo que quita. Para reaccionar a un clic usa [`@click`](#click-input-y-change).
@@ -432,7 +496,7 @@ Después del contexto llegan los argumentos de [`@click`](#click-input-y-change)
 | `updateSections` | Cambia o añade [secciones](updating-content.md) en esta pantalla. Si ya se salió de ella, no hace nada. |
 | `element`, `viewer` | El elemento que lleva el `@click`, `@input` o `@change`, y el `<ux-driven-viewer>` ([`updateSections`, `refresh`](updating-content.md)). |
 
-Funciona también en los modales. `actionTriggered` se sigue emitiendo. Si la función falla, se emite `errorOccurred`; en una app, además, [se avisa al usuario](apps.md#cuando-algo-falla). Una acción `async` [no se repite mientras está en marcha](apps.md#acciones-que-tardan). El envío del formulario no es una acción: usa el evento [`formSubmit`](events.md#formsubmit).
+Funciona también en los modales. `actionTriggered` se sigue emitiendo. Si la función falla, se emite `errorOccurred`; en una app, además, [se avisa al usuario](apps.md#cuando-algo-falla). Una acción `async` [no se repite mientras está en marcha](apps.md#acciones-que-tardan), y su botón se ve más claro. Para que no cambie, en `styles` o en tu CSS: `[aria-busy="true"] { opacity: 1; cursor: inherit; }`. El envío del formulario no es una acción: usa el evento [`formSubmit`](events.md#formsubmit).
 
 ---
 

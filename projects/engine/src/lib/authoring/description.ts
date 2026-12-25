@@ -1,0 +1,100 @@
+import { UIComponent } from '../models/component.model';
+import { ApiDrivenContent } from '../models/dynamic-content.model';
+import { Content, SLOT, isComponent, isMade, toComponents } from '../extensions/registry';
+import { isReactive } from '../reactive/reactive';
+import { warnOnce } from '../util/warn-once';
+import type { ScreenModule } from './screen';
+
+/** Una pantalla descrita por un servidor: datos, nunca código. Lleva `components`, `template` o `sections`: uno de los tres. */
+export interface ScreenDescription {
+  /** Título de la pestaña. Admite `{{ dato }}`. */
+  title?: string;
+  /** Lo que muestran los `{{ dato }}`, y el `data` que reciben las acciones. */
+  data?: Record<string, any>;
+  components?: UIComponent[];
+  /** HTML con `{{ dato }}`. */
+  template?: string;
+  /** El JSON de secciones: ver `docs/schema.md`. */
+  sections?: ApiDrivenContent[];
+}
+
+/** Marca una pantalla que no escribió la app. Sus textos solo ven sus propios datos: un `{{ values.clave }}` en la URL de una imagen los sacaría de la página. */
+export const DESCRIBED = Symbol('described');
+export type DescribedScreen = ScreenModule & { [DESCRIBED]: { sections?: unknown[] } };
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** La respuesta de un servidor, como pantalla. Un arreglo son sus `sections`. Solo se toma lo que puede traer. */
+export function describedScreen(answer: unknown): DescribedScreen {
+  if (!Array.isArray(answer) && !isObject(answer)) throw new Error('La descripción de una pantalla es un objeto: { "title", "data", "components" }.');
+  // Muchos servidores mandan `null` en lo que no usan.
+  const { title, data, components, template, sections, ...rest } = Object.fromEntries(
+    Object.entries(Array.isArray(answer) ? { sections: answer } : answer).filter(([, value]) => value !== null),
+  ) as Record<string, any>;
+  if (globalThis.UX_DEV !== false && Object.keys(rest).length > 0) {
+    warnOnce(`[UXDriven] La descripción de una pantalla trae ${Object.keys(rest).map((name) => `"${name}"`).join(', ')}, que no se usa. Puede llevar: title, data, components, template y sections.`);
+  }
+  const found = Object.entries({ components, template, sections }).filter(([, value]) => value !== undefined);
+  if (found.length !== 1) {
+    throw new Error(`La descripción de la pantalla ${found.length ? `trae ${found.map(([name]) => `"${name}"`).join(' y ')}: deja solo uno` : 'no dice qué pintar: falta "components"'}.`);
+  }
+  const [[name, value]] = found;
+  if (name === 'template' ? typeof value !== 'string' : !Array.isArray(value)) throw new Error(`En la descripción de la pantalla, "${name}" debe ser ${name === 'template' ? 'un texto' : 'una lista'}.`);
+  if (data !== undefined && !isObject(data)) throw new Error('En la descripción de la pantalla, "data" debe ser un objeto.');
+  return { ...(title === undefined ? {} : { title: String(title) }), data, components, template, [DESCRIBED]: { sections } } as DescribedScreen;
+}
+
+/** `{{ dato }}` como todo el texto. */
+const WHOLE = /^\s*\{\{([^{}]*)\}\}\s*$/;
+/** Ahí un `{{ dato }}` es una lista, y sin dato, una vacía. */
+const LISTS = /^(rows|options|children|columns|actions)$/;
+/** Ahí un sí o no, o un número, es un valor. En los demás es un texto. */
+const VALUES = /^(value|required|alwaysDisabled|disabled|newTab|lazy|width|height)$/;
+/** Sin dato, como si no estuvieran. */
+const OPTIONAL = /^(disabled|newTab|lazy|width|height|props)$/;
+
+export interface Fill {
+  /** El dato en esa ruta. */
+  read: (path: string) => Content;
+  /** El HTML con sus datos, escapados. */
+  html: (source: string) => UIComponent;
+}
+
+const textOf = (value: unknown): string => (value === null || value === undefined || typeof value === 'boolean' ? '' : String(value));
+
+/** Los `components` de una lista fija, con los datos en su sitio. Lo que viene en un dato no se vuelve a mirar. */
+export function fillComponents(value: unknown, fill: Fill, key = ''): unknown {
+  if (typeof value === 'string') {
+    const [, whole] = WHOLE.exec(value) ?? [];
+    if (whole === undefined) return value.replace(/\{\{(.*?)\}\}/gs, (_, path) => textOf(fill.read(path.trim())));
+    const found: unknown = fill.read(whole.trim());
+    if (found === null || found === undefined || found === '') return LISTS.test(key) ? [] : OPTIONAL.test(key) ? undefined : '';
+    return typeof found === 'object' || (typeof found !== 'string' && VALUES.test(key)) ? found : textOf(found);
+  }
+  if (Array.isArray(value)) return value.map((item) => fillComponents(item, fill, key));
+  if (!isObject(value) || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) return value;
+  const filled: Record<string, unknown> = Object.fromEntries(Object.entries(value).map(([name, item]) => [name, name === 'html' && value['type'] === 'html' ? item : fillComponents(item, fill, name)]));
+  if (value['type'] !== 'html' || typeof value['html'] !== 'string' || !value['html'].includes('{{')) return filled;
+  // Cada hijo tiene su hueco: los que salgan de los datos van entre ellos.
+  const parts = value['html'].split(SLOT).map((part) => fill.html(part) as { html: string; children?: UIComponent[] });
+  const own = (filled['children'] ?? []) as UIComponent[];
+  const children = parts.flatMap((part, i) => [...(i > 0 ? [own[i - 1] ?? { type: 'text', text: '' }] : []), ...(part.children ?? [])]);
+  return { ...filled, html: parts.map(({ html }) => html).join(SLOT), ...(children.length > 0 ? { children } : {}) };
+}
+
+/** Aplana una lista: `map` y `condición && {…}` valen a cualquier profundidad. */
+export function listComponents(content: unknown): UIComponent[] {
+  // Un objeto escrito en la lista es un componente, aunque le falte el `type`: de eso avisa `validateSchema`. Un dato suelto, no.
+  const accept = (value: unknown): value is UIComponent => (isReactive(value) ? isMade(value) : isObject(value));
+  return toComponents(content as Content, accept).map((component) => {
+    const { type, children, columns, rows } = component as Record<string, any>;
+    if (type !== 'html' && Array.isArray(children)) return { ...component, children: nested(children) } as UIComponent;
+    if (type !== 'table' || !Array.isArray(columns)) return component;
+    // `cell`, como en `table()`.
+    const cellsOf = ({ cell, ...column }: Record<string, any>) => ({ ...column, cells: (rows ?? []).map((row: unknown) => listComponents(cell(row))) });
+    return { ...component, columns: columns.map((column) => (typeof column?.cell === 'function' ? cellsOf(column) : column)) } as UIComponent;
+  });
+}
+
+/** Lo que se pone dentro de un componente se pone a propósito, como en `column(dato)`. */
+const nested = (children: unknown[]): UIComponent[] => children.flat(Infinity).flatMap((child) => (isReactive(child) && isComponent(child) ? [child] : listComponents(child)));

@@ -1,6 +1,6 @@
 {
   "name": "@uxdriven/runtime",
-  "description": "UXDriven: un framework de interfaz ligero. Pantallas en JavaScript o JSON, rutas, estado, http, sesión y ventanas en un solo script, con servidor de desarrollo y compilación.",
+  "description": "UXDriven: tú describes la pantalla, él la pinta. Pantallas en JavaScript o JSON, rutas, estado, http, sesión y ventanas en un solo script, con servidor de desarrollo y compilación.",
   "keywords": ["uxdriven", "framework", "ui", "spa", "custom-elements", "web-components", "backend-driven-ui", "forms"],
   "bin": { "uxdriven": "bin/uxdriven.js" },
   "main": "ux-driven-viewer.js",
