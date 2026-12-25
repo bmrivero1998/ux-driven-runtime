@@ -2,7 +2,6 @@ import {
   AbstractControl,
   AfterViewInit,
   ComponentDef,
-  DomSanitizer,
   ElementRef,
   EventEmitter,
   FormBuilder,
@@ -12,7 +11,6 @@ import {
   OnDestroy,
   OnInit,
   Renderer2,
-  SafeHtml,
   SimpleChanges,
   ValidatorFn,
   View,
@@ -44,7 +42,7 @@ export interface ControlChangeEvent {
 import { FormFieldMapping, ButtonConfig, FilePayload, FileUploadChange } from '../models/form-field-mapping.model';
 import { DynamicInyectCssService } from '../dom/dynamic-inyect-css.service';
 import { scopeClassFor } from '../dom/css-scoper';
-import { extractStyles, sanitizeHtml } from '../dom/sanitize-html';
+import { extractStyles } from '../dom/sanitize-html';
 import { FormStepper, STEPPER_NEXT_ACTION, STEPPER_PREVIOUS_ACTION, StepChange } from '../forms/stepper/form-stepper';
 import { isSubmitAction } from '../extensions/registry';
 import { FileFieldState } from '../forms/controls/file-field';
@@ -112,7 +110,6 @@ export class DynamicViewerComponent<T = any>
   };
 
   static readonly deps = [
-    DomSanitizer,
     DynamicInyectCssService,
     FormBuilder,
     FormDomSynchronizerService,
@@ -151,7 +148,6 @@ export class DynamicViewerComponent<T = any>
   fileUploadChanged = new EventEmitter<FileUploadChange>();
   controlValueChange = new EventEmitter<ControlChangeEvent>();
 
-  safeHtmlContent!: SafeHtml;
   dynamicForm!: FormGroup;
   isForm = false;
 
@@ -198,7 +194,6 @@ export class DynamicViewerComponent<T = any>
   }
 
   constructor(
-    private sanitizer: DomSanitizer,
     private cssInjector: DynamicInyectCssService,
     private formBuilder: FormBuilder,
     private synchronizer: FormDomSynchronizerService,
@@ -227,7 +222,7 @@ export class DynamicViewerComponent<T = any>
       this.renderedScopeClass = this.scopeClass;
     }
     // Solo se escribe lo que cambió: el resto de la sección sigue como lo dejó el usuario.
-    const changes = this.content.update(String(this.safeHtmlContent ?? ''));
+    const changes = this.content.update(this.htmlContentString ?? '');
     if (this.viewInitialized && (changes || this.outdated)) this.applyUpdate(changes);
     this.outdated = false;
   }
@@ -239,9 +234,6 @@ export class DynamicViewerComponent<T = any>
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['htmlContentString']) {
-      this.safeHtmlContent = this.sanitizer.bypassSecurityTrustHtml(sanitizeHtml(this.htmlContentString));
-    }
     if (!this.viewInitialized) return;
 
     this.outdated ||= !!(changes['formMappings'] || changes['formInitialData'] || changes['formId']);

@@ -1,3 +1,5 @@
+import { sanitizeToFragment } from './sanitize-html';
+
 /** Qué se tocó en el DOM vivo al pasar de un pintado a otro. */
 export interface HtmlChanges {
   added: Node[];
@@ -24,15 +26,13 @@ export class LiveHtml {
     this.live.set(this.tree, container);
   }
 
-  /** `html` ya está saneado: aquí no se comprueba. Devuelve `null` si no cambia nada. */
+  /** Sanea `html` y lleva a la página lo que cambia. Devuelve `null` si es el mismo. */
   update(html: string): HtmlChanges | null {
     if (html === this.html) return null;
-    const next = document.createElement('template');
-    next.innerHTML = html;
     this.hasTemplates = /<template/i.test(this.html + html);
     this.html = html;
     this.changes = { added: [], removed: [], updated: new Set() };
-    this.children(this.tree, next.content);
+    this.children(this.tree, sanitizeToFragment(html));
     return this.changes;
   }
 
@@ -64,6 +64,11 @@ export class LiveHtml {
     let after: Node | null = end > 0 ? olds.at(-end)! : null;
     olds = olds.slice(start, olds.length - end);
     news = news.slice(start, news.length - end);
+
+    if (olds.length === news.length && olds.every((old, i) => kind(old) === kind(news[i]) && (olds.length === 1 || isClear(old, news[i])))) {
+      olds.forEach((old, i) => this.node(old, news[i]));
+      return;
+    }
 
     const pairs = pair(olds, news);
     const kept = new Set(pairs);
@@ -101,9 +106,7 @@ export class LiveHtml {
     // El siguiente puede no estar ya: lo quitó o se lo llevó otro script.
     for (let next = before; next && !anchor; next = next.nextSibling) anchor = childWith(into, this.liveOf(next));
     parent.insertBefore(node, before);
-    const moved = childWith(into, live) ?? live;
-    if (moved.isConnected && into.isConnected && 'moveBefore' in into) (into as any).moveBefore(moved, anchor);
-    else into.insertBefore(moved, anchor);
+    moveBefore(into, childWith(into, live) ?? live, anchor);
   }
 
   private remove(parent: Node, node: Node): void {
@@ -150,24 +153,23 @@ export class LiveHtml {
   }
 
   private attributes(old: Element, next: Element, live: Element): void {
-    for (const { namespaceURI, localName, name, value } of [...next.attributes]) {
-      const before = old.getAttributeNS(namespaceURI, localName);
+    for (const name of new Set([...old.getAttributeNames(), ...next.getAttributeNames()])) {
+      const before = old.getAttribute(name);
+      const value = next.getAttribute(name);
       if (before === value) continue;
       this.changes.updated.add(live);
       if (name === 'style') restyle(live as HTMLElement, old as HTMLElement, next as HTMLElement);
-      else setAttribute(live, namespaceURI, name, name === 'class' ? mergeClasses(live, before, value) : value);
-      old.setAttributeNS(namespaceURI, name, value);
-    }
-    for (const { namespaceURI, localName, name } of [...old.attributes]) {
-      if (next.hasAttributeNS(namespaceURI, localName)) continue;
-      this.changes.updated.add(live);
-      const left = name === 'class' && mergeClasses(live, old.getAttribute(name), '');
-      if (name === 'style') restyle(live as HTMLElement, old as HTMLElement, next as HTMLElement);
-      else if (left) setAttribute(live, null, name, left);
-      else live.removeAttributeNS(namespaceURI, localName);
-      old.removeAttributeNS(namespaceURI, localName);
+      // Al quitar `class`, quedan las que puso otro script.
+      else setAttribute(live, next, name, name === 'class' ? mergeClasses(live, before, value) || value : value);
+      setAttribute(old, next, name, value);
     }
   }
+}
+
+/** Sin que pierda el foco ni se recargue lo que tiene dentro, si el navegador sabe hacerlo. */
+export function moveBefore(parent: Element, node: Node, next: Node | null): void {
+  if (node.isConnected && parent.isConnected && 'moveBefore' in parent) (parent as any).moveBefore(node, next);
+  else parent.insertBefore(node, next);
 }
 
 const isTemplate = (node: Node): node is HTMLTemplateElement => node instanceof HTMLTemplateElement;
@@ -180,14 +182,16 @@ function childWith(parent: Node, node: Node | null): Node | null {
 
 const selected = (select: HTMLSelectElement): string => JSON.stringify(Array.from(select.selectedOptions, (option) => option.value));
 
-function setAttribute(element: Element, namespace: string | null, name: string, value: string): void {
-  if (element.getAttribute(name) !== value) element.setAttributeNS(namespace, name, value);
+/** `source` tiene el atributo: de ahí sale su espacio de nombres (`xlink:href` en un SVG). */
+function setAttribute(element: Element, source: Element, name: string, value: string | null): void {
+  if (value === null) element.removeAttribute(name);
+  else if (element.getAttribute(name) !== value) element.setAttributeNS(source.getAttributeNode(name)?.namespaceURI ?? null, name, value);
 }
 
 const words = (text: string | null): string[] => (text ?? '').split(/\s+/).filter(Boolean);
 
 /** Las clases del pintado nuevo, con las que puso o quitó otro script. */
-function mergeClasses(live: Element, before: string | null, value: string): string {
+function mergeClasses(live: Element, before: string | null, value: string | null): string {
   const old = words(before);
   const next = words(value);
   const now = words(live.getAttribute('class'));
@@ -210,12 +214,19 @@ function restyle(live: HTMLElement, old: HTMLElement, next: HTMLElement): void {
 
 // --- Qué nodo de antes es cada uno de los nuevos ---
 
+const FIELDS = ['INPUT', 'SELECT', 'TEXTAREA'];
+
 /** Lo mínimo para ser el mismo: la etiqueta, el `data-key` y, en un campo, cuál es. */
 function kind(node: Node): string {
-  if (!(node instanceof Element)) return node.nodeName;
-  const names = /^(input|select|textarea)$/i.test(node.nodeName) ? ['data-key', 'type', 'name', 'id'] : ['data-key'];
-  return [node.nodeName, ...names.map((name) => node.getAttribute(name))].join('|');
+  const { nodeName } = node;
+  if (!(node instanceof Element)) return nodeName;
+  const kind = `${nodeName}|${node.getAttribute('data-key')}`;
+  return FIELDS.includes(nodeName) ? `${kind}|${node.getAttribute('type')}|${node.getAttribute('name')}|${node.id}` : kind;
 }
+
+/** Está en el mismo sitio y no cabe duda: tiene la misma clave, o nada dentro que se pueda confundir. */
+const isClear = (old: Node, next: Node): boolean =>
+  !(old instanceof Element) || (old.id === (next as Element).id && (!!old.id || old.hasAttribute('data-key') || !old.firstElementChild));
 
 /** Cómo reconocerlo, de lo más seguro a lo menos. Cada forma da las señas de un nodo. */
 const SIGNS: Array<(node: Node) => string[]> = [

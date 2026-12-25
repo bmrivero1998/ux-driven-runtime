@@ -43,6 +43,7 @@ export * from './lib/forms/stepper/form-stepper';
 export * from './lib/forms/stepper/form-stepper.service';
 
 // DOM
+export { moveBefore } from './lib/dom/live-html';
 export * from './lib/dom/dom-interactions.service';
 export * from './lib/dom/dynamic-inyect-css.service';
 export { scopeCss, scopeClassFor } from './lib/dom/css-scoper';

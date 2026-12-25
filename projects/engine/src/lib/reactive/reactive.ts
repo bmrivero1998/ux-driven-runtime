@@ -69,6 +69,8 @@ function withActive<T>(observer: Observer | null, run: () => T): T {
 
 function track(target: object, key: Key): void {
   if (!state.active) return;
+  // En un arreglo casi cualquier cambio afecta a `length` o a varias posiciones: se avisa a todos los que lo leyeron.
+  if (Array.isArray(target)) key = 'length';
   let keys = state.readers.get(target);
   if (!keys) state.readers.set(target, (keys = new Map()));
   let readers = keys.get(key);
@@ -79,8 +81,7 @@ function track(target: object, key: Key): void {
 function trigger(target: object, key: Key, keysChanged: boolean): void {
   const keys = state.readers.get(target);
   if (!keys) return;
-  // En un arreglo casi cualquier cambio afecta a `length` o a varias posiciones.
-  if (Array.isArray(target)) keys.forEach((readers) => readers.forEach(enqueue));
+  if (Array.isArray(target)) keys.get('length')?.forEach(enqueue);
   else {
     keys.get(key)?.forEach(enqueue);
     if (keysChanged) keys.get(KEYS)?.forEach(enqueue);

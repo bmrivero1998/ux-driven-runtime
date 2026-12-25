@@ -21,7 +21,7 @@ import {
 import { Observable, Subscription, filter, finalize, take, debounceTime } from 'rxjs';
 
 // Imports de tu librería
-import { DynamicViewerComponent, ControlChangeEvent, DYNAMIC_CONFIG, Observer, frameworkText, languageVersion, localize, resolveTrustedUrl, UntrustedUrlError } from '@uxdriven/engine';
+import { DynamicViewerComponent, ControlChangeEvent, DYNAMIC_CONFIG, Observer, frameworkText, languageVersion, localize, moveBefore, resolveTrustedUrl, UntrustedUrlError } from '@uxdriven/engine';
 import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
 import { ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction, http } from '@uxdriven/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
@@ -408,7 +408,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     // Solo se mueve lo que está fuera de sitio: mover un elemento le quita el foco.
     let next: Node | null = this.spinner;
     for (const ref of [...refs].reverse()) {
-      if (ref.element.nextSibling !== next || !ref.element.parentNode) this.grid.insertBefore(ref.element, next);
+      if (ref.element.nextSibling !== next || !ref.element.parentNode) moveBefore(this.grid, ref.element, next);
       next = ref.element;
     }
 
