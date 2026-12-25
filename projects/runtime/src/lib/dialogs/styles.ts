@@ -7,12 +7,12 @@ import { COMPONENT_STYLES } from '@ux-driven-viewer/engine';
  */
 const STYLES = `
 :where(.ux-dialog) {
-  box-sizing: border-box; width: min(100vw - 32px, 480px); max-width: none; max-height: calc(100vh - 32px);
+  box-sizing: border-box; width: 480px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px); margin: auto; padding: 0; overflow: auto; overscroll-behavior: contain;
   color: CanvasText; background-color: Canvas; border: 1px solid rgb(128 128 128 / 0.4); border-radius: 12px;
   box-shadow: 0 16px 48px rgb(0 0 0 / 0.3); overflow-wrap: anywhere;
 }
-:where(.ux-confirm) { max-width: 400px; padding: 24px; }
+:where(.ux-confirm) { width: 400px; padding: 24px; }
 :where(.ux-dialog)::backdrop { background-color: rgb(0 0 0 / 0.5); }
 :where(.ux-dialog-header) {
   position: sticky; top: 0; z-index: 1; display: flex; gap: 16px; align-items: flex-start; padding: 16px 16px 8px 24px;

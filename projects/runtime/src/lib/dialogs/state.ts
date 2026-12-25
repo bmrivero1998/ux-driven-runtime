@@ -5,12 +5,14 @@ interface DialogState {
   context?: ScreenContext;
   /** Cómo cancelar cada ventana abierta, en orden de apertura. `after`: cuándo avisar a quien la abrió. */
   open: Set<(after?: Promise<unknown>) => void>;
-  /** Se está descargando la pantalla de una ventana. */
-  opening: boolean;
+  /** La ventana cuya pantalla se está descargando: devuelve si nadie la ha cancelado. */
+  opening?: () => boolean;
   /** Para dar un id distinto a cada ventana. */
   count: number;
   region?: HTMLElement;
   toasts: Map<HTMLElement, { duration: number; timer?: ReturnType<typeof setTimeout> }>;
+  /** El ratón está sobre los avisos. `:hover` no sirve: en una pantalla táctil se queda puesto. */
+  hovering?: boolean;
   /** Dónde estaba el foco antes de entrar en un aviso. */
   returnFocus?: () => HTMLElement | null;
 }
@@ -19,7 +21,6 @@ interface DialogState {
 const KEY = Symbol.for('ux-driven-viewer.dialogs');
 export const state: DialogState = ((globalThis as Record<symbol, unknown>)[KEY] ??= {
   open: new Set(),
-  opening: false,
   count: 0,
   toasts: new Map(),
 } satisfies DialogState) as DialogState;

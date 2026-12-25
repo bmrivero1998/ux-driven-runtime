@@ -55,7 +55,7 @@ function dismiss(created: HTMLElement): void {
   if (hadFocus) state.returnFocus?.()?.focus({ preventScroll: true });
   if (state.toasts.size === 0) {
     state.region?.remove();
-    state.region = state.returnFocus = undefined;
+    state.region = state.returnFocus = state.hovering = undefined;
   }
 }
 
@@ -63,7 +63,7 @@ function dismiss(created: HTMLElement): void {
 function startTimer(created: HTMLElement): void {
   const item = state.toasts.get(created)!;
   clearTimeout(item.timer);
-  if (item.duration > 0 && !state.region?.matches(':hover, :focus-within')) {
+  if (item.duration > 0 && !state.hovering && !state.region?.matches(':focus-within')) {
     item.timer = setTimeout(() => dismiss(created), item.duration);
   }
 }
@@ -90,7 +90,12 @@ export function placeToasts(): HTMLElement {
   }
   // En un temporizador: durante el evento todavía cuenta el estado anterior.
   const restart = () => setTimeout(() => state.toasts.forEach((_, created) => startTimer(created)));
-  for (const type of ['pointerenter', 'pointerleave', 'focusin', 'focusout']) region.addEventListener(type, restart);
+  for (const type of ['pointerenter', 'pointerleave', 'focusin', 'focusout']) {
+    region.addEventListener(type, () => {
+      if (type.startsWith('pointer')) state.hovering = type === 'pointerenter';
+      restart();
+    });
+  }
   region.addEventListener('focusin', ({ relatedTarget: from }) => {
     if (from instanceof HTMLElement && !region.contains(from)) state.returnFocus = rememberControl(from);
   });
@@ -98,6 +103,9 @@ export function placeToasts(): HTMLElement {
   host.append(region);
   region.showPopover?.();
   state.region = region;
+  state.hovering = false;
+  // Una ventana de la página, que no pasa por `closeDialogs`: sus avisos no deben ocultarse con ella.
+  if (host !== document.body) host.addEventListener('close', () => state.region === region && placeToasts(), { once: true });
   state.toasts.forEach((_, created) => {
     created.setAttribute('aria-live', 'off'); // ya se anunció
     add(region, created);

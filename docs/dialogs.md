@@ -88,8 +88,9 @@ export const actions = {
 - Un objeto que ya esté en el `data` de otra pantalla o en un `store` **se comparte**: si la ventana lo cambia, cambia en los dos sitios. Para poder cancelar, devuelve los cambios con `close`, como en el ejemplo, o pasa una copia: `{ ...data.cliente }`.
 - `title` es el título de la ventana. Sin él, la nombra el primer encabezado de la plantilla.
 - El foco empieza en el primer campo.
-- Un botón con la acción `close` o `cancel` la cierra sin que escribas nada, salvo que la pantalla tenga una acción con ese nombre.
+- Un botón con la acción `close` o `cancel` la cierra sin que escribas nada, salvo que exista una acción con ese nombre, de la pantalla o de `UXDriven.action`.
 - Si se cancela (Esc, ×, pulsar fuera), devuelve `undefined`. Si el archivo no se puede cargar, la promesa se rechaza.
+- Se descarga una a la vez: mientras tanto, pedir otra (un doble clic) devuelve `undefined`.
 - `close` solo existe dentro de una ventana. Una pantalla que se use de las dos formas puede comprobarlo: `close ? close(values) : go('/clientes')`.
 
 ## Con la navegación

@@ -36,7 +36,7 @@ export function confirm(text: string, options: ConfirmOptions = {}): Promise<boo
   if (cancel !== false) actions.append(button('ux-button', cancel, () => finish(false)));
   actions.append(acceptButton);
   dialog.append(message, actions);
-  show(danger ? undefined : acceptButton); // sin indicarlo, el foco va al primero: "Cancelar"
+  show(danger ? [] : [acceptButton]); // sin indicarlo, el foco va al primero: "Cancelar"
   return result;
 }
 
@@ -45,13 +45,14 @@ export function confirm(text: string, options: ConfirmOptions = {}): Promise<boo
  * acción pase a `close(...)`, o `undefined` si se cancela.
  */
 export async function modal<T = any>(source: ModalSource, options: { data?: Record<string, any> } = {}): Promise<T | undefined> {
-  if (state.opening) return undefined; // un doble clic mientras se descarga
-  state.opening = true;
+  if (state.opening?.()) return undefined; // un doble clic mientras se descarga
   const { dialog, finish, show, result, isOpen } = createDialog<T | undefined>('ux-modal', undefined);
+  state.opening = isOpen;
   try {
-    const module = await (typeof source === 'function' ? source() : source);
-    if (!module?.template) throw new Error('modal necesita un archivo de pantalla: modal(() => import("./detalle.js")).');
+    // Si se cancela mientras se descarga, no se espera a que termine.
+    const module = await Promise.race([typeof source === 'function' ? source() : source, result as Promise<never>]);
     if (!isOpen()) return await result;
+    if (!module?.template) throw new Error('modal necesita un archivo de pantalla: modal(() => import("./detalle.js")).');
 
     const title = heading('');
     const header = element('div', 'ux-dialog-header');
@@ -59,6 +60,7 @@ export async function modal<T = any>(source: ModalSource, options: { data?: Reco
     const body = element('div', 'ux-dialog-body');
     const viewer = document.createElement('ux-driven-viewer');
     const base = state.context ?? standaloneContext();
+    const nameDialog = () => dialog.setAttribute('aria-label', title.textContent || viewer.querySelector('h1, h2, h3')?.textContent || '');
     const context: ScreenContext = {
       ...base,
       go: (path, goOptions) => {
@@ -68,7 +70,8 @@ export async function modal<T = any>(source: ModalSource, options: { data?: Reco
       close: (value) => finish(value as T),
       setTitle: (text) => {
         title.textContent = text;
-        if (text) dialog.setAttribute('aria-label', text);
+        title.setAttribute('role', text ? 'heading' : 'none');
+        setTimeout(nameDialog); // la plantilla se pinta después del título
       },
     };
     Object.assign(viewer, {
@@ -91,16 +94,13 @@ export async function modal<T = any>(source: ModalSource, options: { data?: Reco
     // Se pinta antes de mostrarla, para no enseñarla vacía y saber dónde poner el foco.
     document.body.append(dialog);
     await new Promise((resolve) => setTimeout(resolve));
-    if (!module.title) {
-      title.setAttribute('role', 'none');
-      dialog.setAttribute('aria-label', viewer.querySelector('h1, h2, h3')?.textContent ?? '');
-    }
-    show(viewer.querySelector<HTMLElement>('input:enabled:not([type="hidden"]), select:enabled, textarea:enabled'));
+    nameDialog();
+    show(viewer.querySelectorAll('input, select, textarea'));
   } catch (error) {
     finish(undefined);
     throw error;
   } finally {
-    state.opening = false;
+    if (state.opening === isOpen) state.opening = undefined;
   }
   return result;
 }
@@ -109,8 +109,8 @@ export async function modal<T = any>(source: ModalSource, options: { data?: Reco
  * Cierra todas las ventanas, como si se cancelaran. Quien las abrió no continúa
  * hasta que termine `until`: con la pantalla nueva ya abierta, su `go` no tiene efecto.
  */
-export function closeDialogs(until?: Promise<unknown>): void {
-  const after = until?.then(() => new Promise((resolve) => setTimeout(resolve)));
+export function closeDialogs(until: Promise<unknown> = Promise.resolve()): void {
+  const after = until.then(() => new Promise((resolve) => setTimeout(resolve)));
   [...state.open].reverse().forEach((cancel) => cancel(after));
 }
 
@@ -133,8 +133,18 @@ function createDialog<T>(className: string, cancelled: T) {
   };
   state.open.add(cancel);
 
-  // El navegador cierra con Esc, y avisa con `close`.
-  dialog.addEventListener('close', () => cancel());
+  // Lo que queda de un doble clic, o de Enter mantenido, sobre el botón que la abrió no es una respuesta.
+  let answering = false;
+  const ignoreLeftover = (event: Event) => {
+    answering ||= !((event as KeyboardEvent).repeat || (event as MouseEvent).detail > 1);
+    if (answering) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  for (const type of ['mousedown', 'click', 'keydown']) dialog.addEventListener(type, ignoreLeftover, true);
+
+  // El navegador cierra con Esc, y avisa con `close`. Un componente de dentro puede emitir otro `close`.
+  dialog.addEventListener('close', ({ target }) => target === dialog && cancel());
   let pressedOutside = false;
   const isOutside = ({ target, clientX: x, clientY: y }: MouseEvent) => {
     const box = dialog.getBoundingClientRect();
@@ -151,11 +161,15 @@ function createDialog<T>(className: string, cancelled: T) {
     result,
     finish,
     isOpen: () => state.open.has(cancel),
-    show: (focus?: HTMLElement | null) => {
+    /** `focus`: dónde empieza el foco; el primero que lo admita (puede haber campos ocultos o desactivados). */
+    show: (focus: Iterable<HTMLElement>) => {
       if (!state.open.has(cancel)) return; // `load` ya la cerró
       document.body.append(dialog);
       dialog.showModal();
-      focus?.focus();
+      for (const control of focus) {
+        control.focus();
+        if (control === document.activeElement) break;
+      }
       if (state.region) placeToasts();
     },
   };

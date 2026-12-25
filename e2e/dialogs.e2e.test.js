@@ -113,6 +113,7 @@ async function openApp() {
           },
         },
         '/contacto': { template: '<h1>Contacto</h1>' },
+        '/lenta': () => new Promise((resolve) => setTimeout(resolve, 300, { template: '<h1>Lenta</h1>' })),
         '/otra': () => new Promise((resolve) => setTimeout(resolve, 80, { template: '<h1>Otra</h1>' })), // tarda en descargarse
       },
     });
@@ -338,6 +339,113 @@ test('en una app: un enlace, el botón Atrás y go cierran las ventanas, y quien
   assert.equal(await dialogs().count(), 0);
 });
 
+test('un doble clic o Enter mantenido abren la ventana, pero no la contestan', async () => {
+  await openHost(() => UXDriven.confirm('¿Seguir?'));
+  await button('Abrir').dblclick(); // el segundo clic cae fuera de la ventana
+  await page.waitForTimeout(50);
+  assert.equal(await dialogs().count(), 1);
+  assert.equal(await focused(), 'Aceptar');
+
+  // Con el botón que la abre justo debajo del que acepta.
+  const box = await button('Aceptar').boundingBox();
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => window.result === false);
+  await button('Abrir').evaluate((el, { x, y }) => { el.style.cssText = `position: fixed; left: ${x}px; top: ${y}px`; }, box);
+  await page.mouse.dblclick(box.x + 10, box.y + 10);
+  await page.waitForTimeout(50);
+  assert.equal(await dialogs().count(), 1);
+  await button('Aceptar').click();
+  await page.waitForFunction(() => window.result === true);
+
+  await page.evaluate(() => { window.result = 'esperando'; });
+  await button('Abrir').focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  assert.equal(await page.evaluate(() => window.result), 'esperando');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.result === true);
+});
+
+test('modal: el foco salta los campos ocultos, y sin title la nombra el encabezado aunque llegue después', async () => {
+  await openHost(() =>
+    UXDriven.modal({
+      data: { nombre: '' },
+      template: ({ nombre }) => UXDriven.html`<h2>${nombre}</h2><div style="display: none"><input></div><input disabled><input id="visible">`,
+      actions: {
+        async load({ data }) {
+          await new Promise((resolve) => setTimeout(resolve, 80));
+          data.nombre = 'Ficha de Ana';
+        },
+      },
+    }),
+  );
+  await button('Abrir').click();
+  await page.getByRole('dialog', { name: 'Ficha de Ana' }).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'visible');
+});
+
+test('modal: una acción de UXDriven.action con nombre de cierre decide qué devuelve', async () => {
+  await openHost(() => {
+    UXDriven.action('cancel_order', ({ close }) => close('pedido cancelado'));
+    return UXDriven.modal({ title: 'Pedido', template: '<button type="button" data-dynamic-action="cancel_order">Cancelar pedido</button>' });
+  });
+  await button('Abrir').click();
+  await button('Cancelar pedido').click();
+  await page.waitForFunction(() => window.result === 'pedido cancelado');
+});
+
+test('modal sobre uno del JSON: su botón close cierra solo el de encima', async () => {
+  await openHost(() => {
+    UXDriven.action('detalle', () => UXDriven.modal({ title: 'Detalle', template: '<button type="button" data-dynamic-action="close">Volver</button>' }));
+    const viewer = document.getElementById('viewer');
+    viewer.modalSchema = null;
+    viewer.modalSchema = [{ id_DocumentHTMLCSS: 'aviso', renderType: 'dynamic', htmlComponent: '<button type="button" data-dynamic-action="detalle">Detalle</button>' }];
+  });
+  await button('Abrir').click();
+  await button('Detalle').click();
+  await button('Volver').click();
+  await dialogs().waitFor({ state: 'detached' });
+  assert.equal(await page.locator('app-modal-frame').count(), 1);
+});
+
+test('en una app: cancelar una descarga lenta no impide que la pantalla nueva abra su ventana', async () => {
+  await openApp();
+  const results = await page.evaluate(async () => {
+    let answer = 'esperando';
+    UXDriven.modal(() => new Promise((resolve) => setTimeout(resolve, 3000, { template: 'Lento' }))).then((value) => { answer = value; });
+    window.app.go('/contacto');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    UXDriven.modal({ title: 'Bienvenida', template: 'Hola' });
+    return String(answer);
+  });
+  assert.equal(results, 'undefined');
+  await page.getByRole('dialog', { name: 'Bienvenida' }).waitFor();
+});
+
+test('en una app: con pantallas que tardan, no queda una ventana de la anterior ni manda quien la abrió', async () => {
+  await openApp();
+  // Dos navegaciones seguidas: la acción espera a la última, aunque la primera termine antes.
+  await button('preguntar').click();
+  await page.evaluate(() => {
+    window.app.go('/otra');
+    window.app.go('/lenta');
+  });
+  await heading('Lenta');
+  await page.waitForTimeout(50);
+  assert.equal(pathname(), '/lenta');
+
+  // Mientras se descarga la siguiente todavía se puede usar la actual, y abrir una ventana.
+  await page.evaluate(() => {
+    window.app.go('/otra');
+    UXDriven.confirm('¿Sigues ahí?').then((answer) => window.results.push(answer));
+  });
+  await page.getByRole('alertdialog').waitFor();
+  await heading('Otra');
+  await dialogs().waitFor({ state: 'detached' });
+  await page.waitForFunction(() => window.results.length === 2);
+  assert.deepEqual(await page.evaluate(() => window.results), [false, false]);
+});
+
 test('toast: se anuncia según su tipo, no quita el foco, se cierra y no deja restos', async () => {
   await openHost(() => {
     UXDriven.toast('Guardado <b>', { type: 'success', duration: 400 });
@@ -378,6 +486,31 @@ test('toast: con el ratón o el foco encima no se va; su botón ejecuta la acci�
   await toast.hover();
   await page.mouse.move(1, 1);
   await toast.waitFor({ state: 'detached' });
+});
+
+test('toast: en una pantalla táctil, tocar uno no lo deja para siempre', async () => {
+  const phone = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 380, height: 640 } });
+  page = await phone.newPage();
+  await openHost(() => UXDriven.toast('Guardado', { duration: 500 }));
+  await button('Abrir').tap();
+  await page.getByText('Guardado').tap();
+  await page.locator('.ux-toast').waitFor({ state: 'detached', timeout: 3000 });
+  await phone.close();
+});
+
+test('toast: si se cierra una ventana de la página, su aviso sigue a la vista', async () => {
+  await openHost(() => {
+    const dialog = document.body.appendChild(document.createElement('dialog'));
+    dialog.innerHTML = '<form method="dialog"><button>Listo</button></form>';
+    dialog.showModal();
+    UXDriven.toast('Guardado', { duration: 0 });
+  });
+  await button('Abrir').click();
+  const toast = page.locator('.ux-toast');
+  await toast.waitFor();
+  await button('Listo').click();
+  await page.waitForTimeout(50);
+  assert.equal(await isOnTop(toast), true);
 });
 
 test('toast: como mucho tres, y uno repetido sustituye al anterior', async () => {
@@ -424,6 +557,9 @@ test('a 380 px nada se sale de la pantalla, y con movimiento reducido no hay ani
   );
   boxes.forEach((box) => assert.deepEqual(box, [true, 'none']));
   assert.equal(await dialogs().evaluate((el) => el.scrollWidth <= el.clientWidth), true);
+  // Un ancho propio, como el de docs/dialogs.md, también se queda dentro.
+  await page.addStyleTag({ content: '.ux-dialog { width: 900px; }' });
+  assert.equal(await dialogs().evaluate((el) => el.getBoundingClientRect().width), 348);
 });
 
 test('la plantilla: avisa al agregar, pregunta antes de quitar, y el foco no se pierde', async () => {

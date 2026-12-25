@@ -766,9 +766,10 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     }
 
     if (isCloseAction(action)) {
-      this.modalService.close();
-      // En una ventana de `UXDriven.modal`, salvo que la pantalla tenga su propia acción con ese nombre.
-      if (!this.activeScreen?.action(action)) this.screenContext?.close?.();
+      const closeWindow = this.screenContext?.close;
+      if (!closeWindow) this.modalService.close();
+      // En una ventana de `UXDriven.modal`, salvo que ese nombre tenga su propia acción.
+      else if (!this.activeScreen?.action(action) && !customAction(action)) closeWindow();
     }
 
     if (isResetAction(action)) {
