@@ -58,6 +58,18 @@ export function focusAnchor(target: Element): void {
   target.focus({ preventScroll: true });
   if (document.activeElement === target || target.hasAttribute('tabindex')) return;
   target.setAttribute('tabindex', '-1');
-  target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+  // Solo es un punto de partida: la marca del foco rodearía la sección entera.
+  const { style } = target;
+  const [outline, priority] = [style.getPropertyValue('outline'), style.getPropertyPriority('outline')];
+  style.setProperty('outline', 'none', 'important');
+  const restore = () => {
+    if (document.activeElement === target) return; // se fue a otra pestaña, no a otro elemento
+    target.removeEventListener('blur', restore);
+    target.removeAttribute('tabindex');
+    style.setProperty('outline', outline, priority);
+    if (!target.getAttribute('style')) target.removeAttribute('style');
+  };
+  target.addEventListener('blur', restore);
   target.focus({ preventScroll: true });
+  restore(); // si no está a la vista, no lo ha recibido
 }

@@ -345,6 +345,47 @@ test('el foco del teclado va con el ancla', async () => {
   assert.equal(await next(), 'a-faq3');
 });
 
+test('el destino de un ancla no se rodea entero con la marca del foco, salvo que lo admita por sí mismo', async () => {
+  /** Lo que tiene el foco (o lo tuvo hasta que se le quitó `tabindex`), y si se ve su marca. */
+  const ring = (selector) => page.locator(selector).evaluate((el) => {
+    const { outlineStyle, outlineWidth } = getComputedStyle(el);
+    return [el === document.activeElement, outlineStyle !== 'none' && outlineWidth !== '0px'];
+  });
+  const attributes = (selector) => page.locator(selector).evaluate((el) => [el.getAttribute('tabindex'), el.getAttribute('style')]);
+  await open('/', { css: ':focus-visible { outline: 3px solid red } #contacto { color: blue }' });
+  await page.evaluate(() => { document.querySelector('#contacto').style.cssText = 'outline: 1px dotted green; margin: 0px'; });
+  const before = await attributes('#contacto');
+  await page.focus('#m-faq');
+  await page.keyboard.press('Enter');
+  await settles('#faq');
+  assert.deepEqual(await ring('#faq'), [true, false]);
+  await page.keyboard.press('Tab');
+  assert.deepEqual(await ring('#en-faq'), [true, true]);
+  assert.deepEqual(await attributes('#faq'), [null, null], 'sin rastro al salir');
+
+  // Lo que ya tenía el elemento vuelve a estar como estaba.
+  await page.focus('#a-contacto');
+  await page.keyboard.press('Enter');
+  await settles('#contacto', await top('#contacto'));
+  assert.deepEqual(await ring('#contacto'), [true, false]);
+  await page.focus('#a-faq');
+  assert.deepEqual(await attributes('#contacto'), before);
+
+  await page.evaluate(() => document.querySelector('#faq').setAttribute('tabindex', '-1'));
+  await page.keyboard.press('Enter');
+  await settles('#faq');
+  assert.deepEqual(await ring('#faq'), [true, true]);
+
+  // En una ventana, sin tocar la URL.
+  await page.evaluate(() => void UXDriven.modal({ template: '<a id="v-ir" href="#v-fin">Ir</a><p id="v-fin">Fin <button type="button" id="v-boton">x</button></p>' }));
+  await page.focus('#v-ir');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(100);
+  assert.equal((await ring('#v-fin'))[1], false);
+  await page.keyboard.press('Tab');
+  assert.deepEqual([await ring('#v-boton'), await attributes('#v-fin')], [[true, true], [null, null]]);
+});
+
 test('anclas en una ventana: una suya no toca la URL; una de la página la cierra', async () => {
   await open();
   await page.evaluate(() => void UXDriven.modal({ template: '<h2>Ayuda</h2><a id="v-fin" href="#fin">Fin</a> <a id="v-faq" href="/#faq">FAQ</a> <a id="v-nada" href="#">Nada</a><div style="height: 3000px"></div><p id="fin">Fin</p>' }));

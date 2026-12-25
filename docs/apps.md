@@ -227,7 +227,7 @@ La plantilla también recibe `route`: `${route.params.id}`.
 
 `<a href="#preguntas">` y `<a href="/ayuda#preguntas">` van al elemento con ese `id`, también desde otra pantalla, al abrir la página con esa URL y con `go('/ayuda#preguntas')`. Si el contenido llega más tarde, la página se coloca al llegar, salvo que el usuario ya se haya movido.
 
-En la misma pantalla el enlace es uno normal del navegador: no la vuelve a abrir, queda en el historial y el foco del teclado sigue desde ahí, así que un `<a href="#contenido">Saltar al contenido</a>` funciona. El aspecto se decide con CSS:
+En la misma pantalla el enlace es uno normal del navegador: no la vuelve a abrir, queda en el historial y el foco del teclado sigue desde ahí, así que un `<a href="#contenido">Saltar al contenido</a>` funciona. Si el destino no admite el foco por sí mismo (una sección, un título), no se le dibuja la marca del foco. El aspecto se decide con CSS:
 
 ```css
 html { scroll-padding-top: 72px; } /* lo que tapa un menú fijo */
