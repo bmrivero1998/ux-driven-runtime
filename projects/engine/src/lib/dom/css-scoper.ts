@@ -36,9 +36,9 @@ const IDENT_CHAR = /[A-Za-z0-9_\\-]|[^\x00-\x7f]/;
 /** `html`, `body` o `:root` como inicio de un selector. */
 const ROOT_TOKEN = /^(?:html|body|:root)(?![\w-])/i;
 
-/** Clase que identifica la sección con el `contentId` dado. */
+/** Clase que identifica la sección con el `contentId` dado. Una clase no admite espacios: van como `-`. */
 export function scopeClassFor(contentId: string): string {
-  return `dynamic-${contentId}`;
+  return `dynamic-${contentId.replace(/\s+/g, '-')}`;
 }
 
 function escapeIdent(value: string): string {

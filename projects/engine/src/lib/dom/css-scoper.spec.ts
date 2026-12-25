@@ -58,6 +58,10 @@ describe('css-scoper', () => {
     it('antepone dynamic- al id de contenido', () => {
       expect(scopeClassFor('compiled-123-abc')).toBe('dynamic-compiled-123-abc');
     });
+
+    it('un id con espacios da una sola clase válida', () => {
+      expect(scopeClassFor('mi  sección 1')).toBe('dynamic-mi-sección-1');
+    });
   });
 
   describe('splitSelectorList', () => {

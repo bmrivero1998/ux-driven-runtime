@@ -70,7 +70,7 @@ export class DynamicInyectCssService {
     let styleElement: any;
     
     if (targetElement) {
-      styleElement = targetElement.querySelector(`style[id="${styleId}"]`);
+      styleElement = targetElement.querySelector(`style[id="${CSS.escape(styleId)}"]`);
     } else {
       styleElement = this.document.getElementById(styleId);
     }

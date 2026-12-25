@@ -54,6 +54,19 @@ describe('DynamicViewerComponent (integración de formularios)', () => {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
+  it('una sección cuyo id lleva espacios se pinta, con su CSS, y se actualiza', () => {
+    render('<p>uno</p>', []);
+    fixture.componentRef.setInput('contentId', 'mi sección "1"');
+    fixture.componentRef.setInput('cssContentString', 'p { color: rgb(1, 2, 3); }');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('cssContentString', 'p { color: rgb(4, 5, 6); }');
+    fixture.componentRef.setInput('htmlContentString', '<p>dos</p>');
+    fixture.detectChanges();
+    expect(getComputedStyle(el('p')).color).toBe('rgb(4, 5, 6)');
+    expect(host.querySelectorAll('style').length).toBe(1);
+    expect(el('p').textContent).toBe('dos');
+  });
+
   describe('el JSON no ejecuta código ni saca datos', () => {
     const IMAGE = '<img src="data:x" onerror="window.PWN = true"><b>hola</b>';
     let messages: string[];
