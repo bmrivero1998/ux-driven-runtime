@@ -15,6 +15,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - **Pantallas en JavaScript**: `UXDriven.section`, `input`, `row`, `` html`...` ``, `` css`...` ``… devuelven el mismo JSON. También en Node, con `@ux-driven-viewer/engine/authoring`. Ver `docs/javascript.md`.
 - **Apps de varias pantallas**: `UXDriven.createApp({ routes })`, con URL propia, parámetros, botón Atrás, título y datos compartidos. Las acciones reciben `route`, `shared` y `go`, y `load` se ejecuta al abrir la pantalla. Ver `docs/apps.md`.
 - **Estado compartido**: `UXDriven.store` (datos observables con funciones y valores calculados, que se pueden guardar en el navegador) y `UXDriven.watch`. Ver `docs/state.md`.
+- **Avisos y ventanas**: `UXDriven.toast`, `UXDriven.confirm` y `UXDriven.modal`, que abre un archivo de pantalla en una ventana y devuelve su resultado. Con `<dialog>` nativo, manejo del foco y cierre al navegar. Ver `docs/dialogs.md`.
 - Carpeta `app/`, una plantilla con pantallas, controladores y servicios. `npm run build:app` la deja lista para publicar.
 - **Errores en pantalla** con `npm start`: sintaxis, imports, `{{ }}` mal escritos, acciones que fallan y errores sin capturar, con archivo y línea. No añade nada al widget. Ver `docs/tools.md`.
 - **Compilación para producción**: `npm run build:app` empaqueta y minifica la app, mantiene cada pantalla en su archivo y pone un hash en los nombres para guardarlos en caché. Con `BASE=/carpeta`, para una carpeta del sitio.

@@ -1,4 +1,6 @@
 import { Observer, ScreenContext, ScreenModule, ScreenRoute, reactive, readPath } from '@ux-driven-viewer/engine';
+import { closeDialogs } from '../dialogs/dialogs';
+import { state as dialogState } from '../dialogs/state';
 import { RouteTable } from './routes';
 
 /** Una pantalla ya importada o, mejor, cómo importarla: así se descarga solo al abrirla. */
@@ -68,6 +70,7 @@ export function createApp(config: AppConfig): App {
 
   let navigation = 0;
   let current = '';
+  let opening: Promise<void>;
 
   async function open(isFirst: boolean): Promise<void> {
     const id = ++navigation;
@@ -85,7 +88,7 @@ export function createApp(config: AppConfig): App {
       console.error(error);
       module = LOAD_FAILED;
     }
-    if (id !== navigation) return; // mientras cargaba se fue a otra
+    if (id !== navigation) return opening; // mientras cargaba se fue a otra
 
     const route: ScreenRoute = { path, params: match?.params ?? {}, query: Object.fromEntries(url.searchParams) };
     viewer.screenContext = {
@@ -97,6 +100,8 @@ export function createApp(config: AppConfig): App {
         if (id === navigation) document.title = [title, config.title].filter(Boolean).join(' · ') || document.title;
       },
     };
+    if (!isFirst) closeDialogs(); // las que se abrieron mientras se descargaba
+    dialogState.context = viewer.screenContext;
     viewer.screen = { ...module };
     markCurrentLinks(url);
 
@@ -122,7 +127,13 @@ export function createApp(config: AppConfig): App {
       saveScroll();
       history.pushState({}, '', url);
     }
-    void open(false);
+    navigate();
+  }
+
+  /** Abre la pantalla de la URL actual y cierra las ventanas de la anterior. */
+  function navigate(): void {
+    opening = open(false);
+    closeDialogs(opening);
   }
 
   // El navegador no puede devolver el scroll solo: el contenido se pinta después.
@@ -137,7 +148,7 @@ export function createApp(config: AppConfig): App {
   window.addEventListener('popstate', () => {
     clearTimeout(scrollTimer);
     // Un cambio solo de `#ancla` no es otra pantalla.
-    if (location.pathname + location.search !== current) void open(false);
+    if (location.pathname + location.search !== current) navigate();
   });
 
   // En captura, antes que el visor: él cancela los enlaces para que decida el host.

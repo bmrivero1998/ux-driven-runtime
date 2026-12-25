@@ -240,6 +240,7 @@ UXDriven.action('agregar', async ({ params, values, viewer }) => {
 | `params` | Los `data-*` del botón, siempre como texto. |
 | `data` | Los datos del [archivo de pantalla](#archivo-de-pantalla), si se usa uno. |
 | `route`, `shared`, `go` | La URL, los datos comunes y el cambio de pantalla, en una [app con rutas](apps.md). |
+| `close` | Cierra la ventana y devuelve un resultado, si la pantalla se abrió con [`UXDriven.modal`](dialogs.md#modal). |
 | `values`, `valid` | Valores del formulario de la sección, y si es válido. |
 | `element`, `viewer` | El botón y el `<ux-driven-viewer>` ([`updateSections`, `refresh`](updating-content.md)). |
 

@@ -68,7 +68,7 @@ El nombre de una acción se separa en **palabras** (`close_modal`, `close-modal`
 | Palabras del nombre | Ejemplos | Qué hace el widget | ¿Llega al host? |
 |---|---|---|---|
 | incluye `submit` | `submit`, `submit_order`, `submitForm` | Valida **todos** los formularios y emite `formSubmit` (o marca los errores). | No: recibes `formSubmit` o `errorOccurred`. |
-| incluye `close`, `cancel` o `dismiss` | `close`, `close_modal`, `modal-cancel` | Cierra el modal abierto. | Sí, como `actionTriggered`. |
+| incluye `close`, `cancel` o `dismiss` | `close`, `close_modal`, `modal-cancel` | Cierra el modal abierto, también el de [`UXDriven.modal`](dialogs.md#modal). | Sí, como `actionTriggered`. |
 | solo `reset`, `form` y `forms` (con `reset`) | `reset`, `reset_form`, `resetForm` | Vacía los formularios. | Sí, como `actionTriggered`. |
 | exactamente `retry_load` | (botón "Reintentar" de la página de error) | Vuelve a pedir el contenido. | No. |
 

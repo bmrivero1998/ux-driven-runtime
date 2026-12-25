@@ -10,4 +10,5 @@ export async function load({ data, route, go }) {
 
 export function agregar({ data }) {
   carrito.agregar(data.producto);
+  UXDriven.toast(`${data.producto.nombre} está en el carrito`, { type: 'success' });
 }

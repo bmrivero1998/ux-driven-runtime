@@ -55,6 +55,8 @@ export interface ScreenContext {
   stores?: Record<string, object>;
   go: (path: string, options?: { replace?: boolean }) => void;
   setTitle?: (title: string) => void;
+  /** Solo si la pantalla se abrió con `UXDriven.modal`: cierra la ventana y devuelve `result` a quien la abrió. */
+  close?: (result?: unknown) => void;
 }
 
 export interface ActionContext extends Omit<ScreenContext, 'setTitle' | 'stores'> {

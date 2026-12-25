@@ -23,18 +23,35 @@ function rememberFocus(host: HTMLElement): () => void {
   const active = document.activeElement;
   if (!(active instanceof HTMLElement) || !host.contains(active)) return () => undefined;
 
-  const action = active.dataset['dynamicAction'];
-  const selector = active.id ? `[id="${CSS.escape(active.id)}"]` : action ? `[data-dynamic-action="${CSS.escape(action)}"]` : null;
-  if (!selector) return () => undefined;
-  const index = Array.from(host.querySelectorAll(selector)).indexOf(active);
+  const find = rememberControl(active, host);
   const caret = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? active : null;
   const { selectionStart = null, selectionEnd = null } = caret ?? {};
 
   return () => {
     if (active.isConnected) return;
-    const next = host.querySelectorAll<HTMLElement>(selector)[index];
-    next?.focus({ preventScroll: true });
+    const next = find();
+    next.focus({ preventScroll: true });
     // Ya, sin esperar: lo siguiente que se teclee debe caer en su sitio.
-    if (selectionStart !== null) (next as HTMLInputElement | undefined)?.setSelectionRange?.(selectionStart, selectionEnd);
+    if (selectionStart !== null) (next as HTMLInputElement).setSelectionRange?.(selectionStart, selectionEnd);
+  };
+}
+
+/**
+ * Recuerda un control para encontrarlo después, aunque la pantalla se haya
+ * vuelto a pintar. Si ya no está, devuelve el que quedó en su sitio y, si no
+ * hay ninguno, `host` (por defecto, el visor).
+ */
+export function rememberControl(
+  control: HTMLElement,
+  host: HTMLElement = control.closest<HTMLElement>('ux-driven-viewer') ?? document.body,
+): () => HTMLElement {
+  const action = control.dataset['dynamicAction'];
+  const selector = control.id ? `[id="${CSS.escape(control.id)}"]` : action ? `[data-dynamic-action="${CSS.escape(action)}"]` : null;
+  const findAll = () => (selector ? [...host.querySelectorAll<HTMLElement>(selector)] : []);
+  const index = findAll().indexOf(control);
+  return () => {
+    if (control.isConnected) return control;
+    const found = findAll();
+    return found[Math.min(index, found.length - 1)] ?? host;
   };
 }
