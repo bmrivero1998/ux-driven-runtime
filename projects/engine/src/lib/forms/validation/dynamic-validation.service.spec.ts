@@ -1,8 +1,7 @@
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { FormControl } from '@ux-driven-viewer/core';
+import { HttpTestingController, TestBed, fakeAsync, tick , provideHttpClientTesting } from '@ux-driven-viewer/core/testing';
 import { DynamicValidationService } from './dynamic-validation.service';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
-import { FormControl } from '@angular/forms';
 import { AsyncValidatorConfig } from '../../models/form-field-mapping.model';
 import { Observable } from 'rxjs';
 
@@ -15,8 +14,8 @@ describe('DynamicValidationService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [HttpClientTestingModule],
       providers: [
+        provideHttpClientTesting(),
         DynamicValidationService,
         // Inyectamos la configuración para probar que construye bien las URLs
         { provide: DYNAMIC_CONFIG, useValue: mockConfig }

@@ -1,11 +1,8 @@
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { FormControl, FormGroup, HttpErrorResponse, SimpleChange, SimpleChanges, Validators } from '@ux-driven-viewer/core';
+import { ComponentFixture, TestBed, fakeAsync, provideHttpClientTesting, tick } from '@ux-driven-viewer/core/testing';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
 import { ModalService } from '../modal/modal.service';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Subject, of, throwError } from 'rxjs';
-import { SimpleChange, SimpleChanges } from '@angular/core';
 import { UXDrivenViewerWidgetComponent } from './ux-driven-viewer.component';
 
 const UNCHANGED: ContentChange = { mode: 'unchanged', changedIds: [], issues: [] };
@@ -34,17 +31,16 @@ describe('UXDrivenViewerWidgetComponent', () => {
   beforeEach(async () => {
     modalServiceSpy = jasmine.createSpyObj('ModalService', ['open', 'close']);
 
-    await TestBed.configureTestingModule({
-      imports: [UXDrivenViewerWidgetComponent, ReactiveFormsModule],
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: ModalService, useValue: modalServiceSpy }],
-    }).compileComponents();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClientTesting(), { provide: ModalService, useValue: modalServiceSpy }],
+    });
 
     fixture = TestBed.createComponent(UXDrivenViewerWidgetComponent);
     component = fixture.componentInstance;
 
     // El servicio de contenido es del propio componente (uno por widget, no un
     // singleton): se toma de su injector y se espían los métodos que usa.
-    const dws = fixture.debugElement.injector.get(DynamicViewerService);
+    const dws = fixture.injector.get(DynamicViewerService);
     spyOn(dws, 'loadInitialContent');
     spyOn(dws, 'setLocalContent').and.returnValue(UNCHANGED);
     spyOn(dws, 'updateSections').and.returnValue(UNCHANGED);

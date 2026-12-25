@@ -279,3 +279,24 @@ test('aislamiento CSS: el host entra, el widget no sale', async () => {
   assert.notEqual(await style('#host-h1', 'fontSize'), '40px');
   assert.notEqual(await style('body', 'backgroundColor'), 'rgb(1, 2, 3)');
 });
+
+test('modal: se abre al asignar modalSchema por primera vez y se cierra', async () => {
+  await open();
+  await load([{ id_DocumentHTMLCSS: 'fondo', renderType: 'static', htmlComponent: '<p>Fondo</p>' }]);
+  const opened = await page.evaluate(() => {
+    const el = document.getElementById('viewer');
+    el.modalSchema = [{ id_DocumentHTMLCSS: 'aviso', renderType: 'dynamic', htmlComponent: '<p id="aviso">Hola</p>' }];
+    // Síncrono: el host puede leer el DOM en la línea siguiente.
+    const frame = document.querySelector('app-modal-frame');
+    return { text: frame?.querySelector('#aviso')?.textContent, position: frame && getComputedStyle(frame).position };
+  });
+  assert.deepEqual(opened, { text: 'Hola', position: 'fixed' });
+  await page.locator('app-modal-frame .btn-close').click();
+  assert.equal(await page.locator('app-modal-frame').count(), 0);
+});
+
+test('el bundle no toca la página: sin zone.js, y legible aunque el host no declare UTF-8', () => {
+  const bundle = fs.readFileSync(path.resolve(__dirname, '..', 'dist', 'elements', 'ux-driven-viewer.js'), 'utf8');
+  assert.ok(!bundle.includes('__zone_symbol__'));
+  assert.ok(!/[^\x00-\x7f]/.test(bundle), 'El bundle tiene caracteres fuera de ASCII');
+});

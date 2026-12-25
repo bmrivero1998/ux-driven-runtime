@@ -1,7 +1,6 @@
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { SimpleChange } from '@angular/core';
+import { SimpleChange } from '@ux-driven-viewer/core';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@ux-driven-viewer/core/testing';
 import { DynamicViewerComponent } from './dynamic-viewer.component';
-import { ReactiveFormsModule } from '@angular/forms';
 import { DynamicInyectCssService } from '../dom/dynamic-inyect-css.service';
 import { FormDomSynchronizerService } from '../forms/sync/form-dom-synchronizer.service';
 import { DynamicValidationService } from '../forms/validation/dynamic-validation.service';
@@ -68,8 +67,7 @@ describe('DynamicViewerComponent', () => {
     domInteractionsSpy.setupNavigationLinks.and.returnValue([]);
     domInteractionsSpy.setupFileInputs.and.returnValue([]);
 
-    await TestBed.configureTestingModule({
-      imports: [DynamicViewerComponent, ReactiveFormsModule],
+    TestBed.configureTestingModule({
       providers: [
         { provide: DynamicInyectCssService, useValue: cssInjectorSpy },
         { provide: FormDomSynchronizerService, useValue: synchronizerSpy },
@@ -78,7 +76,7 @@ describe('DynamicViewerComponent', () => {
         { provide: DomInteractionsService, useValue: domInteractionsSpy },
         { provide: DYNAMIC_CONFIG, useValue: { errorClassName: 'is-invalid', successClassName: 'is-valid' } },
       ],
-    }).compileComponents();
+    });
 
     fixture = TestBed.createComponent(DynamicViewerComponent);
     component = fixture.componentInstance;

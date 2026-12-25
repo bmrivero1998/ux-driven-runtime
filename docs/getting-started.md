@@ -21,21 +21,19 @@
   <!-- Bootstrap JS: solo si tu contenido usa data-bs-* (navbar toggler, accordion, carousel) -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
-  <!-- El widget. SIN type="module": zone.js necesita scope global clásico. -->
+  <!-- El widget -->
   <script src="https://tu-cdn.com/ux-driven-viewer.js"></script>
 </body>
 </html>
 ```
 
-⚠️ **Nunca uses `type="module"`** en el `<script>` del widget. Los módulos ES corren en scope aislado y modo estricto, y `zone.js` necesita parchar el scope global clásico para que Angular funcione. Con `type="module"` el widget falla con `NG0908`.
-
-## Atributos del elemento (`@Input`)
+## Atributos del elemento
 
 | Atributo HTML | Tipo | Default | Descripción |
 |---|---|---|---|
 | `api-url` | string | — | URL de tu API que devuelve el arreglo JSON (ver [schema.md](schema.md)). Se ignora si `local-schema` está seteado por JS. |
 | `local-schema` | *(solo por JS)* | — | El arreglo JSON directo, sin pegarle a ninguna API. Ver más abajo. Tiene prioridad sobre `api-url`. |
-| `external-form` | *(solo por JS)* | — | Un `FormGroup` de Angular externo, si quieres que el widget se integre a un form padre existente en vez de crear el suyo. |
+| `external-form` | *(solo por JS)* | — | Un `FormGroup` externo (de `@ux-driven-viewer/core` o de Reactive Forms de Angular), si quieres que el widget se integre a un form padre existente en vez de crear el suyo. |
 | `initial-data` | *(solo por JS, objeto)* | — | `{campo: valor}` para precargar el form una vez construido. |
 | `modal-schema` / `modal-endpoint` / `modal-context` | — | — | Igual que `local-schema`/`api-url` pero para abrir un modal. |
 | `scroll-offset` | number | `0` | Píxeles de compensación para el scroll suave de anchors (`#id`). Úsalo si tienes un navbar `fixed-top`. |

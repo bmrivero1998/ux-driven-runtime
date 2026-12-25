@@ -1,32 +1,26 @@
-/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
-/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
 {
-  "compileOnSave": false,
   "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["jasmine"],
     "paths": {
-      "@ux-driven-viewer/engine": [
-        "./projects/engine/src/public-api.ts"
-      ]
+      "@ux-driven-viewer/core": ["./projects/core/src/public-api.ts"],
+      "@ux-driven-viewer/core/testing": ["./projects/core/testing/src/public-api.ts"],
+      "@ux-driven-viewer/engine": ["./projects/engine/src/public-api.ts"]
     },
-    "outDir": "./dist/out-tsc",
+    "noEmit": true,
     "strict": true,
     "noImplicitOverride": true,
     "noPropertyAccessFromIndexSignature": true,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
-    "skipLibCheck": true,
     "isolatedModules": true,
     "esModuleInterop": true,
-    "experimentalDecorators": true,
-    "moduleResolution": "bundler",
-    "importHelpers": true,
-    "target": "ES2022",
-    "module": "ES2022"
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "useDefineForClassFields": false
   },
-  "angularCompilerOptions": {
-    "enableI18nLegacyMessageIdFormat": false,
-    "strictInjectionParameters": true,
-    "strictInputAccessModifiers": true,
-    "strictTemplates": true
-  }
+  "include": ["projects/**/*.ts"]
 }

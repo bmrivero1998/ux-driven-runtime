@@ -1,4 +1,4 @@
-import { SafeHtml } from '@angular/platform-browser';
+import { SafeHtml } from '@ux-driven-viewer/core';
 import {
   ButtonConfig,
   FormFieldMapping,

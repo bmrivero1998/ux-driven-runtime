@@ -1,4 +1,3 @@
-import { Injectable } from '@angular/core';
 
 /**
  * Antes: 8 métodos privados de ~15-30 líneas cada uno, todos mezclados en
@@ -10,7 +9,6 @@ import { Injectable } from '@angular/core';
  * otra librería (ej. Select2, Choices.js), se agrega un método aquí sin
  * tocar el componente en absoluto — cumple Open/Closed.
  */
-@Injectable({ providedIn: 'root' })
 export class ExternalLibsCleanupService {
   cleanupAll(container: HTMLElement): void {
     this.cleanupQuill(container);

@@ -1,6 +1,4 @@
-import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { AbstractControl, AsyncValidatorFn, ValidationErrors } from '@angular/forms';
+import { AbstractControl, AsyncValidatorFn, HttpClient, ValidationErrors, inject } from '@ux-driven-viewer/core';
 import { Observable, of, timer } from 'rxjs';
 import { catchError, map, switchMap, first } from 'rxjs/operators';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
@@ -19,7 +17,6 @@ import { AsyncValidatorConfig } from '../../models/form-field-mapping.model';
  * define la configuración base de la API. Si no se proporciona configuración,
  * se utilizan valores por defecto o URLs relativas.
  * 
- * @author Angular Dynamic Forms Team
  * @version 1.0.0
  * @since 2.5.0
  * 
@@ -38,9 +35,6 @@ import { AsyncValidatorConfig } from '../../models/form-field-mapping.model';
  * 
  * emailControl.setAsyncValidators([validator]);
  */
-@Injectable({
-  providedIn: 'root'
-})
 export class DynamicValidationService {
   private http = inject(HttpClient);
   private config = inject(DYNAMIC_CONFIG, { optional: true });

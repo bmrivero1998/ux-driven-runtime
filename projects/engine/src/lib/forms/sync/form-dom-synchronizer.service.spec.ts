@@ -1,7 +1,6 @@
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { FormControl, FormGroup, Renderer2, RendererFactory2, Validators } from '@ux-driven-viewer/core';
+import { TestBed, fakeAsync, tick } from '@ux-driven-viewer/core/testing';
 import { FormDomSynchronizerService } from './form-dom-synchronizer.service';
-import { Renderer2, RendererFactory2 } from '@angular/core';
-import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';
 

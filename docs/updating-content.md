@@ -88,7 +88,7 @@ Antes, una sección mal formada se descartaba en silencio. Ahora se pinta si se 
 
 Cada `<ux-driven-viewer>` tiene su propia memoria de secciones: dos widgets con contenido distinto no se pisan.
 
-## Cambios en caliente (librería Angular / servicio)
+## Cambios en caliente (servicio)
 
 `DynamicViewerService` también permite cambiar una sección sin pasar por el JSON, con `updateTable(id, selector, datos)` y `updateBindingValue(id, selector, valor)`. Solo renuevan esa sección y no cuentan como cambio del JSON: reenviar el mismo JSON después no los revierte.
 

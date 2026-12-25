@@ -3,6 +3,26 @@
 Los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+El proyecto deja de depender de Angular. El JSON, los atributos, los eventos y los métodos de `<ux-driven-viewer>` no cambian.
+
+### Cambiado
+
+- **`@ux-driven-viewer/core`**: inyección de dependencias, componentes, formularios reactivos, HTTP y custom element propios, con la misma API y el mismo comportamiento que las piezas de Angular que se usaban.
+- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 178 kB (57 kB con gzip). También carga, pinta y responde al escribir más rápido.
+- El script del widget ya admite `type="module"`, y no modifica las funciones globales del navegador (era cosa de `zone.js`).
+- Desarrollo: esbuild y Playwright sustituyen a Angular CLI, ng-packagr, webpack y Karma. `npm run build:engine` pasa a ser `npm run build:libs`.
+
+### Corregido
+
+- Con un `FormGroup` de una aplicación Angular en `externalForm`, `formStateChanged` ya informa de los cambios de `touched` y `dirty`.
+
+### Incompatible (solo si usas el motor como librería)
+
+- `@ux-driven-viewer/engine` **ya no es una librería Angular**: `<app-dynamic-viewer>` no se puede poner en una plantilla. En una aplicación Angular usa el custom element `<ux-driven-viewer>`, que sigue admitiendo un `FormGroup` de Angular en `externalForm`; o crea el componente a mano, ver `projects/engine/README.md`.
+- Los interceptores de Angular no se aplican a las peticiones del motor. El equivalente es `HTTP_INTERCEPTORS` de `@ux-driven-viewer/core`.
+
 ## [1.0.0] - 2026-11-16
 
 Primera versión estable: contrato del JSON con JSON Schema y validación, `static` / `dynamic` por sección, formularios con validadores, lógica condicional, estilos aislados y aceptación de cualquier framework CSS, subida de archivos, formularios de varios pasos, autocompletado dinámico, páginas de error y pruebas E2E.

@@ -1,19 +1,9 @@
-import {
-  Injectable,
-  ComponentFactoryResolver,
-  Injector,
-  ApplicationRef,
-  EmbeddedViewRef,
-  ComponentRef, // Importante
-} from '@angular/core';
+import { ComponentFactory, ComponentRef } from '@ux-driven-viewer/core';
 import { Observable, Subject, Subscription } from 'rxjs';
 import { DynamicContentService } from '../content/dynamic-content.service';
 import { ApiDrivenContent } from '@ux-driven-viewer/engine';
 import { ModalFrameComponent } from './modal-frame.component';
 
-@Injectable({
-  providedIn: 'root',
-})
 export class ModalService {
   private modalResult$ = new Subject<any>();
   
@@ -26,10 +16,10 @@ export class ModalService {
   // instancia, provoca que el mismo evento se procese más de una vez.
   private activeComponentSubscriptions = new Subscription();
 
+  static readonly deps = [ComponentFactory, DynamicContentService];
+
   constructor(
-    private componentFactoryResolver: ComponentFactoryResolver,
-    private injector: Injector,
-    private appRef: ApplicationRef,
+    private components: ComponentFactory,
     private dcs: DynamicContentService
   ) {}
 
@@ -89,8 +79,7 @@ export class ModalService {
   }
 
   private attachModalComponent(contentConfig: ApiDrivenContent) {
-    const componentFactory = this.componentFactoryResolver.resolveComponentFactory(ModalFrameComponent);
-    const componentRef = componentFactory.create(this.injector);
+    const componentRef = this.components.create(ModalFrameComponent);
 
     // Guardamos la referencia globalmente
     this.activeComponentRef = componentRef;
@@ -112,10 +101,8 @@ export class ModalService {
       })
     );
 
-    this.appRef.attachView(componentRef.hostView);
-
-    const domElem = (componentRef.hostView as EmbeddedViewRef<any>).rootNodes[0] as HTMLElement;
-    document.body.appendChild(domElem);
+    document.body.appendChild(componentRef.element);
+    componentRef.detectChanges();
   }
 
   /**
@@ -130,7 +117,6 @@ export class ModalService {
     // 2. DESTRUIR EL COMPONENTE VISUAL
     this.activeComponentSubscriptions.unsubscribe();
     if (this.activeComponentRef) {
-        this.appRef.detachView(this.activeComponentRef.hostView);
         this.activeComponentRef.destroy();
         this.activeComponentRef = null; // Limpiar referencia
     }

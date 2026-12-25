@@ -1,7 +1,5 @@
-import { HttpEventType, provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
-import { FormControl, FormGroup, Validators } from '@angular/forms';
+import { FormControl, FormGroup, HttpEventType, Validators } from '@ux-driven-viewer/core';
+import { HttpTestingController, TestBed, provideHttpClientTesting } from '@ux-driven-viewer/core/testing';
 import { DomInteractionsContext, DomInteractionsService } from './dom-interactions.service';
 import { FileUploadChange, FormFieldMapping } from '../models/form-field-mapping.model';
 
@@ -31,7 +29,7 @@ describe('DomInteractionsService: subida de archivos', () => {
   };
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
     service = TestBed.inject(DomInteractionsService);
     http = TestBed.inject(HttpTestingController);
 

@@ -1,4 +1,4 @@
-import { FormControl, FormGroup } from '@angular/forms';
+import { FormControl, FormGroup } from '@ux-driven-viewer/core';
 import { resolveValidator } from './validators.helper';
 
 describe('resolveValidator', () => {

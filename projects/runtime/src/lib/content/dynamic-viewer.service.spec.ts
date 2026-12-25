@@ -1,6 +1,5 @@
-import { TestBed } from '@angular/core/testing';
-import { DomSanitizer } from '@angular/platform-browser';
-import { HttpErrorResponse } from '@angular/common/http';
+import { DomSanitizer, HttpErrorResponse } from '@ux-driven-viewer/core';
+import { TestBed } from '@ux-driven-viewer/core/testing';
 import { of, Subject } from 'rxjs';
 import { ApiDrivenContent } from '@ux-driven-viewer/engine';
 import { ContentChange, DynamicViewerService } from './dynamic-viewer.service';
@@ -30,7 +29,7 @@ describe('DynamicViewerService', () => {
   beforeEach(() => {
     dcsSpy = jasmine.createSpyObj('DynamicContentService', ['getContent']);
     sanitizerSpy = jasmine.createSpyObj('DomSanitizer', ['bypassSecurityTrustHtml']);
-    sanitizerSpy.bypassSecurityTrustHtml.and.callFake((val) => val);
+    sanitizerSpy.bypassSecurityTrustHtml.and.callFake((val) => val as any);
 
     TestBed.configureTestingModule({
       providers: [

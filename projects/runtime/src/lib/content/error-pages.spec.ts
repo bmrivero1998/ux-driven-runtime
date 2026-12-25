@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@ux-driven-viewer/core';
 import { ERROR_PAGE_ID, buildErrorPage, classifyLoadError } from './error-pages';
 
 describe('error-pages', () => {

@@ -1,4 +1,3 @@
-import { Injectable } from '@angular/core';
 import { ALLOWED_NAV_KEYS, KEY_FILTER_REGEX_MAP } from '../../config/dynamic-viewer.constants';
 
 /**
@@ -6,10 +5,9 @@ import { ALLOWED_NAV_KEYS, KEY_FILTER_REGEX_MAP } from '../../config/dynamic-vie
  * gigantes del componente: filtrar teclas permitidas (keyFilter) y aplicar
  * máscaras de formato en vivo (inputMask, ej. "999-999" para teléfonos).
  *
- * Es stateless: no depende de Renderer2 ni de Angular Forms, así que se
+ * Es stateless: no depende de Renderer2 ni de los formularios, así que se
  * puede testear con inputs/eventos simulados sin TestBed.
  */
-@Injectable({ providedIn: 'root' })
 export class InputMaskingService {
   /**
    * Determina si una tecla debe bloquearse según el `keyFilter` configurado.

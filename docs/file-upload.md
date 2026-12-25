@@ -56,7 +56,7 @@ Si el usuario envía el formulario mientras algo sube, **no se envía** y se inf
 
 Una petición `multipart/form-data` **por archivo**, en paralelo, con el archivo en el campo `fieldName`. Con varios archivos, el avance es la suma de todos y, si uno falla, falla toda la subida y se cancelan las demás.
 
-El motor **no añade cabeceras**. Para autenticar, usa un interceptor de `HttpClient` en tu aplicación (solo con la librería Angular; el widget sin Angular sube con las cookies del navegador).
+El motor **no añade cabeceras**. Para autenticar, provee `HTTP_INTERCEPTORS` (solo usando el motor como librería, ver [su README](../projects/engine/README.md); el widget sube con las cookies del navegador).
 
 ### Mensajes de error
 
@@ -72,7 +72,7 @@ El motor **no añade cabeceras**. Para autenticar, usa un interceptor de `HttpCl
 
 La `uploadUrl` viene en el JSON, así que **no se confía en ella** para mandar los archivos del usuario a cualquier sitio:
 
-- Una URL **relativa** se resuelve contra `DYNAMIC_CONFIG.apiUrl` (en la librería Angular) o contra la página.
+- Una URL **relativa** se resuelve contra `DYNAMIC_CONFIG.apiUrl` (motor como librería) o contra la página.
 - Una URL **absoluta** solo se acepta si su origen es: el de la página, el de `api-url` del widget, el de `DYNAMIC_CONFIG.apiUrl`, o uno que declares explícitamente. Cualquier otro (`https://otro.com/...`, `//otro.com/...`, `javascript:`, `data:`) falla sin hacer ninguna petición, con el mensaje "La URL de subida apunta a un origen no permitido".
 
 Para permitir otros orígenes (la misma regla vale para el autocompletado):
@@ -84,7 +84,7 @@ Para permitir otros orígenes (la misma regla vale para el autocompletado):
 ```
 
 ```ts
-// librería Angular
+// motor como librería
 { provide: DYNAMIC_CONFIG, useValue: { apiUrl: 'https://api.mi-sitio.com', allowedOrigins: ['https://files.mi-sitio.com'] } }
 ```
 

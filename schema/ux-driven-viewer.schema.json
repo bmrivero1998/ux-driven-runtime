@@ -190,7 +190,7 @@
     },
     "autoCompleteConfig": {
       "type": "object",
-      "description": "Desde el JSON solo cabe una lista fija (source) o un endpoint (sourceUrl); la función solo existe en la librería Angular.",
+      "description": "Desde el JSON solo cabe una lista fija (source) o un endpoint (sourceUrl); la función solo existe usando el motor como librería.",
       "additionalProperties": false,
       "properties": {
         "source": { "type": "array", "items": { "type": "string" } },

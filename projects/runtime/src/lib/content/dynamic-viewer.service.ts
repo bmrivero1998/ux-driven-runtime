@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { DomSanitizer } from '@ux-driven-viewer/core';
 import { BehaviorSubject, map, Observable } from 'rxjs';
 import {
   ApiDrivenContent,
@@ -8,7 +8,6 @@ import {
   validateSchema,
 } from '@ux-driven-viewer/engine';
 import { DynamicContentService } from './dynamic-content.service';
-import { DomSanitizer } from '@angular/platform-browser';
 import { ERROR_PAGE_ID, buildErrorPage, classifyLoadError } from './error-pages';
 
 /**
@@ -55,7 +54,6 @@ interface Section {
  * de modo que dos `<ux-driven-viewer>` en la misma página tienen su propia
  * memoria y no se pisan.
  */
-@Injectable()
 export class DynamicViewerService {
   private sections: Section[] = [];
   private readonly _content$ = new BehaviorSubject<ApiDrivenContent[]>([]);
@@ -75,14 +73,16 @@ export class DynamicViewerService {
   /** Cambia cuando se actualiza una sección concreta: invalida solo la suya. */
   private readonly revisions = new Map<string, number>();
 
+  static readonly deps = [DynamicContentService, DomSanitizer];
+
   constructor(
     private dcs: DynamicContentService,
     private sanitizer: DomSanitizer,
   ) {}
 
   /**
-   * Clave de identidad de una sección para `trackBy`. Mientras no cambie,
-   * Angular conserva el componente ya creado (y su formulario); al cambiar,
+   * Clave de identidad de una sección. Mientras no cambie,
+   * el widget conserva el componente ya creado (y su formulario); al cambiar,
    * lo destruye y crea uno nuevo.
    */
   public readonly trackSection = (_index: number, item: ApiDrivenContent): string =>
@@ -470,7 +470,7 @@ export class DynamicViewerService {
 
   /**
    * Transforma la respuesta del microservicio en objetos listos para renderizar.
-   * Incluye la sanitización de HTML para evitar bloqueos de seguridad de Angular.
+   * Incluye el saneado del HTML.
    */
   processApiResponse(data: any): DisplayableInAppComponent[] {
     try {

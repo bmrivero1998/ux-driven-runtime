@@ -1,7 +1,5 @@
-import { HttpEventType } from '@angular/common/http';
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { HttpEventType } from '@ux-driven-viewer/core';
+import { HttpTestingController, TestBed, provideHttpClientTesting } from '@ux-driven-viewer/core/testing';
 import { DYNAMIC_CONFIG, DynamicLibraryConfig } from '../../config/dynamic-config.token';
 import { FileUploadError, FileUploadTransferService, UploadState } from './file-upload-transfer.service';
 
@@ -13,7 +11,7 @@ describe('FileUploadTransferService', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        
         provideHttpClientTesting(),
         ...(config ? [{ provide: DYNAMIC_CONFIG, useValue: config }] : []),
       ],

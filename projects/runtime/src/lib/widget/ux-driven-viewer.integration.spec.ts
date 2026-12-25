@@ -1,6 +1,5 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpClient, provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpClient } from '@ux-driven-viewer/core';
+import { ComponentFixture, HttpTestingController, TestBed, provideHttpClientTesting } from '@ux-driven-viewer/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { ApiDrivenContent } from '@ux-driven-viewer/engine';
 import { ContentChange } from '../content/dynamic-viewer.service';
@@ -41,10 +40,9 @@ describe('UXDrivenViewerWidgetComponent (actualizaciÃ³n de contenido, integraciÃ
   ];
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [UXDrivenViewerWidgetComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    }).compileComponents();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClientTesting()],
+    });
   });
 
   afterEach(() => fixture?.destroy());

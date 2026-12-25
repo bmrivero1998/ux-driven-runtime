@@ -1,5 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpEvent, HttpEventType } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { HttpClient, HttpErrorResponse, HttpEvent, HttpEventType, inject } from '@ux-driven-viewer/core';
 import { Observable, combineLatest, distinctUntilChanged, map, startWith, catchError, throwError } from 'rxjs';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
 import { FileUploadConfig } from '../../models/form-field-mapping.model';
@@ -29,7 +28,6 @@ export class FileUploadError extends Error {
  * suscripción aborta las peticiones. No fija cabeceras: para autenticar usa
  * un interceptor de `HttpClient` en tu aplicación.
  */
-@Injectable({ providedIn: 'root' })
 export class FileUploadTransferService {
   private readonly http = inject(HttpClient);
   private readonly config = inject(DYNAMIC_CONFIG, { optional: true });

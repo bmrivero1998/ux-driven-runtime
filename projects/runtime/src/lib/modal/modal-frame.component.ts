@@ -1,29 +1,106 @@
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
-import { FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common';
+import {
+  ComponentDef,
+  ComponentFactory,
+  ComponentRef,
+  EventEmitter,
+  FormGroup,
+  Injector,
+  OnDestroy,
+  OnInit,
+  View,
+  inject,
+} from '@ux-driven-viewer/core';
 import { isCloseAction, isSaveAction, isSubmitAction } from '../actions/action-names';
 import { DynamicViewerComponent } from '@ux-driven-viewer/engine';
-import { ApiDrivenContent, DataBinding, DynamicFormSubmited } from '@ux-driven-viewer/engine';
+import { ApiDrivenContent, DynamicFormSubmited } from '@ux-driven-viewer/engine';
 
-@Component({
-  selector: 'app-modal-frame',
-  templateUrl: './modal-frame.component.html',
-  styleUrls: ['./modal-frame.component.css'],
-  standalone: true,
-  imports: [DynamicViewerComponent, CommonModule, ReactiveFormsModule],
-})
-export class ModalFrameComponent implements OnInit {
-  @Input() contentConfig!: ApiDrivenContent;
+export class ModalFrameComponent implements View, OnInit, OnDestroy {
+  static readonly component: ComponentDef<ModalFrameComponent> = {
+    selector: 'app-modal-frame',
+    inputs: { contentConfig: true },
+    outputs: ['close', 'triggerAction'],
+    // Solo hijos directos (`>`): el contenido del modal puede traer sus propias clases `modal-*`.
+    styles: `
+      app-modal-frame {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        z-index: 1050; display: flex; align-items: center; justify-content: center;
+      }
+      app-modal-frame > .modal-backdrop {
+        position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        background-color: rgba(0, 0, 0, 0.5);
+      }
+      app-modal-frame > .modal > .modal-dialog {
+        position: relative; z-index: 1051; max-width: 600px; width: 90%;
+      }
+    `,
+  };
+
+  contentConfig!: ApiDrivenContent;
   
   // Canal para cerrar/destruir
-  @Output() close = new EventEmitter<any>();
+  close = new EventEmitter<any>();
   // Canal para avisar al padre (Persistencia)
-  @Output() triggerAction = new EventEmitter<any>();
+  triggerAction = new EventEmitter<any>();
 
   modalForm = new FormGroup({});
   modalTitle = 'Información';
 
-  constructor() {}
+  private readonly components = inject(ComponentFactory);
+  private readonly injector = inject(Injector);
+  private titleElement!: HTMLElement;
+  private bodyElement!: HTMLElement;
+  private viewer: ComponentRef<DynamicViewerComponent> | null = null;
+
+  createView(host: HTMLElement): void {
+    host.innerHTML = `
+      <div class="modal-backdrop fade show"></div>
+      <div class="modal fade show d-block" tabindex="-1" role="dialog">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title"></h5>
+              <button type="button" class="btn-close"></button>
+            </div>
+            <div class="modal-body"></div>
+          </div>
+        </div>
+      </div>`;
+    this.titleElement = host.querySelector('.modal-title')!;
+    this.bodyElement = host.querySelector('.modal-body')!;
+    host.querySelector('.modal-backdrop')!.addEventListener('click', () => this.onClose());
+    host.querySelector('.btn-close')!.addEventListener('click', () => this.onClose());
+  }
+
+  updateView(): void {
+    this.titleElement.textContent = this.modalTitle;
+
+    const config = this.contentConfig;
+    if (!config) {
+      this.viewer?.destroy();
+      this.viewer = null;
+      return;
+    }
+
+    if (!this.viewer) {
+      this.viewer = this.components.create(DynamicViewerComponent, { injector: this.injector });
+      this.viewer.setInput('parentForm', this.modalForm);
+      this.viewer.instance.formSubmitted.subscribe((event) => this.onFormSubmit(event));
+      this.viewer.instance.actionClicked.subscribe((event) => this.onActionClick(event));
+      this.bodyElement.appendChild(this.viewer.element);
+    }
+    this.viewer.setInput('contentId', config.id_DocumentHTMLCSS);
+    this.viewer.setInput('htmlContentString', config.htmlComponent);
+    this.viewer.setInput('cssContentString', config.cssComponent);
+    this.viewer.setInput('formMappings', config.formMappings);
+    this.viewer.setInput('formInitialData', config.formInitialData);
+    this.viewer.setInput('dataBindings', config.dataBindings);
+    this.viewer.setInput('buttonConfigs', config.buttonConfigs);
+    this.viewer.detectChanges();
+  }
+
+  ngOnDestroy(): void {
+    this.viewer?.destroy();
+  }
 
   ngOnInit(): void {
     if (this.contentConfig?.dataBindings) {

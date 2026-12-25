@@ -1,5 +1,4 @@
-import { inject, Injectable, Renderer2, RendererFactory2 } from '@angular/core';
-import { AbstractControl, FormGroup } from '@angular/forms';
+import { AbstractControl, FormGroup, Renderer2, RendererFactory2, inject } from '@ux-driven-viewer/core';
 import { Subscription, debounceTime } from 'rxjs';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
@@ -36,9 +35,6 @@ export interface VisibilityContext {
  * Las expresiones se analizan con un evaluador propio (ver
  * `expression-evaluator.ts`); no se ejecutan como JavaScript.
  */
-@Injectable({
-  providedIn: 'root',
-})
 export class FormConditionalLogicService {
   private renderer: Renderer2;
   private config = inject(DYNAMIC_CONFIG, { optional: true });
@@ -47,6 +43,8 @@ export class FormConditionalLogicService {
   private readonly compiled = new Map<string, ExpressionNode | ExpressionError>();
   /** Errores ya informados, para no repetir el mismo mensaje en cada tecla. */
   private readonly reportedErrors = new Set<string>();
+
+  static readonly deps = [RendererFactory2];
 
   constructor(rendererFactory: RendererFactory2) {
     this.renderer = rendererFactory.createRenderer(null, null);

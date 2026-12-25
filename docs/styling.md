@@ -78,7 +78,7 @@ Una regla cuyo selector el navegador no admite tras reescribirlo se descarta en 
 
 El aislamiento va en una sola dirección: protege a la página de la sección, pero **la página sigue afectando a la sección**. El widget no usa Shadow DOM a propósito, para que el Bootstrap del host, sus `data-bs-*` y las anclas entre secciones sigan funcionando. Una regla del host como `h1 { color: red }` colorea también los `h1` de las secciones, salvo que la sección declare su propio estilo.
 
-### Para quien usa la librería Angular
+### Para quien usa el motor como librería
 
 `DynamicViewerComponent` pone la clase `dynamic-<contentId>` en su elemento anfitrión y aísla su `cssContentString` contra ella. Si inyectas CSS por tu cuenta con `DynamicInyectCssService`, pasa `{ scopeClass }` como cuarto argumento, o usa directamente `scopeCss(css, scopeClass)`.
 
@@ -92,7 +92,7 @@ El motor marca cada campo según su estado:
 | Válido (tras interactuar) | `is-valid` |
 | Deshabilitado | `disabled` |
 
-Son las clases de Bootstrap. Se cambian con `error-class` / `success-class` en el widget (ver arriba) o, como librería Angular, con `DYNAMIC_CONFIG` (`errorClassName`, `successClassName`).
+Son las clases de Bootstrap. Se cambian con `error-class` / `success-class` en el widget (ver arriba) o, usando el motor como librería, con `DYNAMIC_CONFIG` (`errorClassName`, `successClassName`).
 
 El texto del error se escribe en el elemento indicado por `errorDisplaySelector` de cada mapping; ver [validators.md](validators.md).
 

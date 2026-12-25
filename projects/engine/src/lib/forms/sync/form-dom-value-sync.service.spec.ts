@@ -1,5 +1,5 @@
-import { TestBed } from '@angular/core/testing';
-import { FormControl, FormGroup, Validators } from '@angular/forms';
+import { FormControl, FormGroup, Validators } from '@ux-driven-viewer/core';
+import { TestBed } from '@ux-driven-viewer/core/testing';
 import { FormDomValueSyncService } from './form-dom-value-sync.service';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';

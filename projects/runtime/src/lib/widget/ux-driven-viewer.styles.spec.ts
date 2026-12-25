@@ -1,6 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed, provideHttpClientTesting } from '@ux-driven-viewer/core/testing';
 import { DYNAMIC_CONFIG, DynamicLibraryConfig } from '@ux-driven-viewer/engine';
 import { STYLESHEET_MARK } from '../styles/stylesheet-loader';
 import { UXDrivenViewerWidgetComponent } from './ux-driven-viewer.component';
@@ -17,10 +15,9 @@ describe('UXDrivenViewerWidgetComponent (estilos)', () => {
 
   beforeEach(async () => {
     config = { errorClassName: 'is-invalid', successClassName: 'is-valid' };
-    await TestBed.configureTestingModule({
-      imports: [UXDrivenViewerWidgetComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: DYNAMIC_CONFIG, useValue: config }],
-    }).compileComponents();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClientTesting(), { provide: DYNAMIC_CONFIG, useValue: config }],
+    });
   });
 
   afterEach(() => {

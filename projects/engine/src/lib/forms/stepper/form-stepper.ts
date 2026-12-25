@@ -1,5 +1,4 @@
-import { Renderer2 } from '@angular/core';
-import { AbstractControl, FormGroup } from '@angular/forms';
+import { AbstractControl, FormGroup, Renderer2 } from '@ux-driven-viewer/core';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';
 
 /** Acciones (`data-dynamic-action`) que mueven el stepper. */

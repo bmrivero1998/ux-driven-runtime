@@ -1,0 +1,14 @@
+{
+  "name": "@ux-driven-viewer/core",
+  "version": "1.0.0",
+  "description": "Núcleo de ux-driven-viewer: inyección de dependencias, componentes, formularios reactivos y HTTP, sin framework.",
+  "license": "MIT",
+  "type": "module",
+  "module": "index.js",
+  "types": "types/public-api.d.ts",
+  "exports": { ".": { "types": "./types/public-api.d.ts", "default": "./index.js" } },
+  "peerDependencies": {
+    "rxjs": "^7.8.0"
+  },
+  "sideEffects": false
+}

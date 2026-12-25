@@ -1,6 +1,5 @@
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { HttpEventType, provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpEventType } from '@ux-driven-viewer/core';
+import { ComponentFixture, HttpTestingController, TestBed, fakeAsync, provideHttpClientTesting, tick } from '@ux-driven-viewer/core/testing';
 import { DynamicViewerComponent } from './dynamic-viewer.component';
 import { FormFieldMapping, ButtonConfig } from '../models/form-field-mapping.model';
 import { StepChange } from '../forms/stepper/form-stepper';
@@ -17,10 +16,9 @@ describe('DynamicViewerComponent (integración de formularios)', () => {
   let host: HTMLElement;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [DynamicViewerComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    }).compileComponents();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClientTesting()],
+    });
   });
 
   afterEach(() => fixture?.destroy());

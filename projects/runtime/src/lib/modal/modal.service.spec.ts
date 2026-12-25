@@ -1,12 +1,6 @@
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ComponentFactory, ComponentRef, EventEmitter } from '@ux-driven-viewer/core';
+import { TestBed, fakeAsync, tick } from '@ux-driven-viewer/core/testing';
 import { DynamicContentService } from '../content/dynamic-content.service';
-import { 
-  ComponentFactoryResolver, 
-  Injector, 
-  ApplicationRef, 
-  ComponentRef, 
-  EventEmitter 
-} from '@angular/core';
 import { Subject, of } from 'rxjs';
 import { ModalFrameComponent } from './modal-frame.component';
 import { ModalService } from './modal.service';
@@ -14,8 +8,7 @@ import { ModalService } from './modal.service';
 describe('ModalService', () => {
   let service: ModalService;
   let dcsSpy: jasmine.SpyObj<DynamicContentService>;
-  let appRefSpy: jasmine.SpyObj<ApplicationRef>;
-  let resolverSpy: jasmine.SpyObj<ComponentFactoryResolver>;
+  let componentsSpy: { create: jasmine.Spy };
   
   // Mocks para el ciclo de vida del componente dinámico
   let componentRefMock: jasmine.SpyObj<ComponentRef<ModalFrameComponent>>;
@@ -23,17 +16,6 @@ describe('ModalService', () => {
 
   beforeEach(() => {
     dcsSpy = jasmine.createSpyObj('DynamicContentService', ['getContent']);
-    // Angular 19 construye ChangeDetectionSchedulerImpl (dependencia interna
-    // de ApplicationRef) al resolver ComponentFactoryResolver en el injector
-    // de test; ese scheduler hace `appRef.afterTick.subscribe(...)` en su
-    // constructor, así que el mock necesita exponer `afterTick` como un
-    // Observable real o falla con "Cannot read properties of undefined
-    // (reading 'subscribe')" antes de que corra cualquier test.
-    appRefSpy = jasmine.createSpyObj(
-      'ApplicationRef',
-      ['attachView', 'detachView'],
-      { afterTick: new Subject<void>().asObservable() }
-    );
     
     // Mock de la instancia del componente
     componentInstanceMock = {
@@ -43,25 +25,19 @@ describe('ModalService', () => {
     };
 
     // Mock de la referencia del componente
-    componentRefMock = jasmine.createSpyObj('ComponentRef', ['destroy'], {
+    componentRefMock = jasmine.createSpyObj('ComponentRef', ['destroy', 'detectChanges'], {
       instance: componentInstanceMock,
-      hostView: { rootNodes: [document.createElement('div')] }
+      element: document.createElement('div'),
     });
 
-    // Mock del factory y el resolver
-    const factoryMock = jasmine.createSpyObj('ComponentFactory', ['create']);
-    factoryMock.create.and.returnValue(componentRefMock);
-
-    resolverSpy = jasmine.createSpyObj('ComponentFactoryResolver', ['resolveComponentFactory']);
-    resolverSpy.resolveComponentFactory.and.returnValue(factoryMock);
+    componentsSpy = jasmine.createSpyObj('ComponentFactory', ['create']);
+    componentsSpy.create.and.returnValue(componentRefMock);
 
     TestBed.configureTestingModule({
       providers: [
         ModalService,
         { provide: DynamicContentService, useValue: dcsSpy },
-        { provide: ApplicationRef, useValue: appRefSpy },
-        { provide: ComponentFactoryResolver, useValue: resolverSpy },
-        { provide: Injector, useValue: {} }
+        { provide: ComponentFactory, useValue: componentsSpy },
       ]
     });
 
@@ -81,7 +57,7 @@ describe('ModalService', () => {
       service.open('uuid-123');
 
       expect(dcsSpy.getContent).toHaveBeenCalledWith('uuid-123');
-      expect(resolverSpy.resolveComponentFactory).toHaveBeenCalledWith(ModalFrameComponent);
+      expect(componentsSpy.create).toHaveBeenCalledWith(ModalFrameComponent);
     });
 
     it('should render directly when contentSource is an Array', () => {
@@ -130,13 +106,11 @@ describe('ModalService', () => {
 
   describe('Modal Lifecycle & Events', () => {
     
-    it('should attach view to AppRef and body', () => {
+    it('should render the component and attach it to the body', () => {
       service.open([{ id: '1' }]);
       
-      expect(appRefSpy.attachView).toHaveBeenCalled();
-      // Verificamos si el nodo está en el body (aunque sea un mock div)
-      const nodes = (componentRefMock.hostView as any).rootNodes;
-      expect(document.body.contains(nodes[0])).toBeTrue();
+      expect(componentRefMock.detectChanges).toHaveBeenCalled();
+      expect(document.body.contains(componentRefMock.element)).toBeTrue();
     });
 
     it('should call close() when component instance emits close', () => {
@@ -160,12 +134,11 @@ describe('ModalService', () => {
 
   describe('close()', () => {
     
-    it('should emit result, detach view and destroy component', () => {
+    it('should emit result and destroy component', () => {
       service.open([{ id: '1' }]);
       
       service.close('final-result');
 
-      expect(appRefSpy.detachView).toHaveBeenCalled();
       expect(componentRefMock.destroy).toHaveBeenCalled();
       // Verificamos que la referencia se limpie (internamente activeComponentRef = null)
     });

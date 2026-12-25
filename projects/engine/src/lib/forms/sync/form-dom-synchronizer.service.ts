@@ -1,5 +1,4 @@
-import { inject, Injectable } from '@angular/core';
-import { FormGroup, FormControl } from '@angular/forms';
+import { FormControl, FormGroup, inject } from '@ux-driven-viewer/core';
 import { Subscription } from 'rxjs';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';
 import { FormConditionalLogicService } from '../conditional/form-conditional-logic.service';
@@ -27,9 +26,6 @@ interface ManagedFormInstance {
  * Este servicio solo administra el ciclo de vida de cada formulario
  * conectado (conexión, desconexión y forzado de actualización).
  */
-@Injectable({
-  providedIn: 'root',
-})
 export class FormDomSynchronizerService {
   private managedForms = new Map<string, ManagedFormInstance>();
 
@@ -38,7 +34,7 @@ export class FormDomSynchronizerService {
   private valueSync = inject(FormDomValueSyncService);
 
   /**
-   * Conecta un FormGroup de Angular con elementos del DOM
+   * Conecta un FormGroup con elementos del DOM
    */
   public connect(
     formInstanceId: string,

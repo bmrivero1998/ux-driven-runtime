@@ -1,49 +1,49 @@
 # @ux-driven-viewer/engine
 
-Motor de UI dinámica (Backend-Driven UI) para Angular. Renderiza HTML y CSS descritos en un JSON y los sincroniza con un `FormGroup` de Reactive Forms: validadores, máscaras, visibilidad condicional, estado de botones y acciones.
+Motor de UI dinámica (Backend-Driven UI), sin framework. Renderiza HTML y CSS descritos en un JSON y los sincroniza con un formulario reactivo: validadores, máscaras, visibilidad condicional, estado de botones y acciones.
 
-Es la librería que usa por dentro el custom element [`<ux-driven-viewer>`](../../README.md). Úsala directamente si tu aplicación ya es Angular y quieres controlar tú la carga de contenido.
+Es la librería que usa por dentro el custom element [`<ux-driven-viewer>`](../../README.md). Úsala directamente solo si quieres controlar tú la carga de contenido; para lo demás, el custom element es más simple.
 
 ## Uso
 
 ```ts
-import { Component } from '@angular/core';
-import { DynamicViewerComponent } from '@ux-driven-viewer/engine';
+import { ComponentFactory, Injector, ROOT_PROVIDERS } from '@ux-driven-viewer/core';
+import { DYNAMIC_CONFIG, DynamicViewerComponent } from '@ux-driven-viewer/engine';
 
-@Component({
-  standalone: true,
-  imports: [DynamicViewerComponent],
-  template: `
-    <app-dynamic-viewer
-      [contentId]="section.id_DocumentHTMLCSS"
-      [htmlContentString]="section.htmlComponent"
-      [cssContentString]="section.cssComponent"
-      [formId]="section.formId"
-      [formMappings]="section.formMappings"
-      [buttonConfigs]="section.buttonConfigs"
-      (formSubmitted)="onSubmit($event)"
-      (actionClicked)="onAction($event)">
-    </app-dynamic-viewer>
-  `,
-})
-export class MiPantallaComponent {
-  section = /* un objeto del JSON, ver docs/schema.md */;
-}
+const injector = new Injector([
+  ...ROOT_PROVIDERS,
+  // Opcional
+  { provide: DYNAMIC_CONFIG, useValue: { errorClassName: 'is-invalid', successClassName: 'is-valid' } },
+]);
+
+const section = /* un objeto del JSON, ver docs/schema.md */;
+const viewer = injector.get(ComponentFactory).create(DynamicViewerComponent);
+
+viewer.setInput('contentId', section.id_DocumentHTMLCSS);
+viewer.setInput('htmlContentString', section.htmlComponent);
+viewer.setInput('cssContentString', section.cssComponent);
+viewer.setInput('formId', section.formId);
+viewer.setInput('formMappings', section.formMappings);
+viewer.setInput('buttonConfigs', section.buttonConfigs);
+viewer.instance.formSubmitted.subscribe((event) => console.log(event));
+
+document.body.appendChild(viewer.element);
+viewer.detectChanges(); // después de cada tanda de setInput
+// viewer.destroy() al terminar
 ```
 
-La aplicación debe proveer `HttpClient` (`provideHttpClient()`), que usan los validadores asíncronos.
-
-## Configuración opcional
+## Agregar cabeceras a las peticiones
 
 ```ts
-import { DYNAMIC_CONFIG } from '@ux-driven-viewer/engine';
+import { HTTP_INTERCEPTORS, HttpInterceptor } from '@ux-driven-viewer/core';
 
-providers: [
-  {
-    provide: DYNAMIC_CONFIG,
-    useValue: { errorClassName: 'is-invalid', successClassName: 'is-valid' },
-  },
-];
+const auth: HttpInterceptor = (request, next) => {
+  request.headers.set('Authorization', `Bearer ${token}`);
+  return next(request);
+};
+
+// en los proveedores del Injector
+{ provide: HTTP_INTERCEPTORS, useValue: [auth] }
 ```
 
 ## Documentación

@@ -1,7 +1,5 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
-import { FormControl } from '@angular/forms';
+import { FormControl } from '@ux-driven-viewer/core';
+import { HttpTestingController, TestBed, fakeAsync, flushMicrotasks, provideHttpClientTesting, tick } from '@ux-driven-viewer/core/testing';
 import { FormSpecialControlsService } from './form-special-controls.service';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';
@@ -282,7 +280,7 @@ describe('FormSpecialControlsService', () => {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
           providers: [
-            provideHttpClient(),
+            
             provideHttpClientTesting(),
             ...(libraryConfig ? [{ provide: DYNAMIC_CONFIG, useValue: libraryConfig }] : []),
           ],

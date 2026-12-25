@@ -1,4 +1,4 @@
-import { InjectionToken } from '@angular/core';
+import { InjectionToken } from '@ux-driven-viewer/core';
 
 // Interfaz para definir qué puede configurar el usuario
 export interface DynamicLibraryConfig {

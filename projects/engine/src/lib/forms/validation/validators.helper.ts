@@ -1,8 +1,8 @@
-import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
+import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@ux-driven-viewer/core';
 
 /**
  * Traduce un tipo de validador (string, viene del backend) a un ValidatorFn real.
- * Función pura: sin dependencias de Angular DI, fácil de testear con Jest/Jasmine
+ * Función pura: sin inyección de dependencias, fácil de probar
  * sin necesidad de TestBed.
  *
  * @param type Tipo de validador; no distingue mayúsculas (ej. 'required', 'minLength')

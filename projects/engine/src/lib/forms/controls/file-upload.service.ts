@@ -1,4 +1,3 @@
-import { Injectable } from '@angular/core';
 import { FileUploadConfig } from '../../models/form-field-mapping.model';
 
 /**
@@ -6,7 +5,6 @@ import { FileUploadConfig } from '../../models/form-field-mapping.model';
  * como métodos privados sueltos dentro del componente. Aquí queda aislada,
  * pura y testeable con objetos File simulados.
  */
-@Injectable({ providedIn: 'root' })
 export class FileUploadService {
   validateFiles(files: File[], config: FileUploadConfig = {}): string[] {
     const errors: string[] = [];

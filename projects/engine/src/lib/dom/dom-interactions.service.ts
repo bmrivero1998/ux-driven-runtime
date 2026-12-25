@@ -1,6 +1,5 @@
-import { Injectable, Injector, Renderer2, RendererFactory2 } from '@angular/core';
+import { FormGroup, Injector, Renderer2, RendererFactory2 } from '@ux-driven-viewer/core';
 import { Subscription } from 'rxjs';
-import { FormGroup } from '@angular/forms';
 import { DynamicClickPayload } from '../models/dynamic-content.model';
 import { FormFieldMapping, FilePayload, FileUploadChange, FileUploadConfig } from '../models/form-field-mapping.model';
 import { InputMaskingService } from '../forms/controls/input-masking.service';
@@ -32,16 +31,10 @@ export interface DomInteractionsContext {
  * Cada método devuelve las funciones de "unlisten" para que el componente las administre
  * junto al resto de su ciclo de vida — este servicio no guarda estado propio.
  */
-@Injectable({
-  providedIn: 'root',
-})
 export class DomInteractionsService {
-  // `Renderer2` no es inyectable directamente en un servicio `providedIn:
-  // 'root'` (solo el compilador lo provee mágicamente por-componente); hay
-  // que pedir `RendererFactory2` (sí es un provider real de la app) y crear
-  // el renderer manualmente, igual que el resto de los servicios de la
-  // librería que también lo necesitan.
   private renderer: Renderer2;
+
+  static readonly deps = [RendererFactory2, InputMaskingService, FileUploadService, Injector];
 
   constructor(
     rendererFactory: RendererFactory2,

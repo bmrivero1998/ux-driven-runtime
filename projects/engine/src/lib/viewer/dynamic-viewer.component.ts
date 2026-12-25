@@ -1,24 +1,23 @@
 import {
-  Component,
-  Input,
-  OnInit,
+  AfterViewInit,
+  ComponentDef,
+  DomSanitizer,
+  ElementRef,
+  EventEmitter,
+  FormBuilder,
+  FormGroup,
   OnChanges,
   OnDestroy,
-  ElementRef,
+  OnInit,
   Renderer2,
-  ViewChild,
-  AfterViewInit,
-  HostBinding,
+  SafeHtml,
   SimpleChanges,
-  Output,
-  EventEmitter,
+  ValidatorFn,
+  View,
   inject,
-} from '@angular/core';
-import { FormBuilder, FormGroup, PristineChangeEvent, TouchedChangeEvent, ValidatorFn } from '@angular/forms';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+} from '@ux-driven-viewer/core';
 import DOMPurify from 'dompurify';
 import { Subscription, filter } from 'rxjs';
-import { CommonModule } from '@angular/common';
 
 import { DataBinding, DynamicClickPayload } from '../models/dynamic-content.model';
 
@@ -60,48 +59,78 @@ import { DomInteractionsService, DomInteractionsContext } from '../dom/dom-inter
  * con un FormGroup construido a partir de configuración JSON ("Backend-Driven UI").
  *
  * @remarks
- * Este componente ahora actúa como ORQUESTADOR: su única responsabilidad es
- * coordinar el ciclo de vida de Angular, el DOM (vía Renderer2/ViewChild) y
- * delegar toda la lógica de negocio a servicios inyectables especializados.
- * Ver /services y /helpers para el detalle de cada pieza.
- *
- * ¡IMPORTANTE! Usa `bypassSecurityTrustHtml`. El HTML recibido debe venir
- * de una fuente confiable y sanitizada en backend (prevención de XSS).
+ * Este componente actúa como ORQUESTADOR: coordina el ciclo de vida y el DOM,
+ * y delega la lógica en servicios especializados. El HTML recibido se sanea con
+ * DOMPurify antes de insertarlo.
  */
-@Component({
-  selector: 'app-dynamic-viewer',
-  standalone: true,
-  imports: [CommonModule],
-  template: ` <div #htmlContainer [innerHTML]="safeHtmlContent"></div> `,
-  styleUrls: ['./dynamic-viewer.component.css'],
-  providers: [TimerManagerService], // instancia aislada por componente
-})
 export class DynamicViewerComponent<T = any>
-  implements OnInit, OnChanges, AfterViewInit, OnDestroy
+  implements View, OnInit, OnChanges, AfterViewInit, OnDestroy
 {
-  @Input() contentId!: string;
-  @Input() htmlContentString: string = '';
-  @Input() cssContentString?: string;
-  @Input() formId: string = 'genericForm';
-  @Input() formMappings?: FormFieldMapping[];
-  @Input() formInitialData?: any;
-  @Input() buttonConfigs?: ButtonConfig[];
-  @Input() parentForm?: FormGroup;
-  @Input() dataBindings?: DataBinding[];
-  /** Compensación en px para scroll suave (útil con headers sticky que tapan el top de la sección destino). */
-  @Input() scrollOffset = 0;
-  /** Orígenes, además del de la página y de `DYNAMIC_CONFIG.apiUrl`, a los que el contenido puede enviar datos (subida de archivos, sugerencias). */
-  @Input() allowedOrigins: string[] = [];
+  static readonly component: ComponentDef<DynamicViewerComponent> = {
+    selector: 'app-dynamic-viewer',
+    inputs: {
+      contentId: true,
+      htmlContentString: true,
+      cssContentString: true,
+      formId: true,
+      formMappings: true,
+      formInitialData: true,
+      buttonConfigs: true,
+      parentForm: true,
+      dataBindings: true,
+      scrollOffset: true,
+      allowedOrigins: true,
+    },
+    outputs: [
+      'formSubmitted',
+      'actionClicked',
+      'componentError',
+      'fileSelected',
+      'stepChanged',
+      'fileUploadChanged',
+      'controlValueChange',
+    ],
+    providers: [TimerManagerService], // instancia aislada por componente
+    styles: 'app-dynamic-viewer { display: block; }',
+  };
 
-  @Output() formSubmitted = new EventEmitter<{ formId: string; data: T }>();
-  @Output() actionClicked = new EventEmitter<DynamicClickPayload>();
-  @Output() componentError = new EventEmitter<string>();
-  @Output() fileSelected = new EventEmitter<FilePayload>();
+  static readonly deps = [
+    DomSanitizer,
+    DynamicInyectCssService,
+    FormBuilder,
+    FormDomSynchronizerService,
+    Renderer2,
+    DynamicValidationService,
+    TimerManagerService,
+    ButtonStateService,
+    ExternalLibsCleanupService,
+    DomInteractionsService,
+    FormStepperService,
+  ];
+
+  contentId!: string;
+  htmlContentString: string = '';
+  cssContentString?: string;
+  formId: string = 'genericForm';
+  formMappings?: FormFieldMapping[];
+  formInitialData?: any;
+  buttonConfigs?: ButtonConfig[];
+  parentForm?: FormGroup;
+  dataBindings?: DataBinding[];
+  /** Compensación en px para scroll suave (útil con headers sticky que tapan el top de la sección destino). */
+  scrollOffset = 0;
+  /** Orígenes, además del de la página y de `DYNAMIC_CONFIG.apiUrl`, a los que el contenido puede enviar datos (subida de archivos, sugerencias). */
+  allowedOrigins: string[] = [];
+
+  formSubmitted = new EventEmitter<{ formId: string; data: T }>();
+  actionClicked = new EventEmitter<DynamicClickPayload>();
+  componentError = new EventEmitter<string>();
+  fileSelected = new EventEmitter<FilePayload>();
   /** Cambio de paso de un formulario de varios pasos (`data-dynamic-stepper`). Ver docs/steppers.md. */
-  @Output() stepChanged = new EventEmitter<StepChange>();
+  stepChanged = new EventEmitter<StepChange>();
   /** Avance y resultado de la subida de un campo con `fileUploadConfig.uploadUrl`. */
-  @Output() fileUploadChanged = new EventEmitter<FileUploadChange>();
-  @Output() controlValueChange = new EventEmitter<ControlChangeEvent>();
+  fileUploadChanged = new EventEmitter<FileUploadChange>();
+  controlValueChange = new EventEmitter<ControlChangeEvent>();
 
   safeHtmlContent!: SafeHtml;
   dynamicForm!: FormGroup;
@@ -116,8 +145,12 @@ export class DynamicViewerComponent<T = any>
   /** Presente si el HTML de la sección es un formulario de varios pasos. */
   private stepper: FormStepper | null = null;
   private config = inject(DYNAMIC_CONFIG, { optional: true });
+  private host!: HTMLElement;
+  private renderedHtml?: SafeHtml;
+  private renderedScopeClass = '';
 
-  @ViewChild('htmlContainer') htmlContainerRef!: ElementRef<HTMLDivElement>;
+  /** El elemento donde se inserta el HTML de la sección. */
+  htmlContainerRef!: ElementRef<HTMLDivElement>;
 
   /**
    * Clase `dynamic-<contentId>` del elemento anfitrión. Es la que identifica
@@ -125,7 +158,6 @@ export class DynamicViewerComponent<T = any>
    * ya vienen prefijados con `.dynamic-<id>` (formato histórico del backend)
    * apuntan a este mismo elemento.
    */
-  @HostBinding('class')
   get scopeClass(): string {
     return this.contentId ? scopeClassFor(this.contentId) : '';
   }
@@ -143,6 +175,28 @@ export class DynamicViewerComponent<T = any>
     private domInteractions: DomInteractionsService,
     private stepperFactory: FormStepperService
   ) {}
+
+  // --- VISTA ---
+
+  createView(host: HTMLElement): void {
+    this.host = host;
+    this.htmlContainerRef = new ElementRef(document.createElement('div'));
+    host.appendChild(this.htmlContainerRef.nativeElement);
+  }
+
+  updateView(): void {
+    if (this.renderedScopeClass !== this.scopeClass) {
+      if (this.renderedScopeClass) this.host.classList.remove(this.renderedScopeClass);
+      if (this.scopeClass) this.host.classList.add(this.scopeClass);
+      this.renderedScopeClass = this.scopeClass;
+    }
+    // Se compara la referencia: solo se vuelve a insertar si llegó otro HTML,
+    // porque hacerlo borra lo que el usuario escribió.
+    if (this.renderedHtml !== this.safeHtmlContent) {
+      this.htmlContainerRef.nativeElement.innerHTML = String(this.safeHtmlContent);
+      this.renderedHtml = this.safeHtmlContent;
+    }
+  }
 
   // --- LIFECYCLE ---
 
@@ -421,8 +475,8 @@ export class DynamicViewerComponent<T = any>
   }
 
   /**
-   * Un campo con `matchControl` depende del valor de OTRO control, y Angular
-   * solo revalida un control cuando cambia el suyo. Sin esto, corregir la
+   * Un campo con `matchControl` depende del valor de OTRO control, y los formularios
+   * solo revalidan un control cuando cambia el suyo. Sin esto, corregir la
    * contraseña original no quitaría el error de "confirmar contraseña".
    */
   private subscribeMatchControlRevalidation(): void {
@@ -477,7 +531,7 @@ export class DynamicViewerComponent<T = any>
       // condiciones dependen de ellos (formIsPristine, controlsDoNotMatch...).
       this.subscriptions.add(
         control.events
-          .pipe(filter((event) => event instanceof TouchedChangeEvent || event instanceof PristineChangeEvent))
+          .pipe(filter((event) => 'touched' in event || 'pristine' in event))
           .subscribe(() => {
             emitSnapshot();
             this.updateButtonStates();

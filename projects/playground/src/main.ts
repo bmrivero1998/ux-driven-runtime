@@ -1,14 +1,14 @@
 /**
  * Playground: una página host de mentira para desarrollar y probar el widget.
  *
- * A propósito NO usa Angular: consume `<ux-driven-viewer>` igual que lo haría
+ * No usa la API interna: consume `<ux-driven-viewer>` igual que lo haría
  * cualquier host real (propiedades JS + eventos del DOM). Lo único que comparte
  * con el runtime es que lo importa desde el código fuente para tener recarga
  * en caliente con `npm start`.
  */
 import '../../runtime/src/main';
 
-/** Esquemas servidos desde examples/schemas (ver `assets` en angular.json). */
+/** Esquemas servidos desde examples/schemas (ver scripts/serve.js). */
 const EXAMPLES: Record<string, string> = {
   'Static y dynamic (actualizar secciones)': 'schemas/secciones.json',
   'Formulario de varios pasos': 'schemas/pasos.json',

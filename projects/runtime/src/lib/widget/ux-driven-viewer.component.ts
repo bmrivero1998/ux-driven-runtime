@@ -1,23 +1,23 @@
 import {
-  Component,
-  Input,
-  Output,
-  EventEmitter,
-  OnInit,
-  OnDestroy,
-  OnChanges,
-  SimpleChanges,
-  HostListener,
+  AbstractControl,
+  ChangeDetectorRef,
+  ComponentDef,
+  ComponentFactory,
+  ComponentRef,
   ElementRef,
+  EventEmitter,
+  FormGroup,
+  HttpErrorResponse,
+  Injector,
+  OnChanges,
+  OnDestroy,
+  OnInit,
+  SimpleChanges,
+  View,
   booleanAttribute,
+  inject,
   numberAttribute,
-  QueryList,
-  ViewChildren,
-  inject
-} from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
-import { CommonModule } from '@angular/common';
-import { AbstractControl, FormGroup, PristineChangeEvent, ReactiveFormsModule, TouchedChangeEvent } from '@angular/forms';
+} from '@ux-driven-viewer/core';
 import { Observable, Subscription, filter, finalize, take, debounceTime } from 'rxjs';
 
 // Imports de tu librería
@@ -61,59 +61,89 @@ function toOrigins(value: unknown): string[] {
   return list.map((origin) => String(origin).trim()).filter(Boolean);
 }
 
-@Component({
-  selector: 'ux-driven-viewer-widget',
-  standalone: true,
-  imports: [CommonModule, DynamicViewerComponent, ReactiveFormsModule],
-  templateUrl: './ux-driven-viewer.component.html',
-  // Un servicio de contenido por widget: dos <ux-driven-viewer> en la misma
-  // página no comparten secciones en memoria.
-  providers: [DynamicViewerService],
-  // Encapsulación por default (Emulated): cualquier estilo de este componente
-  // queda scoped a él mismo, nunca se fuga a la página host. El diseño real
-  // de cada sección SIEMPRE viene de `cssComponent` en el JSON — este
-  // componente no debe imponer clases ni estilos propios más allá de lo
-  // puramente estructural (el grid de 12 columnas, resuelto vía [ngStyle]
-  // en el template, sin clases) y la animación del spinner de carga, que
-  // por ser un @keyframes no puede expresarse como atributo `style` inline.
-  styles: [`
-    @keyframes ux-spin {
-      to { transform: rotate(360deg); }
-    }
-  `]
-})
-export class UXDrivenViewerWidgetComponent implements OnInit, OnDestroy, OnChanges {
+/**
+ * El widget: carga el contenido, pinta una sección por cada elemento del JSON y
+ * reúne sus eventos y formularios.
+ *
+ * El diseño de cada sección viene de su `cssComponent`. Aquí solo hay
+ * estructura (un grid de 12 columnas), con estilos en línea para no imponer
+ * clases a la página host.
+ */
+export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, OnChanges {
+  static readonly component: ComponentDef<UXDrivenViewerWidgetComponent> = {
+    selector: 'ux-driven-viewer-widget',
+    inputs: {
+      apiUrl: true,
+      localSchema: true,
+      externalForm: true,
+      initialData: true,
+      modalEndpoint: true,
+      modalContext: true,
+      modalSchema: true,
+      scrollOffset: { transform: toOffset },
+      gridGap: { transform: toOffset },
+      showBackToTop: { transform: booleanAttribute },
+      backToTopThreshold: { transform: toThreshold },
+      allowedOrigins: { transform: toOrigins },
+      stylesheets: { transform: toUrlList },
+      errorClass: true,
+      successClass: true,
+      showErrorPage: { transform: booleanAttribute },
+      debug: { transform: booleanAttribute },
+      formStateDebounce: { transform: toDebounce },
+    },
+    outputs: [
+      'formSubmit',
+      'actionTriggered',
+      'modalResult',
+      'errorOccurred',
+      'ready',
+      'fileSelected',
+      'fileUploadChanged',
+      'stepChanged',
+      'contentUpdated',
+      'controlChanged',
+      'formStateChanged',
+    ],
+    // Un servicio de contenido por widget: dos <ux-driven-viewer> en la misma
+    // página no comparten secciones en memoria.
+    providers: [DynamicViewerService],
+    // Un @keyframes no puede ir en línea.
+    styles: '@keyframes ux-spin { to { transform: rotate(360deg); } }',
+  };
+
+  static readonly deps = [DynamicViewerService, ModalService, ElementRef];
 
   // --------------------------------------------------------
   // Inputs de Configuración y Datos
   // --------------------------------------------------------
-  @Input() apiUrl!: string;
-  @Input() localSchema?: any;
-  @Input() externalForm?: FormGroup;
-  @Input() initialData?: any;
+  apiUrl!: string;
+  localSchema?: any;
+  externalForm?: FormGroup;
+  initialData?: any;
 
   // --------------------------------------------------------
   // Inputs de Modal
   // --------------------------------------------------------
-  @Input() modalEndpoint?: string;
-  @Input() modalContext?: any;
-  @Input() modalSchema?: any;
+  modalEndpoint?: string;
+  modalContext?: any;
+  modalSchema?: any;
 
   // --------------------------------------------------------
   // Inputs de Navegación
   // --------------------------------------------------------
   /** Compensación en px para el scroll suave de los anchors (#seccion). Útil si tienes un header sticky que tapa el top de la sección destino. Se propaga a cada <app-dynamic-viewer>. */
-  @Input({ transform: toOffset }) scrollOffset = 0;
+  scrollOffset = 0;
   /** Gap en px entre secciones del grid estructural de 12 columnas. Puramente layout, no diseño — el diseño real vive en cssComponent de cada item. */
-  @Input({ transform: toOffset }) gridGap = 0;
+  gridGap = 0;
 
   // --------------------------------------------------------
   // Inputs del botón "volver arriba"
   // --------------------------------------------------------
   /** Si es false, no se renderiza el botón "volver arriba" en absoluto. */
-  @Input({ transform: booleanAttribute }) showBackToTop = true;
+  showBackToTop = true;
   /** Píxeles de scroll antes de que aparezca el botón. */
-  @Input({ transform: toThreshold }) backToTopThreshold = 400;
+  backToTopThreshold = 400;
 
   // --------------------------------------------------------
   // Input de subida de archivos
@@ -123,7 +153,7 @@ export class UXDrivenViewerWidgetComponent implements OnInit, OnDestroy, OnChang
    * usuario (subida de archivos, sugerencias de autocompletado) además del de
    * la página y del de `api-url`. Una URL absoluta hacia otro origen se rechaza.
    */
-  @Input({ transform: toOrigins }) allowedOrigins: string[] = [];
+  allowedOrigins: string[] = [];
 
   // --------------------------------------------------------
   // Inputs de estilos
@@ -133,11 +163,11 @@ export class UXDrivenViewerWidgetComponent implements OnInit, OnDestroy, OnChang
    * Bootstrap, un Tailwind ya compilado, la de tu marca... Las declara el host,
    * así que no pasan por la regla de orígenes. Aplican a toda la página.
    */
-  @Input({ transform: toUrlList }) stylesheets: string[] = [];
+  stylesheets: string[] = [];
   /** Clases (separadas por espacio) para un campo inválido. Por defecto `is-invalid`; con Tailwind, por ejemplo, `border-red-500`. */
-  @Input() errorClass?: string;
+  errorClass?: string;
   /** Clases (separadas por espacio) para un campo válido. Por defecto `is-valid`. */
-  @Input() successClass?: string;
+  successClass?: string;
 
   // --------------------------------------------------------
   // Input de errores de carga
@@ -147,35 +177,35 @@ export class UXDrivenViewerWidgetComponent implements OnInit, OnDestroy, OnChang
    * por `errorOccurred` y no se pinta la página de error. Útil si el host
    * quiere mostrar la suya.
    */
-  @Input({ transform: booleanAttribute }) showErrorPage = true;
+  showErrorPage = true;
 
   // --------------------------------------------------------
   // Inputs de Telemetría / Debug
   // --------------------------------------------------------
   /** Si es true, hace console.group de cada evento interno (control, form, acción). Útil embebido en un host externo sin devtools cómodos. */
-  @Input({ transform: booleanAttribute }) debug = false;
+  debug = false;
   /** Debounce en ms para `formStateChanged`. 0 = sin debounce (emite en cada tecla). */
-  @Input({ transform: toDebounce }) formStateDebounce = 150;
+  formStateDebounce = 150;
 
   // --------------------------------------------------------
   // Outputs (Eventos)
   // --------------------------------------------------------
-  @Output() formSubmit = new EventEmitter<any>();
-  @Output() actionTriggered = new EventEmitter<DynamicClickPayload>();
-  @Output() modalResult = new EventEmitter<any>();
-  @Output() errorOccurred = new EventEmitter<string>();
-  @Output() ready = new EventEmitter<boolean>();
-  @Output() fileSelected = new EventEmitter<FilePayload>();
+  formSubmit = new EventEmitter<any>();
+  actionTriggered = new EventEmitter<DynamicClickPayload>();
+  modalResult = new EventEmitter<any>();
+  errorOccurred = new EventEmitter<string>();
+  ready = new EventEmitter<boolean>();
+  fileSelected = new EventEmitter<FilePayload>();
   /**
    * Avance y resultado de la subida de un archivo (campos con
    * `fileUploadConfig.uploadUrl`): `{ controlName, formId, status, progress, result?, error? }`.
    */
-  @Output() fileUploadChanged = new EventEmitter<FileUploadChange>();
+  fileUploadChanged = new EventEmitter<FileUploadChange>();
   /**
    * Cambio de paso en una sección que es un formulario de varios pasos
    * (`data-dynamic-stepper`): `{ formId, stepId, index, total, direction, completed }`.
    */
-  @Output() stepChanged = new EventEmitter<StepChange>();
+  stepChanged = new EventEmitter<StepChange>();
   /**
    * Cada vez que cambia el contenido en pantalla. `detail.mode` indica qué
    * pasó: `initial` (primera carga), `patched` (solo se actualizaron las
@@ -183,12 +213,12 @@ export class UXDrivenViewerWidgetComponent implements OnInit, OnDestroy, OnChang
    * sección static: se recargó toda la pantalla). Si el contenido recibido es
    * idéntico al que hay, no se emite nada.
    */
-  @Output() contentUpdated = new EventEmitter<ContentChange>();
+  contentUpdated = new EventEmitter<ContentChange>();
 
   /** Cada vez que CUALQUIER control de CUALQUIER sub-form cambia (valor o estado). */
-  @Output() controlChanged = new EventEmitter<ControlChangeEvent>();
+  controlChanged = new EventEmitter<ControlChangeEvent>();
   /** Snapshot del FormGroup completo (todos los sub-forms combinados), debounced. */
-  @Output() formStateChanged = new EventEmitter<FormStateSnapshot>();
+  formStateChanged = new EventEmitter<FormStateSnapshot>();
 
   // --------------------------------------------------------
   // Estado Interno
@@ -198,7 +228,7 @@ export class UXDrivenViewerWidgetComponent implements OnInit, OnDestroy, OnChang
   /** Solo es verdadero durante la primera carga por API, cuando todavía no hay nada que mostrar. */
   public isLoading = false;
   /** Las secciones pintadas: se usan para llevar cada formulario de varios pasos a su primer paso inválido. */
-  @ViewChildren(DynamicViewerComponent) private viewers?: QueryList<DynamicViewerComponent>;
+  private viewers: DynamicViewerComponent[] = [];
   /** Orígenes de confianza para las URLs del JSON: `allowedOrigins` más el origen de `api-url`. */
   public trustedOrigins: string[] = [];
   /** Evita pedir el contenido dos veces: lo dispara tanto ngOnChanges como ngOnInit. */
@@ -211,15 +241,30 @@ export class UXDrivenViewerWidgetComponent implements OnInit, OnDestroy, OnChang
   private formStateSub?: Subscription;
   private scrollListenerTicking = false;
 
-  @HostListener('window:scroll')
+  private readonly components = inject(ComponentFactory);
+  private readonly injector = inject(Injector);
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly scrollListener = () => this.onWindowScroll();
+  private host!: HTMLElement;
+  private grid!: HTMLElement;
+  private spinner: HTMLElement | null = null;
+  private backToTop: HTMLElement | null = null;
+  private contentSubscribed = false;
+  private sections: ApiDrivenContent[] = [];
+  /** El componente de cada sección en pantalla, por su identidad. */
+  private readonly sectionRefs = new Map<string, ComponentRef<DynamicViewerComponent>>();
+
   onWindowScroll(): void {
     // Throttle simple con requestAnimationFrame: evita recalcular en cada
     // evento de scroll (que puede dispararse decenas de veces por segundo).
     if (this.scrollListenerTicking || !this.showBackToTop) return;
     this.scrollListenerTicking = true;
     requestAnimationFrame(() => {
-      this.showBackToTopButton = window.scrollY > this.backToTopThreshold;
       this.scrollListenerTicking = false;
+      const visible = window.scrollY > this.backToTopThreshold;
+      if (visible === this.showBackToTopButton) return;
+      this.showBackToTopButton = visible;
+      this.changeDetector.markForCheck();
     });
   }
 
@@ -273,7 +318,7 @@ export class UXDrivenViewerWidgetComponent implements OnInit, OnDestroy, OnChang
     if (links.length) void loadStylesheets(Array.from(new Set(links)));
   }
 
-  /** Identidad de cada sección para el `trackBy` de la plantilla. */
+  /** Identidad de cada sección: mientras no cambie, conserva su componente. */
   public trackSection = (index: number, item: ApiDrivenContent): string => this.dws.trackSection(index, item);
 
   /**
@@ -289,6 +334,138 @@ export class UXDrivenViewerWidgetComponent implements OnInit, OnDestroy, OnChang
       updateSections: { value: (sections: unknown) => this.updateSections(sections), configurable: true },
       refresh: { value: () => this.refresh(), configurable: true },
     });
+  }
+
+  // --------------------------------------------------------
+  // Vista
+  // --------------------------------------------------------
+
+  createView(host: HTMLElement): void {
+    this.host = host;
+    this.grid = document.createElement('div');
+    host.appendChild(this.grid);
+    window.addEventListener('scroll', this.scrollListener, { passive: true });
+  }
+
+  updateView(): void {
+    if (!this.contentSubscribed) {
+      this.contentSubscribed = true;
+      this.subs.add(
+        this.content$.subscribe((sections) => {
+          this.sections = sections ?? [];
+          this.changeDetector.markForCheck();
+        }),
+      );
+    }
+
+    this.grid.style.cssText = `display: grid; grid-template-columns: repeat(12, 1fr); gap: ${this.gridGap}px; width: 100%;`;
+    this.updateSectionViews();
+    this.spinner = this.toggle(this.spinner, this.isLoading, this.grid, () => this.createSpinner());
+    this.backToTop = this.toggle(this.backToTop, this.showBackToTop && this.showBackToTopButton, this.host, () =>
+      this.createBackToTopButton(),
+    );
+  }
+
+  /**
+   * Una sección conserva su componente (y lo que el usuario escribió) mientras
+   * no cambie su identidad (`trackSection`). Las que ya no están se destruyen
+   * ANTES de crear las nuevas: así una sección que reemplaza a otra puede
+   * registrar su formulario con el mismo nombre.
+   */
+  private updateSectionViews(): void {
+    const keys = this.sections.map((section, index) => this.trackSection(index, section));
+    const wanted = new Set(keys);
+    for (const [key, ref] of this.sectionRefs) {
+      if (wanted.has(key)) continue;
+      this.sectionRefs.delete(key);
+      ref.destroy();
+    }
+
+    const refs = keys.map((key) => {
+      let ref = this.sectionRefs.get(key);
+      if (!ref) {
+        ref = this.createSection();
+        this.sectionRefs.set(key, ref);
+      }
+      return ref;
+    });
+
+    // Solo se mueve lo que está fuera de sitio: mover un elemento le quita el foco.
+    let next: Node | null = this.spinner;
+    for (const ref of [...refs].reverse()) {
+      if (ref.element.nextSibling !== next || !ref.element.parentNode) this.grid.insertBefore(ref.element, next);
+      next = ref.element;
+    }
+
+    this.viewers = refs.map((ref) => ref.instance);
+    refs.forEach((ref, index) => this.updateSection(ref, this.sections[index]));
+  }
+
+  private createSection(): ComponentRef<DynamicViewerComponent> {
+    const ref = this.components.create(DynamicViewerComponent, { injector: this.injector });
+    const viewer = ref.instance;
+    viewer.actionClicked.subscribe((event) => this.handleViewerActionClick(event));
+    viewer.componentError.subscribe((event) => this.errorOccurred.emit(event));
+    viewer.formSubmitted.subscribe((event) => this.onFormSubmitted(event));
+    viewer.fileSelected.subscribe((event) => this.fileSelected.emit(event));
+    viewer.fileUploadChanged.subscribe((event) => this.fileUploadChanged.emit(event));
+    viewer.stepChanged.subscribe((event) => this.stepChanged.emit(event));
+    viewer.controlValueChange.subscribe((event) => this.handleControlValueChange(event));
+    return ref;
+  }
+
+  private updateSection(ref: ComponentRef<DynamicViewerComponent>, section: ApiDrivenContent): void {
+    ref.element.style.gridColumn = `span ${section.otros?.source?.colSpan || 12}`;
+    ref.setInput('contentId', section.id_DocumentHTMLCSS);
+    ref.setInput('htmlContentString', section.htmlComponent);
+    ref.setInput('cssContentString', section.cssComponent);
+    ref.setInput('dataBindings', section.dataBindings);
+    ref.setInput('buttonConfigs', section.buttonConfigs);
+    ref.setInput('formMappings', section.formMappings);
+    ref.setInput('formInitialData', section.formInitialData);
+    ref.setInput('formId', section.formId || section.id_DocumentHTMLCSS);
+    ref.setInput('parentForm', this.formGroup);
+    ref.setInput('scrollOffset', this.scrollOffset);
+    ref.setInput('allowedOrigins', this.trustedOrigins);
+    ref.detectChanges();
+  }
+
+  /** Crea o quita un elemento opcional. */
+  private toggle(
+    current: HTMLElement | null,
+    visible: boolean,
+    parent: HTMLElement,
+    create: () => HTMLElement,
+  ): HTMLElement | null {
+    if (visible) return current ?? parent.appendChild(create());
+    current?.remove();
+    return null;
+  }
+
+  /** Solo se ve en la primera carga por API. No depende de ningún framework CSS. */
+  private createSpinner(): HTMLElement {
+    const spinner = document.createElement('div');
+    spinner.style.cssText =
+      'grid-column: span 12; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 0;';
+    spinner.innerHTML = `
+      <div role="status" aria-label="Cargando" style="width: 48px; height: 48px; border: 4px solid rgba(0,0,0,0.1);
+        border-top-color: currentColor; border-radius: 50%; animation: ux-spin 0.8s linear infinite;"></div>
+      <p style="margin-top: 12px;">Cargando formulario...</p>`;
+    return spinner;
+  }
+
+  /** Va fuera del grid: `position: fixed` se ancla a la ventana. */
+  private createBackToTopButton(): HTMLElement {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-label', 'Volver arriba');
+    button.textContent = '\u2191';
+    button.style.cssText =
+      'position: fixed; bottom: 24px; right: 24px; width: 48px; height: 48px; border-radius: 50%; border: none; ' +
+      'background-color: rgba(0,0,0,0.75); color: #ffffff; font-size: 20px; cursor: pointer; z-index: 9999; ' +
+      'box-shadow: 0 2px 10px rgba(0,0,0,0.3);';
+    button.addEventListener('click', () => this.scrollToTop());
+    return button;
   }
 
   ngOnInit(): void {
@@ -352,6 +529,9 @@ export class UXDrivenViewerWidgetComponent implements OnInit, OnDestroy, OnChang
   }
 
   ngOnDestroy(): void {
+    window.removeEventListener('scroll', this.scrollListener);
+    this.sectionRefs.forEach((ref) => ref.destroy());
+    this.sectionRefs.clear();
     this.subs.unsubscribe();
     this.formStateSub?.unsubscribe();
   }
@@ -412,12 +592,12 @@ export class UXDrivenViewerWidgetComponent implements OnInit, OnDestroy, OnChang
     // touched/dirty no pasan por valueChanges ni statusChanges.
     this.formStateSub.add(
       this.formGroup.events
-        .pipe(filter((event) => event instanceof TouchedChangeEvent || event instanceof PristineChangeEvent))
+        .pipe(filter((event) => 'touched' in event || 'pristine' in event))
         .subscribe(emit),
     );
   }
 
-  /** Bindeado desde el template a (controlValueChange) de cada <app-dynamic-viewer>. */
+  /** Escucha `controlValueChange` de cada <app-dynamic-viewer>. */
   public handleControlValueChange(event: ControlChangeEvent): void {
     this.controlChanged.emit(event);
     this.logDebug('controlChanged', event);
@@ -439,12 +619,14 @@ export class UXDrivenViewerWidgetComponent implements OnInit, OnDestroy, OnChang
       // Un reintento desde la página de error: se quita para dejar solo el spinner.
       if (this.dws.isShowingErrorPage()) this.dws.clearContent();
       this.isLoading = true;
+      this.changeDetector.markForCheck();
     }
 
     let readyEmitted = false;
     const sub = this.dws.loadInitialContent(this.apiUrl!)
       .pipe(finalize(() => {
         this.isLoading = false;
+        this.changeDetector.markForCheck();
         // Compatibilidad: `ready` también se emitía cuando la primera carga fallaba.
         if (firstLoad && !readyEmitted) this.ready.emit(true);
       }))
@@ -595,7 +777,7 @@ export class UXDrivenViewerWidgetComponent implements OnInit, OnDestroy, OnChang
       } else {
         this.formGroup.markAllAsTouched();
         // Con formularios de varios pasos el error puede estar en un paso que ya no se ve.
-        this.viewers?.forEach((viewer) => viewer.revealFirstInvalidStep());
+        this.viewers.forEach((viewer) => viewer.revealFirstInvalidStep());
         this.errorOccurred.emit('El formulario contiene errores.');
       }
   }
@@ -609,8 +791,8 @@ export class UXDrivenViewerWidgetComponent implements OnInit, OnDestroy, OnChang
               return control;
           }
 
-          if (control instanceof FormGroup) {
-              const found = this.findControlDeep(control, controlName, depth + 1);
+          if ('controls' in control) {
+              const found = this.findControlDeep(control as FormGroup, controlName, depth + 1);
               if (found) return found;
           }
       }

@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@ux-driven-viewer/core';
 import { ApiDrivenContent } from '@ux-driven-viewer/engine';
 import { RETRY_LOAD_ACTION } from '../actions/action-names';
 

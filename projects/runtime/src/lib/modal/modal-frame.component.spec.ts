@@ -1,6 +1,6 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormControl, FormGroup, Validators } from '@ux-driven-viewer/core';
+import { ComponentFixture, TestBed } from '@ux-driven-viewer/core/testing';
 import { ModalFrameComponent } from './modal-frame.component';
-import { FormControl, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { ApiDrivenContent } from '@ux-driven-viewer/engine';
 
 /**
@@ -17,9 +17,8 @@ describe('ModalFrameComponent', () => {
   let fixture: ComponentFixture<ModalFrameComponent>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [ModalFrameComponent, ReactiveFormsModule],
-    }).compileComponents();
+    TestBed.configureTestingModule({
+    });
 
     fixture = TestBed.createComponent(ModalFrameComponent);
     component = fixture.componentInstance;

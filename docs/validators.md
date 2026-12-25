@@ -19,7 +19,7 @@
 
 ### Tipos de `validatorConfig[].type` soportados
 
-| Tipo | `value` requerido | Equivalente Angular |
+| Tipo | `value` requerido | Validador |
 |---|---|---|
 | `required` | no | `Validators.required`; además un checkbox sin marcar (`false`) cuenta como vacío |
 | `requiredTrue` | no | `Validators.requiredTrue` (checkboxes obligatorios) |
@@ -99,7 +99,7 @@ Muestra sugerencias con el `<datalist>` nativo del navegador, sin dependencias.
 
 | Opción | Qué hace |
 |---|---|
-| `source` | Una **lista fija** (`["Rojo", "Verde"]`). Desde la librería Angular también puede ser una **función** `(texto) => Promise<sugerencias>`; una función no cabe en un JSON. |
+| `source` | Una **lista fija** (`["Rojo", "Verde"]`). Usando el motor como librería también puede ser una **función** `(texto) => Promise<sugerencias>`; una función no cabe en un JSON. |
 | `sourceUrl` | Endpoint que devuelve las sugerencias: `GET <sourceUrl>?q=<lo escrito>`. Es la forma de usarlo desde el JSON. |
 | `queryParam` | Nombre del parámetro con lo escrito. Por defecto `q`. |
 | `minChars` | Mínimo de caracteres para buscar. Por defecto `2`. Con menos, no se pide nada y se vacía la lista. |
@@ -110,7 +110,7 @@ La respuesta es un arreglo de textos (`["Córdoba", "Corrientes"]`) o de objetos
 - Cada búsqueda **cancela la anterior**: una respuesta lenta de lo que ya se cambió no pisa a la actual.
 - Si la petición falla, la lista queda vacía y el campo sigue funcionando (se avisa por consola).
 - Lo que el usuario escribe se manda a `sourceUrl`, así que **solo a orígenes de confianza**: una URL relativa, o una absoluta del origen de la página, de `api-url` o de `allowed-origins`. Cualquier otra no hace ninguna petición. Ver [A dónde se puede enviar datos](security.md#a-dónde-se-pueden-enviar-datos).
-- Para actualizar las sugerencias desde el host, la librería Angular tiene `updateAutocompleteSuggestions(controlName, suggestions)`.
+- Para actualizar las sugerencias desde el host, `DynamicViewerComponent` tiene `updateAutocompleteSuggestions(controlName, suggestions)`.
 
 ### `fileUploadConfig` (para inputs `type="file"`)
 

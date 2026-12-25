@@ -8,7 +8,7 @@
 </head>
 <body>
   <!--
-    Host mínimo, sin Angular ni build. Para probarlo:
+    Host mínimo, sin framework ni build. Para probarlo:
       1. npm run build:runtime      (genera dist/elements/ux-driven-viewer.js)
       2. npx http-server . -p 8080  (o cualquier servidor estático, desde la raíz del repo)
       3. abre http://localhost:8080/examples/host-basico.html
@@ -16,7 +16,6 @@
   <ux-driven-viewer id="viewer" scroll-offset="56"></ux-driven-viewer>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <!-- SIN type="module": zone.js necesita el scope global clásico. -->
   <script src="../dist/elements/ux-driven-viewer.js"></script>
   <script>
     const viewer = document.getElementById('viewer');

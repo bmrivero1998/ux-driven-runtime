@@ -6,6 +6,7 @@ Requiere Node 20 o superior.
 
 ```bash
 npm install
+npx playwright install chromium    # una sola vez: las pruebas corren en Chromium
 npm start    # playground en http://localhost:4200
 ```
 
@@ -13,14 +14,25 @@ npm start    # playground en http://localhost:4200
 
 | Carpeta | Qué es | Puede importar de |
 |---|---|---|
-| `projects/engine` | Librería Angular: el motor de render y formularios. | Nada del repo. |
-| `projects/runtime` | El custom element `<ux-driven-viewer>`: widget, carga de contenido, modal. | `engine`, siempre vía `@ux-driven-viewer/engine`. |
+| `projects/core` | Inyección, componentes, formularios y HTTP propios. No sabe nada del JSON. | Nada del repo. |
+| `projects/engine` | El motor de render y formularios. | `core`, siempre vía `@ux-driven-viewer/core`. |
+| `projects/runtime` | El custom element `<ux-driven-viewer>`: widget, carga de contenido, modal. | `core` y `engine`, por su nombre de paquete. |
 | `projects/playground` | Página host para desarrollar y probar. | `runtime`. |
 | `examples` | Esquemas JSON y hosts de ejemplo. | — |
 | `docs` | Documentación de uso. | — |
 | `scripts` | Scripts de build. | — |
 
-La regla que mantiene esto ordenado: **las dependencias van en un solo sentido** (`engine ← runtime ← playground`). El `engine` nunca importa del `runtime`, y el `runtime` nunca importa archivos internos del `engine` por ruta relativa.
+La regla que mantiene esto ordenado: **las dependencias van en un solo sentido** (`core ← engine ← runtime ← playground`). Un proyecto nunca importa de otro por ruta relativa.
+
+Dentro de `projects/core/src/lib`:
+
+| Carpeta | Contenido |
+|---|---|
+| `di/` | `Injector`, `inject()`, `InjectionToken`. |
+| `component/` | Ciclo de vida, entradas y salidas, y `createCustomElement`. |
+| `forms/` | `FormControl`, `FormGroup`, `Validators`. Mismo comportamiento que Reactive Forms de Angular: ver el comentario de `AbstractControl` antes de renombrar algo que empiece por `_`. |
+| `http/` | `HttpClient` sobre `XMLHttpRequest`. |
+| `dom/` | `Renderer2`, `DomSanitizer`, `DOCUMENT`. |
 
 Dentro de `projects/engine/src/lib`:
 
@@ -41,20 +53,29 @@ Todo lo que deba ser público se exporta en `projects/engine/src/public-api.ts`.
 ## Comandos
 
 ```bash
-npm run build:engine       # compila la librería en dist/engine
+npm run build:libs         # compila las librerías en dist/core y dist/engine
 npm run build:runtime      # compila el widget y genera dist/elements/ux-driven-viewer.js
-npm run build              # ambos
+npm run build              # comprueba tipos y compila todo
 
-npm run test:engine        # tests de la librería (modo watch)
-npm run test:runtime       # tests del runtime (modo watch)
-npm run test:ci            # ambas suites, una sola pasada, headless
+npm run test:core          # pruebas del núcleo
+npm run test:engine        # pruebas del motor
+npm run test:runtime       # pruebas del runtime
+npm run test:ci            # las tres suites
 npm run test:e2e           # pruebas end-to-end con Playwright (requiere dist/ construido)
 npm run mock-api           # API de prueba para la subida de archivos del playground (puerto 3001)
 ```
 
 ### Cómo se empaqueta el widget
 
-`scripts/build-elements.js` concatena `runtime.js + polyfills.js + main.js` de `dist/runtime` **como scripts clásicos, en ese orden, sin envolverlos en una función ni en un módulo**, e inyecta `styles.css` mediante un `<style>` al inicio del bundle. `zone.js` necesita parchear el scope global; por eso no se usa `--single-bundle` de `ngx-build-plus`, que envuelve la salida y produce `NG0908` en ejecución.
+`scripts/build.js` lo empaqueta con esbuild en un solo script que se registra al cargarse. Las librerías (`dist/core`, `dist/engine`) salen como módulos ES con sus tipos.
+
+### Cómo se ejecutan las pruebas
+
+`scripts/test.js` empaqueta los `*.spec.ts` y los corre con Jasmine en Chromium, los tres proyectos a la vez. Para algunas: `node scripts/test.js engine --filter "texto del nombre"`.
+
+- `@ux-driven-viewer/core/testing` da `TestBed`, `HttpTestingController`, `fakeAsync` y `tick`.
+- `zone.js` es dependencia **solo de las pruebas**: hace posible `fakeAsync`. El widget no la incluye.
+- Si tu Chromium está en otra ruta, define `PW_CHROMIUM_PATH=/ruta/al/chromium`.
 
 ## Pruebas end-to-end
 

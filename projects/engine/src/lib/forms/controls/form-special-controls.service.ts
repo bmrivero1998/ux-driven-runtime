@@ -1,6 +1,4 @@
-import { HttpClient } from '@angular/common/http';
-import { inject, Injectable, Injector, Renderer2, RendererFactory2 } from '@angular/core';
-import { FormControl } from '@angular/forms';
+import { FormControl, HttpClient, Injector, Renderer2, RendererFactory2, inject } from '@ux-driven-viewer/core';
 import { Observable, catchError, debounceTime, defer, distinctUntilChanged, from, map, of, switchMap, throwError } from 'rxjs';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
 import {
@@ -23,13 +21,12 @@ const MAX_SUGGESTIONS = 50;
  * se guardan en el `externalInstances` del formulario que las creó, para
  * poder actualizarlas o destruirlas sin volver a buscarlas en el DOM.
  */
-@Injectable({
-  providedIn: 'root',
-})
 export class FormSpecialControlsService {
   private renderer: Renderer2;
   private readonly injector = inject(Injector);
   private readonly config = inject(DYNAMIC_CONFIG, { optional: true });
+
+  static readonly deps = [RendererFactory2];
 
   constructor(rendererFactory: RendererFactory2) {
     this.renderer = rendererFactory.createRenderer(null, null);

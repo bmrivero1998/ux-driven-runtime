@@ -1,5 +1,4 @@
-import { Injectable } from '@angular/core';
-import { AbstractControl, FormGroup } from '@angular/forms';
+import { AbstractControl, FormGroup } from '@ux-driven-viewer/core';
 import { ButtonConfig } from '../../models/form-field-mapping.model';
 
 /**
@@ -9,7 +8,6 @@ import { ButtonConfig } from '../../models/form-field-mapping.model';
  *   - evaluate(): pura, recibe un FormGroup y un ButtonConfig, regresa boolean.
  *   - El componente/otro servicio se encarga de aplicar `disabled` al DOM.
  */
-@Injectable({ providedIn: 'root' })
 export class ButtonStateService {
   /**
    * Evalúa si un botón debe estar deshabilitado según su `disableWhen`.
@@ -35,7 +33,7 @@ export class ButtonStateService {
     }
 
     // Mientras algo está pendiente (una subida de archivo, un validador
-    // asíncrono) Angular no considera el formulario ni válido ni inválido.
+    // asíncrono) el formulario no se considera ni válido ni inválido.
     // Para un botón de envío eso significa "todavía no": se deshabilita igual.
     const conditionMap: Record<string, boolean> = {
       formIsInvalid: form.invalid || form.pending,

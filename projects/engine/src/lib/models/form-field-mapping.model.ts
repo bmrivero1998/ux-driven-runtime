@@ -1,4 +1,4 @@
-import { FormGroup } from '@angular/forms';
+import { FormGroup } from '@ux-driven-viewer/core';
 
 export interface FormFieldMapping {
   controlName: string; // Nombre del FormControl en tu FormGroup (ej. 'username')
@@ -127,7 +127,7 @@ export interface FilePayload {
   // Para autocomplete/combobox
 export interface AutoCompleteConfig {
   /**
-   * Sugerencias: una lista fija o, solo desde la librería Angular (una función
+   * Sugerencias: una lista fija o, solo usando el motor como librería (una función
    * no cabe en un JSON), una función que las devuelve para lo escrito.
    */
   source?: string[] | ((query: string) => Promise<Array<string | AutoCompleteSuggestion>>);

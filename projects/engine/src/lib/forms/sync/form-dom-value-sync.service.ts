@@ -1,5 +1,4 @@
-import { inject, Injectable, Renderer2, RendererFactory2 } from '@angular/core';
-import { AbstractControl, FormControl, ValidationErrors } from '@angular/forms';
+import { AbstractControl, FormControl, Renderer2, RendererFactory2, ValidationErrors, inject } from '@ux-driven-viewer/core';
 import { Subscription } from 'rxjs';
 import { FormFieldMapping } from '../../models/form-field-mapping.model';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
@@ -27,9 +26,6 @@ const SYSTEM_DEFAULT_ERROR_MESSAGES: Record<string, string> = {
  * (Form -> DOM). Delega la actualización de controles especiales
  * (range/color/multi-select/editores externos) a FormSpecialControlsService.
  */
-@Injectable({
-  providedIn: 'root',
-})
 export class FormDomValueSyncService {
   private renderer: Renderer2;
   private config = inject(DYNAMIC_CONFIG, { optional: true });
@@ -44,6 +40,8 @@ export class FormDomValueSyncService {
   private get SUCCESS_CLASSES(): string[] {
     return (this.config?.successClassName || 'is-valid').split(/\s+/).filter(Boolean);
   }
+
+  static readonly deps = [RendererFactory2];
 
   constructor(rendererFactory: RendererFactory2) {
     this.renderer = rendererFactory.createRenderer(null, null);
@@ -503,7 +501,7 @@ export class FormDomValueSyncService {
    * validador en el JSON > mensaje del validador asíncrono > mensaje que trae
    * el propio error (archivos) > `defaultErrorMessages` global > genérico.
    *
-   * Se busca por la CLAVE del error que reporta Angular, que no siempre
+   * Se busca por la CLAVE del error que reporta el validador, que no siempre
    * coincide con el `type` del JSON: `requiredTrue` reporta `required`.
    */
   private resolveErrorMessage(errors: ValidationErrors, mapping: FormFieldMapping): string {
