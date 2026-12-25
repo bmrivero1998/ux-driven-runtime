@@ -47,10 +47,13 @@ Guía: https://github.com/bmrivero1998/ux-driven-runtime/blob/main/docs/tools.md
 function parse(args) {
   const text = { type: 'string' };
   const options = { port: text, host: text, base: text, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } };
-  // Con `strict`, los mensajes de error saldrían en inglés.
-  const { values, positionals } = parseArgs({ args, options, strict: false, allowPositionals: true });
+  // pnpm, yarn y bun pasan también el `--` que npm necesita. Con `strict`, los mensajes de error saldrían en inglés.
+  const { values, positionals } = parseArgs({ args: args.filter((arg) => arg !== '--'), options, strict: false, allowPositionals: true });
   const { help, version, ...flags } = values;
   if (help || version) return { help, version };
+  // `npm start --port=5000`: npm se queda con la opción y no la pasa.
+  const lost = ['port', 'host', 'base'].find((flag) => process.env[`npm_config_${flag}`]);
+  if (lost) throw new Error(`Faltan dos guiones antes de --${lost}: npm start -- --port 5000, npm run build -- --base /mi-app.`);
 
   const [name, ...extra] = positionals;
   if (!name) throw new Error('Falta el comando: dev, build o preview. Ayuda: uxdriven --help');

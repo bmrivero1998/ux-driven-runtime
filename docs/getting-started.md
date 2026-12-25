@@ -9,7 +9,9 @@ npm install
 npm start
 ```
 
-Se abre en http://localhost:4200 y se recarga al guardar. Requiere Node 20 o superior; también sirven `pnpm create` y `yarn create`.
+Se abre en http://localhost:4200 y se recarga al guardar. Requiere Node 20 o superior; también sirven `pnpm create`, `yarn create` y `bun create`.
+
+En PowerShell, el nombre va entre comillas, porque `@` tiene ahí otro significado: `npm create "@uxdriven" mi-app`.
 
 > Los paquetes `@uxdriven/*` todavía no están publicados en npm. Hasta entonces, clona el [repositorio](https://github.com/bmrivero1998/ux-driven-runtime), ejecuta `npm install` y `npm start`, y edita su carpeta `app/`: es la misma plantilla. Cuando estén, clonarlo solo hace falta para [contribuir](../CONTRIBUTING.md).
 

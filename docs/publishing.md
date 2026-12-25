@@ -14,10 +14,10 @@ Para quien mantiene el proyecto. Los paquetes, en el orden en que se publican:
 Los cuatro comparten la del `package.json` de la raíz. Se cambia en ese único sitio, y no crea ninguna etiqueta de git:
 
 ```bash
-npm version 2.0.0 --no-git-tag-version
+npm version 2.0.1 --no-git-tag-version
 ```
 
-La próxima es **2.0.0**: hay cambios incompatibles desde la 1.0.0. Una versión de prueba se llama `2.0.0-beta.0`, `2.0.0-beta.1`… y se publica con la etiqueta `beta`.
+La primera en npm es la **2.0.0**, que ya está puesta: hay cambios incompatibles desde la 1.0.0. Para probar antes con una beta, ponle `2.0.0-beta.0`, `2.0.0-beta.1`… y publícala con la etiqueta `beta`.
 
 Antes de publicar, pasa lo de `[Sin publicar]` en `CHANGELOG.md` a su versión y, la primera vez, quita de `README.md` y `docs/getting-started.md` el aviso de que los paquetes aún no están en npm.
 
@@ -27,6 +27,7 @@ Un paquete tiene que existir para poder conectarlo con GitHub Actions. Hace falt
 
 ```bash
 npm ci
+npx playwright install chromium
 npm run build
 npm run test:ci
 npm run test:e2e

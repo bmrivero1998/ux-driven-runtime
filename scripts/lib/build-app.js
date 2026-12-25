@@ -108,7 +108,8 @@ async function buildApp(options) {
   }
   if ([...copied.keys()].some((name) => name.startsWith(`${HASHED}/`))) throw new Error(`La carpeta "${HASHED}" de la app tiene que llamarse de otra forma: la compilación usa ese nombre.`);
 
-  fs.rmSync(out, { recursive: true, force: true });
+  // `rmSync` falla en Windows si la ruta tiene acentos (Node 24).
+  await fs.promises.rm(out, { recursive: true, force: true });
   for (const [name, content] of [...copied, ...outputs]) {
     const file = path.join(out, name);
     fs.mkdirSync(path.dirname(file), { recursive: true });

@@ -15,7 +15,7 @@ npm install
 npm start
 ```
 
-Requiere Node 20 o superior. Los paquetes `@uxdriven/*` **todavía no están publicados en npm**: hasta entonces, clona este repositorio y usa su carpeta [`app/`](#desarrollo), que es la misma plantilla. Sigue con [Primeros pasos](docs/getting-started.md).
+En PowerShell, entre comillas: `npm create "@uxdriven" mi-app`. Requiere Node 20 o superior. Los paquetes `@uxdriven/*` **todavía no están publicados en npm**: hasta entonces, clona este repositorio y usa su carpeta [`app/`](#desarrollo), que es la misma plantilla. Sigue con [Primeros pasos](docs/getting-started.md).
 
 ## Uso rápido en una página
 

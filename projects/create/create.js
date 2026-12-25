@@ -24,9 +24,11 @@ Opciones
   --version, -v`;
 
 function parse(args) {
+  // `npm create @uxdriven mi-app --template=minima`: npm se queda con la opción y no la pasa.
+  if (process.env.npm_config_template) throw new Error('Faltan dos guiones antes de las opciones: npm create @uxdriven mi-app -- --template minima');
   const options = { template: { type: 'string', short: 't' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } };
-  // Con `strict`, los mensajes de error saldrían en inglés.
-  const { values, positionals } = parseArgs({ args, options, strict: false, allowPositionals: true });
+  // pnpm, yarn y bun pasan también el `--` que npm necesita. Con `strict`, los mensajes de error saldrían en inglés.
+  const { values, positionals } = parseArgs({ args: args.filter((arg) => arg !== '--'), options, strict: false, allowPositionals: true });
   const { help, version: asked, template = 'tienda', ...unknown } = values;
   if (help || asked) return { help, asked };
   if (Object.keys(unknown).length > 0) throw new Error(`No existe la opción "${Object.keys(unknown)[0]}".\n\n${HELP}`);
@@ -40,6 +42,8 @@ async function ask() {
   const terminal = require('readline/promises').createInterface({ input: process.stdin, output: process.stdout });
   try {
     return (await terminal.question('Nombre de la carpeta (mi-app): ')).trim() || 'mi-app';
+  } catch {
+    throw new Error('\nCancelado.'); // Ctrl+C
   } finally {
     terminal.close();
   }
@@ -61,9 +65,10 @@ function check(target) {
   if (found && fs.readdirSync(target).some((entry) => entry !== '.git')) throw new Error(`${target} no está vacía. Elige otra carpeta o vacíala.`);
 }
 
-function create(target, template) {
+async function create(target, template) {
   fs.mkdirSync(target, { recursive: true });
-  for (const name of ['comun', template]) fs.cpSync(path.join(TEMPLATES, name), target, { recursive: true });
+  // `cpSync` cierra Node en Windows si la ruta tiene acentos.
+  for (const name of ['comun', template]) await fs.promises.cp(path.join(TEMPLATES, name), target, { recursive: true });
   // npm no incluye los .gitignore en los paquetes.
   fs.renameSync(path.join(target, 'gitignore'), path.join(target, '.gitignore'));
   const file = path.join(target, 'package.json');
@@ -79,7 +84,7 @@ function create(target, template) {
   if (asked) return console.log(version);
   const target = path.resolve(folder || (await ask()));
   check(target);
-  create(target, template);
+  await create(target, template);
 
   const relative = path.relative(process.cwd(), target);
   const steps = [relative && `cd ${/\s/.test(relative) ? `"${relative}"` : relative}`, `${manager} install`, `${manager} start`];

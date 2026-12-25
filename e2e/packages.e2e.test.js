@@ -133,6 +133,8 @@ test('cada paquete lleva lo que debe, con sus datos, y nada del repositorio', as
       const where = `${name}/${file}`;
       assert.ok(!text.includes(ROOT) && !text.includes(os.homedir()), `${where} tiene una ruta de este equipo`);
       assert.ok(!text.includes('workspace:'), `${where} tiene una versión sin poner`);
+      // En Windows, algunas versiones de Node se cierran o no hacen nada con ellas si la ruta tiene acentos.
+      if (/\.m?js$/.test(file) && file !== 'ux-driven-viewer.js') assert.doesNotMatch(text, /\b(cp|rm)Sync\(/, where);
       if (file.endsWith('.md')) assert.ok(!/\]\(\.{1,2}\//.test(text), `${where} tiene un enlace relativo`);
       const emails = (text.match(/[\w.+-]+@[\w-]+\.[a-z]{2,}\b/gi) ?? []).filter((email) => !email.endsWith('@ejemplo.com'));
       assert.deepEqual(emails, [], where);
@@ -152,6 +154,8 @@ test('cada paquete lleva lo que debe, con sus datos, y nada del repositorio', as
 
   const read = (name, file) => fs.readFileSync(path.join(temporary, 'contenido', name, 'package', file), 'utf8');
   const runtime = JSON.parse(read('runtime', 'package.json'));
+  // `yarn create` (1.x) ejecuta `create`.
+  assert.deepEqual(JSON.parse(read('create', 'package.json')).bin, { 'create-uxdriven': 'create.js', create: 'create.js' });
   assert.deepEqual(runtime.dependencies, { esbuild: root.devDependencies.esbuild });
   for (const field of ['main', 'unpkg', 'jsdelivr']) assert.equal(runtime[field], 'ux-driven-viewer.js');
   assert.equal(JSON.parse(read('engine', 'package.json')).dependencies.dompurify, root.dependencies.dompurify);
@@ -265,15 +269,20 @@ test('crear: los errores se explican y no se toca nada', async () => {
   assert.match((await run(['--help'])).output, /^Uso: npm create @uxdriven/);
   assert.deepEqual(await run(['--version']), { code: 0, output: `${root.version}\n` });
 
-  // Con otro gestor de paquetes, y en una carpeta dentro de otra que no existe.
-  const { output } = await run(['varias/una'], { npm_config_user_agent: 'pnpm/10.28.0 npm/? node/v22' });
+  // `npm create @uxdriven nueva --template=minima`: npm no pasa la opción.
+  assert.match((await run(['nueva'], { npm_config_template: 'minima' })).output, /^Faltan dos guiones .*-- --template minima\n$/);
+  assert.ok(!fs.existsSync(path.join(folder, 'nueva')));
+
+  // Con otro gestor de paquetes, que sí pasa los dos guiones, y en una carpeta dentro de otra que no existe.
+  const { output } = await run(['varias/una', '--', '--template', 'minima'], { npm_config_user_agent: 'pnpm/10.28.0 npm/? node/v22' });
   assert.ok(output.endsWith(`  cd ${path.join('varias', 'una')}\n  pnpm install\n  pnpm start\n`), output);
   assert.match(fs.readFileSync(path.join(folder, 'varias/una/pnpm-workspace.yaml'), 'utf8'), /esbuild: false/);
+  assert.deepEqual(fs.readdirSync(path.join(folder, 'varias/una/app/screens')), ['inicio.js']);
 });
 
 test('uxdriven: ayuda, versión y errores', async () => {
   const bin = path.join(ROOT, 'dist/runtime/bin/uxdriven.js');
-  const run = (args) => exec(process.execPath, [bin, ...args], work);
+  const run = (args, extraEnv) => exec(process.execPath, [bin, ...args], work, extraEnv);
   assert.deepEqual(await run(['--version']), { code: 0, output: `${root.version}\n` });
   assert.match((await run(['build', '-h'])).output, /^Uso: uxdriven <comando>/);
   for (const [args, message] of [
@@ -283,7 +292,7 @@ test('uxdriven: ayuda, versión y errores', async () => {
     [['build', '--port', '3'], /"build" no tiene la opción "port"/],
     [['dev', 'otra'], /Sobra "otra"/],
     [['dev', '--port'], /Falta el valor de --port/],
-    [['dev', '--port', 'abc'], /"abc" no es un puerto válido/],
+    [['dev', '--', '--port', 'abc'], /"abc" no es un puerto válido/],
     [['build', '--base', 'https://x.com'], /"base" debe ser una carpeta/],
     [['dev'], /No hay index\.html en /],
     [['build'], /No hay index\.html en /],
@@ -294,4 +303,6 @@ test('uxdriven: ayuda, versión y errores', async () => {
     assert.match(output, message);
     assert.ok(!output.includes('    at '), output);
   }
+  // `npm run build --base=/x`: npm no pasa la opción, y se compilaría para la raíz.
+  assert.match((await run(['build'], { npm_config_base: '/x' })).output, /^Faltan dos guiones antes de --base/);
 });

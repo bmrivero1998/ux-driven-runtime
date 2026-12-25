@@ -9,7 +9,9 @@ npm install
 npm start
 ```
 
-También con `pnpm create @uxdriven mi-app`, `yarn create @uxdriven mi-app` o `npx @uxdriven/create mi-app`. Con `.`, se crea en la carpeta actual, que debe estar vacía.
+En PowerShell, entre comillas: `npm create "@uxdriven" mi-app`.
+
+También con `pnpm create @uxdriven mi-app`, `yarn create @uxdriven mi-app`, `bun create @uxdriven mi-app` o `npx @uxdriven/create mi-app`. Con `.`, se crea en la carpeta actual, que debe estar vacía.
 
 | Plantilla | Qué trae |
 |---|---|
