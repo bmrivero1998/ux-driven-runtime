@@ -1,0 +1,14 @@
+html { scroll-padding-top: 64px; }
+body { margin: 0; font-family: system-ui, sans-serif; }
+section { padding: 32px 16px; min-height: 70vh; }
+section:nth-of-type(even) { background: #f1f3f5; }
+.menu { position: sticky; top: 0; z-index: 1; display: flex; gap: 16px; align-items: center; min-height: 56px; padding: 0 16px; background: #212529; }
+.menu a, .menu button { color: #fff; }
+.menu button { display: none; background: none; border: 0; font: inherit; }
+#menu { position: sticky; top: 0; z-index: 1; display: block; }
+.menu ul { display: flex; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.formulario { display: grid; gap: 16px; max-width: 480px; }
+@media (max-width: 600px) {
+  .menu button { display: block; }
+  .menu ul:not(.abierto) { display: none; }
+}

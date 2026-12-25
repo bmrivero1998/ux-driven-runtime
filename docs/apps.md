@@ -48,7 +48,7 @@ UXDriven.createApp({
 | `session` | Cómo entra el usuario. Ver [Sesión y rutas privadas](session.md). |
 | `i18n` | El idioma y los textos. Ver [Idiomas](i18n.md). |
 | `onError` | Qué hacer si una acción falla. Por defecto, un aviso. Ver [Cuando algo falla](#cuando-algo-falla). |
-| `viewer` | Ajustes del visor donde se pintan las pantallas: `{ showBackToTop: true, scrollOffset: 72, successClass: '' }`. Son sus [propiedades](getting-started.md#atributos-del-elemento): también `backToTopThreshold`, `gridGap`, `errorClass`, `allowedOrigins`, `debug` y `formStateDebounce`. En una app, el botón "volver arriba" no sale si no lo pides. |
+| `viewer` | Ajustes del visor donde se pintan las pantallas: `{ showBackToTop: true, scrollOffset: 72, successClass: '' }`. Son sus [propiedades](getting-started.md#atributos-del-elemento): también `backToTopThreshold`, `gridGap`, `errorClass`, `allowedOrigins`, `debug` y `formStateDebounce`. En una app no salen, si no los pides, el botón "volver arriba" ni la marca de campo válido (`successClass: 'is-valid'`, que en Bootstrap es verde). |
 | `stylesheets` | Hojas de estilo que se cargan al arrancar, por ejemplo la de Bootstrap. |
 | `base` | Si la app no está en la raíz del sitio, su carpeta: `/mi-app`. No hace falta si la [compilas con `BASE`](tools.md#en-una-carpeta-del-sitio). |
 
@@ -79,9 +79,10 @@ export const template = `... <button type="button" data-dynamic-action="agregar"
 export * as actions from '../controllers/producto.js';
 ```
 
-Dos nombres son especiales:
+Tres nombres son especiales:
 
 - **`load`** se ejecuta al abrir la pantalla. Es el sitio para pedir datos. Mientras tanto se ve la pantalla con su `data` inicial.
+- **`change`** se ejecuta [mientras el usuario escribe](javascript.md#mientras-se-escribe): un buscador, un cálculo.
 - **`submit`** se ejecuta al enviar el formulario, solo si es válido.
 
 El resto las llama el botón con ese `data-dynamic-action`. Al cambiar `data`, `shared` o un [`store`](state.md), la pantalla se actualiza sola.
@@ -164,7 +165,7 @@ Los botones Atrás y Adelante funcionan, y recuperan la posición del scroll. Si
 
 - Un enlace a la pantalla que ya se ve no la vuelve a abrir: sube al principio y conserva lo escrito. `go` con su misma ruta sí la abre de nuevo.
 - Lo demás lo hace el navegador, como en cualquier página: otro sitio, `mailto:`, `tel:`, `download`, `target="_blank"` y abrir en otra pestaña con Ctrl o el botón central.
-- Los clics llegan a los demás scripts de la página, como los de analítica. Si uno llama a `preventDefault()`, la app no hace nada.
+- Los clics llegan a los demás scripts de la página, como los de analítica. Si uno llama a `preventDefault()`, la app no hace nada. También ven [los envíos de los formularios](events.md#el-evento-submit-del-navegador).
 
 En la plantilla puedes usar `{{ route.params.id }}` y `{{ shared.nombre }}`.
 
