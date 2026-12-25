@@ -220,10 +220,19 @@ describe('DynamicViewerComponent: errores del servidor, volver a empezar y valid
     });
   });
 
-  it('pulsar un botón de acción no envía además el formulario: podría haberse quitado ya de la página', () => {
-    render([...fields, { type: 'button', text: 'Enviar', action: 'submit_form' }]);
+  it('el navegador nunca envía el formulario por su cuenta, sea el botón de enviar o el de otra acción', () => {
+    render([...fields, { type: 'button', text: 'Enviar', action: 'submit_form' }, { type: 'html', html: '<button data-dynamic-action="borrador">Borrador</button>' }]);
+    const actions: string[] = [];
+    viewer.actionClicked.subscribe(({ action }) => actions.push(action));
+    const submits: boolean[] = [];
+    const watch = (event: Event) => submits.push(event.defaultPrevented);
+    host.addEventListener('submit', watch);
+    const [send, draft] = host.querySelectorAll('button');
+    send.click();
+    expect([actions, submits]).toEqual([['submit_form'], [true]]);
+    // La acción pudo quitar el formulario de la página: se cancela ya en el clic.
     const click = new MouseEvent('click', { bubbles: true, cancelable: true });
-    host.querySelector('button')!.dispatchEvent(click);
-    expect(click.defaultPrevented).toBeTrue();
+    draft.dispatchEvent(click);
+    expect([click.defaultPrevented, actions, submits]).toEqual([true, ['submit_form', 'borrador'], [true]]);
   });
 });

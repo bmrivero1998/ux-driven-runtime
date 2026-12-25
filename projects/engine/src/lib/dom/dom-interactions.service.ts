@@ -7,6 +7,8 @@ import { FileUploadService } from '../forms/controls/file-upload.service';
 import { FileUploadTransferService, UploadState } from '../forms/controls/file-upload-transfer.service';
 import { resolveTrustedUrl } from '../forms/controls/trusted-url';
 import { FileFieldState, bindFileField } from '../forms/controls/file-field';
+import { isSubmitAction } from '../extensions/registry';
+import { isSafeName } from './safe-names';
 import { findAnchor, hasLinkRouter, localLink, scrollToAnchor } from './links';
 
 /**
@@ -53,13 +55,54 @@ export class DomInteractionsService {
   /**
    * El envío lo hace el motor. Solo un formulario sin `formMappings` puede usar
    * su `action`, y hacia un origen de confianza (ver `resolveTrustedUrl`).
+   *
+   * Los demás scripts de la página ven el evento `submit` solo si se va a enviar
+   * de verdad (`isReady`), y antes que el motor: `onSubmit` puede vaciar el
+   * formulario. Que uno llame a `preventDefault()` no detiene el envío: es lo que
+   * hacen los que envían los datos por su cuenta.
    */
   public setupFormSubmitPrevention(
     ctx: DomInteractionsContext,
     onSubmit: () => void,
     onError: (message: string) => void = (message) => console.warn(message),
+    onAction: (payload: DynamicClickPayload) => void = () => undefined,
+    isReady: (button: HTMLElement | null) => boolean = () => true,
   ): Array<() => void> {
-    const listeners: Array<() => void> = [];
+    this.prepareForms(ctx, onError);
+    const listener = (event: SubmitEvent) => {
+      const form = event.target as HTMLFormElement;
+      // Si conserva su `action`, lo envía el navegador.
+      if (!ctx.container.contains(form) || form.hasAttribute('action')) return;
+      event.preventDefault();
+
+      const button = event.submitter;
+      let last: EventTarget = first;
+      const finish = () => {
+        clearTimeout(timer);
+        last.removeEventListener('submit', finish);
+        const action = button?.getAttribute('data-dynamic-action');
+        if (!action) onSubmit();
+        else if (isSubmitAction(action)) onAction(this.actionPayload(ctx, action, button!, event));
+      };
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      if (!isReady(button)) {
+        event.stopImmediatePropagation();
+        finish();
+        return;
+      }
+      if (!event.bubbles) last = form;
+      last.addEventListener('submit', finish);
+      timer = setTimeout(finish); // otro script detuvo el evento
+    };
+    // Lo primero que recorre el evento. Dentro de un shadow DOM no sale de él.
+    const root = ctx.container.getRootNode();
+    const first: EventTarget = root === document ? window : root;
+    first.addEventListener('submit', listener as EventListener, true);
+    return [() => first.removeEventListener('submit', listener as EventListener, true)];
+  }
+
+  /** Deja cada `<form>` del HTML listo para que lo envíe el motor. */
+  private prepareForms(ctx: DomInteractionsContext, onError: (message: string) => void): void {
     ctx.container.querySelectorAll('form').forEach((form) => {
       const action = form.getAttribute('action');
       if (action && !ctx.isForm) {
@@ -75,22 +118,9 @@ export class DomInteractionsService {
       // La validación la hace el motor. Sin `novalidate`, el navegador
       // bloquea el submit de un campo `required` vacío con su propio globo y
       // el evento `submit` nunca llega, así que no se pintarían los errores.
-      this.renderer.setAttribute(form, 'novalidate', '');
-
-      listeners.push(
-        this.renderer.listen(form, 'submit', (event: SubmitEvent) => {
-          event.preventDefault();
-
-          // Un botón con `data-dynamic-action` ya se reporta como acción (ver
-          // setupActionClickListeners). Si además disparara el submit nativo,
-          // el mismo click produciría dos eventos distintos.
-          if (event.submitter?.hasAttribute('data-dynamic-action')) return;
-
-          onSubmit();
-        }),
-      );
+      // Sin `formMappings` el motor no valida nada: lo sigue haciendo el navegador.
+      if (ctx.isForm) this.renderer.setAttribute(form, 'novalidate', '');
     });
-    return listeners;
   }
 
   public setupActionClickListeners(
@@ -105,20 +135,28 @@ export class DomInteractionsService {
       const action = button.getAttribute('data-dynamic-action');
       if (!action) return;
 
-      // El navegador enviaría también el formulario, y la acción pudo haberlo quitado ya de la página.
-      if (button.type === 'submit') event.preventDefault();
-
-      onActionClicked({
-        action,
-        sourceId: ctx.formId || ctx.contentId,
-        clickedElement: button,
-        originalEvent: event,
-        formData: ctx.isForm ? ctx.dynamicForm.getRawValue() : null,
-        formIsValid: ctx.isForm ? ctx.dynamicForm.valid : true,
-        formId: ctx.formId || ctx.contentId,
-      });
+      if (button.type === 'submit') {
+        const { form } = button;
+        // El que envía sigue el camino del navegador: su `submit` llega a `setupFormSubmitPrevention`, y los demás scripts lo ven.
+        if (isSubmitAction(action) && form?.isConnected && ctx.container.contains(form) && !form.hasAttribute('action')) return;
+        // El navegador enviaría también el formulario, y la acción pudo haberlo quitado ya de la página.
+        event.preventDefault();
+      }
+      onActionClicked(this.actionPayload(ctx, action, button, event));
     });
     return [unlisten];
+  }
+
+  private actionPayload(ctx: DomInteractionsContext, action: string, button: HTMLElement, event: Event): DynamicClickPayload {
+    return {
+      action,
+      sourceId: ctx.formId || ctx.contentId,
+      clickedElement: button,
+      originalEvent: event,
+      formData: ctx.isForm ? ctx.dynamicForm.getRawValue() : null,
+      formIsValid: ctx.isForm ? ctx.dynamicForm.valid : true,
+      formId: ctx.formId || ctx.contentId,
+    };
   }
 
   public setupKeyFiltering(ctx: DomInteractionsContext): Array<() => void> {
@@ -270,7 +308,7 @@ export class DomInteractionsService {
       const element = ctx.container.querySelector(mapping.domSelector) as HTMLElement;
       if (!element) return;
 
-      if (!element.getAttribute('name')) {
+      if (!element.getAttribute('name') && isSafeName(mapping.controlName, element.nodeName)) {
         this.renderer.setAttribute(element, 'name', mapping.controlName);
       }
       if (mapping.inputMask) {

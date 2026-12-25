@@ -59,9 +59,25 @@ Los campos deshabilitados (por ejemplo, los ocultos por `showIf` / `hideIf`) no 
 
 > Para reaccionar a un botón concreto puedes registrar una [acción propia](javascript.md#acciones) en vez de filtrar `actionTriggered`.
 
+## Si el envío no es válido
+
+Se marcan todos los campos con error, cada uno con su mensaje enlazado para los lectores de pantalla (`aria-invalid`, `aria-describedby`), y el foco va al primero, aunque esté en otro [paso](steppers.md).
+
+## El evento `submit` del navegador
+
+Un script de analítica, o cualquiera que escuche `submit` en la página, ve lo mismo que con un formulario normal:
+
+- **Solo los envíos que se hacen de verdad.** Si falta algo, si aún quedan pasos o si el envío anterior sigue en marcha, no lo ve.
+- **Antes que tu código**: cuando se ejecutan `formSubmit` y la acción `submit`, los demás scripts ya leyeron el formulario, así que puedes vaciarlo con `reset`.
+- Con el botón de enviar, sea un `<button type="submit">` o el de `button('Enviar')`, y con Enter. También antes que él, su `click`.
+
+La página nunca se recarga, y que otro script llame a `preventDefault()` no detiene el envío: es lo que hacen los que mandan los datos por su cuenta. Un listener en captura en `window`, registrado antes de cargar el widget, sí vería todos los intentos.
+
+Para que esos scripts encuentren el formulario, dale los `id` que esperan: [`formId`](javascript.md#archivo-de-pantalla) y el `id` de [cada campo](components.md#opciones-de-todos-los-campos) y de cada botón.
+
 ## Botones con `data-dynamic-action` dentro de un `<form>`
 
-Un botón con `data-dynamic-action` nunca dispara el envío nativo del formulario, aunque sea de tipo `submit`. Solo produce su acción: si incluye la palabra `submit` se convierte en `formSubmit` como se describe arriba, y en cualquier otro caso llega como `actionTriggered`.
+Si la acción incluye la palabra `submit`, el botón envía, como se describe arriba. Con cualquier otra solo produce su acción, que llega como `actionTriggered`: no envía el formulario, aunque sea de tipo `submit`.
 
 ## Acciones integradas
 

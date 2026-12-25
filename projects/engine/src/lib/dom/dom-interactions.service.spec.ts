@@ -46,9 +46,64 @@ describe('DomInteractionsService', () => {
       const form = document.createElement('form');
       container.appendChild(form);
 
-      service.setupFormSubmitPrevention(ctx(), () => {});
+      service.setupFormSubmitPrevention(ctx({ isForm: true }), () => {});
 
       expect(form.hasAttribute('novalidate')).toBeTrue();
+    });
+
+    it('sin formMappings el motor no valida nada: lo sigue haciendo el navegador', () => {
+      const form = document.createElement('form');
+      form.innerHTML = '<input required><button>Enviar</button>';
+      container.appendChild(form);
+      const onSubmit = jasmine.createSpy('onSubmit');
+      service.setupFormSubmitPrevention(ctx(), onSubmit);
+
+      form.querySelector('button')!.click();
+      expect(onSubmit).not.toHaveBeenCalled();
+      form.querySelector('input')!.value = 'x';
+      form.querySelector('button')!.click();
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it('los demás scripts ven el submit antes que el motor, y solo si se va a enviar', () => {
+      container.innerHTML = '<form><input name="correo"><button>Enviar</button></form>';
+      const form = container.querySelector('form')!;
+      const log: string[] = [];
+      let ready = false;
+      const unlisten = service.setupFormSubmitPrevention(ctx({ isForm: true }), () => log.push('motor'), undefined, undefined, () => ready);
+      const watch = (where: string) => (event: Event) => (log.push(where), event.preventDefault());
+      const captured = watch('document, captura');
+      const bubbled = watch('document');
+      document.addEventListener('submit', captured, true);
+      document.addEventListener('submit', bubbled);
+      form.addEventListener('submit', watch('form'));
+
+      form.querySelector('button')!.click();
+      form.requestSubmit(); // sin botón, como Enter en un formulario que no lo tiene
+      expect(log).toEqual(['motor', 'motor']);
+      log.length = 0;
+      ready = true;
+      form.querySelector('button')!.click();
+      expect(log).toEqual(['document, captura', 'form', 'document', 'motor']);
+
+      document.removeEventListener('submit', captured, true);
+      document.removeEventListener('submit', bubbled);
+      unlisten.forEach((stop) => stop());
+    });
+
+    it('envía igualmente, y una sola vez, si otro script detiene el evento o en un shadow DOM', async () => {
+      const root = container.attachShadow({ mode: 'open' });
+      const inside = root.appendChild(document.createElement('div'));
+      inside.innerHTML = '<form><button>Enviar</button></form>';
+      const onSubmit = jasmine.createSpy('onSubmit');
+      service.setupFormSubmitPrevention(ctx({ container: inside }), onSubmit);
+      inside.querySelector('button')!.click();
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+
+      inside.querySelector('form')!.addEventListener('submit', (event) => event.stopPropagation());
+      inside.querySelector('button')!.click();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(onSubmit).toHaveBeenCalledTimes(2);
     });
 
     it('no delega el submit cuando lo dispara un botón con data-dynamic-action', () => {

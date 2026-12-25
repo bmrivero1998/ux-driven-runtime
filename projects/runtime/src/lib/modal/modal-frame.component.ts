@@ -188,6 +188,7 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
     if (isSubmitAction(action) || isSaveAction(action)) {
         if (!this.modalForm.valid) {
             this.modalForm.markAllAsTouched();
+            this.viewer?.instance.focusFirstInvalid();
             return; // Si hay error, no emitimos nada
         }
         this.viewer?.instance.setServerErrors({}); // eran de lo que se envió antes
