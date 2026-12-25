@@ -276,8 +276,9 @@ El contenido puede ser un componente, un texto o una lista. `null`, `undefined`,
 
 - Los valores **se escapan**: un texto con etiquetas se muestra tal cual.
 - Puedes insertar otras plantillas, listas y componentes: `` html`<div class="caja">${input('correo')}</div>` ``.
-- Un objeto de tu API con forma de componente (`{ "type": "button", … }`) se muestra como texto: podría haberlo escrito un usuario. Si es tu servidor quien envía esos componentes, insértalos con `column`: `` html`<div>${column(data.bloques)}</div>` ``.
+- Un objeto de tu API con forma de componente (`{ "type": "button", … }`) se muestra como texto, también si la plantilla lo devuelve tal cual, en una lista o como contenido de un componente (`tarjeta(dato)`): podría haberlo escrito un usuario. Por eso los componentes se crean con sus funciones (`button('Enviar')`), no escribiendo el objeto. Si es tu servidor quien envía esos componentes, insértalos con `column`: `` html`<div>${column(data.bloques)}</div>` ``.
 - En un atributo, el valor llega entero con comillas o sin ellas: `` html`<a href="${url}">` ``. Un booleano pone o quita los que son sí o no: `disabled="${cargando}"`, `checked`, `hidden`, `required`… En `aria-*` y `data-*` escribe `true` o `false`.
+- Suelto en una etiqueta (`` html`<b ${x}>` ``) solo vale el nombre de un atributo, como `${activo ? 'disabled' : ''}`, u otra plantilla `html`. Otra cosa no se escribe.
 - Cada plantilla lleva `html` delante, también dentro de un `.map()`. Sin él es un texto: se verían sus etiquetas.
 - El resultado pasa además por el saneado del motor: no admite `<script>` ni atributos como `onclick`, y durante el desarrollo avisa de lo que quita. Para reaccionar a un clic usa [`@click`](#click-input-y-change).
 

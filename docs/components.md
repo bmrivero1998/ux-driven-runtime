@@ -189,7 +189,7 @@ Agrupa otros componentes en `children`. Con `direction: "row"` los reparte en fi
 
 | Opción | Qué hace |
 |---|---|
-| `name` | **Obligatorio.** Nombre en los datos enviados, único en el formulario. Sin puntos ni espacios. |
+| `name` | **Obligatorio.** Nombre en los datos enviados, único en el formulario. Sin puntos ni espacios, y no puede ser `__proto__`. |
 | `id` | El `id` del `<input>`, `<select>`… (en `radio`, el del grupo), para tus scripts o tu CSS. La etiqueta, la ayuda y el error lo siguen. Por defecto, `<id de la sección>-<name>`: `contacto-correo`. |
 | `label`, `help` | Etiqueta y texto de ayuda. |
 | `required` | Obligatorio. Un campo oculto por una condición no bloquea el envío. |
