@@ -65,7 +65,7 @@ Se muestra el del primer error del campo, con esta prioridad:
 1. El `message` del validador correspondiente en `validatorConfig`.
 2. El `message` del `asyncValidator`, si el error es el suyo.
 3. El motivo que trae el propio error (archivos rechazados por tamaño, tipo o cantidad).
-4. Un mensaje por defecto según el tipo de error.
+4. Un mensaje por defecto según el tipo de error, que se puede [cambiar o traducir](i18n.md#los-textos-del-framework).
 
 ### Valor inicial de cada campo
 

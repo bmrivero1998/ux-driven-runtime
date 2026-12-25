@@ -15,12 +15,19 @@ const { rewriteTags } = require('./html');
 /** Carpeta de los archivos con hash: su contenido no cambia nunca y se pueden guardar en caché para siempre. */
 const HASHED = 'immutable';
 const WIDGET_URL = '/ux-driven-viewer.js';
+/** Los textos del framework en otro idioma, que van junto al widget: `/ux-driven-viewer.en.js`. */
+const LANGUAGE_URL = /^\/ux-driven-viewer\.[\w-]+\.js$/;
 const CODE = /\.([cm]?[jt]s|css)$/;
 const EXTERNAL = /^([a-z][a-z\d+.-]*:|\/\/)/i;
 /** Lo que no es de la app cuando su carpeta es también la raíz del proyecto. */
 const PROJECT_FILES = /^(node_modules|package(-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|[jt]sconfig\.json|ux\.config\.m?js|[^/]*\.md)$/;
 
 const slash = (file) => file.replaceAll('\\', '/');
+/** El archivo que acompaña al widget, si `url` pide uno y existe. */
+function languageFile(url, widget) {
+  const file = LANGUAGE_URL.test(url) && path.join(path.dirname(widget), url);
+  return file && isFile(file) ? file : null;
+}
 const hashOf = (content) => crypto.createHash('sha256').update(content).digest('hex').slice(0, 8).toUpperCase();
 const lineOf = (text, index) => text.slice(0, index).split('\n').length;
 
@@ -178,7 +185,7 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
         if (!isCss && !/\.(m?js|json)$/.test(name)) {
           return { errors: [{ text: `"${asked}" no se puede importar desde JavaScript: solo archivos .js y .json, con su extensión.` }] };
         }
-        const file = name === widgetUrl ? widget : path.join(name.startsWith('/') || prefix !== undefined ? app : resolveDir, decodeURI(name));
+        const file = name === widgetUrl ? widget : languageFile(name, widget) ?? path.join(name.startsWith('/') || prefix !== undefined ? app : resolveDir, decodeURI(name));
         if (isFile(file)) return { path: file, suffix, pluginData: { isAsset: kind === 'url-token' } };
         if (kind === 'url-token' && name.startsWith('/')) {
           warnings.add(`Un CSS usa url(${asked}), que no está en la carpeta de la app: se deja igual.`);
@@ -302,4 +309,4 @@ async function bundleApp({ app, out, widget, widgetUrl = WIDGET_URL, base = '', 
   return { app, all, pages, inputs, outputs, published, preloads, referenced, warnings, entryOf, localName, add };
 }
 
-module.exports = { BuildError, CODE, HASHED, WIDGET_URL, bundleApp, formatProblem, slash, toProblem };
+module.exports = { BuildError, CODE, HASHED, WIDGET_URL, bundleApp, formatProblem, languageFile, slash, toProblem };

@@ -1,6 +1,7 @@
 import { FormControl, Renderer2, ValidationErrors } from '@ux-driven-viewer/core';
 import { Observable, Subscription } from 'rxjs';
 import { FileUploadChange, FileUploadConfig } from '../../models/form-field-mapping.model';
+import { text } from '../../i18n/i18n';
 import { FileUploadService } from './file-upload.service';
 import { UploadState } from './file-upload-transfer.service';
 
@@ -121,7 +122,7 @@ export function bindFileField(options: FileFieldOptions): () => void {
   const describe = (value: unknown): string => {
     if (value instanceof File) return `${value.name} (${service.formatBytes(value.size)})`;
     const name = typeof value === 'string' ? !/^(data|blob):/.test(value) && value.split(/[?#]/)[0].split('/').pop() : (value as { name?: unknown }).name;
-    return typeof name === 'string' && name ? name : 'Archivo guardado';
+    return typeof name === 'string' && name ? name : text('file.saved');
   };
 
   /** Mientras sube, el control está `pending`: el formulario no se puede enviar. */
@@ -158,9 +159,10 @@ export function bindFileField(options: FileFieldOptions): () => void {
   };
 
   const fail = (error: unknown) => {
-    const message = error instanceof Error ? error.message : 'No se pudo subir el archivo.';
-    reject({ upload: message });
-    options.onUploadChange({ status: 'error', progress: 0, error: message });
+    const message = () => (error instanceof Error ? error.message : text('file.error'));
+    // Se lee cada vez que se muestra: así sigue al idioma actual.
+    reject({ get upload() { return message(); } });
+    options.onUploadChange({ status: 'error', progress: 0, error: message() });
   };
 
   const choose: FileFieldState['choose'] = (files, source) => {
@@ -174,7 +176,7 @@ export function bindFileField(options: FileFieldOptions): () => void {
     state.error = undefined;
     const errors = service.validateFiles(files, config);
     if (errors.length > 0) {
-      reject({ fileValidation: errors });
+      reject({ get fileValidation() { return service.validateFiles(files, config); } });
       return;
     }
 

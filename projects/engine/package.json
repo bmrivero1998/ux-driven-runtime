@@ -8,7 +8,8 @@
   "types": "types/public-api.d.ts",
   "exports": {
     ".": { "types": "./types/public-api.d.ts", "default": "./index.js" },
-    "./authoring": { "types": "./types/authoring.d.ts", "default": "./authoring.js" }
+    "./authoring": { "types": "./types/authoring.d.ts", "default": "./authoring.js" },
+    "./en": { "types": "./types/en.d.ts", "default": "./en.js" }
   },
   "peerDependencies": {
     "@ux-driven-viewer/core": "^1.0.0",

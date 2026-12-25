@@ -10,9 +10,10 @@ import {
   View,
   inject,
 } from '@ux-driven-viewer/core';
+import { keepFocus } from '../screen/keep-focus';
 import { isCloseAction, isSaveAction, isSubmitAction } from '../actions/action-names';
-import { DynamicViewerComponent, DynamicClickPayload } from '@ux-driven-viewer/engine';
-import { ApiDrivenContent, DynamicFormSubmited } from '@ux-driven-viewer/engine';
+import { DynamicViewerComponent, DynamicClickPayload, frameworkText, localize } from '@ux-driven-viewer/engine';
+import { ApiDrivenContent, DynamicFormSubmited, ViewerState } from '@ux-driven-viewer/engine';
 
 export class ModalFrameComponent implements View, OnInit, OnDestroy {
   static readonly component: ComponentDef<ModalFrameComponent> = {
@@ -43,13 +44,14 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
   triggerAction = new EventEmitter<any>();
 
   modalForm = new FormGroup({});
-  modalTitle = 'Información';
+  modalTitle = frameworkText('information');
 
   private readonly components = inject(ComponentFactory);
   private readonly injector = inject(Injector);
   private titleElement!: HTMLElement;
   private bodyElement!: HTMLElement;
   private viewer: ComponentRef<DynamicViewerComponent> | null = null;
+  private restored: ViewerState | null = null;
 
   createView(host: HTMLElement): void {
     host.innerHTML = `
@@ -68,6 +70,7 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
     this.titleElement = host.querySelector('.modal-title')!;
     this.bodyElement = host.querySelector('.modal-body')!;
     host.querySelector('.modal-backdrop')!.addEventListener('click', () => this.onClose());
+    localize(host.querySelector<HTMLElement>('.btn-close')!, 'close', 'uxLabel');
     host.querySelector('.btn-close')!.addEventListener('click', () => this.onClose());
   }
 
@@ -86,6 +89,8 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
 
     if (!this.viewer) {
       this.viewer = this.components.create(DynamicViewerComponent, { injector: this.injector });
+      if (this.restored) this.viewer.instance.restoreState(this.restored);
+      this.restored = null;
       this.viewer.setInput('parentForm', this.modalForm);
       this.viewer.instance.formSubmitted.subscribe((event) => this.onFormSubmit(event));
       this.viewer.instance.actionClicked.subscribe((event) => this.onActionClick(event));
@@ -99,6 +104,22 @@ export class ModalFrameComponent implements View, OnInit, OnDestroy {
     this.viewer.setInput('dataBindings', config.dataBindings);
     this.viewer.setInput('buttonConfigs', config.buttonConfigs);
     this.viewer.detectChanges();
+  }
+
+  /** Pinta el mismo contenido en otro idioma, con lo que el usuario ya había escrito. */
+  changeLanguage(content: ApiDrivenContent): void {
+    const previous = this.viewer!;
+    const state = previous.instance.takeState();
+    content.formInitialData = previous.instance.getFormValues();
+    keepFocus(this.bodyElement, () => {
+      previous.destroy();
+      this.viewer = null;
+      this.restored = state;
+      this.contentConfig = content;
+      this.modalTitle = frameworkText('information');
+      this.ngOnInit(); // el título del contenido, si lo tiene
+      this.updateView();
+    });
   }
 
   ngOnDestroy(): void {

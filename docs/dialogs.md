@@ -56,7 +56,7 @@ export async function borrar({ params, go }) {
 | Opción | Qué es |
 |---|---|
 | `title` | Título, si el texto necesita uno. |
-| `accept`, `cancel` | Los botones. Por defecto, "Aceptar" y "Cancelar". Con `cancel: false` solo queda el primero, para un mensaje que únicamente se acepta. |
+| `accept`, `cancel` | Los botones. Por defecto, "Aceptar" y "Cancelar", en el [idioma](i18n.md) de la app. Con `cancel: false` solo queda el primero, para un mensaje que únicamente se acepta. |
 | `danger` | Para lo que no se puede deshacer: el botón es rojo y el foco empieza en el de cancelar. |
 
 Devuelve `true` si acepta. La tecla Esc o pulsar fuera es lo mismo que cancelar.
@@ -99,7 +99,7 @@ export const actions = {
 - `title` es el título de la ventana. Sin él, la nombra el primer encabezado de la plantilla.
 - El foco empieza en el primer campo.
 - Un botón con la acción `close` o `cancel` la cierra sin que escribas nada, salvo que exista una acción con ese nombre, de la pantalla o de `UXDriven.action`.
-- Si se cancela (Esc, ×, pulsar fuera), devuelve `undefined`. Si el archivo no se puede cargar, la promesa se rechaza.
+- Si se cancela (Esc, ×, pulsar fuera), devuelve `undefined`. Si el archivo no se puede cargar o su plantilla lanza un error, no se abre nada y la promesa se rechaza.
 - Se descarga una a la vez: mientras tanto, pedir otra (un doble clic) devuelve `undefined`.
 - `close` solo existe dentro de una ventana. Una pantalla que se use de las dos formas puede comprobarlo: `close ? close(values) : go('/clientes')`.
 

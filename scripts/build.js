@@ -1,7 +1,7 @@
 /**
  * Compila el proyecto en `dist/`:
  *   node scripts/build.js            todo
- *   node scripts/build.js runtime    dist/elements/ux-driven-viewer.js  (el widget, un solo script)
+ *   node scripts/build.js runtime    dist/elements/ux-driven-viewer.js  (el widget, un solo script) y ux-driven-viewer.en.js (sus textos en inglés)
  *   node scripts/build.js app        dist/app                         (tu app con el widget, lista para publicar; ver docs/tools.md)
  *   node scripts/build.js libs       dist/core y dist/engine            (ES modules con tipos)
  */
@@ -28,9 +28,21 @@ const widgetOptions = {
   conditions: ['es2015', 'module'],
 };
 
+/** Los textos del framework en otros idiomas: módulos aparte, para que solo los descargue quien los use. */
+const languageOptions = {
+  entryPoints: { 'ux-driven-viewer.en': from('projects/engine/src/en.ts') },
+  tsconfig: from('tsconfig.json'),
+  bundle: true,
+  format: 'esm',
+  target: 'es2022',
+  charset: 'utf8',
+  minify: true,
+};
+
 async function buildRuntime() {
   const outfile = from('dist/elements/ux-driven-viewer.js');
   await esbuild.build({ ...widgetOptions, outfile, minify: true, legalComments: 'inline' });
+  await esbuild.build({ ...languageOptions, outdir: path.dirname(outfile) });
   const code = fs.readFileSync(outfile);
   const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
   console.log(`dist/elements/ux-driven-viewer.js  ${kb(code.length)}  (${kb(zlib.gzipSync(code).length)} con gzip)`);
@@ -44,7 +56,7 @@ async function buildLibs() {
     const out = from('dist', name);
     fs.rmSync(out, { recursive: true, force: true });
     const entryPoints = { index: from('projects', name, 'src/public-api.ts') };
-    if (name === 'engine') entryPoints.authoring = from('projects/engine/src/authoring.ts');
+    if (name === 'engine') Object.assign(entryPoints, { authoring: from('projects/engine/src/authoring.ts'), en: from('projects/engine/src/en.ts') });
     await esbuild.build({
       entryPoints,
       tsconfig: from('tsconfig.json'),
@@ -64,7 +76,7 @@ async function buildLibs() {
   fs.rmSync(types, { recursive: true, force: true });
 }
 
-module.exports = { widgetOptions };
+module.exports = { languageOptions, widgetOptions };
 
 if (require.main === module) {
   const target = process.argv[2];

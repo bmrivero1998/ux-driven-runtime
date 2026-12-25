@@ -6,6 +6,8 @@ import {
   TableBindingColumn,
   expandComponents,
   formatSchemaIssue,
+  frameworkText,
+  languageVersion,
   validateSchema,
 } from '@ux-driven-viewer/engine';
 import { DynamicContentService } from './dynamic-content.service';
@@ -35,6 +37,8 @@ interface Section {
   source: ApiDrivenContent;
   /** Lo que se pinta: `source` con los componentes convertidos a HTML y las tablas ya generadas, más los cambios en caliente (updateTable / updateBindingValue). */
   rendered: ApiDrivenContent;
+  /** Con qué `languageVersion` se generó `rendered`. */
+  language: number;
 }
 
 /**
@@ -68,6 +72,7 @@ export class DynamicViewerService {
    * reemplaza, y `updateSections` no se mezcla con ella.
    */
   private errorState = false;
+  private loadError: unknown;
 
   /** Cambia con cada recarga completa: invalida la identidad de TODAS las secciones. */
   private epoch = 0;
@@ -116,6 +121,7 @@ export class DynamicViewerService {
     this.epoch++;
     this.sections = [this.createSection(buildErrorPage(kind, status))];
     this.errorState = true;
+    this.loadError = error;
     this.publish();
     return { mode: 'initial', changedIds: [ERROR_PAGE_ID], issues: [] };
   }
@@ -213,6 +219,32 @@ export class DynamicViewerService {
     });
   }
 
+  /**
+   * Cambió el idioma: vuelve a generar las secciones que llevan textos o
+   * formatos del motor. Un formulario se rehace siempre, por sus mensajes de
+   * error. `handOver` recibe la sección nueva antes de pintarla, para que
+   * conserve lo que había en ella.
+   */
+  public changeLanguage(handOver: (section: ApiDrivenContent) => void): void {
+    if (this.errorState) {
+      this.showErrorPage(this.loadError);
+      return;
+    }
+    const language = languageVersion();
+    for (const section of this.sections) {
+      if (section.language === language) continue; // la pantalla ya la pintó de nuevo
+      section.language = language;
+      const { htmlComponent, tableBindings, dataBindings, formMappings } = section.rendered;
+      // Con lo que haya cambiado en caliente (`updateTable`, `updateBindingValue`).
+      const rendered = this.renderContent({ ...section.source, tableBindings, dataBindings });
+      if (rendered.htmlComponent === htmlComponent && !formMappings?.length) continue;
+      handOver(rendered);
+      section.rendered = rendered;
+      this.bumpRevision(section.id);
+    }
+    this.publish();
+  }
+
   private replaceRendered(section: Section, rendered: ApiDrivenContent): void {
     section.rendered = rendered;
     this.bumpRevision(section.id);
@@ -308,8 +340,12 @@ export class DynamicViewerService {
   }
 
   private createSection(source: ApiDrivenContent): Section {
+    return { id: source.id_DocumentHTMLCSS, source, rendered: this.renderContent(source), language: languageVersion() };
+  }
+
+  private renderContent(source: ApiDrivenContent): ApiDrivenContent {
     // Los fallos de las plantillas ya los informó `checkSchema`.
-    return { id: source.id_DocumentHTMLCSS, source, rendered: this._processTableBindings(expandComponents(source, () => undefined)) };
+    return this._processTableBindings(expandComponents(source, () => undefined));
   }
 
   private bumpRevision(id: string): void {
@@ -434,7 +470,7 @@ export class DynamicViewerService {
       if (tableElement) {
         let theadHtml = '<thead><tr>';
         tableBinding.columns.forEach((col) => (theadHtml += `<th scope="col">${col.header}</th>`));
-        if (tableBinding.actions && tableBinding.actions.length > 0) theadHtml += `<th scope="col">Acciones</th>`;
+        if (tableBinding.actions && tableBinding.actions.length > 0) theadHtml += `<th scope="col">${frameworkText('actions')}</th>`;
         theadHtml += '</tr></thead>';
         let tbodyHtml = '<tbody>';
         tableBinding.data.forEach((row) => {

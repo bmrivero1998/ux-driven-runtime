@@ -269,6 +269,7 @@ export class FormStepper {
       } else {
         renderer.removeAttribute(item, 'aria-current');
       }
+      this.updateNavTitle(item.lastElementChild as HTMLElement, index);
     });
 
     this.options.container.querySelectorAll<HTMLElement>('[data-show-on-step]').forEach((element) => {
@@ -278,6 +279,16 @@ export class FormStepper {
         this.hide(element);
       }
     });
+  }
+
+  /** El título de un paso al que se puede volver es un botón, también con el teclado. El del actual conserva el foco si ya lo tenía. */
+  private updateNavTitle(title: HTMLElement, index: number): void {
+    const { renderer } = this.options;
+    if (index === this.currentIndex) renderer.setAttribute(title, 'tabindex', '-1');
+    else if (index <= this.furthestIndex) renderer.setAttribute(title, 'tabindex', '0');
+    else renderer.removeAttribute(title, 'tabindex');
+    if (index !== this.currentIndex && index <= this.furthestIndex) renderer.setAttribute(title, 'role', 'button');
+    else renderer.removeAttribute(title, 'role');
   }
 
   /**
@@ -327,7 +338,14 @@ export class FormStepper {
       renderer.appendChild(nav, item);
 
       // Volver a un paso ya alcanzado.
-      this.unlisteners.push(renderer.listen(item, 'click', () => this.goTo(index)));
+      this.unlisteners.push(
+        renderer.listen(item, 'click', () => this.goTo(index)),
+        renderer.listen(title, 'keydown', (event: KeyboardEvent) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault(); // la barra espaciadora desplazaría la página
+          this.goTo(index);
+        }),
+      );
       this.navItems.push(item);
     });
   }

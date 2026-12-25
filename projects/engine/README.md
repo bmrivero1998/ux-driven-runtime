@@ -48,6 +48,19 @@ const auth: HttpInterceptor = (request, next) => {
 
 Si usas `session` (ver `docs/session.md`), pon `sessionInterceptor`, de `@ux-driven-viewer/engine`: lleva la credencial y la renueva.
 
+## Idioma
+
+Los textos del motor están en español. En inglés:
+
+```ts
+import { i18n } from '@ux-driven-viewer/engine';
+import ux from '@ux-driven-viewer/engine/en';
+
+await i18n.configure({ locale: 'en', messages: { en: { ux } } });
+```
+
+Otro idioma, o cambiar un texto: ver [Idiomas](../../docs/i18n.md).
+
 ## Documentación
 
 - [Formato del JSON](../../docs/schema.md)

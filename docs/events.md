@@ -6,7 +6,7 @@ viewer.addEventListener('formSubmit', (e) => { /* data del form al hacer submit 
 viewer.addEventListener('actionTriggered', (e) => {
   // e.detail = { action, sourceId, clickedElement, originalEvent, context: { formValue, formValid } }
 });
-viewer.addEventListener('errorOccurred', (e) => { /* string con el error */ });
+viewer.addEventListener('errorOccurred', (e) => { /* string con el error; e.code dice de qué tipo es */ });
 viewer.addEventListener('modalResult', (e) => { /* data devuelta por un modal al cerrarse */ });
 viewer.addEventListener('fileSelected', (e) => {
   // e.detail = { controlName, file, formId, isMultiple }

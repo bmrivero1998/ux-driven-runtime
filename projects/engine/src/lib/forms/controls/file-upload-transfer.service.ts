@@ -3,6 +3,7 @@ import { Observable, combineLatest, distinctUntilChanged, map, startWith, catchE
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
 import { customUploader } from '../../extensions/registry';
 import { FileUploadConfig, FileUploader, UploadValues } from '../../models/form-field-mapping.model';
+import { text } from '../../i18n/i18n';
 import { valueAt } from '../../util/value-at';
 import { resolveTrustedUrl } from './trusted-url';
 
@@ -15,11 +16,12 @@ export interface UploadState {
   result?: unknown;
 }
 
-/** La subida no se pudo hacer. `message` está listo para mostrarse al usuario. */
+/** La subida no se pudo hacer. `message` está listo para mostrarse al usuario; si es una función, sigue al idioma actual. */
 export class FileUploadError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string | (() => string)) {
+    super(typeof message === 'string' ? message : undefined);
     this.name = 'FileUploadError';
+    if (typeof message === 'function') Object.defineProperty(this, 'message', { get: message });
   }
 }
 
@@ -41,8 +43,8 @@ export class FileUploadTransferService {
   public resolveUrl(url: string, extraOrigins: string[] = []): string {
     try {
       return resolveTrustedUrl(url, this.config, extraOrigins, 'subida');
-    } catch (error) {
-      throw new FileUploadError(error instanceof Error ? error.message : 'La URL de subida no es válida.');
+    } catch {
+      throw new FileUploadError(() => text(url?.trim() ? 'file.untrustedUrl' : 'file.noUrl'));
     }
   }
 
@@ -133,7 +135,7 @@ export class FileUploadTransferService {
       const response = this.parseBody(event.body);
       const result = resultPath ? valueAt(response, resultPath) : response;
       if (resultPath && result === undefined) {
-        throw new FileUploadError(`No se pudo subir "${file.name}": la respuesta del servidor no trae "${resultPath}".`);
+        throw new FileUploadError(() => text('file.noPath', { name: file.name, path: resultPath }));
       }
       return { loaded: file.size, total: file.size, done: true, result };
     }
@@ -143,18 +145,21 @@ export class FileUploadTransferService {
   private toUploadError(error: unknown, file: File, errorPath: string | undefined): FileUploadError {
     if (error instanceof FileUploadError) return error;
 
+    const localized = (key: 'offline' | 'rejectedSize' | 'rejectedType' | 'forbidden' | 'failedStatus' | 'failed', status?: number) =>
+      new FileUploadError(() => text(`file.${key}`, { name: file.name, status }));
+
     if (error instanceof HttpErrorResponse) {
       const reason = errorPath && typeof error.error === 'string' ? valueAt(this.parseBody(error.error), errorPath) : undefined;
       if (typeof reason === 'string' && reason) return new FileUploadError(reason);
-      if (error.status === 0) return new FileUploadError(`No se pudo subir "${file.name}": sin conexión con el servidor.`);
-      if (error.status === 413) return new FileUploadError(`El servidor rechazó "${file.name}": el archivo es demasiado grande.`);
-      if (error.status === 415) return new FileUploadError(`El servidor rechazó "${file.name}": tipo de archivo no admitido.`);
-      if (error.status === 401 || error.status === 403) return new FileUploadError(`No tienes permiso para subir "${file.name}".`);
-      return new FileUploadError(`No se pudo subir "${file.name}" (HTTP ${error.status}).`);
+      if (error.status === 0) return localized('offline');
+      if (error.status === 413) return localized('rejectedSize');
+      if (error.status === 415) return localized('rejectedType');
+      if (error.status === 401 || error.status === 403) return localized('forbidden');
+      return localized('failedStatus', error.status);
     }
     // El motivo que da la función de la página. Los que lanza el navegador (`fetch` sin red) no son para el usuario.
     if (error instanceof Error && !(error instanceof TypeError || error instanceof DOMException) && error.message) return new FileUploadError(error.message);
-    return new FileUploadError(`No se pudo subir "${file.name}".`);
+    return localized('failed');
   }
 
   /** JSON si lo es, texto si no, `null` si la respuesta viene vacía. */

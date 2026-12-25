@@ -4,7 +4,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { BuildError, WIDGET_URL, bundleApp, formatProblem } = require('./bundle');
+const { BuildError, WIDGET_URL, bundleApp, formatProblem, languageFile } = require('./bundle');
 const { injectHead } = require('./html');
 const { createServer, isFile, listen, sendFile, serveApp, useProxy } = require('./http');
 
@@ -98,7 +98,8 @@ async function startDevServer({ app, out, widget, widgetUrl = WIDGET_URL, port =
       return;
     }
     if (pathname === '/__dev.js') return sendFile(res, path.join(__dirname, 'dev-client.js'));
-    if (pathname === widgetUrl) return sendFile(res, widget);
+    const file = pathname === widgetUrl ? widget : languageFile(pathname, widget);
+    if (file) return sendFile(res, file);
     if (!useProxy(proxy, req, res)) serveApp(app, req, res, { html });
   });
 

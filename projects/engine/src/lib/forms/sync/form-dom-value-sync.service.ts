@@ -4,20 +4,12 @@ import { FormFieldMapping } from '../../models/form-field-mapping.model';
 import { DYNAMIC_CONFIG } from '../../config/dynamic-config.token';
 import { FormSpecialControlsService } from '../controls/form-special-controls.service';
 import { InputMaskingService } from '../controls/input-masking.service';
+import { es } from '../../i18n/es';
+import { text } from '../../i18n/i18n';
 
-/** Mensajes de último recurso, indexados por la clave del error en minúsculas. */
-const SYSTEM_DEFAULT_ERROR_MESSAGES: Record<string, string> = {
-  required: 'Este campo es obligatorio.',
-  email: 'Formato de correo inválido.',
-  minlength: 'El texto es muy corto.',
-  maxlength: 'El texto es muy largo.',
-  pattern: 'El formato no es válido.',
-  min: 'El valor es menor al mínimo permitido.',
-  max: 'El valor es mayor al máximo permitido.',
-  matchvalue: 'El valor no es el esperado.',
-  matchcontrol: 'Los valores no coinciden.',
-  generic: 'Entrada inválida.',
-};
+/** Mensaje de último recurso, por la clave del error en minúsculas. Recibe lo que informa el validador: `{requiredLength}`, por ejemplo. */
+const defaultMessage = (key: string, details?: unknown): string | undefined =>
+  Object.hasOwn(es.errors, key) ? text(`errors.${key as keyof typeof es.errors}`, Object(details)) : undefined;
 
 /**
  * Sincronización bidireccional de valores entre el DOM y un FormControl:
@@ -537,9 +529,9 @@ export class FormDomValueSyncService {
       fromErrorItself ||
       defaults?.[key] ||
       defaults?.[errorKey] ||
-      SYSTEM_DEFAULT_ERROR_MESSAGES[key] ||
+      defaultMessage(key, errorValue) ||
       defaults?.['generic'] ||
-      SYSTEM_DEFAULT_ERROR_MESSAGES['generic']
+      text('errors.generic')
     );
   }
 }

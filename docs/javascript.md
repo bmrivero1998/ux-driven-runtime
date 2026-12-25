@@ -45,7 +45,7 @@ export const actions = {
 | `template` | **Obligatoria.** El HTML, como texto o como [función](#listas-y-condiciones). |
 | `data` | Los datos de la pantalla. En el HTML se escriben `{{ titulo }}` o `{{ cliente.nombre }}`, y se escapan. |
 | `styles` | CSS que solo afecta a esta pantalla. |
-| `fields` | Los campos del formulario, por su nombre. Se colocan con `{{ fields.correo }}`. Aceptan las opciones de los [componentes](components.md) `input`, `select`, `checkbox`, `radio` y `file`; `type` es `input` si no se indica. |
+| `fields` | Los campos del formulario, por su nombre. Se colocan con `{{ fields.correo }}`. Aceptan las opciones de los [componentes](components.md) `input`, `select`, `checkbox`, `radio` y `file`; `type` es `input` si no se indica. También puede ser una función que recibe los datos y `t`, para [traducir](i18n.md) las etiquetas. |
 | `actions` | Qué hace cada botón, por el nombre de su `data-dynamic-action`. Reciben lo mismo que las [acciones registradas](#acciones). `load` se ejecuta al abrir la pantalla y `submit`, al enviar el formulario si es válido. Pueden ir en [su propio archivo](apps.md#dónde-va-la-lógica). |
 | `title` | Título de la pestaña, en una [app con rutas](apps.md). |
 | `id` | Identifica el formulario en `formSubmit`. Por defecto, `screen`. Dale uno distinto a cada pantalla. |

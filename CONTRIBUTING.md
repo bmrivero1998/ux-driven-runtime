@@ -76,11 +76,15 @@ npm run mock-api           # API de demostración (puerto 3001); `npm start` y e
 
 `scripts/build.js` lo empaqueta con esbuild en un solo script que se registra al cargarse. Las librerías (`dist/core`, `dist/engine`) salen como módulos ES con sus tipos.
 
+### Los textos que ve el usuario
+
+Están todos en `projects/engine/src/lib/i18n/es.ts` y se leen con `text('clave')`. Uno nuevo se escribe ahí y en `en.ts`: si falta en uno, no compila. `en.ts` se publica aparte (`ux-driven-viewer.en.js`) y no debe importarse desde el motor ni el runtime. Los avisos de la consola se escriben directamente, en español.
+
 ### Las herramientas de una app
 
 El servidor de desarrollo, la compilación y la vista previa están en `scripts/lib/` como funciones (`startDevServer`, `buildApp`, `startPreview`) que reciben la carpeta de la app, la de salida, el puerto y el archivo del widget. No saben nada de este repositorio: `scripts/serve.js`, `build.js` y `preview.js` solo les pasan sus rutas y, en desarrollo, compilan el widget desde TypeScript. Su uso está en [docs/tools.md](docs/tools.md).
 
-`scripts/lib/dev-client.js` es lo que muestra los errores en la página. Lo añade el servidor de desarrollo; no va en el widget ni en lo publicado. Si cambias el texto de un aviso del motor, revisa las expresiones con las que decide qué mostrar.
+`scripts/lib/dev-client.js` es lo que muestra los errores en la página. Lo añade el servidor de desarrollo; no va en el widget ni en lo publicado. Los errores que el usuario ya ve los reconoce por el [`code`](docs/errors.md#eventcode) del evento. Si cambias el texto de un aviso para quien programa, revisa sus expresiones.
 
 ### Cómo se ejecutan las pruebas
 

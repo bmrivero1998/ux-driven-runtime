@@ -8,6 +8,7 @@
     "paths": {
       "@ux-driven-viewer/core": ["./projects/core/src/public-api.ts"],
       "@ux-driven-viewer/core/testing": ["./projects/core/testing/src/public-api.ts"],
+      "@ux-driven-viewer/engine/en": ["./projects/engine/src/en.ts"],
       "@ux-driven-viewer/engine/authoring": ["./projects/engine/src/authoring.ts"],
       "@ux-driven-viewer/engine": ["./projects/engine/src/public-api.ts"]
     },

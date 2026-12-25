@@ -17,7 +17,7 @@ export const COMPONENT_STYLES = `
   background-color: transparent; border: 1px solid #868e96; border-radius: 6px;
 }
 :where(.ux-input[aria-invalid="true"]) { border-color: #b02a37; }
-:where(.ux-check-input) { margin: 0 8px 0 0; }
+:where(.ux-check-input) { margin: 0; margin-inline-end: 8px; }
 :where(.ux-help, .ux-field-error) { display: block; margin-top: 4px; font-size: 0.875em; }
 :where(.ux-help) { opacity: 0.75; }
 :where(.ux-field-error:empty) { display: none; }
@@ -26,7 +26,7 @@ export const COMPONENT_STYLES = `
 :where(.ux-progress:not([hidden])) { display: block; box-sizing: border-box; width: 100%; margin-top: 8px; accent-color: #0b5ed7; }
 :where(.ux-files) { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; }
 :where(.ux-files > ul) { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
-:where(.ux-files > ul:not(:empty)) { margin-right: 12px; }
+:where(.ux-files > ul:not(:empty)) { margin-inline-end: 12px; }
 :where(.ux-files:has(li, button:not([hidden]))) { margin-top: 8px; }
 :where(.ux-steps-nav) { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; list-style: none; }
 :where(.ux-steps-nav > li) { display: flex; align-items: center; gap: 8px; }
@@ -40,11 +40,11 @@ export const COMPONENT_STYLES = `
 :where(.ux-step:focus) { outline: none; }
 :where(.ux-table-scroll) { max-width: 100%; overflow-x: auto; }
 :where(.ux-table) { width: 100%; border-collapse: collapse; }
-:where(.ux-table caption) { padding: 8px 0; text-align: left; font-weight: 600; }
-:where(.ux-table :is(th, td)) { padding: 8px 12px; text-align: left; vertical-align: middle; border-bottom: 1px solid #ced4da; }
+:where(.ux-table caption) { padding: 8px 0; text-align: start; font-weight: 600; }
+:where(.ux-table :is(th, td)) { padding: 8px 12px; text-align: start; vertical-align: middle; border-bottom: 1px solid #ced4da; }
 :where(.ux-table tbody th) { font-weight: inherit; }
 :where(.ux-table .ux-center) { text-align: center; }
-:where(.ux-table .ux-right) { text-align: right; }
+:where(.ux-table .ux-right) { text-align: end; }
 :where(.ux-table .ux-nowrap) { white-space: nowrap; }
 :where(.ux-table .ux-empty) { padding: 24px 12px; text-align: center; }
 :where(.ux-button) {

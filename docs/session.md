@@ -137,6 +137,8 @@ session: { mode: 'cookie', storage: 'local', login: ({ nombre }) => ({ user: { n
 
 ## Opciones
 
+Un `mode` o un `storage` que no existe se avisa en la consola y se usa el valor por defecto.
+
 | Opción | Por defecto | |
 |---|---|---|
 | `mode` | `'token'` | `'cookie'`: la credencial la lleva el navegador. |

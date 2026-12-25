@@ -23,8 +23,8 @@ export interface GuardedRoute {
 export type RouteTarget = ScreenSource | GuardedRoute;
 
 export const FORBIDDEN: ScreenModule = {
-  title: 'Sin permiso',
-  template: '<h1>No tienes permiso para ver esta página</h1><p><a href="/">Ir al inicio</a></p>',
+  title: '{{ t.ux.app.forbiddenTitle }}',
+  template: '<h1>{{ t.ux.app.forbidden }}</h1><p><a href="/">{{ t.ux.app.home }}</a></p>',
 };
 
 export const toGuarded = (target: RouteTarget): GuardedRoute => ('screen' in target ? target : { screen: target });

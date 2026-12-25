@@ -142,7 +142,7 @@ De cada `step`, `title` y `children` son obligatorios. Su `id` es el que llega e
 | `rows` | **Obligatorio.** Los datos, una lista de objetos. |
 | `actions` | Botones de cada fila: `text`, `action`, `variant` y `params`. |
 | `caption`, `empty`, `actionsLabel` | Título de la tabla, texto cuando no hay filas ("No hay datos.") y título de la columna de botones ("Acciones"). |
-| `locale` | Idioma de los formatos, por ejemplo `es-MX`. Por defecto, el `lang` de la página. |
+| `locale` | Idioma de los formatos, por ejemplo `es-MX`. Por defecto, el [idioma](i18n.md) de la app o, si no se configura, el `lang` de la página. |
 
 - `format` puede ser `number`, `money` (con `currency`), `date` o `datetime`. Lo que no se pueda interpretar se muestra tal cual.
 - Una acción recibe en `params` el `id` de la fila. Para enviar otros datos: `"params": { "codigo": "sku" }` manda el `sku` de la fila como `codigo`.

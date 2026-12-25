@@ -38,6 +38,7 @@ UXDriven.createApp({
 | `shared` | Datos sueltos comunes a todas las pantallas. Se pierden al recargar la página. |
 | `http` | Tu API: `{ baseUrl: '/api' }`. Ver [Llamar a tu API](http.md). |
 | `session` | Cómo entra el usuario. Ver [Sesión y rutas privadas](session.md). |
+| `i18n` | El idioma y los textos. Ver [Idiomas](i18n.md). |
 | `stylesheets` | Hojas de estilo que se cargan al arrancar, por ejemplo la de Bootstrap. |
 | `base` | Si la app no está en la raíz del sitio, su carpeta: `/mi-app`. No hace falta si la [compilas con `BASE`](tools.md#en-una-carpeta-del-sitio). |
 

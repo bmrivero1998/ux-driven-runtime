@@ -39,6 +39,20 @@ describe('session', () => {
     sessionStorage.clear();
   });
 
+  it('avisa de un `mode` o un `storage` mal escrito, y solo entonces', async () => {
+    const warn = spyOn(console, 'warn');
+    await boot({ mode: 'cookies' as 'cookie', storage: 'localStorage' as 'local' }, () => json(null));
+    expect(warn.calls.allArgs().map(([message]) => message)).toEqual([
+      '"session.mode" no admite "cookies": se usa "token". Valen "token", "cookie".',
+      '"session.storage" no admite "localStorage": se usa "memory". Valen "memory", "session", "local".',
+    ]);
+    warn.calls.reset();
+    await boot({}, () => json(null));
+    await boot({ mode: 'cookie', storage: 'local' }, () => json(null));
+    await boot({ storage: { get: () => null, set: () => undefined, remove: () => undefined } }, () => json(null));
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   describe('un backend de cada tipo', () => {
     it('JWT en JSON: entra, envía el token, lo renueva una vez para varias peticiones y sale', async () => {
       let valid = 'a1';

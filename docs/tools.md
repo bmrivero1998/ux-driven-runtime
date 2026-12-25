@@ -61,7 +61,7 @@ Lo que escribas sustituye al valor por defecto; con `proxy: {}` no se reenvía n
 Con `npm start`, un panel en la parte de abajo de la página muestra lo que falla, con el archivo, la línea y el código:
 
 - Errores de sintaxis, y un `import` que no existe o no exporta lo que se pide. Se revisan al guardar, así que también se ven si la página queda en blanco. Salen además en la terminal.
-- Una pantalla mal escrita: un `{{ dato }}` que no existe, una constante con otro nombre, una ruta sin pantalla en una app sin `*`.
+- Una pantalla mal escrita: un `{{ dato }}` que no existe, una constante con otro nombre, una ruta sin pantalla en una app sin `*`, un [texto](i18n.md) que falta.
 - Una acción que falla, y cualquier error o promesa sin capturar.
 - Un script o una hoja de estilos que no carga.
 

@@ -26,15 +26,18 @@
   // --- Qué se muestra ---------------------------------------------------------
 
   const WIDGET = /\/ux-driven-viewer[^/]*\.js/;
-  /** Mensajes para quien usa la app, o que ya tienen su propia pantalla. No son errores de programación. */
-  const FOR_THE_USER = /^(El formulario contiene errores|Hay operaciones en curso|Intento de submit|Error cargando configuración dinámica)/;
-  /** Avisos del motor sobre una pantalla mal escrita. Los demás (guardado, librerías externas...) se quedan en la consola. */
-  const ABOUT_THE_CODE = /^(\[app\]|\[UXWidget\] La pantalla|SYNC_SVC|DynamicViewer )/;
+  /**
+   * El `code` de los avisos de `errorOccurred` que son para quien usa la app, o que ya tienen su propia
+   * pantalla (docs/errors.md). No son errores de programación. En la consola salen como `info`, que aquí no se mira.
+   */
+  const FOR_THE_USER = ['form-invalid', 'form-pending', 'load-failed'];
+  /** Avisos del motor sobre código mal escrito, que van siempre en español. Los demás (guardado, librerías externas...) se quedan en la consola. */
+  const ABOUT_THE_CODE = /^(\[app\]|\[i18n\] Falta|\[UXWidget\] La pantalla|SYNC_SVC|DynamicViewer |"session\.(mode|storage)")/;
   const PREFIX = /^(\[app\]|\[UXWidget\]( Error:)?|DynamicViewer \([^)]*\):|\[[\w-]+\])\s*/;
 
   function report(message, error, place) {
     const text = String(message || 'Error sin mensaje').replace(PREFIX, '').replace(PREFIX, '');
-    if (FOR_THE_USER.test(text) || error?.name === 'AbortError' || error?.name === 'HttpErrorResponse' ) return;
+    if (error?.name === 'AbortError' || error?.name === 'HttpErrorResponse') return;
     if (error?.name === 'HttpError' && error.kind === 'aborted') return; // la canceló la propia app
     // El mismo error llega por varios caminos: se queda con el texto más completo.
     let entry = entries.find(
@@ -73,7 +76,7 @@
   );
   window.addEventListener('unhandledrejection', ({ reason }) => report(isError(reason) ? reason.message : `Promesa rechazada: ${describe(reason)}`, reason));
   // No burbujea, pero en captura sí pasa por aquí.
-  window.addEventListener('errorOccurred', (event) => typeof event.detail === 'string' && report(event.detail), true);
+  window.addEventListener('errorOccurred', (event) => typeof event.detail === 'string' && !FOR_THE_USER.includes(event.code) && report(event.detail), true);
 
   for (const level of ['error', 'warn']) {
     const original = console[level];
