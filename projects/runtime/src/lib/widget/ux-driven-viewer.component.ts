@@ -23,11 +23,11 @@ import { Observable, Subscription, filter, finalize, take, debounceTime } from '
 // Imports de tu librería
 import { DynamicViewerComponent, ControlChangeEvent, DYNAMIC_CONFIG, resolveTrustedUrl, UntrustedUrlError } from '@ux-driven-viewer/engine';
 import { loadStylesheets, toUrlList } from '../styles/stylesheet-loader';
-import { ApiDrivenContent, DynamicClickPayload, ScreenModule, customAction } from '@ux-driven-viewer/engine';
+import { ApiDrivenContent, DynamicClickPayload, ScreenContext, ScreenModule, customAction } from '@ux-driven-viewer/engine';
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
 import { isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD_ACTION } from '../actions/action-names';
 import { runAction } from '../actions/run-action';
-import { ScreenInstance, importScreen } from '../screen/screen-instance';
+import { ScreenInstance, importScreen, standaloneContext } from '../screen/screen-instance';
 import { keepFocus } from '../screen/keep-focus';
 import { ModalService } from '../modal/modal.service';
 import { FilePayload, FileUploadChange, StepChange } from '@ux-driven-viewer/engine';
@@ -79,6 +79,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       apiUrl: true,
       localSchema: true,
       screen: true,
+      screenContext: true,
       externalForm: true,
       initialData: true,
       modalEndpoint: true,
@@ -125,6 +126,8 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   localSchema?: any;
   /** Un archivo de pantalla: su URL (del mismo origen) o el módulo ya importado. */
   screen?: string | ScreenModule;
+  /** Lo asigna `createApp`, antes que `screen`: la ruta, los datos compartidos y `go`. */
+  screenContext?: ScreenContext;
   externalForm?: FormGroup;
   initialData?: any;
 
@@ -258,6 +261,9 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   private backToTop: HTMLElement | null = null;
   private contentSubscribed = false;
   private destroyed = false;
+  /** Cambia cada vez que se pide otro contenido: descarta un archivo de pantalla que llega tarde. */
+  private screenRequest = 0;
+  private readonly ownContext = standaloneContext();
   private sections: ApiDrivenContent[] = [];
   /** El componente de cada sección en pantalla, por su identidad. */
   private readonly sectionRefs = new Map<string, ComponentRef<DynamicViewerComponent>>();
@@ -505,6 +511,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
     }
     else if (jsonChange && this.localSchema) {
        this.activeScreen = null;
+       this.screenRequest++;
        // Lo recibido se compara contra lo que ya hay en memoria: no se recarga
        // todo cada vez que el host vuelve a asignar localSchema.
        this.initialContentRequested = true;
@@ -686,16 +693,23 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   /** Carga un archivo de pantalla. También admite uno que exporte por defecto un arreglo de secciones. */
   private async openScreen(source: string | ScreenModule): Promise<void> {
     try {
-      const module = typeof source === 'string' ? await importScreen(source) : { ...source };
-      if (source !== this.screen) return; // mientras cargaba se pidió otra
+      const request = ++this.screenRequest;
+      const context = this.screenContext ?? this.ownContext;
+      const module = await (typeof source === 'string' ? importScreen(source) : { ...source });
+      if (request !== this.screenRequest || this.destroyed) return;
       if ('default' in module) {
         this.activeScreen = null;
         this.applyChange(this.dws.setLocalContent(module['default']));
         return;
       }
-      this.activeScreen = new ScreenInstance(module as unknown as ScreenModule);
-      const section = this.activeScreen.render((message) => this.errorOccurred.emit(message));
+      const screen = new ScreenInstance(module as unknown as ScreenModule, context);
+      const section = screen.render((message) => this.errorOccurred.emit(message));
+      this.activeScreen = screen;
+      // Otra pantalla empieza de cero, aunque tenga el mismo id que la anterior.
+      this.dws.clearContent();
       if (section) this.applyChange(this.dws.setLocalContent([section]));
+      this.changeDetector.detectChanges(); // `load` ya encuentra el formulario de esta pantalla
+      if (screen.action('load')) this.runCustomAction({ action: 'load' });
     } catch (error) {
       console.error('[UXWidget] Error:', error);
       const name = typeof source === 'string' ? ` "${source}"` : '';
@@ -770,11 +784,18 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
   /** Ejecuta la acción de la pantalla o, si no la tiene, la registrada con `UXDriven.action`. */
   private readonly runCustomAction = (payload: DynamicClickPayload): void => {
     const screen = this.activeScreen;
+    const context = this.screenContext ?? this.ownContext;
     const handler = screen?.action(payload.action) ?? customAction(payload.action);
     if (!handler) return;
     runAction(handler, payload, {
       viewer: this.hostRef.nativeElement,
       data: screen?.data ?? {},
+      shared: context.shared,
+      route: context.route,
+      // Una acción que termina cuando ya se cambió de pantalla no debe llevarse al usuario.
+      go: (path, options) => {
+        if (screen === this.activeScreen && !this.destroyed) context.go(path, options);
+      },
       onError: (message) => this.errorOccurred.emit(message),
       onChange: () => screen && this.updateScreen(screen),
     });

@@ -2,6 +2,7 @@
  * Compila el proyecto en `dist/`:
  *   node scripts/build.js            todo
  *   node scripts/build.js runtime    dist/elements/ux-driven-viewer.js  (el widget, un solo script)
+ *   node scripts/build.js app        dist/app                         (tu app con el widget, lista para publicar)
  *   node scripts/build.js libs       dist/core y dist/engine            (ES modules con tipos)
  */
 const { execFileSync } = require('child_process');
@@ -61,13 +62,23 @@ async function buildLibs() {
   fs.rmSync(types, { recursive: true, force: true });
 }
 
+/** `app/` tal cual más el widget: archivos estáticos que se suben a cualquier servidor. */
+async function buildApp() {
+  const out = from('dist/app');
+  fs.rmSync(out, { recursive: true, force: true });
+  fs.cpSync(from('app'), out, { recursive: true });
+  fs.copyFileSync(from('dist/elements/ux-driven-viewer.js'), path.join(out, 'ux-driven-viewer.js'));
+  console.log('dist/app');
+}
+
 module.exports = { widgetOptions };
 
 if (require.main === module) {
   const target = process.argv[2];
   (async () => {
     if (target !== 'libs') await buildRuntime();
-    if (target !== 'runtime') await buildLibs();
+    if (!target || target === 'app') await buildApp();
+    if (!target || target === 'libs') await buildLibs();
   })().catch((error) => {
     console.error(error.message);
     process.exit(1);

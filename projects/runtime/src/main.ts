@@ -1,12 +1,13 @@
 import { DYNAMIC_CONFIG } from '@ux-driven-viewer/engine';
-import * as UXDriven from '@ux-driven-viewer/engine/authoring';
+import * as authoring from '@ux-driven-viewer/engine/authoring';
 import { Injector, ROOT_PROVIDERS, createCustomElement } from '@ux-driven-viewer/core';
+import { createApp } from './lib/app/create-app';
 import { UXDrivenViewerWidgetComponent } from './lib/widget/ux-driven-viewer.component';
 
-/** Punto de entrada del runtime: registra `<ux-driven-viewer>` y publica `UXDriven` (pantallas en JS y extensiones). */
+/** Punto de entrada del runtime: registra `<ux-driven-viewer>` y publica `UXDriven` (pantallas en JS, extensiones y apps). */
 const TAG = 'ux-driven-viewer';
 
-Object.assign(globalThis, { UXDriven });
+Object.assign(globalThis, { UXDriven: { ...authoring, createApp } });
 
 // La página puede cargar el script dos veces; registrar dos veces lanza un error.
 if (!customElements.get(TAG)) {

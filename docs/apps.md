@@ -1,0 +1,106 @@
+# Crear una app
+
+`npm start` levanta la app de la carpeta `app/` en http://localhost:4200 y recarga la página al guardar. Edítala directamente: es la plantilla de tu proyecto.
+
+```
+app/
+├── index.html      La página. Lo que va fuera de #app (menú, pie) se ve en todas las pantallas.
+├── index.js        La configuración: rutas, datos compartidos, estilos.
+├── styles.css      Estilos de toda la app.
+├── screens/        Lo que se ve: plantilla, estilos, campos y datos iniciales.
+├── controllers/    La lógica de cada pantalla.
+└── services/       De dónde salen los datos (tu API).
+```
+
+## `index.js`
+
+```js
+UXDriven.createApp({
+  root: '#app',
+  title: 'Mi tienda',
+  routes: {
+    '/': () => import('./screens/inicio.js'),
+    '/producto/:id': () => import('./screens/producto.js'),
+    '*': () => import('./screens/no-encontrada.js'),
+  },
+  shared: { nombre: '' },
+});
+```
+
+| Opción | Qué es |
+|---|---|
+| `routes` | **Obligatoria.** Cada URL con su [archivo de pantalla](javascript.md#archivo-de-pantalla). `:id` es una parte variable y `*`, lo que no coincide con ninguna. Con `() => import(...)` cada pantalla se descarga al abrirla. |
+| `root` | Dónde se pinta. Por defecto, `#app`. |
+| `title` | Nombre de la app. Se une al `title` de cada pantalla en la pestaña. |
+| `shared` | Datos comunes a todas las pantallas. Se pierden al recargar la página. |
+| `stylesheets` | Hojas de estilo que se cargan al arrancar, por ejemplo la de Bootstrap. |
+| `base` | Si la app no está en la raíz del sitio, su carpeta: `/mi-app`. |
+
+## Dónde va la lógica
+
+La pantalla dice **qué se ve** y el controlador **qué pasa**. Cada función que exporta el controlador es una acción:
+
+```js
+// controllers/producto.js
+import { buscar } from '../services/productos.js';
+
+export async function load({ data, route }) {
+  data.producto = await buscar(route.params.id);
+}
+
+export function sumar({ data }) {
+  data.cantidad++;
+}
+```
+
+La pantalla lo conecta con una línea:
+
+```js
+// screens/producto.js
+export const data = { producto: {}, cantidad: 1 };
+export const template = `... <button type="button" data-dynamic-action="sumar">Agregar</button>`;
+export * as actions from '../controllers/producto.js';
+```
+
+Dos nombres son especiales:
+
+- **`load`** se ejecuta al abrir la pantalla. Es el sitio para pedir datos. Mientras tanto se ve la pantalla con su `data` inicial.
+- **`submit`** se ejecuta al enviar el formulario, solo si es válido.
+
+El resto las llama el botón con ese `data-dynamic-action`. Al cambiar `data` o `shared`, la pantalla se actualiza sola.
+
+| Recibe | Qué es |
+|---|---|
+| `data` | Los datos de la pantalla. Empiezan de cero cada vez que se abre. |
+| `shared` | Los datos comunes a toda la app. |
+| `values`, `valid` | Lo escrito en el formulario, y si es válido. |
+| `params` | Los `data-*` del botón pulsado. |
+| `route` | La URL actual: `route.params.id`, `route.query.pagina`, `route.path`. |
+| `go(ruta)` | Cambia de pantalla. Con `{ replace: true }` no deja la actual en el historial. |
+
+Deja las peticiones en `services/`: así dos controladores usan la misma y, si cambia tu API, se toca un solo archivo. Si una pantalla tiene poca lógica, puedes escribir `actions` en ella y ahorrarte el controlador.
+
+## Navegar
+
+- Con un enlace normal: `<a href="/contacto">`. Funciona en las plantillas y en `index.html`. Los del menú que llevan a la pantalla abierta reciben `aria-current="page"`, para poder resaltarlos.
+- Desde la lógica: `go('/gracias')`.
+
+Los botones Atrás y Adelante funcionan, y recuperan la posición del scroll. Si el usuario cambia de pantalla antes de que termine una acción, su `go` ya no tiene efecto.
+
+En la plantilla puedes usar `{{ route.params.id }}` y `{{ shared.nombre }}`.
+
+## Llamar a tu API
+
+Durante el desarrollo, las peticiones a `/api/...` se envían a `http://localhost:3001`. En producción, sirve `/api` desde el mismo dominio o usa la URL completa de tu API.
+
+## Publicar
+
+```bash
+npm run build:app
+```
+
+Genera `dist/app`: archivos estáticos que puedes subir a cualquier servidor. Como cada pantalla tiene su URL, el servidor debe responder `index.html` cuando la ruta no es un archivo; casi todos lo tienen como opción ("SPA" o "single-page app"). Sin eso, recargar en `/contacto` da 404.
+
+---
+
+[← Volver al índice de documentación](../README.md#documentación)

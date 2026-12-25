@@ -4,7 +4,7 @@
  *   - `GET /api/ciudades?q=...`  sugerencias para el autocompletado
  *
  *   npm run mock-api          # escucha en http://localhost:3001
- *   npm start                 # el playground redirige /api a ese puerto (ver scripts/serve.js)
+ *   npm run playground        # redirige /api a ese puerto (ver scripts/serve.js)
  *
  * Lee el cuerpo despacio (64 KB cada 80 ms) para que el avance se vea incluso
  * con archivos pequeños. Respuestas especiales según el nombre del archivo:

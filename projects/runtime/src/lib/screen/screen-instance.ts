@@ -1,4 +1,4 @@
-import { ActionHandler, ApiDrivenContent, SCREEN_NAMES, ScreenModule, screen, screenId } from '@ux-driven-viewer/engine';
+import { ActionHandler, ApiDrivenContent, SCREEN_NAMES, ScreenContext, ScreenModule, screen, screenId, screenTitle } from '@ux-driven-viewer/engine';
 
 /** Una pantalla abierta: su copia de `data`, que las acciones cambian, y lo último que pintó. */
 export class ScreenInstance {
@@ -6,7 +6,10 @@ export class ScreenInstance {
   readonly data: Record<string, any>;
   private painted = '';
 
-  constructor(private readonly module: ScreenModule) {
+  constructor(
+    private readonly module: ScreenModule,
+    private readonly context: ScreenContext,
+  ) {
     this.id = screenId(module);
     this.data = copy(module.data ?? {});
     const unknown = Object.keys(module).filter((name) => !SCREEN_NAMES.includes(name));
@@ -22,13 +25,23 @@ export class ScreenInstance {
 
   /** La sección con los datos actuales, o `null` si se vería igual que ahora. */
   render(onError: (message: string) => void): ApiDrivenContent | null {
-    const section = screen(this.module, this.data, onError);
+    const { route, shared, setTitle } = this.context;
+    const scope = { ...this.data, route, shared };
+    const section = screen(this.module, scope, onError);
+    setTitle?.(screenTitle(this.module, scope));
     const painted = JSON.stringify(section);
     if (painted === this.painted) return null;
     this.painted = painted;
     return section;
   }
 }
+
+/** Sin app: no hay rutas, y `go` es una navegación normal del navegador. */
+export const standaloneContext = (): ScreenContext => ({
+  route: { path: location.pathname, params: {}, query: Object.fromEntries(new URLSearchParams(location.search)) },
+  shared: {},
+  go: (path) => location.assign(path),
+});
 
 /** El módulo se comparte entre visores y no debe cambiar: cada uno trabaja sobre su copia. */
 function copy(data: Record<string, any>): Record<string, any> {

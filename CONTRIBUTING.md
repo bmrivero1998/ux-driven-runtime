@@ -7,7 +7,7 @@ Requiere Node 20 o superior.
 ```bash
 npm install
 npx playwright install chromium    # una sola vez: las pruebas corren en Chromium
-npm start    # playground en http://localhost:4200
+npm run playground    # ejemplos y visor de eventos en http://localhost:4200
 ```
 
 ## Estructura del repositorio
@@ -18,6 +18,7 @@ npm start    # playground en http://localhost:4200
 | `projects/engine` | El motor de render y formularios. | `core`, siempre vía `@ux-driven-viewer/core`. |
 | `projects/runtime` | El custom element `<ux-driven-viewer>`: widget, carga de contenido, modal. | `core` y `engine`, por su nombre de paquete. |
 | `projects/playground` | Página host para desarrollar y probar. | `runtime`. |
+| `app` | Plantilla de una app con rutas. Es lo que levanta `npm start`. | Nada: usa el global `UXDriven`. |
 | `examples` | Esquemas JSON y hosts de ejemplo. | — |
 | `docs` | Documentación de uso. | — |
 | `scripts` | Scripts de build. | — |
@@ -90,6 +91,7 @@ npm run test:e2e
 ```
 
 - Usa la librería `playwright` con el runner de Node (`node --test`), sin `@playwright/test` ni trazas. Los tests corren en serie.
+- `e2e/app.e2e.test.js` prueba `createApp` con la app de `app/`, compilada en `dist/app`.
 - `e2e/server.js` sirve la página host (`e2e/host/index.html`), el bundle, `examples/schemas` y reutiliza `scripts/mock-api.js`; escucha en un puerto libre, no hay que arrancar nada aparte.
 - Si tu Chromium está en otra ruta, define `PW_CHROMIUM_PATH=/ruta/al/chromium`.
 - Si cambias el código del widget, reconstruye (`npm run build`) antes de volver a ejecutarlas: si no, prueban el bundle viejo.

@@ -36,7 +36,25 @@ export interface ComponentDefinition<P extends object = ComponentProps> {
  */
 export type CustomValidator = (value: any, option: any, control: AbstractControl) => boolean | string | null | undefined;
 
-export interface ActionContext {
+/** La pantalla abierta, cuando la app usa rutas (`UXDriven.createApp`). */
+export interface ScreenRoute {
+  path: string;
+  /** Los `:param` de la ruta: en `/producto/:id`, `params.id`. */
+  params: Record<string, string>;
+  /** Lo que va tras `?` en la URL. */
+  query: Record<string, string>;
+}
+
+/** Lo que una app da a sus pantallas. */
+export interface ScreenContext {
+  route: ScreenRoute;
+  /** Datos comunes a todas las pantallas. */
+  shared: Record<string, any>;
+  go: (path: string, options?: { replace?: boolean }) => void;
+  setTitle?: (title: string) => void;
+}
+
+export interface ActionContext extends Omit<ScreenContext, 'setTitle'> {
   action: string;
   /** Atributos `data-*` del botón. */
   params: Record<string, string>;

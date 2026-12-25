@@ -17,6 +17,8 @@ export type ScreenField =
  * estos nombres. Solo `template` es obligatoria. Ver `docs/javascript.md`.
  */
 export interface ScreenModule {
+  /** Título de la pestaña, en una app con rutas. Admite `{{ dato }}`. */
+  title?: string;
   /** Identifica la pantalla y su formulario. Por defecto `screen`. */
   id?: string;
   data?: Record<string, any>;
@@ -24,11 +26,11 @@ export interface ScreenModule {
   /** Texto con `{{ dato }}`, o una función si necesitas listas o condiciones. */
   template: string | ((data: any) => Content);
   fields?: Record<string, ScreenField>;
-  /** Por el nombre del botón. `submit` se ejecuta al enviar un formulario válido. */
+  /** Por el nombre del botón. `load` se ejecuta al abrir la pantalla y `submit`, al enviar un formulario válido. */
   actions?: Record<string, ActionHandler>;
 }
 
-export const SCREEN_NAMES = ['id', 'data', 'styles', 'template', 'fields', 'actions'];
+export const SCREEN_NAMES = ['id', 'title', 'data', 'styles', 'template', 'fields', 'actions'];
 export const screenId = (module: ScreenModule): string => module.id || 'screen';
 
 /**
@@ -69,6 +71,10 @@ function interpolate(template: string, scope: Record<string, unknown>, onError: 
   return html(Object.assign(texts, { raw: texts }), ...values);
 }
 
+/** El título con sus datos, como texto (no es HTML). */
+export const screenTitle = (module: ScreenModule, data: Record<string, unknown>): string =>
+  (module.title ?? '').replace(/\{\{(.*?)\}\}/gs, (_, path) => String(read(path.trim(), data, () => undefined) ?? ''));
+
 function read(path: string, scope: Record<string, unknown>, onError: (message: string) => void): Content {
   if (!/^[\p{L}\p{N}_$]+(\.[\p{L}\p{N}_$]+)*$/u.test(path)) {
     onError(`"{{ ${path} }}" no es válido: solo admite el nombre de un dato. Para lógica, escribe "template" como función.`);
@@ -77,7 +83,7 @@ function read(path: string, scope: Record<string, unknown>, onError: (message: s
   let value: unknown = scope;
   for (const key of path.split('.')) {
     if (typeof value !== 'object' || value === null || !Object.hasOwn(value, key)) {
-      onError(`"{{ ${path} }}" no existe en "data" ni en "fields".`);
+      onError(`"{{ ${path} }}" no existe: no está en "data" ni en "fields".`);
       return '';
     }
     value = (value as Record<string, unknown>)[key];

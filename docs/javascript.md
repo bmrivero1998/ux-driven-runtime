@@ -3,6 +3,7 @@
 Hay dos formas de escribir una pantalla en un archivo `.js`:
 
 - **[Archivo de pantalla](#archivo-de-pantalla)**: constantes con nombres fijos. Es la más sencilla, y la pantalla se actualiza sola.
+  Para unir varias con rutas, ver [Crear una app](apps.md).
 - **[Con funciones](#con-funciones)**: `section(...)`, `input(...)`… Para pantallas de varias secciones, o para generar el JSON en un backend.
 
 ## Archivo de pantalla
@@ -45,7 +46,8 @@ export const actions = {
 | `data` | Los datos de la pantalla. En el HTML se escriben `{{ titulo }}` o `{{ cliente.nombre }}`, y se escapan. |
 | `styles` | CSS que solo afecta a esta pantalla. |
 | `fields` | Los campos del formulario, por su nombre. Se colocan con `{{ fields.correo }}`. Aceptan las opciones de los [componentes](components.md) `input`, `select` y `checkbox`; `type` es `input` si no se indica. |
-| `actions` | Qué hace cada botón, por el nombre de su `data-dynamic-action`. Reciben lo mismo que las [acciones registradas](#acciones). `submit` se ejecuta al enviar el formulario, si es válido. |
+| `actions` | Qué hace cada botón, por el nombre de su `data-dynamic-action`. Reciben lo mismo que las [acciones registradas](#acciones). `load` se ejecuta al abrir la pantalla y `submit`, al enviar el formulario si es válido. Pueden ir en [su propio archivo](apps.md#dónde-va-la-lógica). |
+| `title` | Título de la pestaña, en una [app con rutas](apps.md). |
 | `id` | Identifica el formulario en `formSubmit`. Por defecto, `screen`. Dale uno distinto a cada pantalla. |
 
 **Cambia `data` y la pantalla se actualiza sola** cuando la acción termina. Si la acción es `async`, se actualiza también en el primer `await`, así que puedes mostrar "Cargando…" mientras esperas. Se conserva lo escrito en el formulario y el foco.
@@ -231,6 +233,7 @@ UXDriven.action('agregar', async ({ params, values, viewer }) => {
 |---|---|
 | `params` | Los `data-*` del botón, siempre como texto. |
 | `data` | Los datos del [archivo de pantalla](#archivo-de-pantalla), si se usa uno. |
+| `route`, `shared`, `go` | La URL, los datos comunes y el cambio de pantalla, en una [app con rutas](apps.md). |
 | `values`, `valid` | Valores del formulario de la sección, y si es válido. |
 | `element`, `viewer` | El botón y el `<ux-driven-viewer>` ([`updateSections`, `refresh`](updating-content.md)). |
 

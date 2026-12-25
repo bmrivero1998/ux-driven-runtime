@@ -1,6 +1,6 @@
-import { ActionContext, ActionHandler, DynamicClickPayload } from '@ux-driven-viewer/engine';
+import { ActionContext, ActionHandler, DynamicClickPayload, ScreenContext } from '@ux-driven-viewer/engine';
 
-export interface ActionHost {
+export interface ActionHost extends Omit<ScreenContext, 'setTitle'> {
   viewer: HTMLElement;
   /** Los datos de la pantalla, que la acción puede cambiar. */
   data: Record<string, any>;
@@ -21,6 +21,9 @@ export function runAction(handler: ActionHandler, payload: DynamicClickPayload, 
       action: payload.action,
       params: params as Record<string, string>,
       data: host.data,
+      shared: host.shared,
+      route: host.route,
+      go: host.go,
       values: payload.formData ?? {},
       valid: payload.formIsValid ?? true,
       element: payload.clickedElement,

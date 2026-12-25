@@ -3,9 +3,11 @@
   "version": "1.0.0",
   "description": "Motor de UI dinámica (Backend-Driven UI) empaquetado como custom element, sin dependencias de un framework.",
   "scripts": {
-    "start": "node scripts/serve.js",
+    "start": "node scripts/serve.js app",
+    "playground": "node scripts/serve.js playground",
     "build": "npm run typecheck && node scripts/build.js",
     "build:libs": "node scripts/build.js libs",
+    "build:app": "node scripts/build.js app",
     "build:runtime": "node scripts/build.js runtime",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node scripts/test.js",
@@ -14,7 +16,7 @@
     "test:runtime": "node scripts/test.js runtime",
     "test:ci": "node scripts/test.js",
     "mock-api": "node scripts/mock-api.js",
-    "test:e2e": "node --test e2e/viewer.e2e.test.js"
+    "test:e2e": "node --test e2e/viewer.e2e.test.js e2e/app.e2e.test.js"
   },
   "private": true,
   "dependencies": {

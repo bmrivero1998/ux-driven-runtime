@@ -15,6 +15,8 @@ export type {
   CustomValidator,
   PropDefinition,
   PropType,
+  ScreenContext,
+  ScreenRoute,
 } from './lib/extensions/registry';
 export type * from './lib/models/component.model';
 export type { ApiDrivenContent } from './lib/models/dynamic-content.model';

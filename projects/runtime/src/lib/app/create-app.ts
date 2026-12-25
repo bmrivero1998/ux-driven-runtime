@@ -1,0 +1,167 @@
+import { ScreenContext, ScreenModule, ScreenRoute } from '@ux-driven-viewer/engine';
+import { RouteTable } from './routes';
+
+/** Una pantalla ya importada o, mejor, cómo importarla: así se descarga solo al abrirla. */
+export type RouteTarget = ScreenModule | (() => ScreenModule | Promise<ScreenModule>);
+
+export interface AppConfig {
+  /** Las pantallas por su ruta: `/`, `/producto/:id`, y `*` para "no encontrada". */
+  routes: Record<string, RouteTarget>;
+  /** Dónde se pinta. Por defecto `#app`. */
+  root?: string | HTMLElement;
+  /** Datos que comparten todas las pantallas. */
+  shared?: Record<string, any>;
+  /** Hojas de estilo para toda la app (Bootstrap, la tuya...). */
+  stylesheets?: string[];
+  /** Nombre de la app, para el título de la pestaña. */
+  title?: string;
+  /** Carpeta donde se publica, si no es la raíz del sitio: `/mi-app`. */
+  base?: string;
+}
+
+export interface App {
+  viewer: HTMLElement;
+  shared: Record<string, any>;
+  go: ScreenContext['go'];
+}
+
+type ViewerElement = HTMLElement & { screen?: ScreenModule; screenContext?: ScreenContext; stylesheets?: string[] };
+
+const NOT_FOUND: ScreenModule = {
+  title: 'Página no encontrada',
+  template: '<h1>Página no encontrada</h1><p><a href="/">Ir al inicio</a></p>',
+};
+const LOAD_FAILED: ScreenModule = {
+  title: 'No se pudo abrir la página',
+  template:
+    '<h1>No se pudo abrir la página</h1><p>Revisa tu conexión.</p><button type="button" data-dynamic-action="retry">Reintentar</button>',
+  // Se recarga todo: el navegador puede recordar un import() fallido.
+  actions: { retry: () => location.reload() },
+};
+
+/** Arranca una app de varias pantallas, cada una con su URL. */
+export function createApp(config: AppConfig): App {
+  const root = typeof config.root === 'object' ? config.root : document.querySelector<HTMLElement>(config.root ?? '#app');
+  if (!root) throw new Error(`createApp: no existe el elemento "${config.root ?? '#app'}" en la página.`);
+
+  const routes = new RouteTable(config.routes ?? {});
+  const base = `/${(config.base ?? '').replace(/^\/+|\/+$/g, '')}`.replace(/^\/$/, '');
+  const shared = config.shared ?? {};
+  const viewer = document.createElement('ux-driven-viewer') as ViewerElement;
+  if (config.stylesheets) viewer.stylesheets = config.stylesheets;
+  viewer.addEventListener('errorOccurred', (event) => console.warn(`[app] ${(event as CustomEvent).detail}`));
+  // Recibe el foco al cambiar de pantalla, para que un lector de pantalla siga desde ahí.
+  viewer.tabIndex = -1;
+  viewer.style.outline = 'none';
+  root.replaceChildren(viewer);
+
+  /** La ruta dentro de la app: sin `base`. */
+  const pathOf = (url: URL): string => {
+    const inside = base && (url.pathname === base || url.pathname.startsWith(`${base}/`));
+    return (inside ? url.pathname.slice(base.length) : url.pathname) || '/';
+  };
+
+  let navigation = 0;
+  let current = '';
+
+  async function open(isFirst: boolean): Promise<void> {
+    const id = ++navigation;
+    const url = new URL(location.href);
+    current = url.pathname + url.search;
+    const path = pathOf(url);
+    const match = routes.match(path);
+    const target = match?.target ?? routes.fallback ?? NOT_FOUND;
+
+    let module: ScreenModule;
+    try {
+      module = typeof target === 'function' ? await target() : target;
+    } catch (error) {
+      console.error(error);
+      module = LOAD_FAILED;
+    }
+    if (id !== navigation) return; // mientras cargaba se fue a otra
+
+    const route: ScreenRoute = { path, params: match?.params ?? {}, query: Object.fromEntries(url.searchParams) };
+    viewer.screenContext = {
+      route,
+      shared,
+      go,
+      setTitle: (title) => {
+        if (id === navigation) document.title = [title, config.title].filter(Boolean).join(' · ') || document.title;
+      },
+    };
+    viewer.screen = { ...module };
+    markCurrentLinks(url);
+
+    const scroll = Number(history.state?.scroll) || 0;
+    requestAnimationFrame(() => {
+      if (id !== navigation) return;
+      window.scrollTo(0, scroll);
+      if (!isFirst) viewer.focus({ preventScroll: true });
+    });
+  }
+
+  function go(to: string, options: { replace?: boolean } = {}): void {
+    const url = new URL(to, location.href);
+    if (url.origin !== location.origin) {
+      location.assign(url.href);
+      return;
+    }
+    if (base && !url.pathname.startsWith(`${base}/`)) url.pathname = base + url.pathname;
+    clearTimeout(scrollTimer);
+    if (options.replace || url.href === location.href) {
+      history.replaceState({}, '', url);
+    } else {
+      saveScroll();
+      history.pushState({}, '', url);
+    }
+    void open(false);
+  }
+
+  // El navegador no puede devolver el scroll solo: el contenido se pinta después.
+  history.scrollRestoration = 'manual';
+  let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+  const saveScroll = () => history.replaceState({ ...history.state, scroll: window.scrollY }, '');
+  window.addEventListener('scroll', () => {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(saveScroll, 100);
+  });
+
+  window.addEventListener('popstate', () => {
+    clearTimeout(scrollTimer);
+    // Un cambio solo de `#ancla` no es otra pantalla.
+    if (location.pathname + location.search !== current) void open(false);
+  });
+
+  // En captura, antes que el visor: él cancela los enlaces para que decida el host.
+  document.addEventListener(
+    'click',
+    (event) => {
+      const link = (event.target as Element | null)?.closest?.('a');
+      if (!(link instanceof HTMLAnchorElement) || !link.href || link.getAttribute('href')!.startsWith('#')) return;
+      if (viewer.contains(link)) event.stopPropagation();
+
+      const plainClick = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+      const url = new URL(link.href);
+      if (event.defaultPrevented || !plainClick || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+      if (url.origin !== location.origin || !routes.match(pathOf(url))) return;
+      event.preventDefault();
+      go(url.href);
+    },
+    true,
+  );
+
+  /** Los enlaces de la página (el menú) a la pantalla abierta llevan `aria-current="page"`. */
+  function markCurrentLinks(url: URL): void {
+    document.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((link) => {
+      if (viewer.contains(link)) return;
+      const target = new URL(link.href);
+      const isCurrent = target.origin === url.origin && !target.hash && pathOf(target) === pathOf(url);
+      if (isCurrent) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+  }
+
+  void open(true);
+  return { viewer, shared, go };
+}

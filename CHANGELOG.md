@@ -11,6 +11,8 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 - **Componentes en el JSON**: una sección puede declarar `components` (`text`, `input`, `select`, `checkbox`, `button`, `container` y `html`) en lugar de `htmlComponent`. El motor genera el HTML, la validación, los mensajes y los estilos básicos. `validateSchema` y el JSON Schema los comprueban. Ver `docs/components.md`.
 - **Pantallas en JavaScript**: `UXDriven.section`, `input`, `row`, `` html`...` ``, `` css`...` ``… devuelven el mismo JSON. También en Node, con `@ux-driven-viewer/engine/authoring`. Ver `docs/javascript.md`.
+- **Apps de varias pantallas**: `UXDriven.createApp({ routes })`, con URL propia, parámetros, botón Atrás, título y datos compartidos. Las acciones reciben `route`, `shared` y `go`, y `load` se ejecuta al abrir la pantalla. Ver `docs/apps.md`.
+- Carpeta `app/`, una plantilla con pantallas, controladores y servicios. `npm run build:app` la deja lista para publicar.
 - **Extensiones**: `UXDriven.component` (plantilla, props, CSS y campos propios), `UXDriven.validator` y `UXDriven.action`.
 - **Archivos de pantalla**: un `.js` con las constantes `data`, `styles`, `template`, `fields` y `actions`, que se abre con `<ux-driven-viewer screen="contacto.js">`. Al cambiar `data` desde una acción, la pantalla se actualiza sola.
 - Los botones aceptan `params`, y el componente `html` acepta `children`.
@@ -18,8 +20,9 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 
 ### Cambiado
 
+- `npm start` levanta la app de `app/`; el playground pasa a `npm run playground`.
 - **`@ux-driven-viewer/core`**: inyección de dependencias, componentes, formularios reactivos, HTTP y custom element propios, con la misma API y el mismo comportamiento que las piezas de Angular que se usaban.
-- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 198 kB (63 kB con gzip), ya con los componentes y las extensiones. También carga, pinta y responde al escribir más rápido.
+- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 202 kB (65 kB con gzip), ya con los componentes y las extensiones. También carga, pinta y responde al escribir más rápido.
 - El script del widget ya admite `type="module"`, y no modifica las funciones globales del navegador (era cosa de `zone.js`).
 - Desarrollo: esbuild y Playwright sustituyen a Angular CLI, ng-packagr, webpack y Karma. `npm run build:engine` pasa a ser `npm run build:libs`.
 

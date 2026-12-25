@@ -105,7 +105,7 @@ viewer.addEventListener('fileUploadChanged', (e) => {
 
 ```bash
 npm run mock-api   # API de prueba en http://localhost:3001 (otra terminal)
-npm start          # elige "Subida de archivos"
+npm run playground # elige "Subida de archivos"
 ```
 
 El servidor de prueba lee despacio para que el avance se vea. Un archivo con "fallo" en el nombre devuelve 500, con "grande" un 413 y con "vacio" una respuesta sin cuerpo.
