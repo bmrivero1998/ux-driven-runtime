@@ -31,6 +31,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Corregido
 
+- `inputMask`: escribir letras donde van números ya no llena el campo con los `9` de la máscara: `(999) 999-9999` se enviaba como un teléfono inventado. Lo que no vale en su lugar se descarta.
 - Unos radios o un `<select>` cuyas opciones cambian ya no se quedan con una elección que no existe: manda el `checked` o el `selected` de la plantilla (en `fields`, `value`).
 - Quitar el `#ancla` de la URL con `history.replaceState` nada más abrir la página ya no la recarga.
 

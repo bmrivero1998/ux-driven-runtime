@@ -330,7 +330,9 @@ export class FormDomValueSyncService {
     if (raw !== formatted) {
       input.value = formatted;
       if (caret !== null) {
-        const position = this.inputMasking.computeCaretPosition(raw, caret, formatted);
+        // Sin contar lo que se descartó antes del cursor.
+        const before = this.inputMasking.applyMask(raw.slice(0, caret), mask).formatted;
+        const position = this.inputMasking.computeCaretPosition(before, before.length, formatted);
         try {
           input.setSelectionRange(position, position);
         } catch {
