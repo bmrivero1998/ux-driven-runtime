@@ -6,10 +6,13 @@ Todo `htmlComponent` pasa por DOMPurify antes de renderizarse. Aun así, trata c
 
 - **HTML.** Se eliminan `<script>`, manejadores inline (`onclick=`, `onerror=`…) y URLs `javascript:`. Por eso el HTML del JSON no puede ejecutar código: la interacción se declara con `data-dynamic-action` y la decide el host. Lo mismo vale para las tablas de `tableBindings`, un campo con `valueProperty: "innerHTML"` y el valor de un editor Quill.
 - **`target`.** Solo se admite `_blank`, y siempre con `rel="noopener"`: la página que se abre no puede manejar la tuya. Con otro nombre, un enlace cambiaría un marco o una ventana de tu página.
+- **`id` y `name`.** Se quitan los que taparían algo de la página o del formulario: `<input name="submit">` dejaría inservible `form.submit()`. Los normales en un campo (`name`, `title`, `id`, `role`, `action`, `length`…) y los de lo que no es un campo (`<section id="links">`) se conservan.
 - **`valueProperty`.** En un elemento del navegador solo escribe propiedades de valor (`value`, `checked`, `textContent`…). Otra, como `srcdoc` u `onclick`, se ignora y se informa con `errorOccurred`.
 - **Datos en una pantalla JavaScript.** Se escapan en `{{ }}` y en `` html`...` ``. Un objeto con forma de componente que venga de tu API también se muestra como texto: ver [plantillas `html`](javascript.md#plantillas-html).
 - **Expresiones `showIf` / `hideIf`.** No se ejecutan como JavaScript: las analiza y evalúa un intérprete propio con un lenguaje reducido (sin asignaciones, llamadas arbitrarias ni acceso a `constructor`/`prototype`), así que no requieren `unsafe-eval` en tu Content Security Policy. Ver [conditional-logic.md](conditional-logic.md).
 - **CSS.** El `cssComponent`, y los `<style>` del `htmlComponent`, quedan aislados a su sección y se les elimina `@import` (ver [Estilos](styling.md)), de modo que no puede estilizar la página host, comprobar lo que hay en ella ni cargar hojas externas. Su contenido, en cambio, no se filtra: una regla puede seguir usando `url(...)` para pedir imágenes o fuentes de otro origen.
+
+De lo que se quita se avisa **una vez en la consola** (`[UXDriven] Por seguridad se quitó del HTML: <iframe>, onclick de <button>…`), porque no da ningún otro error.
 
 ## A dónde se pueden enviar datos
 
