@@ -294,6 +294,123 @@ test('Atrás devuelve la posición aunque el contenido tarde, y sin animación',
   await page.waitForFunction(() => window.scrollY === 1000);
 });
 
+/**
+ * Una app con datos que llegan por encima de lo que se veía. `steps`: cuándo llega cada parte, en ms; `fails`: `load` falla al
+ * final; `extra`: cuánto tarda otro visor de la página, encima de la app.
+ */
+async function openLate({ steps = [300], fails = false, extra = 0, url: path = '/' } = {}) {
+  await page.addInitScript((config) => {
+    window.setup = () => {
+      const { html, createApp } = UXDriven;
+      const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+      if (config.extra) {
+        const other = document.createElement('ux-driven-viewer');
+        document.querySelector('#app').before(other);
+        other.screen = {
+          data: { listo: false },
+          template: ({ listo }) => html`<div>${listo && html`<div style="height: 250px">Otro visor</div>`}</div>`,
+          actions: { load: async ({ data }) => { await wait(config.extra); data.listo = true; } },
+        };
+      }
+      window.app = createApp({
+        onError: false,
+        routes: {
+          '/': {
+            data: { partes: [], fin: false },
+            template: ({ partes, fin }) => html`<h1>Inicio</h1><div>${partes.map((n) => html`<div style="height: 241px">Parte ${n}</div>`)}</div>
+              <section>Medio</section><section id="visto">Visto</section><section></section>${fin && html`<p id="fin">Fin</p>`}`,
+            actions: {
+              load: async ({ data }) => {
+                for (const ms of config.steps) { await wait(ms); data.partes.push(ms); }
+                data.fin = true;
+                if (config.fails) throw new Error('sin datos');
+              },
+            },
+          },
+          '/otra': { template: '<h1>Otra</h1>' },
+        },
+      });
+    };
+  }, { steps, fails, extra });
+  await page.goto(url + path);
+  await heading('Inicio');
+}
+/** Se va con esa posición guardada, y vuelve. */
+async function leaveAndReturn() {
+  await page.locator('#fin').waitFor();
+  await page.evaluate(() => window.scrollTo(0, 1408));
+  await page.waitForTimeout(200);
+  await page.evaluate(() => window.app.go('/otra'));
+  await heading('Otra');
+  await page.goBack();
+  await heading('Inicio');
+}
+const finished = async (extra) => {
+  await page.locator('#fin').waitFor({ state: 'attached' });
+  if (extra) await page.getByText('Otro visor').waitFor({ state: 'attached' });
+  await page.waitForTimeout(200);
+};
+const at = async (expected, when) => assert.ok(Math.abs((await scrollY()) - expected) < 2, `${when}: ${await scrollY()}, no ${expected}`);
+
+test('Atrás, Adelante y recargar: los datos que llegan por encima no mueven la posición', async () => {
+  for (const options of [{}, { steps: [150, 150, 200] }, { steps: [100, 150], fails: true }, { steps: [100], extra: 500 }]) {
+    const name = JSON.stringify(options);
+    await newPage();
+    await openLate(options);
+    if (options.extra) await finished(true);
+    await leaveAndReturn();
+    await page.waitForFunction(() => window.scrollY > 1000);
+    await finished(options.extra);
+    await at(1408, `${name}, atrás`);
+    await page.goForward();
+    await heading('Otra');
+    await page.goBack();
+    await heading('Inicio');
+    await finished(options.extra);
+    await at(1408, `${name}, adelante y atrás`);
+    for (let i = 0; i < 2; i++) {
+      await page.reload();
+      await heading('Inicio');
+      await finished(options.extra);
+      await at(1408, `${name}, recargar`);
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.getAttribute('style')), null);
+  }
+});
+
+test('mientras llegan los datos, quien se mueve o se va manda: no se le devuelve a la posición guardada', async () => {
+  const moves = {
+    rueda: () => page.mouse.wheel(0, 200),
+    // Con la barra de desplazamiento o un programa de ayuda no hay más señal que el propio scroll.
+    barra: () => page.evaluate(() => window.scrollBy(0, 200)),
+    teclado: () => page.keyboard.press('PageDown'),
+  };
+  for (const [name, move] of Object.entries(moves)) {
+    await newPage();
+    await openLate({ steps: [600] });
+    await leaveAndReturn();
+    await page.waitForFunction(() => Math.abs(window.scrollY - 1408) < 2);
+    await page.waitForTimeout(100);
+    await move();
+    await page.waitForFunction(() => window.scrollY > 1500);
+    await finished();
+    assert.ok((await scrollY()) > 1500, `${name}: ${await scrollY()}`);
+  }
+
+  await newPage();
+  await openLate({ steps: [400] });
+  await leaveAndReturn();
+  await page.waitForFunction(() => Math.abs(window.scrollY - 1408) < 2);
+  await page.evaluate(() => window.app.go('/otra'));
+  await heading('Otra');
+  await page.waitForTimeout(500);
+  assert.equal(await scrollY(), 0);
+  await page.goBack();
+  await heading('Inicio');
+  await finished();
+  await at(1408, 'al volver otra vez');
+});
+
 test('respeta scroll-padding-top, scrollOffset, el scroll suave del CSS y a quien pide menos movimiento', async () => {
   const jumps = () => page.evaluate(async () => {
     window.scrollTo({ top: 0, behavior: 'instant' });

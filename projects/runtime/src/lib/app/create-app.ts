@@ -6,7 +6,7 @@ import { FORBIDDEN, GuardedRoute, RouteTarget, afterLogin, checkAccess, isAccess
 import { logErrors } from '../widget/log-errors';
 import { visit } from '../screen/screen-instance';
 import { UXDrivenViewerElement, ViewerProperties } from '../widget/viewer-element';
-import { atAnchor, atPosition, focusAnchor, keepPlaced } from './page-position';
+import { atAnchor, focusAnchor, keepPlaced, keepPosition } from './page-position';
 import { RouteTable } from './routes';
 
 /** Lo que se puede ajustar del visor de una app. Son sus propiedades: ver docs/getting-started.md. */
@@ -225,7 +225,7 @@ export function createApp(config: AppConfig): App {
     const scroll = history.state?.scroll;
     const goesToAnchor = typeof scroll !== 'number' && location.hash.length > 1;
     if (!goesToAnchor) saveScroll(scroll ?? 0); // también las que nunca se movieron
-    placing = keepPlaced(viewer, goesToAnchor ? atAnchor() : atPosition(scroll ?? 0));
+    placing = goesToAnchor ? keepPlaced(viewer, atAnchor()) : keepPosition(viewer, scroll ?? 0);
   }
 
   /** Las anclas las sigue el navegador, que del visor no sabe nada, pero sí respeta `scroll-padding-top`. */

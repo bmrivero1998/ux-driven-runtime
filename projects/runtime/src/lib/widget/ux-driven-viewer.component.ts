@@ -27,6 +27,7 @@ import { ActionHandler, ApiDrivenContent, DynamicClickPayload, ScreenContext, Sc
 import { ContentChange, DynamicViewerService } from '../content/dynamic-viewer.service';
 import { isCloseAction, isResetAction, isSubmitAction, RETRY_LOAD_ACTION } from '../actions/action-names';
 import { ActionScope } from '../actions/action-scope';
+import { trackLoad } from '../app/loads';
 import { state as dialogState } from '../dialogs/state';
 import { showFieldErrors, showLooseErrors } from '../actions/field-errors';
 import { runAction } from '../actions/run-action';
@@ -898,6 +899,7 @@ export class UXDrivenViewerWidgetComponent implements View, OnInit, OnDestroy, O
       tellUser: context.onError,
     });
     const isOpening = payload.action === 'load' && !payload.clickedElement;
+    if (pending && isOpening) trackLoad(pending, scope.signal);
     if (pending && !isOpening && !isTyping(payload)) scope.run(payload, pending, task);
   };
 

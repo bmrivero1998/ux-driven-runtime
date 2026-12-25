@@ -215,7 +215,7 @@ No lo pases a las peticiones que cambian algo en el servidor: cancelar la espera
 - Con un enlace normal: `<a href="/contacto">`. Funciona en las plantillas y en `index.html`. Los del menú que llevan a la pantalla abierta reciben `aria-current="page"`, para poder resaltarlos.
 - Desde la lógica: `go('/gracias')`.
 
-Los botones Atrás y Adelante funcionan, y recuperan la posición del scroll. Si el usuario cambia de pantalla antes de que termine una acción, su `go` ya no tiene efecto, ni `setErrors`, `reset` y `updateSections`. En cambio, `viewer.updateSections` actúa sobre el visor, que es el mismo para todas: si la respuesta llega tarde, pondría la sección en la pantalla siguiente.
+Los botones Atrás y Adelante funcionan, y recuperan la posición del scroll, también al recargar: se mantiene hasta que termina `load`, salvo que el usuario se mueva antes. Si el usuario cambia de pantalla antes de que termine una acción, su `go` ya no tiene efecto, ni `setErrors`, `reset` y `updateSections`. En cambio, `viewer.updateSections` actúa sobre el visor, que es el mismo para todas: si la respuesta llega tarde, pondría la sección en la pantalla siguiente.
 
 - Un enlace a la pantalla que ya se ve no la vuelve a abrir: sube al principio y conserva lo escrito. `go` con su misma ruta sí la abre de nuevo.
 - Lo demás lo hace el navegador, como en cualquier página: otro sitio, `mailto:`, `tel:`, `download`, `target="_blank"` y abrir en otra pestaña con Ctrl o el botón central.
