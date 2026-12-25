@@ -1,6 +1,6 @@
 {
   "name": "ux-driven-viewer",
-  "version": "2.0.0-beta.2",
+  "version": "2.0.0-beta.3",
   "description": "UXDriven: tú describes la pantalla, él la pinta. En un archivo o desde tu servidor, con rutas, formularios, estado y sesión.",
   "scripts": {
     "start": "node scripts/serve.js app",

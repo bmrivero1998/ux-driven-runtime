@@ -16,7 +16,7 @@ Para quien mantiene el proyecto. Los paquetes, en el orden en que se publican:
 Los seis comparten la del `package.json` de la raíz. Se cambia en ese único sitio, y no crea ninguna etiqueta de git:
 
 ```bash
-npm version 2.0.0-beta.2 --no-git-tag-version
+npm version 2.0.0-beta.3 --no-git-tag-version
 ```
 
 La primera en npm fue la **2.0.0-beta.0**. Las betas se publican con la etiqueta `beta`; la 2.0.0, sin ella.
