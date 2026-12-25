@@ -107,7 +107,7 @@ export const carrito = UXDriven.store(new Carrito(), { save: 'carrito' });
 
 - Se pasa la instancia, con `new`. En una pantalla: `export const actions = new MisAcciones();`.
 - En `store` y en `data`, usa `_campo` en vez de `#campo`: los campos `#privados` no se pueden observar.
-- Ahí escribe métodos normales, `agregar() { }`, y no `agregar = () => { }`: una función flecha cambia el objeto original y la pantalla no se entera. La consola lo avisa.
+- Ahí escribe métodos normales, `agregar() { }`, y no `agregar = () => { }`: una función flecha cambia el objeto original y la pantalla no se entera. Durante el desarrollo, la consola lo avisa.
 
 ## `watch`
 

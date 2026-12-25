@@ -1,6 +1,6 @@
 # ux-driven-viewer
 
-**Motor de UI dinámica (Backend-Driven UI), sin framework.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. Un solo script de 95 kB con gzip, sin Angular, React ni zone.js.
+**Motor de UI dinámica (Backend-Driven UI), sin framework.** Recibe un JSON que describe secciones de pantalla (HTML, CSS, validación de formularios y acciones) y lo renderiza dentro de un **custom element**, embebible en cualquier página con una etiqueta `<script>`. Un solo script de 100 kB con gzip, sin Angular, React ni zone.js.
 
 [![CI](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/bmrivero1998/ux-driven-runtime/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?logo=typescript&logoColor=white)
@@ -143,7 +143,7 @@ npm start              # tu app (carpeta app/) en http://localhost:4200
 npm run playground     # ejemplos y visor de eventos, en el mismo puerto
 npm run build:app      # dist/app, tu app lista para publicar
 npm run preview        # sirve dist/app como en producción, en http://localhost:4300
-npm run build          # todo: widget (dist/elements/ux-driven-viewer.js), app y paquetes
+npm run build          # todo: widget (dist/elements/ux-driven-viewer.js y su versión .dev), app y paquetes
 npm run build:packages # los paquetes de npm: dist/core, engine, runtime y create
 npm run test:ci        # las pruebas unitarias, de tipos y de las herramientas; las e2e, con test:e2e
 npm run mock-api       # API de demostración (puerto 3001); `npm start` ya la incluye

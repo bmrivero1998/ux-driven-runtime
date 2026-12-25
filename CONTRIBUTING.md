@@ -60,7 +60,7 @@ Todo lo que deba ser público se exporta en `projects/engine/src/public-api.ts`.
 
 ```bash
 npm run build:libs         # compila las librerías en dist/core y dist/engine
-npm run build:runtime      # compila el widget y genera dist/elements/ux-driven-viewer.js
+npm run build:runtime      # compila el widget y genera dist/elements/ux-driven-viewer.js y ux-driven-viewer.dev.js
 npm run build:app          # compila la app de app/ en dist/app
 npm run preview            # sirve dist/app como en producción (puerto 4300)
 npm run build:packages     # monta los paquetes de npm: dist/core, engine, runtime y create
@@ -108,7 +108,7 @@ El servidor de desarrollo, la compilación y la vista previa están en `scripts/
 
 ## Pruebas end-to-end
 
-`e2e/` prueba el **bundle compilado** (`dist/elements/ux-driven-viewer.js`) en un navegador real (Chromium, si no dices otro): carga y `ready`, stepper, `static` vs `dynamic`, subida de archivos, autocompletado, páginas de error 404/503 y aislamiento de CSS.
+`e2e/` prueba el **bundle compilado** (`dist/elements/ux-driven-viewer.js`) en un navegador real (Chromium, si no dices otro): carga y `ready`, stepper, `static` vs `dynamic`, subida de archivos, autocompletado, páginas de error 404/503 y aislamiento de CSS. Las que comprueban un aviso para quien escribe la pantalla usan `ux-driven-viewer.dev.js`: el de producción no los lleva (ver `projects/engine/src/dev.d.ts`).
 
 ```bash
 npm run build                                  # `test:e2e` NO construye: exige dist/ ya compilado

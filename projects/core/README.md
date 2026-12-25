@@ -1,6 +1,6 @@
 # @uxdriven/core
 
-El núcleo de [`<ux-driven-viewer>`](../../README.md): lo que el motor necesita de un framework, sin depender de uno. Ocupa unos 19 kB minificado; su única dependencia es `rxjs`.
+El núcleo de [`<ux-driven-viewer>`](../../README.md): lo que el motor necesita de un framework, sin depender de uno. Ocupa unos 20 kB minificado; su única dependencia es `rxjs`.
 
 | Pieza | Qué ofrece |
 |---|---|

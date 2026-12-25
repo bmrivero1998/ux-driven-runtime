@@ -18,7 +18,7 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - **Pantallas en JavaScript**: `UXDriven.section`, `input`, `row`, `` html`...` ``, `` css`...` ``… devuelven el mismo JSON. También en Node, con `@uxdriven/engine/authoring`. Ver `docs/javascript.md`.
 - **Apps de varias pantallas**: `UXDriven.createApp({ routes })`, con URL propia, parámetros, título y botón Atrás. Las acciones reciben `route` y `go`, y `load` se ejecuta al abrir la pantalla. Ver `docs/apps.md`.
 - **Apps de una sola pantalla**: `UXDriven.createApp({ data, template, fields, actions })` o `createApp({ screen })`, sin rutas.
-- **Clases, donde va un objeto**: `store(new Carrito())`, `actions = new MisAcciones()` e instancias en `data`, con métodos, `get`, herencia y `super`. Son opcionales. Los campos `#privados` no se pueden observar, y el error lo dice; un método escrito como flecha se avisa en la consola. Ver `docs/state.md`.
+- **Clases, donde va un objeto**: `store(new Carrito())`, `actions = new MisAcciones()` e instancias en `data`, con métodos, `get`, herencia y `super`. Son opcionales. Los campos `#privados` no se pueden observar, y el error lo dice; un método escrito como flecha se avisa durante el desarrollo. Ver `docs/state.md`.
 - **Opciones mal escritas**: una ruta con una opción que no existe (`requiresAuth`, `canActivate`…) impide arrancar y dice la correcta (`auth`, `roles`, `guard`); una función de ruta que no devuelve nada explica que sobran las llaves; y `createApp` avisa en la consola de una opción que no conoce.
 - **Llamar a tu API**: `UXDriven.http` y `UXDriven.createHttp`, sin suponer nada del backend: URL, cabeceras, sobres, errores, cuerpos y hasta el transporte se configuran. Con reintentos, tiempo límite, cancelación y mensajes de error que se pueden mostrar. Ver `docs/http.md`.
 - **Sesión**: `UXDriven.session`, con cookies, JWT, API key, OAuth o el SDK de un tercero. Renueva la credencial una sola vez para todas las peticiones, la recupera al recargar, la comparte entre pestañas y solo la envía a tu API; también en las peticiones del propio widget (contenido, sugerencias, validadores y subidas), que llevan además las cabeceras y el CSRF de `http`. Ver `docs/session.md`.
@@ -45,25 +45,25 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - **Autocompletado y tipos**: tipos de `UXDriven` y `<ux-driven-viewer>` para JavaScript y TypeScript, sacados del código, y `jsconfig.json` en la plantilla. Ver `docs/types.md`.
 - **Herramientas de prueba**: `createContext`, `mockHttp`, `mockDialogs`, `waitFor`, `renderScreen` y `reset`, para `node:test`, Vitest o Jest, en `@uxdriven/runtime/testing`. La plantilla trae un ejemplo, que se ejecuta con `npm test`, y los `*.test.js` y `*.spec.js` no se publican. Ver `docs/testing.md`.
 - Carpeta `app/`, una plantilla con pantallas, controladores y servicios. `npm run build:app` la deja lista para publicar.
-- **Errores en pantalla** con `npm start`: sintaxis, imports, `{{ }}` mal escritos, acciones que fallan y errores sin capturar, con archivo y línea. No añade nada al widget. Ver `docs/tools.md`.
+- **Errores en pantalla** con `npm start`: sintaxis, imports, `{{ }}` mal escritos, acciones que fallan y errores sin capturar, con archivo y línea. Ver `docs/tools.md`.
 - **Compilación para producción**: `npm run build:app` empaqueta y minifica la app, mantiene cada pantalla en su archivo y pone un hash en los nombres para guardarlos en caché. Con `BASE=/carpeta`, para una carpeta del sitio.
 - `npm run preview`, que sirve la app compilada como en producción.
 - `ux.config.mjs`: carpetas, puerto, `base` y `proxy`, para enviar las peticiones a cualquier API durante el desarrollo.
 - **Extensiones**: `UXDriven.component` (plantilla, props, CSS y campos propios), `UXDriven.validator` y `UXDriven.action`.
 - **Archivos de pantalla**: un `.js` con las constantes `data`, `styles`, `template`, `fields` y `actions`, que se abre con `<ux-driven-viewer screen="contacto.js">`. Al cambiar `data`, la pantalla se actualiza sola.
-- **`@click`, `@input` y `@change`** en las plantillas, el `htmlComponent` y los modales, en cualquier elemento: `@click="borrar(${p.id})"` llama a `borrar(contexto, id)`. Los argumentos conservan su tipo, y un dato no puede cambiar la llamada. Con `@input` y `@change`, el contexto trae `value`. `data-dynamic-action` sigue funcionando, y ahora tampoco se limita a los `<button>`. Ver `docs/javascript.md`.
+- **`@click`, `@input` y `@change`** en las plantillas, el `htmlComponent` y los modales, en cualquier elemento: `@click="borrar(${p.id})"` llama a `borrar(contexto, id)`. Los argumentos conservan su tipo, y un dato no puede cambiar la llamada. Con `@input` y `@change`, el contexto trae `value`, y cada tecla de `@input` cancela el `signal` de la anterior. `data-dynamic-action` sigue funcionando, y ahora tampoco se limita a los `<button>`. Ver `docs/javascript.md`.
 - **`type: 'email'`** (y los demás de un `<input>`, o `'textarea'`) y **`pattern: /\d{5}/`** en `fields`. `inputType` y `multiline` siguen valiendo.
 - **La acción de la pantalla gana** a las palabras integradas: con `submitOrder`, `cancel_order` o `resetAll` en `actions`, solo se ejecuta ella.
 - **Booleanos en los atributos** de `` html`...` `` y de `{{ }}`: `disabled="${false}"` lo quita, y `aria-*` y `data-*` escriben `true` o `false`. También vale `?disabled=${x}`.
-- **Avisos que dicen qué escribir**, una sola vez y también en el panel de `npm start`: una acción que no existe (con la más parecida), `onclick`, `(click)`, `v-if` y similares, un componente escrito como etiqueta, un tipo de campo que no existe, un formulario sin acción `submit`, un objeto o una función en un atributo, `{{ dato }}` dentro de `` html`...` `` y una plantilla a la que le falta `html`.
+- **Avisos que dicen qué escribir**, una sola vez y también en el panel de `npm start`: una acción que no existe (con la más parecida), `onclick`, `(click)`, `v-if` y similares, un componente escrito como etiqueta, un tipo de campo que no existe, un formulario sin acción `submit`, un objeto o una función en un atributo, `{{ dato }}` dentro de `` html`...` `` y una plantilla a la que le falta `html`. Los lleva `ux-driven-viewer.dev.js`, el script de `npm start` y `uxdriven dev`; el de producción, no. Ver `docs/tools.md`.
 - Los botones aceptan `params`, y el componente `html` acepta `children`.
 - `expandComponents(section)` en el motor, para quien lo use como librería.
 
 ### Cambiado
 
-- **Al actualizar una pantalla o una sección `dynamic` solo se toca lo que cambió**, no la sección entera: los demás elementos son los mismos, con lo escrito, el foco y lo que haya cambiado otro script. El formulario de una `dynamic` ya no se reinicia. En las listas, `data-key` identifica cada fila. Ver `docs/updating-content.md`.
+- **Al actualizar una pantalla o una sección `dynamic` solo se toca lo que cambió**, no la sección entera: los demás elementos son los mismos, con lo escrito, el foco y lo que haya cambiado otro script. El formulario de una `dynamic` ya no se reinicia. En las listas, `data-key` identifica cada fila; en un campo con `@input` o `@change` manda el `value` nuevo de la plantilla. Ver `docs/updating-content.md`.
 - Un botón de `components` solo lleva `id` si se lo pones o si tiene `disableWhen`.
-- `createApp({ shared })`, de las versiones de prueba, ya no existe: da un error que lleva a `UXDriven.store`.
+- `createApp({ shared })`, de las versiones de prueba, ya no existe. Durante el desarrollo, un error lleva a `UXDriven.store`.
 - Una instancia de una clase dentro de un `store` o de `data` también se observa. `Date`, `Map`, `Set` y lo demás del navegador siguen intactos.
 - `npm start` levanta la app de `app/`; el playground pasa a `npm run playground`. Solo escuchan en este equipo; con `HOST=0.0.0.0`, también en la red.
 - **Los clics en un enlace llegan a los demás scripts de la página**, también dentro de una pantalla o una ventana: antes no los veían ni un listener del propio enlace ni uno de `document`. Si uno llama a `preventDefault()`, se respeta.
@@ -75,14 +75,13 @@ El proyecto deja de depender de Angular, y una pantalla se puede describir sin e
 - Un envío inválido lleva el foco al primer campo con error, como `setErrors` y como hace el navegador.
 - Un `<form>` de una sección sin `formMappings` conserva la validación del navegador. El motor no lo valida, y con `novalidate` sus `required` no servían de nada.
 - La plantilla de una pantalla se pinta como está escrita: ya no se separan 16 px los elementos de su primer nivel, salvo los campos. Una lista de componentes sigue igual.
-- `aria-expanded="${abierto}"` y los demás `aria-*` de estado escriben `false` en `` html`...` ``; antes quedaban vacíos.
-- Lo que el saneado quita del HTML se avisa una vez en la consola. Y ya no quita el `id` ni el `name` de `<input name="title">` o `<section id="links">`, que no tapan nada.
+- Lo que el saneado quita del HTML se avisa una vez en la consola, durante el desarrollo. Y ya no quita el `id` ni el `name` de `<input name="title">` o `<section id="links">`, que no tapan nada.
 - El `Error` que lanza `parse` gana a `errorMessage`, como decía la documentación.
 - `error-class` y `success-class` con un texto vacío quitan la clase; antes se ignoraba.
 - La compilación adelanta la descarga de la pantalla abierta, que antes esperaba a que se ejecutara `index.js`, y no publica dos veces las fuentes de un CSS.
 - **`@uxdriven/core`**: inyección de dependencias, componentes, formularios reactivos, HTTP y custom element propios, con la misma API y el mismo comportamiento que las piezas de Angular que se usaban.
 - Los mensajes por defecto de longitud, mínimo y máximo dicen el límite: "Escribe al menos 8 caracteres.".
-- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 287 kB (96 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
+- `ux-driven-viewer.js` pasa de 370 kB (118 kB con gzip) a 297 kB (100 kB con gzip), ya con todo lo nuevo. También carga, pinta y responde al escribir más rápido.
 - El script del widget ya admite `type="module"`, y no modifica las funciones globales del navegador (era cosa de `zone.js`).
 - Desarrollo: esbuild y Playwright sustituyen a Angular CLI, ng-packagr, webpack y Karma. `npm run build:engine` pasa a ser `npm run build:libs`.
 

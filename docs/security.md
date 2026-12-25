@@ -12,7 +12,7 @@ Todo `htmlComponent` pasa por DOMPurify antes de renderizarse. Aun así, trata c
 - **Expresiones `showIf` / `hideIf`.** No se ejecutan como JavaScript: las analiza y evalúa un intérprete propio con un lenguaje reducido (sin asignaciones, llamadas arbitrarias ni acceso a `constructor`/`prototype`), así que no requieren `unsafe-eval` en tu Content Security Policy. Ver [conditional-logic.md](conditional-logic.md).
 - **CSS.** El `cssComponent`, y los `<style>` del `htmlComponent`, quedan aislados a su sección y se les elimina `@import` (ver [Estilos](styling.md)), de modo que no puede estilizar la página host, comprobar lo que hay en ella ni cargar hojas externas. Su contenido, en cambio, no se filtra: una regla puede seguir usando `url(...)` para pedir imágenes o fuentes de otro origen.
 
-De lo que se quita se avisa **una vez en la consola** (`[UXDriven] Por seguridad se quitó del HTML: <iframe>, onclick de <button>…`), porque no da ningún otro error.
+Durante el desarrollo, de lo que se quita se avisa **una vez en la consola** (`[UXDriven] Por seguridad se quitó del HTML: <iframe>…`), porque no da ningún otro error.
 
 ## A dónde se pueden enviar datos
 

@@ -279,7 +279,7 @@ El contenido puede ser un componente, un texto o una lista. `null`, `undefined`,
 - Un objeto de tu API con forma de componente (`{ "type": "button", … }`) se muestra como texto: podría haberlo escrito un usuario. Si es tu servidor quien envía esos componentes, insértalos con `column`: `` html`<div>${column(data.bloques)}</div>` ``.
 - En un atributo, el valor llega entero con comillas o sin ellas: `` html`<a href="${url}">` ``. Un booleano pone o quita los que son sí o no: `disabled="${cargando}"`, `checked`, `hidden`, `required`… En `aria-*` y `data-*` escribe `true` o `false`.
 - Cada plantilla lleva `html` delante, también dentro de un `.map()`. Sin él es un texto: se verían sus etiquetas.
-- El resultado pasa además por el saneado del motor: no admite `<script>` ni atributos como `onclick`, y avisa en la consola de lo que quita. Para reaccionar a un clic usa [`@click`](#click-input-y-change).
+- El resultado pasa además por el saneado del motor: no admite `<script>` ni atributos como `onclick`, y durante el desarrollo avisa de lo que quita. Para reaccionar a un clic usa [`@click`](#click-input-y-change).
 
 ### Reutilizar
 
