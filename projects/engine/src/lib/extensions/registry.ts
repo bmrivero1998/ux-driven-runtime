@@ -73,8 +73,10 @@ export type FieldErrors<F> = { [Name in keyof F]?: string | string[] | null };
  */
 export interface ActionContext<D extends object = Record<string, any>, F extends object = Record<string, any>>
   extends Omit<ScreenContext, 'setTitle' | 'stores' | 'onError'> {
-  /** El nombre de la acción: el `data-dynamic-action` del botón. */
+  /** El nombre de la acción: el del `@click` del botón. */
   action: string;
+  /** Con `@input` o `@change`, lo que vale ahora el campo: un texto, o `true` / `false` en una casilla. */
+  value?: any;
   /** Atributos `data-*` del botón. */
   params: Record<string, string>;
   /** El `data` de la pantalla: al cambiarlo, la pantalla se actualiza sola. */
@@ -97,8 +99,8 @@ export interface ActionContext<D extends object = Record<string, any>, F extends
   /** El `<ux-driven-viewer>` donde ocurrió. */
   viewer: HTMLElement & { updateSections(sections: unknown): unknown; refresh(): void };
 }
-/** Una acción. Puede ser `async`: mientras no termine, no se vuelve a ejecutar; si falla, se informa con `errorOccurred`. */
-export type ActionHandler<D extends object = any, F extends object = any> = (context: ActionContext<D, F>) => unknown;
+/** Una acción. Tras el contexto recibe sus argumentos: con `@click="borrar(5)"`, `borrar: ({ data }, id) => …`. Puede ser `async`: mientras no termine, no se vuelve a ejecutar; si falla, se informa con `errorOccurred`. */
+export type ActionHandler<D extends object = any, F extends object = any> = (context: ActionContext<D, F>, ...args: any[]) => unknown;
 
 interface Registry {
   components: Map<string, ComponentDefinition>;

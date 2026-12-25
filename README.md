@@ -34,7 +34,7 @@ Requiere Node 20 o superior; en el navegador, Chrome y Edge 105, Firefox 115 o S
       renderType: 'static',
       htmlComponent:
         '<section class="saludo"><h1>Hola</h1>' +
-        '<button type="button" class="btn btn-primary" data-dynamic-action="saludar">Saludar</button></section>',
+        '<button type="button" class="btn btn-primary" @click="saludar">Saludar</button></section>',
       cssComponent: '.dynamic-hola .saludo { padding: 48px; text-align: center; }',
     },
   ];

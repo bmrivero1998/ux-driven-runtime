@@ -19,7 +19,7 @@ export { COMPONENT_STYLES } from './lib/components/component-styles';
 // Pantallas en JavaScript y extensiones
 export * from './authoring';
 export { SCREEN_NAMES, readPath, screenId, screenTitle } from './lib/authoring/screen';
-export { Observer, copyData, hasMember, isReactive, reactive, withData } from './lib/reactive/reactive';
+export { Observer, copyData, hasMember, isReactive, methodNames, reactive, withData } from './lib/reactive/reactive';
 export { languageVersion, localize, text as frameworkText } from './lib/i18n/i18n';
 export { customAction, escapeHtml } from './lib/extensions/registry';
 export { messageOf } from './lib/forms/validation/field-errors';
@@ -42,6 +42,7 @@ export * from './lib/forms/stepper/form-stepper';
 export * from './lib/forms/stepper/form-stepper.service';
 
 // DOM
+export { warnOnce } from './lib/util/warn-once';
 export { afterPress } from './lib/dom/after-press';
 export * from './lib/dom/dom-interactions.service';
 export * from './lib/dom/dynamic-inyect-css.service';

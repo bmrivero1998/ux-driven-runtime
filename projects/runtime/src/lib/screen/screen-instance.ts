@@ -1,5 +1,5 @@
 import { isPromise } from '../actions/run-action';
-import { ActionHandler, ApiDrivenContent, Observer, SCREEN_NAMES, ScreenContext, ScreenModule, copyData, hasMember, reactive, screen, screenId, screenTitle, t } from '@uxdriven/engine';
+import { ActionHandler, ApiDrivenContent, Observer, SCREEN_NAMES, ScreenContext, ScreenModule, copyData, hasMember, methodNames, reactive, screen, screenId, screenTitle, t } from '@uxdriven/engine';
 
 /** Una pantalla abierta: su copia de `data`, lo último que pintó y de qué datos dependía. */
 export class ScreenInstance {
@@ -38,7 +38,12 @@ export class ScreenInstance {
   /** También un método heredado, y con su `this`. El nombre puede venir de un JSON: solo vale lo que escribió la app. */
   action(name: string): ActionHandler | undefined {
     const actions = this.module.actions as Record<string, ActionHandler> | undefined;
-    return typeof actions === 'object' && hasMember(actions, name) && typeof actions[name] === 'function' ? (context) => actions[name](context) : undefined;
+    return typeof actions === 'object' && hasMember(actions, name) && typeof actions[name] === 'function' ? (context, ...args) => actions[name](context, ...args) : undefined;
+  }
+
+  /** Los nombres de `actions`, también los heredados, o `undefined` si no exporta ninguna. */
+  get actionNames(): string[] | undefined {
+    return this.module.actions && methodNames(this.module.actions);
   }
 
   /** La sección con los datos actuales, o `null` si se vería igual que ahora. */

@@ -21,12 +21,12 @@ UXDriven.createApp({
     '*': () => import('./screens/no-encontrada.js'),
   },
 
-  // Los stores que usan las plantillas: {{ carrito.total }}
+  // Los stores que usan las plantillas: ${carrito.total}
   stores: { carrito, visita },
 
   // Tu API. Para otras formas de hablar con ella: docs/http.md
   http: { baseUrl: '/api' },
 
-  // Cómo entra el usuario: {{ session.user.nombre }}. Con JWT, OAuth, un SDK...: docs/session.md
+  // Cómo entra el usuario: ${session.user.nombre}. Con JWT, OAuth, un SDK...: docs/session.md
   session: { mode: 'cookie', login: '/login', logout: '/logout', me: '/me', loginRoute: '/entrar' },
 });

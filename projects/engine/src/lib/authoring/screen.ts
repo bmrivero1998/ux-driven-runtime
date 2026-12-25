@@ -5,12 +5,20 @@ import { hasMember } from '../reactive/reactive';
 import { Session } from '../session/session';
 import { Translate, t } from '../i18n/i18n';
 import { html } from './authoring';
+import { INPUT_TYPES } from '../components/expand-components';
+import { warnOnce } from '../util/warn-once';
+import { warnMissingHtml } from './template-holes';
 
 type FieldOptions<T> = Omit<T, 'name' | 'type'>;
 
 /** Un campo de `fields`. Sin `type` es un `input`; su nombre es la clave. */
 export type ScreenField =
-  | (FieldOptions<InputComponent> & { type?: 'input' })
+  | (Omit<FieldOptions<InputComponent>, 'pattern'> & {
+      /** `input`, el `type` de un `<input>` de HTML o `textarea`. */
+      type?: 'input' | 'textarea' | NonNullable<InputComponent['inputType']>;
+      /** Lo que debe cumplir el texto entero: `/\d{5}/`. */
+      pattern?: RegExp | string;
+    })
   | (FieldOptions<SelectComponent> & { type: 'select' })
   | (FieldOptions<CheckboxComponent> & { type: 'checkbox' })
   | (FieldOptions<RadioComponent> & { type: 'radio' })
@@ -114,9 +122,10 @@ export function screen(
   const fields: Record<string, UIComponent> = {};
   const scope: Record<string, unknown> = { t, ...data, fields };
   for (const [name, options] of Object.entries((typeof module.fields === 'function' ? module.fields(scope) : module.fields) ?? {})) {
-    fields[name] = made({ type: 'input', ...options, name } as UIComponent);
+    fields[name] = made(fieldOf(name, options));
   }
   const content = typeof template === 'function' ? template(scope) : interpolate(template, scope, onError);
+  warnMissingHtml(content);
 
   return {
     id_DocumentHTMLCSS: screenId(module),
@@ -124,6 +133,22 @@ export function screen(
     ...(styles ? { cssComponent: styles } : {}),
     components: toComponents(content),
   };
+}
+
+/** Un campo de `fields` como componente: `type: 'email'` es un `input` con `inputType: 'email'`. */
+function fieldOf(name: string, { type = 'input', ...options }: ScreenField): UIComponent {
+  const { pattern } = options as { pattern?: unknown };
+  if (pattern instanceof RegExp) {
+    // Viaja como texto, igual que en el JSON.
+    if (/[^gy]/.test(pattern.flags)) warnOnce(`[html] El campo "${name}" usa ${pattern}: las letras del final (${pattern.flags}) no se tienen en cuenta. Usa un validador propio.`);
+    options = { ...options, pattern: pattern.source } as typeof options;
+  }
+  if (type === 'textarea') return { ...options, type: 'input', multiline: true, name } as UIComponent;
+  if (INPUT_TYPES.includes(type)) return { ...options, type: 'input', inputType: type, name } as UIComponent;
+  if (!type.includes('-') && !['input', 'select', 'checkbox', 'radio', 'file'].includes(type)) {
+    warnOnce(`[html] El campo "${name}" no se ve: no existe el tipo "${type}". Los hay de ${[...INPUT_TYPES, 'textarea', 'select', 'checkbox', 'radio', 'file'].join(', ')}.`);
+  }
+  return { ...options, type, name } as UIComponent;
 }
 
 /** Sustituye cada `{{ ruta.al.dato }}`. Solo rutas: para lógica está la plantilla como función. */

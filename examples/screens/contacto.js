@@ -3,6 +3,8 @@
  * Se usa así: <ux-driven-viewer screen="contacto.js"></ux-driven-viewer>
  * Guía: docs/javascript.md
  */
+const { html } = UXDriven;
+
 export const id = 'contacto';
 
 export const data = {
@@ -16,20 +18,20 @@ export const styles = `
 `;
 
 export const fields = {
-  correo: { label: 'Correo', inputType: 'email', required: true },
-  mensaje: { label: 'Mensaje', multiline: true, required: true },
+  correo: { label: 'Correo', type: 'email', required: true },
+  mensaje: { label: 'Mensaje', type: 'textarea', required: true },
 };
 
-export const template = `
+export const template = ({ titulo, likes, estado, fields }) => html`
   <div class="contacto">
-    <h1>{{ titulo }}</h1>
-    <p class="likes">Le gusta a {{ likes }}</p>
-    <button type="button" class="btn btn-outline-secondary" data-dynamic-action="like">Me gusta</button>
+    <h1>${titulo}</h1>
+    <p class="likes">Le gusta a ${likes}</p>
+    <button type="button" class="btn btn-outline-secondary" @click="like">Me gusta</button>
 
-    {{ fields.correo }}
-    {{ fields.mensaje }}
+    ${fields.correo}
+    ${fields.mensaje}
     <button type="submit" class="btn btn-primary">Enviar</button>
-    <p role="status">{{ estado }}</p>
+    <p role="status">${estado}</p>
   </div>
 `;
 

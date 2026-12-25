@@ -85,7 +85,7 @@ La pantalla lo conecta con una línea:
 ```js
 // screens/producto.js
 export const data = { producto: {} };
-export const template = `... <button type="button" data-dynamic-action="agregar">Agregar</button>`;
+export const template = `... <button type="button" @click="agregar">Agregar</button>`;
 export * as actions from '../controllers/producto.js';
 ```
 
@@ -94,7 +94,7 @@ Dos nombres son especiales:
 - **`load`** se ejecuta al abrir la pantalla. Es el sitio para pedir datos. Mientras tanto se ve la pantalla con su `data` inicial.
 - **`submit`** se ejecuta al enviar el formulario, solo si es válido.
 
-El resto las llama el botón con ese `data-dynamic-action`. Al cambiar `data` o un [`store`](state.md), la pantalla se actualiza sola.
+El resto las llama el botón que las nombra: `@click="agregar"`. Al cambiar `data` o un [`store`](state.md), la pantalla se actualiza sola.
 
 | Recibe | Qué es |
 |---|---|
@@ -123,7 +123,7 @@ Deja las peticiones en `services/`: así dos controladores usan la misma y, si c
 export const data = { cliente: null };
 export const fields = ({ cliente }) => ({
   nombre: { label: 'Nombre', required: true, value: cliente?.nombre },
-  correo: { label: 'Correo', inputType: 'email', value: cliente?.correo },
+  correo: { label: 'Correo', type: 'email', value: cliente?.correo },
 });
 export const template = ({ cliente, fields }) => html`
   <h1>Editar cliente</h1>
@@ -193,7 +193,7 @@ No lo pases a las que cambian algo en el servidor: cancelar la espera no deshace
 
 Los botones Atrás y Adelante funcionan, y recuperan la posición del scroll. Si el usuario cambia de pantalla antes de que termine una acción, su `go` ya no tiene efecto.
 
-En la plantilla puedes usar `{{ route.params.id }}`.
+La plantilla también recibe `route`: `${route.params.id}`.
 
 ## Cuando algo falla
 
@@ -207,7 +207,7 @@ UXDriven.createApp({
 
 Recibe el error y lo mismo que la acción. Sustituye al aviso; con `onError: false` no hay ninguno. Los fallos se informan igualmente con [`errorOccurred`](errors.md).
 
-Con `npm start`, los errores se ven en la propia página, con el archivo y la línea: un fallo de sintaxis, un `import` que no existe, un `{{ dato }}` mal escrito o una acción que falla. Al corregirlo y guardar, el aviso desaparece. Más detalle en [Herramientas](tools.md#errores-en-pantalla).
+Con `npm start`, los errores se ven en la propia página, con el archivo y la línea: un fallo de sintaxis, un `import` que no existe, una acción que no existe o una acción que falla. Al corregirlo y guardar, el aviso desaparece. Más detalle en [Herramientas](tools.md#errores-en-pantalla).
 
 ## Llamar a tu API
 

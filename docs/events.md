@@ -40,7 +40,7 @@ viewer.addEventListener('contentUpdated', (e) => {
 Se emite **una sola vez** por intento de envío válido, venga de donde venga:
 
 - Enter dentro de un campo o un `<button type="submit">` sin acción.
-- Un botón cuya `data-dynamic-action` incluya la palabra `submit` (por ejemplo `submit_form`; ver [Acciones integradas](#acciones-integradas)).
+- Un botón cuya acción (`@click`) incluya la palabra `submit` (por ejemplo `submit_form`; ver [Acciones integradas](#acciones-integradas)).
 
 Mientras la acción `submit` de la [pantalla](javascript.md#archivo-de-pantalla) sigue en marcha, no se vuelve a emitir.
 
@@ -59,9 +59,9 @@ Los campos deshabilitados (por ejemplo, los ocultos por `showIf` / `hideIf`) no 
 
 > Para reaccionar a un botón concreto puedes registrar una [acción propia](javascript.md#acciones) en vez de filtrar `actionTriggered`.
 
-## Botones con `data-dynamic-action` dentro de un `<form>`
+## Botones con `@click` dentro de un `<form>`
 
-Un botón con `data-dynamic-action` nunca dispara el envío nativo del formulario, aunque sea de tipo `submit`. Solo produce su acción: si incluye la palabra `submit` se convierte en `formSubmit` como se describe arriba, y en cualquier otro caso llega como `actionTriggered`.
+Un botón con `@click` nunca dispara el envío nativo del formulario, aunque sea de tipo `submit`. Solo produce su acción: si incluye la palabra `submit` se convierte en `formSubmit` como se describe arriba, y en cualquier otro caso llega como `actionTriggered`.
 
 ## Acciones integradas
 
@@ -77,6 +77,10 @@ El nombre de una acción se separa en **palabras** (`close_modal`, `close-modal`
 Lo que **no** se confunde (y llega al host sin efectos laterales): `open_modal`, `show_modal_help` o `modal_confirm` no cierran nada; `reset_password` no vacía el formulario; `resubmit_later` no envía nada.
 
 Dentro de un modal, `close` y `cancel` lo cierran; `submit` y `save` exigen que el formulario del modal sea válido antes de reportarse; el resto se reporta tal cual y el modal sigue abierto.
+
+En un [archivo de pantalla](javascript.md#archivo-de-pantalla), tu acción gana: si en `actions` hay una con ese nombre exacto (`submitOrder`, `cancel_order`), solo se ejecuta ella. La única que valida antes es `submit`.
+
+Si la acción lleva argumentos, `actionTriggered` trae el nombre en `action` (`borrar`, no `borrar(5)`) y los valores en `args`. Con `@input` y `@change` trae además `value`.
 
 ## Registra los listeners antes de que cargue el widget
 

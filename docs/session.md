@@ -33,7 +33,7 @@ La plantilla de `app/` lo trae hecho, con una API de demostración: `npm start` 
 
 | `session` | |
 |---|---|
-| `user`, `isLoggedIn` | El usuario, o `null`. En plantillas, `{{ session.user.nombre }}`; en el menú, `data-text="session.user.nombre"`. |
+| `user`, `isLoggedIn` | El usuario, o `null`. En plantillas, `${session.user?.nombre}`; en el menú, `data-text="session.user.nombre"`. |
 | `ready` | `false` mientras se averigua, al cargar la página, si había sesión. `await whenReady()` espera a saberlo. |
 | `login(datos)`, `logout()` | `logout` cierra la sesión en la app aunque el servidor no responda. |
 | `hasRole('admin', 'ventas')` | ¿Tiene alguno? |
@@ -205,7 +205,7 @@ import { pagos } from './services/pagos.js';
 UXDriven.createApp({
   http: { baseUrl: '/api' },
   session: { mode: 'cookie', login: '/login', me: '/me' },     // la de la app
-  stores: { pagos: pagos.session },                            // {{ pagos.user.nombre }} en las plantillas y el menú
+  stores: { pagos: pagos.session },                            // ${pagos.user?.nombre} en las plantillas y el menú
   routes: {
     '/entrar-pagos': () => import('./screens/entrar-pagos.js'),
     '/pagos': {

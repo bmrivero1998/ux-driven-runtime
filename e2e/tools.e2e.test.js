@@ -105,7 +105,7 @@ describe('npm start', () => {
     await heading('Contacto');
     edit(app('screens/contacto.js'), "export const data = { estado: '' };", "export const data = { estado: '' ;");
     await panel().getByText('Error de sintaxis').waitFor();
-    assert.equal(await panel().getByRole('link').textContent(), 'screens/contacto.js:3:34');
+    assert.equal(await panel().getByRole('link').textContent(), 'screens/contacto.js:5:34');
     assert.match(await panel().locator('pre').textContent(), /export const data = \{ estado: '' ;\n +\^/);
 
     // También al abrir la página con el error ya puesto.
@@ -141,19 +141,19 @@ describe('npm start', () => {
   });
 
   test('un {{ dato }} que no existe dice en qué archivo está; Esc cierra', async () => {
-    await page.goto(`${server.url}/contacto`);
-    await heading('Contacto');
-    edit(app('screens/contacto.js'), '{{ estado }}', '{{ estadoo }}');
+    await page.goto(`${server.url}/nada`);
+    await heading('Esta página no existe');
+    edit(app('screens/no-encontrada.js'), 'Ir al inicio', 'Ir al {{ estadoo }}');
     await panel().getByText('"{{ estadoo }}" no existe').waitFor();
-    await panel().getByRole('link', { name: `screens/contacto.js:${lineOf(app('screens/contacto.js'), '{{ estadoo }}')}:` }).waitFor();
+    await panel().getByRole('link', { name: `screens/no-encontrada.js:${lineOf(app('screens/no-encontrada.js'), '{{ estadoo }}')}:` }).waitFor();
     assert.equal(await panel().getByRole('article').count(), 1);
     await page.keyboard.press('Escape');
     await closed();
     await page.getByRole('link', { name: 'Inicio' }).click(); // la página sigue usable
     await heading('Productos');
-    edit(app('screens/contacto.js'), '{{ estadoo }}', '{{ estado }}');
-    await page.goto(`${server.url}/contacto`);
-    await heading('Contacto');
+    edit(app('screens/no-encontrada.js'), 'Ir al {{ estadoo }}', 'Ir al inicio');
+    await page.goto(`${server.url}/nada`);
+    await heading('Esta página no existe');
     await page.waitForTimeout(200);
     assert.equal(await panel().count(), 0);
   });
@@ -169,6 +169,34 @@ describe('npm start', () => {
     await panel().getByRole('button', { name: 'Cerrar (Esc)' }).click();
     await closed();
     edit(app('controllers/producto.js'), '  data.nada.agregar(data.producto);', '  carrito.agregar(data.producto);');
+  });
+
+  test('una plantilla mal escrita dice qué escribir y en qué línea', async () => {
+    write(
+      app('screens/avisos.js'),
+      `const { html } = UXDriven;
+export const data = { veces: 0, cosas: ['a', 'b'] };
+export const template = ({ veces, cosas }) => html\`<p class=\${{ activo: true }}>{{ veces }}</p>
+  <button type="button" onclick="sumar()">Mal</button>
+  <button type="button" @click="borrar(cosa.id)">Peor</button>
+  <button type="button" @click="summar">Casi</button>
+  \${cosas.map((cosa) => \`<em>\${cosa}</em>\`)}\`;
+export const actions = { sumar: ({ data }) => { data.veces++; } };`,
+    );
+    write(app('avisos.html'), '<!doctype html><script src="/ux-driven-viewer.js"></script><ux-driven-viewer screen="/screens/avisos.js"></ux-driven-viewer>');
+    await page.waitForTimeout(400); // las recargas de guardar
+    await page.goto(`${server.url}/avisos.html`);
+    await panel().getByText('En html escribe ${veces}').waitFor();
+    await panel().getByText("class=\"${activo ? 'activo' : ''}\"").waitFor();
+    await panel().getByText('te faltó html delante').waitFor();
+    const article = (text) => panel().getByRole('article').filter({ hasText: text });
+    await article('Escribe @click="sumar"').getByRole('link', { name: /^screens\/avisos\.js:4:/ }).waitFor();
+    await article('@click="borrar(${cosa.id})"').getByRole('link', { name: /^screens\/avisos\.js:5:/ }).waitFor();
+    assert.equal(await panel().getByRole('article').count(), 5);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Casi' }).click();
+    await article('¿Quisiste decir "sumar"?').getByRole('link', { name: /^screens\/avisos\.js:6:/ }).waitFor();
+    assert.equal(await panel().getByRole('article').count(), 1);
   });
 
   test('lo que no es un error de programación no abre el panel', async () => {

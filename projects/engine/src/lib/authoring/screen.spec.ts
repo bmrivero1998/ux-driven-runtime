@@ -61,4 +61,23 @@ describe('screen (archivo de pantalla)', () => {
     expect(paint(module, { xs: [1, 2] }).root.querySelectorAll('li').length).toBe(2);
     expect(() => screen({} as any)).toThrowError(/template/);
   });
+
+  describe('fields: los tipos de un <input> y pattern como RegExp', () => {
+    const sectionOf = (fields: any) => expandComponents({ ...screen({ fields, template: ({ fields }) => Object.values(fields) as any }) });
+
+    it('equivalen a inputType, multiline y un pattern de texto', () => {
+      const long = { correo: { label: 'Correo', inputType: 'email' }, edad: { inputType: 'number', min: 3 }, nota: { multiline: true, rows: 2 }, cp: { inputType: 'text', pattern: '^\\d{5}$' }, libre: {} };
+      const short = { correo: { label: 'Correo', type: 'email' }, edad: { type: 'number', min: 3 }, nota: { type: 'textarea', rows: 2 }, cp: { type: 'text', pattern: /^\d{5}$/ }, libre: { type: 'input' } };
+      expect(sectionOf(short)).toEqual(sectionOf(long));
+      for (const type of ['email', 'number', 'password', 'tel', 'url', 'date', 'time', 'search', 'datetime-local']) {
+        expect(sectionOf({ a: { type } }).htmlComponent).withContext(type).toContain(`type="${type}"`);
+      }
+    });
+
+    it('avisa de un tipo que no existe y de las letras de una expresión regular', () => {
+      const warn = spyOn(console, 'warn');
+      for (let i = 0; i < 2; i++) sectionOf({ t_mal: { type: 'emial' }, t_exp: { pattern: /a/i }, t_ok: { pattern: /a/g }, t_sel: { type: 'select', options: [] } });
+      expect(warn.calls.allArgs().map(([message]) => message)).toEqual([jasmine.stringMatching(/"t_mal".*"emial".*email/), jasmine.stringMatching(/"t_exp" usa \/a\/i/)]);
+    });
+  });
 });

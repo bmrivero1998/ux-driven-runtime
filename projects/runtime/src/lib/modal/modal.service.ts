@@ -20,6 +20,9 @@ export class ModalService {
   /** Lo que tenía el foco al abrir: lo recupera al cerrar. */
   private opener: () => HTMLElement | null = () => null;
 
+  /** ¿La pantalla que abre el modal tiene una acción con ese nombre? */
+  isOwnAction: (action: string) => boolean = () => false;
+
   static readonly deps = [ComponentFactory, DynamicContentService];
 
   constructor(
@@ -95,6 +98,7 @@ export class ModalService {
 
     componentRef.instance.contentConfig = contentConfig;
     componentRef.instance.onAction = onAction;
+    componentRef.instance.isOwnAction = this.isOwnAction;
 
     this.activeComponentSubscriptions = new Subscription();
 

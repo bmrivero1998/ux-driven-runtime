@@ -27,8 +27,8 @@ Si escribes el HTML a mano, se declara **en el propio HTML de la sección**, con
     <input id="acepta" type="checkbox">
   </div>
 
-  <button type="button" data-dynamic-action="previous_step" data-show-on-step="not-first">Atrás</button>
-  <button type="button" data-dynamic-action="next_step"     data-show-on-step="not-last">Siguiente</button>
+  <button type="button" @click="previous_step" data-show-on-step="not-first">Atrás</button>
+  <button type="button" @click="next_step"     data-show-on-step="not-last">Siguiente</button>
   <button type="submit"                                      data-show-on-step="last">Enviar</button>
 </form>
 ```
@@ -44,7 +44,7 @@ Los campos se declaran en `formMappings` como siempre (un solo formulario, un so
 | `data-step-title="…"` | un paso | Título en el indicador. Por defecto, el `id`. |
 | `data-dynamic-stepper-nav` | un elemento vacío | El motor dibuja aquí el indicador de pasos. |
 | `data-show-on-step="…"` | cualquier elemento (botones) | Solo se ve en ciertos pasos. Ver abajo. |
-| `data-dynamic-action="next_step"` / `"previous_step"` | un botón | Avanzar / retroceder. |
+| `@click="next_step"` / `"previous_step"` | un botón | Avanzar / retroceder. |
 
 `data-show-on-step` acepta una lista separada por comas; el elemento se ve si se cumple alguna condición: `first`, `last`, `not-first`, `not-last` o el `id` de un paso (`data-show-on-step="first, confirmar"`).
 

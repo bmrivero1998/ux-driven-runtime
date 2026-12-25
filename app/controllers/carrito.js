@@ -1,12 +1,13 @@
 import { carrito } from '../stores/carrito.js';
 
 /**
- * `params` son los `data-*` del botón: data-id="..."
- * @param {UXDriven.ContextOf<typeof import('../screens/carrito.js')>} context
+ * `id` llega de la plantilla: @click="quitar(${id})"
+ * @param {UXDriven.ContextOf<typeof import('../screens/carrito.js')>} _context
+ * @param {string} id
  */
-export async function quitar({ params }) {
-  const { nombre } = carrito.items.find((item) => item.id === params.id);
-  if (await UXDriven.confirm(`¿Quitar ${nombre} del carrito?`, { accept: 'Quitar', danger: true })) carrito.quitar(params.id);
+export async function quitar(_context, id) {
+  const { nombre } = carrito.items.find((item) => item.id === id);
+  if (await UXDriven.confirm(`¿Quitar ${nombre} del carrito?`, { accept: 'Quitar', danger: true })) carrito.quitar(id);
 }
 
 /** Abre una pantalla en una ventana y espera su respuesta. */

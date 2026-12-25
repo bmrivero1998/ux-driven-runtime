@@ -45,6 +45,18 @@ describe('ActionScope', () => {
     expect(buttons()[2].hasAttribute('aria-disabled')).toBeFalse();
   });
 
+  it('una acción de la pantalla que se llama como un envío va por su cuenta, también con otros argumentos', () => {
+    const own = new ActionScope(() => root, (action) => action !== 'submit_form');
+    const button = (action: string, args: string) => {
+      const clickedElement = document.createElement('button');
+      Object.assign(clickedElement.dataset, { dynamicAction: action, dynamicArgs: args });
+      return { action, clickedElement };
+    };
+    own.run(button('submitOrder', '{"click":[1]}'), new Promise(() => undefined));
+    const running = [button('submitOrder', '{"click":[1]}'), button('submitOrder', '{"click":[2]}'), click(2), { action: 'submit' }].map((payload) => own.isRunning(payload));
+    expect(running).toEqual([true, false, false, false]);
+  });
+
   it('se ve igual al volver a pintar, y nada queda ocupado al cerrar', async () => {
     const action = task();
     scope.run(click(1), action.done);

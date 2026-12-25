@@ -159,6 +159,7 @@ export function reactive<T>(value: T): T {
   if (!canObserve(value) || isReactive(value)) return value;
   let proxy = state.proxies.get(value);
   if (!proxy) {
+    warnArrows(value);
     proxy = new Proxy(value, handler);
     state.proxies.set(value, proxy);
     state.raws.set(proxy, value);
@@ -217,6 +218,31 @@ export function hasMember(object: object, name: Key): boolean {
   if (Object.hasOwn(object, name)) return true;
   for (let owner = Object.getPrototypeOf(object); !isBase(owner); owner = Object.getPrototypeOf(owner)) if (Object.hasOwn(owner, name)) return true;
   return false;
+}
+
+/** Los nombres de sus métodos, propios y heredados, con los mismos límites que `hasMember`. No ejecuta lo calculado. */
+export function methodNames(object: object): string[] {
+  const names = new Set<string>();
+  for (let owner: object | null = object; owner && (owner === object || !isBase(owner)); owner = Object.getPrototypeOf(owner)) {
+    for (const name of Object.getOwnPropertyNames(owner)) {
+      if (name !== 'constructor' && typeof Object.getOwnPropertyDescriptor(owner, name)!.value === 'function') names.add(name);
+    }
+  }
+  return [...names];
+}
+
+/** Las clases de las que ya se avisó. */
+const warned = new WeakSet<object>();
+
+/** Una flecha guarda el `this` original, no el observable: lo que cambie no se nota. Una vez por clase. */
+function warnArrows(value: object): void {
+  const type = Object.getPrototypeOf(value);
+  if (Array.isArray(value) || isBase(type) || warned.has(type)) return;
+  // Una función escrita con `function` tiene `prototype`, y su `this` sí es el observable.
+  const arrow = Object.entries(Object.getOwnPropertyDescriptors(value)).find(([, { value }]) => typeof value === 'function' && !Object.hasOwn(value, 'prototype'));
+  if (!arrow) return;
+  warned.add(type);
+  console.warn(`${type.constructor?.name}.${arrow[0]} está escrita como flecha y la pantalla no se entera de sus cambios. Escríbela como método: ${arrow[0]}() { … }`);
 }
 
 /** Una copia para que un cambio no afecte al original: cada objeto conserva su clase. Un `store` que vaya dentro se comparte a propósito. */

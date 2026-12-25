@@ -210,6 +210,72 @@ test('el servidor manda: borrar filas a la vez, y pedir los datos otra vez si ha
   assert.equal(await button('Borrar Té').count(), 0);
 });
 
+test('@click en un botón y en una fila, con los atributos escritos de cualquier forma', async () => {
+  await open(`'/': {
+    data: { productos: [{ id: 1, nombre: 'Café de olla' }, { id: 2, nombre: '"><img src=x onerror=window.hacked=1>' }], elegido: null },
+    template: ({ productos, elegido }) => html\`<h1>Productos</h1>
+      <ul>\${productos.map((p) => html\`<li @click="elegir" data-id=\${p.id} title=\${p.nombre}>\${p.nombre} <button type="button" @click="borrar" data-id=\${p.id}>Borrar \${p.id}</button></li>\`)}</ul>
+      <button type="button" @click="limpiar" disabled="\${elegido === null}" aria-pressed="\${elegido !== null}">Limpiar</button>
+      <a href="#" @click="limpiar">Quitar elección</a><p>Elegido: \${elegido ?? 'ninguno'}</p>\`,
+    actions: {
+      elegir: ({ data, params }) => { data.elegido = params.id; },
+      borrar: ({ data, params }) => { data.productos = data.productos.filter((p) => String(p.id) !== params.id); },
+      limpiar: ({ data }) => { data.elegido = null; },
+    },
+  }`);
+  const clear = button('Limpiar');
+  assert.deepEqual([await clear.isDisabled(), await clear.getAttribute('aria-pressed')], [true, 'false']);
+  assert.deepEqual(await page.locator('li').evaluateAll((rows) => rows.map((row) => row.title)), ['Café de olla', '"><img src=x onerror=window.hacked=1>']);
+
+  await page.locator('li').first().click({ position: { x: 5, y: 5 } });
+  await page.getByText('Elegido: 1').waitFor();
+  assert.deepEqual([await clear.isDisabled(), await clear.getAttribute('aria-pressed')], [false, 'true']);
+  await button('Borrar 2').click(); // la acción es la del botón, no la de su fila
+  await until(async () => (await page.locator('li').count()) === 1);
+  await page.getByText('Elegido: 1').waitFor();
+  await page.getByRole('link', { name: 'Quitar elección' }).click();
+  await page.getByText('Elegido: ninguno').waitFor();
+  assert.equal(new URL(page.url()).hash, '');
+  assert.equal(await page.evaluate(() => window.hacked), undefined);
+  assert.deepEqual(logs.filter((text) => text.startsWith('[')), []);
+});
+
+test('@click con argumentos, un buscador con @input y una casilla con @change', async () => {
+  await open(`'/': {
+    data: { filas: [{ id: 1, nombre: 'Café' }, { id: 2, nombre: "O'Té" }, { id: 'x"), borrar(1', nombre: '</button>' }], texto: '', solo: false, visto: '' },
+    template: ({ filas, texto, solo, visto }) => html\`<h1>Lista</h1>
+      <input type="search" aria-label="Buscar" @input="buscar"><label><input type="checkbox" checked="\${solo}" @change="filtrar"> Solo</label>
+      <ul>\${filas.filter((f) => f.nombre.includes(texto)).map((f) => html\`<li>\${f.nombre} <button type="button" @click="borrar(\${f.id}, 'fila')">Borrar</button></li>\`)}</ul>
+      <button type="button" @click="cancelOrder(\${null}, true)">Cancelar</button><output>\${visto}</output>\`,
+    actions: {
+      borrar: ({ data }, id, de) => { data.filas = data.filas.filter((f) => f.id !== id); data.visto = typeof id + ' ' + de; },
+      buscar: ({ data, value }) => { data.texto = value; },
+      filtrar: ({ data, value }) => { data.solo = value; data.visto = String(value); },
+      cancelOrder: ({ data }, ...args) => { data.visto = JSON.stringify(args); },
+    },
+  }`);
+  const rows = page.locator('li');
+  const seen = (text) => page.locator('output').getByText(text, { exact: true }).waitFor();
+  const search = page.getByRole('searchbox');
+  await search.pressSequentially("O'T");
+  await until(async () => (await rows.count()) === 1);
+  assert.deepEqual([await search.inputValue(), await search.evaluate((field) => field === document.activeElement)], ["O'T", true]);
+  await search.fill('');
+  await until(async () => (await rows.count()) === 3);
+
+  await rows.nth(2).getByRole('button').click(); // su id parece otra llamada
+  await seen('string fila');
+  await rows.nth(1).getByRole('button').click();
+  await seen('number fila');
+  assert.deepEqual([await rows.count(), await rows.first().textContent()], [1, 'Café Borrar']);
+  await page.getByRole('checkbox').check();
+  await seen('true');
+  assert.equal(await page.getByRole('checkbox').isChecked(), true);
+  await button('Cancelar').click();
+  await seen('[null,true]');
+  assert.deepEqual(logs.filter((text) => text.startsWith('[')), []);
+});
+
 test('una acción síncrona cuenta todas las veces, y una que espera a una ventana queda libre al cerrarla', async () => {
   await open(`'/': {
     data: { n: 0 },

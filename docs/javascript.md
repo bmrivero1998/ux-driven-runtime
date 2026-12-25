@@ -15,6 +15,8 @@ Hay dos formas de escribir una pantalla en un archivo `.js`:
 
 ```js
 // contacto.js
+const { html } = UXDriven;
+
 export const data = { titulo: 'Contacto', likes: 0 };
 
 export const styles = `
@@ -22,14 +24,14 @@ export const styles = `
 `;
 
 export const fields = {
-  correo: { label: 'Correo', inputType: 'email', required: true },
+  correo: { label: 'Correo', type: 'email', required: true },
 };
 
-export const template = `
+export const template = ({ titulo, likes, fields }) => html`
   <div class="caja">
-    <h1>{{ titulo }}</h1>
-    <button type="button" data-dynamic-action="like">Me gusta ({{ likes }})</button>
-    {{ fields.correo }}
+    <h1>${titulo}</h1>
+    <button type="button" @click="like">Me gusta (${likes})</button>
+    ${fields.correo}
     <button type="submit">Enviar</button>
   </div>
 `;
@@ -42,22 +44,61 @@ export const actions = {
 
 | Constante | Qué es |
 |---|---|
-| `template` | **Obligatoria.** El HTML, como texto o como [función](#listas-y-condiciones). |
-| `data` | Los datos de la pantalla. En el HTML se escriben `{{ titulo }}` o `{{ cliente.nombre }}`, y se escapan. |
+| `template` | **Obligatoria.** Una función que recibe los datos y devuelve el HTML, escrito con [`html`](#plantillas-html). Sin datos, basta un texto. |
+| `data` | Los datos de la pantalla. En el HTML se escriben `${titulo}` o `${cliente.nombre}`, y se escapan. |
 | `styles` | CSS que solo afecta a esta pantalla. |
-| `fields` | Los campos del formulario, por su nombre. Se colocan con `{{ fields.correo }}`. Aceptan las opciones de los [componentes](components.md) `input`, `select`, `checkbox`, `radio` y `file`; `type` es `input` si no se indica. También puede ser una función que recibe los datos y `t`, para [traducir](i18n.md) las etiquetas. |
-| `actions` | Qué hace cada botón, por el nombre de su `data-dynamic-action`. Reciben lo mismo que las [acciones registradas](#acciones). `load` se ejecuta al abrir la pantalla y `submit`, al enviar el formulario si es válido. Pueden ir en [su propio archivo](apps.md#dónde-va-la-lógica). |
+| `fields` | Los campos del formulario, por su nombre. Se colocan con `${fields.correo}`. `type` es `text` si no se indica, otro de los de un `<input>` (`email`, `number`, `password`, `tel`, `url`, `date`, `time`, `search`, `datetime-local`), `textarea`, `select`, `checkbox`, `radio` o `file`. Aceptan las opciones de los [componentes](components.md) `input`, `select`, `checkbox`, `radio` y `file`, y `pattern` puede ser una expresión regular: `/\d{5}/`. También puede ser una función que recibe los datos y `t`, para [traducir](i18n.md) las etiquetas. |
+| `actions` | Qué hace cada botón, por el nombre que pone en [`@click`](#click-input-y-change). Reciben lo mismo que las [acciones registradas](#acciones). `load` se ejecuta al abrir la pantalla y `submit`, al enviar el formulario si es válido. Pueden ir en [su propio archivo](apps.md#dónde-va-la-lógica). |
 | `validate` | Una regla que mira varios campos o los datos. Ver [Validar el formulario entero](#validar-el-formulario-entero). |
 | `title` | Título de la pestaña, en una [app con rutas](apps.md). |
 | `id` | Identifica el formulario en `formSubmit`. Por defecto, `screen`. Dale uno distinto a cada pantalla. |
 
 **Cambia `data` y la pantalla se actualiza sola**, también desde un temporizador o a mitad de una acción `async`: puedes mostrar "Cargando…" mientras esperas. Se conserva lo escrito en el formulario, el foco, el [paso](steppers.md) en el que iba el usuario y los archivos que esté subiendo. Para datos de varias pantallas, ver [Estado compartido](state.md).
 
-No pongas un `<form>` en la plantilla: si hay `fields`, el motor lo agrega. Un nombre mal escrito en `{{ }}` se informa con `errorOccurred`, y una constante con otro nombre, en la consola.
+No pongas un `<form>` en la plantilla: si hay `fields`, el motor lo agrega. Una constante con otro nombre se avisa en la consola.
+
+### `@click`, `@input` y `@change`
+
+`@click="borrar"` ejecuta la acción `borrar` al pulsar ese elemento. Lo que necesite va entre paréntesis, y le llega después del contexto:
+
+```js
+export const template = ({ productos }) => html`
+  ${productos.map((p) => html`<p>${p.nombre} <button type="button" @click="borrar(${p.id})">Borrar</button></p>`)}
+`;
+
+export const actions = {
+  borrar: ({ data }, id) => { data.productos = data.productos.filter((p) => p.id !== id); },
+};
+```
+
+- Los argumentos son textos, números, `true`, `false` o `null`, y conservan su tipo: `@click="mover(${p.id}, 'arriba', 1)"`. De un objeto, manda su id.
+- No es código: es el nombre de una acción y unos valores. Un dato, traiga lo que traiga, no puede cambiar la llamada.
+- Vale en cualquier elemento y en cualquier HTML: archivos de pantalla, `htmlComponent` y modales. Usa un `<button>` siempre que puedas: funciona también con el teclado.
+- Si el nombre no está en `actions`, o escribes `onclick`, la consola y el [panel de `npm start`](tools.md) dicen qué poner.
+- Tu acción gana a los [nombres integrados](events.md#acciones-integradas): si tienes una `cancelOrder`, solo se ejecuta ella. `submit` es la del envío: antes se valida el formulario.
+- `data-dynamic-action="borrar"` es la forma antigua, y sigue funcionando.
+
+`@input` ejecuta la acción con cada tecla y `@change`, al terminar de cambiar el campo. En las dos, `value` es lo que vale ahora: un texto (también en un campo de número) o, en una casilla, `true` o `false`.
+
+```js
+export const template = ({ texto, solo }) => html`
+  <input type="search" aria-label="Buscar" value="${texto}" @input="buscar">
+  <label><input type="checkbox" checked="${solo}" @change="filtrar"> Solo disponibles</label>
+`;
+
+export const actions = {
+  buscar: ({ data, value }) => { data.texto = value; },
+  filtrar: ({ data, value }) => { data.solo = value; },
+};
+```
+
+- Escribe siempre el `value` o el `checked` con su dato: al volver a pintar, manda la plantilla.
+- Una acción `async` de `@input` no espera a la anterior. Al recibir la respuesta, comprueba que sigue siendo la que quieres: `if (data.texto === value) data.resultados = resultados`.
+- Son para campos sueltos, como un buscador. Los de un formulario van en `fields`.
 
 ### Listas y condiciones
 
-`{{ }}` solo admite el nombre de un dato. Para lo demás, escribe `template` como función, con [`html`](#plantillas-html):
+Son las de JavaScript: `.map()` para una lista, y `condición && …` o `condición ? … : …`.
 
 ```js
 const { html } = UXDriven;
@@ -69,6 +110,16 @@ export const template = ({ productos, fields }) => html`
   ${productos.length > 0 && fields.correo}
 `;
 ```
+
+### `{{ dato }}` en un texto
+
+Una plantilla corta también puede ser un texto normal, sin `html`. Ahí los datos se escriben `{{ titulo }}`, `{{ cliente.nombre }}` o `{{ fields.correo }}`, y se escapan igual:
+
+```js
+export const template = `<h1>{{ titulo }}</h1>`;
+```
+
+Es también la forma de `title`. Solo admite el nombre de un dato: sin listas ni condiciones. Uno mal escrito se informa con `errorOccurred`. Dentro de `` html`...` `` no vale: ahí es `${titulo}`.
 
 ### Validar el formulario entero
 
@@ -159,8 +210,9 @@ El contenido puede ser un componente, un texto o una lista. `null`, `undefined`,
 - Los valores **se escapan**: un texto con etiquetas se muestra tal cual.
 - Puedes insertar otras plantillas, listas y componentes: `` html`<div class="caja">${input('correo')}</div>` ``.
 - Un objeto de tu API con forma de componente (`{ "type": "button", … }`) se muestra como texto: podría haberlo escrito un usuario. Si es tu servidor quien envía esos componentes, insértalos con `column`: `` html`<div>${column(data.bloques)}</div>` ``.
-- Pon siempre comillas en los atributos: `` html`<a href="${url}">` ``.
-- El resultado pasa además por el saneado del motor: no admite `<script>` ni atributos como `onclick`. Para reaccionar a un clic usa una [acción](#acciones).
+- En un atributo, el valor llega entero con comillas o sin ellas: `` html`<a href="${url}">` ``. Un booleano pone o quita los que son sí o no: `disabled="${cargando}"`, `checked`, `hidden`, `required`… En `aria-*` y `data-*` escribe `true` o `false`.
+- Cada plantilla lleva `html` delante, también dentro de un `.map()`. Sin él es un texto: se verían sus etiquetas.
+- El resultado pasa además por el saneado del motor: no admite `<script>` ni atributos como `onclick`. Para reaccionar a un clic usa [`@click`](#click-input-y-change).
 
 ### Reutilizar
 
@@ -250,19 +302,22 @@ Devuelve `true` si es válido, y `false` o un texto con el motivo si no. No se l
 ### Acciones
 
 ```js
-UXDriven.action('agregar', async ({ params, values, viewer }) => {
-  await fetch('/api/carrito', { method: 'POST', body: JSON.stringify({ id: params.id }) });
+UXDriven.action('agregar', async ({ viewer }, id) => {
+  await fetch('/api/carrito', { method: 'POST', body: JSON.stringify({ id }) });
   viewer.refresh();
 });
 ```
 
 ```json
-{ "type": "button", "text": "Agregar", "action": "agregar", "params": { "id": 7 } }
+{ "htmlComponent": "<button type=\"button\" @click=\"agregar(7)\">Agregar</button>" }
 ```
+
+Después del contexto llegan los argumentos de [`@click`](#click-input-y-change). El contexto trae:
 
 | Recibe | Qué es |
 |---|---|
-| `params` | Los `data-*` del botón, siempre como texto. |
+| `value` | Con `@input` y `@change`, lo que vale el campo. |
+| `params` | Los `data-*` del elemento, siempre como texto. Son también los `params` de un [`button`](components.md) del JSON. |
 | `data` | Los datos del [archivo de pantalla](#archivo-de-pantalla), si se usa uno. |
 | `route`, `go` | La URL y el cambio de pantalla, en una [app con rutas](apps.md). |
 | `close` | Cierra la ventana y devuelve un resultado, si la pantalla se abrió con [`UXDriven.modal`](dialogs.md#modal). |

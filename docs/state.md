@@ -34,7 +34,7 @@ Y úsalo:
 
 ```js
 // en una plantilla
-`<p>Llevas {{ carrito.total }}</p>`
+export const template = ({ carrito }) => html`<p>Llevas ${carrito.total}</p>`;
 
 // en un controlador
 import { carrito } from '../stores/carrito.js';

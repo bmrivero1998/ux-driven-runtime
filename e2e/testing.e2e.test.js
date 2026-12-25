@@ -65,7 +65,7 @@ test('un store, botones de cada fila, respuestas del usuario, y reset', async ()
     app.tienda.agregar({ id: '2', nombre: 'Taza', precio: 90 });
     const { confirms } = mockDialogs({ confirm: true });
     const pantalla = await renderScreen(app.carrito, { stores: { carrito: app.tienda } });
-    await pantalla.click('quitar', { id: '2' });
+    await pantalla.click('quitar', ['2']);
     const text = await waitFor(() => !pantalla.element.textContent.includes('Taza') && pantalla.element.textContent);
     const wrong = await pantalla.click('no-existe').catch((error) => error.message);
     reset();
@@ -109,6 +109,22 @@ test('botones escritos en HTML sin `type`, y valores que el campo no admite', as
   assert.deepEqual(result.wrong, ['"pais" no admite "Narnia".', '"fecha" no admite "2/1/2024".']);
   assert.deepEqual(result.visited, ['/sumar']);
   assert.deepEqual(result.closedWith, [{ pais: 'México', fecha: '2024-01-02', nota: '' }]);
+});
+
+test('click elige entre varios botones por sus argumentos, por sus data-* o por el nombre exacto', async () => {
+  const result = await page.evaluate(async () => {
+    const seen = [];
+    const see = ({ action, params }, ...args) => void seen.push([action, params.id ?? null, ...args]);
+    const template = '<i @click="ver(1)">1</i><i @click="ver(2)">2</i><button @click="ver" data-id="3">3</button><button>Enviar</button><button @click="submitOrder">Pedir</button>';
+    const pantalla = await renderScreen({ template, actions: { ver: see, submit: see, submitOrder: see } });
+    await pantalla.click('ver', [2]);
+    await pantalla.click('ver', { id: 3 });
+    await pantalla.click('ver');
+    await pantalla.click('submitOrder');
+    return { seen, wrong: await pantalla.click('ver', [9]).catch((error) => error.message) };
+  });
+  assert.deepEqual(result.seen, [['ver', null, 2], ['ver', '3'], ['ver', null, 1], ['submitOrder', null]]);
+  assert.match(result.wrong, /"ver" \[9\]/);
 });
 
 test('reset cierra las ventanas y los avisos de verdad', async () => {
