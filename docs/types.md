@@ -49,13 +49,15 @@ export async function submit({ data, values, go }) {
 | Tipo | Para |
 |---|---|
 | `Fields` | `fields`. Con `@satisfies`, el editor recuerda además qué campos hay. |
+| `FieldsFunction<typeof data>` | `fields` como función, para [traducir](i18n.md) las etiquetas. También con `@satisfies`. |
 | `Template<typeof data, Stores, typeof fields>` | La función `template`. Todos son opcionales: escribe `{}` en el que no uses. `Stores` es lo que exporta el archivo de tus stores. |
 | `ContextOf<typeof import('...')>` | Lo que recibe una acción, con los `data` y `fields` de esa pantalla. |
 | `Actions<typeof data, typeof fields>` | `actions`, si las escribes en la propia pantalla. |
 | `ActionContext<Data>` | Lo que recibe una acción que sirve a varias pantallas. |
-| `AppConfig`, `HttpConfig`, `SessionConfig` | La configuración, si la tienes en otro archivo. |
+| `AppConfig`, `HttpConfig`, `SessionConfig`, `I18nConfig` | La configuración, si la tienes en otro archivo. |
+| `Messages` | Los textos de un idioma. |
 
-También se pueden importar: `@type {import('@uxdriven/runtime').Fields}`.
+También se pueden importar: `@type {import('@uxdriven/runtime').Fields}`. El paquete solo exporta tipos: las funciones están en el global `UXDriven`.
 
 ## Que además avise de los errores
 
@@ -74,3 +76,7 @@ viewer?.addEventListener('formSubmit', ({ detail }) => console.log(detail));
 ```
 
 `npm start` sirve los archivos tal cual: si escribes `.ts`, compílalos antes con tu herramienta.
+
+---
+
+[← Volver al índice de documentación](../README.md#documentación)

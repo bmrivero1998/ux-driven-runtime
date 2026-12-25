@@ -7,8 +7,9 @@ Lo que hay alrededor de una [app](apps.md): desarrollar, compilar y probar lo co
 | `npm start` | Sirve la app sin compilar en http://localhost:4200 y recarga la página al guardar. |
 | `npm run build` | Genera `dist/app`, lista para publicar. |
 | `npm run preview` | Sirve `dist/app` como en producción, en http://localhost:4300. |
+| `npm test` | En un proyecto creado con `npm create @uxdriven`, [prueba tu app](testing.md) con Node. |
 
-En un proyecto creado con `npm create @uxdriven` son `uxdriven dev`, `uxdriven build` y `uxdriven preview`, del paquete `@uxdriven/runtime`. En el repositorio del framework hacen lo mismo con su carpeta `app/`, pero `npm run build` lo compila todo; solo la app, `npm run build:app`.
+En ese proyecto, los tres primeros son `uxdriven dev`, `uxdriven build` y `uxdriven preview`, del paquete `@uxdriven/runtime`. En el repositorio del framework hacen lo mismo con su carpeta `app/`, pero `npm run build` lo compila todo; solo la app, `npm run build:app`.
 
 ## Configuración
 

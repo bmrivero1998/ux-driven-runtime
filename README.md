@@ -143,9 +143,9 @@ npm start              # tu app (carpeta app/) en http://localhost:4200
 npm run playground     # ejemplos y visor de eventos, en el mismo puerto
 npm run build:app      # dist/app, tu app lista para publicar
 npm run preview        # sirve dist/app como en producción, en http://localhost:4300
-npm run build          # librerías (dist/core, dist/engine) + widget (dist/elements/ux-driven-viewer.js)
+npm run build          # todo: widget (dist/elements/ux-driven-viewer.js), app y paquetes
 npm run build:packages # los paquetes de npm: dist/core, engine, runtime y create
-npm run test:ci        # todas las pruebas, una sola pasada
+npm run test:ci        # las pruebas unitarias, de tipos y de las herramientas; las e2e, con test:e2e
 npm run mock-api       # API de demostración (puerto 3001); `npm start` ya la incluye
 ```
 

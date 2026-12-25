@@ -17,11 +17,13 @@ En PowerShell, el nombre va entre comillas, porque `@` tiene ahí otro significa
 
 ```
 mi-app/
-├── app/             Tu app: rutas, pantallas, controladores. Ver "Crear una app".
+├── app/             Tu app: rutas, pantallas, controladores y pruebas. Ver "Crear una app".
 ├── ux.config.mjs    Puerto, carpetas y tu API. Ver "Herramientas".
 ├── api-demo.mjs     Una API inventada, para empezar sin backend. Bórrala cuando tengas la tuya.
-└── package.json     npm start, npm run build y npm run preview.
+└── package.json     npm start, npm test, npm run build y npm run preview.
 ```
+
+Abre la carpeta `mi-app` en tu editor. En VS Code, `UXDriven.` se completa solo después de `npm install`: ver [Autocompletado y tipos](types.md).
 
 Trae una tienda con varias pantallas, para ver cómo se hace cada cosa. Para empezar con una sola pantalla:
 

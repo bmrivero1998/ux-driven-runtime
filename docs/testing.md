@@ -8,7 +8,7 @@
 | Una pantalla, con `renderScreen` | Un navegador, o **jsdom**. [happy-dom no](#qué-funciona-en-cada-entorno). |
 | La app completa: rutas, menú, estilos | Un navegador, con [Playwright](https://playwright.dev/) o similar, sobre `npm run preview`. |
 
-La plantilla trae un ejemplo en `app/tests/`. Se ejecuta con `node --test`, y los archivos `*.test.js` no se publican con la app.
+En un proyecto creado con `npm create @uxdriven`, `npm test` ejecuta con Node todos los `*.test.js`; la tienda trae un ejemplo en `app/tests/`. Los archivos `*.test.js` y `*.spec.js` no se publican con la app.
 
 ## La lógica, sin navegador
 
@@ -65,6 +65,22 @@ test('esperar a un store que cambia después', async () => {
 
 Importa `@uxdriven/runtime/testing` **antes** que los archivos de tu app: crea el `UXDriven` que ellos usan. En Node, tu `package.json` necesita `"type": "module"`.
 
+Si la app tiene [idiomas](i18n.md), configúralos al principio del archivo:
+
+```js
+import es from '../idiomas/es.js';
+await UXDriven.i18n.configure({ locale: 'es', messages: { es } });
+```
+
+Un archivo que importa `/ux-driven-viewer.en.js` no se puede usar en Node: es una ruta del navegador. Deja en `idiomas/en.js` solo tus textos y añade los del framework en `index.js`:
+
+```js
+en: async () => ({
+  ...(await import('./idiomas/en.js')).default,
+  ux: (await import('/ux-driven-viewer.en.js')).default,
+}),
+```
+
 ## Una pantalla
 
 `renderScreen` la abre en la página, como `createApp` pero sin rutas. Este ejemplo usa Vitest con jsdom y Testing Library (`npm install -D vitest jsdom @testing-library/dom`; se ejecuta con `npx vitest run app/tests/contacto.test.js`):
@@ -116,7 +132,7 @@ Para buscar por etiqueta, rol o texto usa Testing Library con `within(element)`,
 | `mockDialogs({ confirm, modal })` | Responde por el usuario, con un valor o una función. Devuelve `toasts` y `confirms`. |
 | `waitFor(fn, { timeout })` | Espera a que `fn` devuelva algo verdadero, 1 segundo por defecto. Con aserciones, termina con `return true`. |
 | `renderScreen(pantalla, { data, route, shared, stores })` | Abre la pantalla. Devuelve `element`, `fill`, `click`, `errors`, `visited` y `closedWith`. |
-| `reset()` | Devuelve los stores a sus datos iniciales, borra la sesión y quita pantallas, ventanas, avisos, respuestas y configuración de `http`. |
+| `reset()` | Devuelve los stores a sus datos iniciales y el idioma al configurado, borra la sesión y quita pantallas, ventanas, avisos, respuestas y configuración de `http`. |
 
 - `mockHttp` sustituye la configuración de `http`. Si tus servicios dependen de ella, pásala: `mockHttp({ ... }, { parse: 'data' })`. No interviene en un `UXDriven.createHttp` propio ni en `fetch` directo; al primero puedes darle tu `fetch`.
 - Las rutas de `mockHttp` van sin `baseUrl`, y `*` vale por cualquier texto: `'GET *productos.json'`. Para otro servidor, la dirección completa: `'GET https://otra.com/v1/precios'`.
@@ -133,3 +149,7 @@ Comprobado con Vitest 5, jsdom 31 y happy-dom 21:
 - **Jest**: con módulos (`NODE_OPTIONS=--experimental-vm-modules`) y, para las pantallas, el entorno `jest-fixed-jsdom`. Al suyo, `jest-environment-jsdom`, le faltan `Response` y `structuredClone`.
 - **happy-dom**: no sirve por ahora. No deja cambiar el selector de una regla CSS, que es como se limitan los `styles` a su pantalla.
 - **Navegador** (Playwright, o el modo navegador de Vitest): todo.
+
+---
+
+[← Volver al índice de documentación](../README.md#documentación)

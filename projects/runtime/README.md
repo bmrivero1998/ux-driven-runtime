@@ -1,8 +1,16 @@
 # @uxdriven/runtime
 
-**UXDriven**, un framework de interfaz ligero: pantallas en JavaScript o en JSON, con rutas, formularios, estado compartido, peticiones, sesión y ventanas. Un solo script de 83 kB con gzip, sin Angular, React ni Vue.
+**UXDriven**, un framework de interfaz ligero: pantallas en JavaScript o en JSON, con rutas, formularios, estado compartido, peticiones, sesión, idiomas y ventanas. Un solo script de 86 kB con gzip, sin Angular, React ni Vue.
 
-Este paquete trae el script y el comando `uxdriven`, que sirve tu app mientras desarrollas y la compila para publicarla.
+Este paquete trae:
+
+| | |
+|---|---|
+| `ux-driven-viewer.js` | El script. |
+| `uxdriven` | El comando que sirve tu app mientras desarrollas y la compila para publicarla. |
+| Tipos | Para que el editor complete `UXDriven`, también en JavaScript. Ver [Autocompletado y tipos](../../docs/types.md). |
+| `@uxdriven/runtime/testing` | Herramientas para probar tu app en Node o en un navegador. Ver [Probar tu app](../../docs/testing.md). |
+| `@uxdriven/runtime/en` | Los textos del framework en inglés, también en `ux-driven-viewer.en.js`. Ver [Idiomas](../../docs/i18n.md). |
 
 ## Una app nueva
 

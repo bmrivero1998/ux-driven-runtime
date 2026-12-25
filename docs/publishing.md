@@ -6,7 +6,7 @@ Para quien mantiene el proyecto. Los paquetes, en el orden en que se publican:
 |---|---|---|
 | `@uxdriven/core` | `dist/core` | El núcleo, como librería. |
 | `@uxdriven/engine` | `dist/engine` | El motor, como librería. Usa `core`. |
-| `@uxdriven/runtime` | `dist/runtime` | El script del widget y el comando `uxdriven`. |
+| `@uxdriven/runtime` | `dist/runtime` | El script del widget, sus tipos, las herramientas de prueba y el comando `uxdriven`. |
 | `@uxdriven/create` | `dist/create` | `npm create @uxdriven`. El proyecto que crea usa `runtime`. |
 
 ## La versión

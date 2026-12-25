@@ -17,7 +17,9 @@ app/
 ├── services/       De dónde salen los datos (tu API).
 ├── tests/          Pruebas de la lógica. Ver testing.md.
 ├── jsconfig.json   Para que el editor complete. Ver types.md.
-└── datos/          Datos de ejemplo, mientras no tengas una API.
+├── datos/          Datos de ejemplo, mientras no tengas una API.
+├── tests/          Pruebas de la lógica: `npm test`. Ver "Probar tu app". No se publican.
+└── jsconfig.json   Hace que el editor complete `UXDriven`.
 ```
 
 ## `index.js`

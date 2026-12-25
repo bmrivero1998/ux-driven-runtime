@@ -85,6 +85,7 @@ npm run mock-api           # API de demostración (puerto 3001); `npm start` y e
 
 - `scripts/build-types.js` genera `dist/runtime/types/` a partir del código: no hay una copia escrita a mano. `projects/runtime/src/api.ts` es la lista de lo que publica `UXDriven`, y `types.ts` añade el global. Un atributo o evento nuevo del widget se declara también en `viewer-element.ts`; si falta, no compila.
 - `projects/runtime/src/testing.ts` es `@uxdriven/runtime/testing` (`dist/runtime/testing.mjs`). No va en el widget.
+- En `app/` no está instalado `@uxdriven/runtime`: ahí el editor no completa `UXDriven`, y sus pruebas se ejecutan con `npm run test:node`. En un proyecto creado con la plantilla funcionan las dos cosas.
 - `e2e/types.test.js` compila los ejemplos de `e2e/types` (lo mal escrito lleva `@ts-expect-error`) y pregunta al servicio de TypeScript qué completaría el editor. `e2e/testing.test.js` ejecuta las pruebas de `e2e/testing`, la de la plantilla y las de `docs/testing.md`.
 
 ### Los textos que ve el usuario
@@ -119,6 +120,7 @@ npm run test:e2e
 - `e2e/app.e2e.test.js` prueba `createApp` con la app de `app/`, compilada en `dist/app`; `e2e/dialogs.e2e.test.js`, los avisos y ventanas.
 - `e2e/tools.e2e.test.js` prueba `npm start`, la compilación y `npm run preview` con copias de `app/` en una carpeta temporal.
 - `e2e/session.e2e.test.js` prueba `http`, `session` y las rutas privadas contra servidores locales, con un segundo origen.
+- `e2e/i18n.e2e.test.js` prueba los idiomas: cambiar sin perder lo escrito, textos que se descargan y derecha a izquierda.
 - `e2e/testing.e2e.test.js` prueba `renderScreen` con las pantallas de `app/`.
 - `e2e/integration.e2e.test.js` prueba las piezas juntas: sesión, ventanas, avisos, pasos, archivos y panel de errores.
 - `e2e/packages.e2e.test.js` empaqueta `dist/core`, `engine`, `runtime` y `create`, y con esos archivos crea un proyecto fuera del repositorio y lo usa. No necesita red.

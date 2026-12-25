@@ -82,7 +82,7 @@ before(async () => {
   work = path.join(temporary, 'mis proyectos');
   fs.mkdirSync(work);
   // Una caché vacía: lo que necesite la red, falla. Y sin lo que haya puesto un `npm run test:e2e`.
-  env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(npm_|PORT$|HOST$|BASE$|INIT_CWD$)/i.test(name)));
+  env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(npm_|PORT$|HOST$|BASE$|INIT_CWD$|NODE_TEST_CONTEXT$)/i.test(name)));
   Object.assign(env, { npm_config_cache: path.join(temporary, 'cache'), npm_config_update_notifier: 'false' });
 
   await npm(['pack', ...NAMES.map((name) => `./dist/${name}`), '--pack-destination', temporary], ROOT);
@@ -143,14 +143,20 @@ test('cada paquete lleva lo que debe, con sus datos, y nada del repositorio', as
   const basic = ['LICENSE', 'README.md', 'package.json'];
   const withoutTypes = (name) => contents[name].filter((file) => !file.startsWith('types/'));
   assert.deepEqual(withoutTypes('core'), [...basic, 'index.js'].sort());
-  assert.deepEqual(withoutTypes('engine'), [...basic, 'authoring.js', 'index.js'].sort());
+  assert.deepEqual(withoutTypes('engine'), [...basic, 'authoring.js', 'en.js', 'index.js'].sort());
   for (const name of ['core', 'engine']) assert.ok(contents[name].filter((file) => file.startsWith('types/')).every((file) => file.endsWith('.d.ts')));
   const lib = fs.readdirSync(path.join(ROOT, 'scripts/lib')).map((file) => `lib/${file}`);
-  assert.deepEqual(contents.runtime, [...basic, ...lib, 'LICENCIAS-DE-TERCEROS.txt', 'bin/uxdriven.js', 'ux-driven-viewer.js'].sort());
-  // La plantilla es la carpeta `app/` de este repositorio.
+  assert.deepEqual(withoutTypes('runtime'), [...basic, ...lib, 'LICENCIAS-DE-TERCEROS.txt', 'bin/uxdriven.js', 'testing.mjs', 'ux-driven-viewer.en.js', 'ux-driven-viewer.js'].sort());
+  assert.ok(contents.runtime.filter((file) => file.startsWith('types/')).every((file) => file.endsWith('.d.ts') || file === 'types/package.json'));
+  // La plantilla es la carpeta `app/` de este repositorio; `minima` usa su mismo jsconfig.json.
   const templates = filesOf(path.join(ROOT, 'projects/create/templates')).map((file) => `templates/${file}`);
   const app = filesOf(path.join(ROOT, 'app')).map((file) => `templates/tienda/app/${file}`);
-  assert.deepEqual(contents.create, [...basic, 'create.js', ...templates, ...app].sort());
+  assert.deepEqual(contents.create, [...basic, 'create.js', ...templates, ...app, 'templates/minima/app/jsconfig.json'].sort());
+
+  for (const name of ['core', 'engine', 'runtime']) {
+    const { exports } = JSON.parse(fs.readFileSync(path.join(temporary, 'contenido', name, 'package/package.json'), 'utf8'));
+    for (const file of Object.values(exports).flatMap((entry) => Object.values(typeof entry === 'string' ? { entry } : entry))) assert.ok(contents[name].includes(file.slice(2)), `${name}: ${file}`);
+  }
 
   const read = (name, file) => fs.readFileSync(path.join(temporary, 'contenido', name, 'package', file), 'utf8');
   const runtime = JSON.parse(read('runtime', 'package.json'));
@@ -194,6 +200,7 @@ test('un proyecto nuevo: crear, instalar, desarrollar, compilar y ver lo compila
   assert.match(fs.readFileSync(path.join(project, '.gitignore'), 'utf8'), /^\/node_modules$/m);
   assert.match(fs.readFileSync(path.join(project, 'app/index.js'), 'utf8'), /Guía: https:\/\/github\.com\/\S+\/docs\/apps\.md/);
   await install(project);
+  assert.match(await npm(['test'], project), /pass 4\b/); // la prueba que trae la plantilla
 
   const dev = await start(['start', '--', '--port', '0'], project);
   const { page, heading, close } = await open(dev.url);
@@ -206,6 +213,8 @@ test('un proyecto nuevo: crear, instalar, desarrollar, compilar y ver lo compila
   edit(path.join(project, 'app/screens/inicio.js'), 'export const data = {{', 'export const data = {');
   await panel.waitFor({ state: 'detached' });
   await heading('Catálogo');
+  // Los textos del framework en inglés, que van junto al widget.
+  assert.equal(await page.evaluate(() => import('/ux-driven-viewer.en.js').then(({ default: ux }) => ux.accept)), 'OK');
   // La sesión, con la API de demostración que trae el proyecto.
   await page.getByRole('link', { name: 'Mi cuenta' }).click();
   await page.getByLabel('Contraseña').fill('demo');
