@@ -1,0 +1,22 @@
+{
+  "Pantalla descrita": {
+    "prefix": "ux-pantalla",
+    "description": "UXDriven: una pantalla con components",
+    "body": ["export const title = '${1:Título}';", "", "export const data = {", "  ${2:nombre}: '',", "};", "", "export const components = ({ ${2} }) => [", "  { type: 'text', as: 'h1', text: '${1}' },", "  $0", "];", "", "export const actions = {", "};", ""]
+  },
+  "Pantalla con html": {
+    "prefix": "ux-html",
+    "description": "UXDriven: una pantalla con html`...`",
+    "body": ["const { html } = UXDriven;", "", "export const title = '${1:Título}';", "", "export const data = {", "  ${2:total}: 0,", "};", "", "export const template = ({ ${2} }) => html`", "  <h1>${1}</h1>", "  <button type=\"button\" @click=\"${3:sumar}\">\\${${2}}</button>$0", "`;", "", "export const actions = {", "  ${3}({ data }) { data.${2} += 1; },", "};", ""]
+  },
+  "Estado compartido": {
+    "prefix": "ux-store",
+    "description": "UXDriven: datos que comparten varias pantallas",
+    "body": ["export const ${1:carrito} = UXDriven.store({", "  items: [],", "  get total() { return this.items.length; },", "  agregar(item) { this.items.push(item); },$0", "});", ""]
+  },
+  "Componente": {
+    "prefix": "ux-componente",
+    "description": "UXDriven: un componente propio",
+    "body": ["const { component, html, css } = UXDriven;", "", "export const ${1:tarjeta} = component('mi-${1}', {", "  props: { ${2:titulo}: { type: 'string', required: true } },", "  css: css`.${1} { padding: 16px; }`,", "  template: ({ ${2} }) => html`<article class=\"${1}\"><h3>\\${${2}}</h3></article>`,$0", "});", ""]
+  }
+}

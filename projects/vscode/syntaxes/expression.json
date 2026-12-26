@@ -1,0 +1,14 @@
+{
+  "scopeName": "inline.uxdriven.expression",
+  "injectionSelector": "L:meta.embedded.block.html.uxdriven -meta.embedded.expression.uxdriven, L:meta.embedded.block.css.uxdriven -meta.embedded.expression.uxdriven",
+  "patterns": [
+    {
+      "begin": "\\$\\{",
+      "beginCaptures": { "0": { "name": "punctuation.definition.template-expression.begin.js" } },
+      "end": "\\}",
+      "endCaptures": { "0": { "name": "punctuation.definition.template-expression.end.js" } },
+      "name": "meta.embedded.expression.uxdriven",
+      "patterns": [{ "include": "inline.uxdriven.html" }, { "include": "source.js" }]
+    }
+  ]
+}

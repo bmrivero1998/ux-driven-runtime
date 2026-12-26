@@ -1,0 +1,14 @@
+{
+  "scopeName": "inline.uxdriven.css",
+  "injectionSelector": "L:source.js -comment -string, L:source.ts -comment -string",
+  "patterns": [
+    {
+      "begin": "\\b(css)(`)",
+      "beginCaptures": { "1": { "name": "entity.name.function.tagged-template.js" }, "2": { "name": "punctuation.definition.string.template.begin.js" } },
+      "end": "`",
+      "endCaptures": { "0": { "name": "punctuation.definition.string.template.end.js" } },
+      "contentName": "meta.embedded.block.css.uxdriven",
+      "patterns": [{ "include": "inline.uxdriven.expression" }, { "include": "source.css" }]
+    }
+  ]
+}
