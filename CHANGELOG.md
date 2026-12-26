@@ -3,6 +3,12 @@
 Los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Añadido
+
+- **Extensión de VS Code**: completa los datos, campos, stores y acciones de cada pantalla sin comentarios de tipos, y el HTML, los atributos y los `@click` de `` html`...` ``. Se crea con `npm run build:vscode`. Ver `docs/types.md`.
+
 ## [2.0.0-beta.3] - 2026-12-25
 
 ### Añadido

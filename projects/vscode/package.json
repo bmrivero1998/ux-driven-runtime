@@ -1,0 +1,39 @@
+{
+  "name": "uxdriven",
+  "displayName": "UXDriven",
+  "description": "Autocompletado para UXDriven: datos, campos y acciones de cada pantalla, y el HTML de html`...`.",
+  "version": "0.1.0",
+  "publisher": "uxdriven",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/bmrivero1998/ux-driven-runtime.git", "directory": "projects/vscode" },
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Programming Languages", "Snippets"],
+  "keywords": ["uxdriven", "autocomplete", "html", "javascript"],
+  "dependencies": { "uxdriven-ts-plugin": "0.1.0" },
+  "contributes": {
+    "typescriptServerPlugins": [{ "name": "uxdriven-ts-plugin", "enableForWorkspaceTypeScriptVersions": true }],
+    "configurationDefaults": {
+      "[javascript]": { "editor.quickSuggestions": { "other": "on", "comments": "off", "strings": "on" } },
+      "[typescript]": { "editor.quickSuggestions": { "other": "on", "comments": "off", "strings": "on" } }
+    },
+    "snippets": [
+      { "language": "javascript", "path": "./snippets.json" },
+      { "language": "typescript", "path": "./snippets.json" }
+    ],
+    "grammars": [
+      {
+        "scopeName": "inline.uxdriven.html",
+        "path": "./syntaxes/html.json",
+        "injectTo": ["source.js", "source.ts"],
+        "embeddedLanguages": { "meta.embedded.block.html.uxdriven": "html", "meta.embedded.expression.uxdriven": "javascript" }
+      },
+      {
+        "scopeName": "inline.uxdriven.css",
+        "path": "./syntaxes/css.json",
+        "injectTo": ["source.js", "source.ts"],
+        "embeddedLanguages": { "meta.embedded.block.css.uxdriven": "css" }
+      },
+      { "scopeName": "inline.uxdriven.expression", "path": "./syntaxes/expression.json", "injectTo": ["source.js", "source.ts"] }
+    ]
+  }
+}

@@ -19,6 +19,21 @@ En un proyecto creado con la plantilla ya está listo: lo activa `jsconfig.json`
 
 `types` hace visible el `UXDriven` global, `strict: false` evita que un arreglo vacío (`pedidos: []`) quede sin tipo útil, y `noImplicitThis` completa `this` en los [stores](state.md). Si cargas el widget con una etiqueta `<script>`, instala el paquete solo para el editor: `npm install -D @uxdriven/runtime`.
 
+## Extensión de VS Code
+
+Con la extensión no hace falta ningún comentario: completa los datos, campos, stores y acciones de cada pantalla, y además el HTML, los atributos y los nombres de `@click="…"` dentro de `` html`...` ``.
+
+Todavía no está en la tienda de VS Code. Se instala desde su archivo:
+
+```bash
+npm run build:vscode     # en este repositorio: crea dist/uxdriven-0.1.0.vsix
+code --install-extension dist/uxdriven-0.1.0.vsix
+```
+
+También desde VS Code: **Extensiones → ··· → Instalar desde VSIX**. El proyecto necesita `npm install`, y la pantalla debe estar en `screens/` y sus acciones en la propia pantalla o en `controllers/`, con el mismo nombre.
+
+Lo que sigue es para otros editores, o para que además se revisen los errores.
+
 ## En los archivos de pantalla
 
 `UXDriven.` se completa solo. En lo que exporta una pantalla, un comentario le dice al editor qué es:
